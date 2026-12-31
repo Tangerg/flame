@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { Button, PanelHost, PaneSplit, Tooltip, type ViewTab } from "@flame/ui";
+import { Button, PaneSplit, Tooltip, type ViewTab } from "@flame/ui";
 import { useFolderName } from "./startingPlace";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useCommandShortcutLabel } from "@/features/command/public/shortcutOverrides";
@@ -485,16 +485,14 @@ export function ChatPanel({ ref }: Props) {
               className={stylex.props(sh.paneNarrow).className}
             >
               <SettingsWindowTitleSlot.Provider value={settingsTitleSlot}>
-                <PanelHost density="page">
-                  <WorkspaceViewBody
-                    ref={settingsOpen ? mainViewRef : undefined}
-                    viewId={WORKSPACE_SETTINGS_VIEW}
-                    component={viewsById.get(WORKSPACE_SETTINGS_VIEW)?.component}
-                    title={t("settings.title")}
-                    presentation="main"
-                    insetFocusEdge={false}
-                  />
-                </PanelHost>
+                <WorkspaceViewBody
+                  ref={settingsOpen ? mainViewRef : undefined}
+                  viewId={WORKSPACE_SETTINGS_VIEW}
+                  component={viewsById.get(WORKSPACE_SETTINGS_VIEW)?.component}
+                  title={t("settings.title")}
+                  presentation="main"
+                  insetFocusEdge={false}
+                />
               </SettingsWindowTitleSlot.Provider>
             </AgentContextDock>
           </div>

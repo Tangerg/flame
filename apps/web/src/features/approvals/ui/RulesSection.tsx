@@ -18,11 +18,16 @@ import {
 import { useAgent } from "@/features/agent/public/agent";
 import {
   approvalSubjectValue,
+  type ApprovalRulesQuery,
   type Rule,
   useApprovalRules,
 } from "@/features/agent/public/approvalPolicy";
 import { toolActionLabel } from "@/features/agent/public/messagePresentation";
-import { useActiveSessionId } from "@/features/agent/public/session";
+import {
+  resolvedWorkspaceId,
+  useActiveSessionId,
+  useActiveSessionWorkspace,
+} from "@/features/agent/public/session";
 import { useToolSource } from "@/features/plugins/public/tools";
 import { APPROVAL_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
 import { useWorkspaceFolders } from "@/features/workspace/public/queries";
@@ -35,13 +40,19 @@ type Outcome = { kind: "removed" | "incomplete"; text: string; reason?: string }
 
 export function RulesSection() {
   const sessionId = useActiveSessionId();
-  return <SessionRules key={sessionId} sessionId={sessionId} />;
+  const workspaceId = resolvedWorkspaceId(useActiveSessionWorkspace());
+  return (
+    <ApplyingRules
+      key={sessionId || workspaceId}
+      query={sessionId ? { sessionId } : { workspaceId }}
+    />
+  );
 }
 
-function SessionRules({ sessionId }: { sessionId: string }) {
+function ApplyingRules({ query }: { query: ApprovalRulesQuery }) {
   const agent = useAgent();
   const t = useT();
-  const { data: rules, isPending, error, refetch } = useApprovalRules({ sessionId });
+  const { data: rules, isPending, error, refetch } = useApprovalRules(query);
   const titleId = useId();
   const { label, ref: section } = useSettingsField<HTMLDivElement>(APPROVAL_FIELDS.rules);
   const reviewButton = useRef<HTMLButtonElement>(null);

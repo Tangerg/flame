@@ -11,60 +11,40 @@ import {
   color,
   layout,
   leading,
-  motion,
-  radius,
   room,
   space,
-  surface,
   type,
   weight,
 } from "../tokens.stylex";
 import { ChevronRight } from "@flame/icons/react";
 import { useHeadingTag } from "../heading-level";
 import { ButtonPrimitive, type ButtonPrimitiveProps } from "./button-primitive";
+import { actionVisibility } from "../action-visibility";
+import { controlStyles } from "../control.styles";
 import { CARD_SURFACE } from "../control-surface";
 import { Icon, type IconGlyph } from "./font-scale";
+import { recordRow } from "./record-row.styles";
+import { RowEnd, type RowEndProps } from "./row-end";
 import { useSharedRef } from "../shared-ref";
 import { bequeathFocus } from "./record-focus";
 import { SurfaceContext } from "../surface-context";
 import type { Tone } from "../tone";
 import { toneInk } from "../tone-ink";
 import { literalPhrase, MarkedPhrase } from "./text-match";
+import { vocab } from "../vocabulary";
 
 const narrowTiles = "@container tiles (width < 24rem)";
 
 const styles = stylex.create({
-  recordWithActions: {
-    display: "flex",
-    alignItems: "center",
-    minWidth: 0,
-  },
-  recordActions: {
-    "--ghost-hang-end": 1,
-    flexShrink: 0,
-    paddingInlineEnd: room.rowInset,
-  },
   recordButton: {
     display: "flex",
-    width: "100%",
+    alignItems: "start",
+    justifyContent: "start",
+    gap: layout.contentGap,
     minWidth: 0,
     textAlign: "start",
-    justifyContent: "start",
-    alignItems: "start",
-    gap: layout.contentGap,
-    paddingInline: room.rowInset,
-    paddingBlock: layout.rowPadding,
-    borderRadius: radius.row,
-    color: color.foreground,
-    backgroundColor: {
-      default: "transparent",
-      ':is([aria-current]):not([aria-current="false"])': surface.default,
-      ":hover": { default: null, "@media (hover: hover)": surface.default },
-    },
-    transitionProperty: "background-color",
-    transitionDuration: motion.color,
-    transitionTimingFunction: motion.easeState,
   },
+  wholeRow: { flexWrap: "nowrap", width: "100%" },
   // The chevron's stroke ends 5/16 before its box; push it out so the stroke, like
   // the trailing values and fills, ends on the row's text edge.
   recordChevron: {
@@ -93,11 +73,8 @@ const styles = stylex.create({
   cards: {
     gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,20rem),1fr))",
   },
-  underTitle: {
-    paddingInlineStart: `calc(var(--icon-md) + ${layout.contentGap})`,
-  },
-  // Actions sit beside the title and description, so a tall control does not push
-  // the description away from its title; in a narrow column they wrap below.
+  // The end stands beside the title and description, so a tall control does not push
+  // the description away from its title; in a narrow column it wraps below.
   heading: {
     display: "flex",
     alignItems: "center",
@@ -117,25 +94,14 @@ const styles = stylex.create({
     flexWrap: "wrap",
     gap: space.s2,
   },
-  headingTitleRow: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr) auto",
-    alignItems: "center",
-    columnGap: layout.contentGap,
-  },
-  headingTitleLabels: { flexWrap: "nowrap" },
-  // A heading holding a switch or small button keeps the pitch of one holding an md field.
-  actions: {
-    "--ghost-hang-end": 1,
+  titleLine: {
     display: "flex",
-    flexWrap: "wrap",
     alignItems: "center",
-    justifyContent: "space-between",
-    columnGap: layout.contentGap,
-    rowGap: space.s1,
+    gap: space.s1,
     minWidth: 0,
-    minHeight: layout.controlHeight,
   },
+  // Without a mark to follow them the words have the whole line.
+  words: { flexGrow: { ":only-child": 1 }, minWidth: 0 },
   meta: {
     display: "inline-flex",
     flexWrap: "wrap",
@@ -162,7 +128,7 @@ const styles = stylex.create({
     minWidth: 0,
   },
   // A bare glyph, not an unfilled mark box, so it sits on the row's text edge.
-  summaryGlyph: { flexShrink: 0, color: color.muted },
+  summaryGlyph: { color: color.muted },
   summaryCopy: { display: "grid", gap: space.s1, flex: 1, minWidth: 0 },
   summaryLine: {
     display: "flex",
@@ -349,21 +315,17 @@ export type Fact = readonly [label: string, value: ReactNode];
 export function RecordGroup({
   children,
   variant = "sections",
-  underTitle,
   styles: extra,
   className,
   ...props
 }: ComponentPropsWithRef<"section"> & {
   variant?: "sections" | "list" | "cards";
-  /** Starts under the title of the `RecordSummary` with an icon that opened it. */
-  underTitle?: boolean;
   styles?: StyleXArray<StyleXStyles | null | false>;
 }) {
   const styled = stylex.props(
     styles.group,
     variant === "list" && styles.list,
     variant === "cards" && styles.cards,
-    underTitle && styles.underTitle,
     extra,
   );
   return (
@@ -382,47 +344,30 @@ export function RecordHeading({
   title,
   description,
   status,
-  titleActions,
   actions,
+  controls,
 }: {
   icon?: IconGlyph;
   title: ReactNode;
   description?: ReactNode;
   status?: ReactNode;
-  titleActions?: ReactNode;
-  actions?: ReactNode;
-}) {
+} & RowEndProps) {
   const Tag = useHeadingTag();
-  const titleLine = (
-    <div
-      {...stylex.props(
-        styles.headingLine,
-        Boolean(titleActions) && styles.headingTitleLabels,
-      )}
-    >
-      <Tag {...stylex.props(styles.title, type.uiMd)}>{title}</Tag>
-      {status}
-    </div>
-  );
   return (
     <div {...stylex.props(styles.heading)}>
       {icon && <Icon glyph={icon} {...stylex.props(styles.summaryGlyph)} />}
       <div {...stylex.props(styles.headingCopy)}>
-        {titleActions ? (
-          <div {...stylex.props(styles.headingTitleRow)}>
-            {titleLine}
-            <div {...stylex.props(styles.actions)}>{titleActions}</div>
-          </div>
-        ) : (
-          titleLine
-        )}
+        <div {...stylex.props(styles.headingLine)}>
+          <Tag {...stylex.props(styles.title, type.uiMd)}>{title}</Tag>
+          {status}
+        </div>
         {description && (
           <p {...stylex.props(styles.summaryDescription, type.uiSm)}>
             {description}
           </p>
         )}
       </div>
-      {actions && <div {...stylex.props(styles.actions)}>{actions}</div>}
+      <RowEnd actions={actions} controls={controls} />
     </div>
   );
 }
@@ -488,6 +433,7 @@ export function RecordSummary({
   title,
   description,
   status,
+  mark,
   time,
   icon,
   size = "md",
@@ -495,6 +441,8 @@ export function RecordSummary({
   title: ReactNode;
   description?: ReactNode;
   status?: ReactNode;
+  /** Follows the title, such as the mark of the `Disclosure` this sums up. */
+  mark?: ReactNode;
   /** When it happened, beside the title when space permits. */
   time?: ReactNode;
   icon?: IconGlyph;
@@ -505,13 +453,16 @@ export function RecordSummary({
   const head = (
     <span
       {...stylex.props(
-        styles.headingLine,
+        styles.titleLine,
         Boolean(time) && styles.summaryHead,
         step.line,
       )}
     >
-      <span {...stylex.props(styles.summaryTitle)}>{title}</span>
-      {status}
+      <span {...stylex.props(styles.headingLine, styles.words)}>
+        <span {...stylex.props(styles.summaryTitle)}>{title}</span>
+        {status}
+      </span>
+      {mark && <span {...stylex.props(vocab.firstLine)}>{mark}</span>}
     </span>
   );
   return (
@@ -544,28 +495,34 @@ export function RecordButton({
   children,
   recordId,
   actions,
-  styles: extra,
+  controls,
   ...props
 }: Omit<ButtonPrimitiveProps, "className" | "style"> & {
   recordId?: string;
-  actions?: ReactNode;
-  styles?: StyleXStyles;
-}) {
-  const row = useSharedRef<HTMLElement>(
-    actions === undefined ? bequeathFocus : null,
-    ref,
-  );
+} & RowEndProps) {
+  const isRow = actions === undefined && controls === undefined;
+  const target = useSharedRef<HTMLElement>(isRow ? bequeathFocus : null, ref);
+  const current = props["aria-current"];
+  const row = [
+    recordRow.row,
+    !props.disabled && !props.isPending && recordRow.opens,
+    Boolean(current) && current !== "false" && recordRow.current,
+  ];
   const button = (
     <ButtonPrimitive
       {...props}
-      ref={row}
+      ref={target}
       data-slot="record-button"
       data-record-id={recordId}
       data-focus-inset=""
-      {...stylex.props(styles.recordButton, extra)}
+      {...stylex.props(
+        isRow ? row : [recordRow.subject, recordRow.cover, controlStyles.cover],
+        styles.recordButton,
+        isRow && styles.wholeRow,
+      )}
     >
       {children}
-      {!actions && (
+      {!actions && !controls && (
         <Icon
           glyph={ChevronRight}
           size="xs"
@@ -574,11 +531,11 @@ export function RecordButton({
       )}
     </ButtonPrimitive>
   );
-  if (actions === undefined) return button;
+  if (isRow) return button;
   return (
-    <div ref={bequeathFocus} {...stylex.props(styles.recordWithActions)}>
+    <div ref={bequeathFocus} {...stylex.props(row, actionVisibility.host)}>
       {button}
-      {actions && <div {...stylex.props(styles.recordActions)}>{actions}</div>}
+      <RowEnd actions={actions} controls={controls} />
     </div>
   );
 }

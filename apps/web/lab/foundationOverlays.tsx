@@ -11,7 +11,6 @@ import {
   DialogPresence,
   Disclosure,
   LiteralBlock,
-  RecordGroup,
   Dropdown,
   FormDialog,
   FormField,
@@ -434,16 +433,18 @@ function DisclosureDraft({ locale, observe }: Pick<LabExampleProps, "locale" | "
 
 export function DisclosureExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
-  if (variant === views.row.id) {
+  if (variant === views.withDetails.id) {
     return (
-      <RecordGroup variant="list">
-        <Disclosure summary={copy.bankBirds} onOpenChange={(open) => observe("birds", open)}>
+      <div>
+        {copy.pierNote}
+        <Disclosure
+          detail
+          summary={copy.observationDetails}
+          onOpenChange={(open) => observe("openChange", open)}
+        >
           {copy.birdsNote}
         </Disclosure>
-        <Disclosure summary={copy.bankPier} onOpenChange={(open) => observe("pier", open)}>
-          {copy.pierNote}
-        </Disclosure>
-      </RecordGroup>
+      </div>
     );
   }
   if (variant === views.copy.id) {
@@ -453,7 +454,7 @@ export function DisclosureExample({ variant, locale, observe }: LabExampleProps)
       <Disclosure
         summary={copy.diagnostics}
         onOpenChange={(next) => observe("openChange", next)}
-        actions={
+        controls={
           <CopyButton
             showLabel
             material={text}

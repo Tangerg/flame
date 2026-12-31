@@ -3,12 +3,10 @@ import * as stylex from "@stylexjs/stylex";
 import { useRef, type ComponentProps, type ReactNode } from "react";
 import { composeClassName } from "../class-name";
 import { Icon, type IconGlyph } from "./font-scale";
-import { color, motion, radius, space, type } from "../tokens.stylex";
+import { color, radius, space, type } from "../tokens.stylex";
 import { useClampedText } from "./text-clipping";
 import { Tooltip } from "./tooltip";
 import { vocab } from "../vocabulary";
-
-const appear = stylex.keyframes({ from: { opacity: 0 } });
 
 const styles = stylex.create({
   row: {
@@ -36,10 +34,6 @@ const styles = stylex.create({
     minHeight: "var(--control-height-sm)",
     color: color.muted,
     borderRadius: radius.sm,
-    // What is read from the folder may come after the bar.
-    animationName: appear,
-    animationDuration: motion.med,
-    animationTimingFunction: motion.easeState,
   },
 });
 
@@ -84,7 +78,7 @@ function Item({ icon, label, value, fullValue }: ItemProps) {
         aria-label={inspect ? label : undefined}
         tabIndex={inspect ? 0 : undefined}
         data-focus-inset=""
-        {...stylex.props(styles.entry, styles.item, type.uiSm)}
+        {...stylex.props(styles.entry, styles.item, vocab.appear, type.uiSm)}
       >
         <Icon glyph={icon} size="sm" {...stylex.props(vocab.hold)} />
         {!inspect && <span className="sr-only">{label} </span>}

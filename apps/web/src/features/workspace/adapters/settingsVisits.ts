@@ -4,6 +4,8 @@ import { type AppLocation, type Navigator, WORKSPACE_SETTINGS_VIEW } from "@/lib
 type FocusCapture = Parameters<WorkspaceNavigationPort["registerSettingsFocusCapture"]>[0];
 
 interface SettingsVisit extends Pick<AppLocation, "session" | "view" | "target" | "source"> {
+  /** The page that the reader came for. */
+  pane?: string | null;
   prepareReturn?: () => void;
   unsubscribe: () => void;
 }
@@ -21,12 +23,13 @@ export function createSettingsVisits(navigation: Navigator) {
 
   return {
     retire,
-    begin(location: AppLocation, origin?: HTMLElement): void {
+    begin(location: AppLocation, pane?: string | null, origin?: HTMLElement): void {
       retire();
       const registration = focus;
       const prepareReturn = registration?.capture(origin);
       const { session, view, target, source } = location;
       visit = {
+        pane,
         session,
         view,
         target,

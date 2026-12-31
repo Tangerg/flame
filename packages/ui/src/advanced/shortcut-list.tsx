@@ -15,6 +15,7 @@ import {
   useState,
   type RefObject,
 } from "react";
+import { actionVisibility } from "../action-visibility";
 import { Button } from "../basic/button";
 import { useContentVisible } from "../content-visibility";
 import { Icon } from "../basic/font-scale";
@@ -238,7 +239,7 @@ function ShortcutRow({
             </span>
           )
         }
-        actions={
+        controls={
           <div
             role="group"
             aria-label={row.label}
@@ -274,8 +275,12 @@ function ShortcutRow({
                 variant="ghost"
                 size="sm"
               >
+                <Icon
+                  glyph={row.combo ? Pencil : Plus}
+                  size="sm"
+                  {...stylex.props(actionVisibility.shown)}
+                />
                 {row.combo && <ShortcutKeys combo={row.combo} id={keysId} />}
-                <Icon glyph={row.combo ? Pencil : Plus} size="sm" />
               </Button>
             )}
             {mine && (
@@ -406,7 +411,7 @@ export function ShortcutList({
                 <ListRow key={row.id}>
                   <RecordHeading
                     title={row.label}
-                    actions={<FixedKeys combos={row.combos} or={labels.or} />}
+                    controls={<FixedKeys combos={row.combos} or={labels.or} />}
                   />
                 </ListRow>
               ),

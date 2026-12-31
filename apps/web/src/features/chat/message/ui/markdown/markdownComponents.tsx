@@ -32,7 +32,6 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { TextLink } from "@/ui/index";
 import { CodeArtifact } from "@/ui/index";
 import { useT } from "@/lib/i18n/index";
 import { copyRichText } from "@/lib/clipboard";
@@ -344,15 +343,18 @@ export const markdownComponents: Components = {
         </FileRefLink>
       );
     }
+    const leaves = href && !href.startsWith("#");
     return (
-      <TextLink
+      <a
         {...rest}
-        href={href}
+        href={href || undefined}
+        target={leaves ? "_blank" : undefined}
+        rel={leaves ? "noopener noreferrer" : undefined}
         title={title}
         data-markdown-copy={Object.hasOwn(rest, "data-footnote-backref") ? "exclude" : undefined}
       >
         {label}
-      </TextLink>
+      </a>
     );
   },
 };

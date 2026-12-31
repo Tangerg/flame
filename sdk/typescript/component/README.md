@@ -117,7 +117,7 @@ Use `locale` with `useTranslator` and formatters for mounted content.
 | Need                                        | Placement or selector                                                                                               |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | A navigable view                            | `workspaceView` or a client-scoped `projectView`                                                                    |
-| A settings entry                            | `settingsPane` with an optional `settingsIntent` for direct navigation                                              |
+| A settings page                             | `settingsPane`; a known `settingsIntent`, such as `hooks`, places it with the settings of that kind                 |
 | An action on captured changes               | `workspaceChangesAction` targeting a workspace view in this release                                                 |
 | An action on a selected Session             | `sessionAction` with `context.sessionTarget` and `SessionActionInput`                                               |
 | Session context                             | `sessionSummary`, `composerStatus`, `transcriptRail`, `transcriptSearch` or `goalEditor` with its declared workflow |

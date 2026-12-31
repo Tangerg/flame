@@ -1,6 +1,6 @@
 import { deferred } from "@/ui/deferred";
 import { definePlugin } from "@/extensions/definePlugin";
-import { registerSettingsPane } from "@/features/settings/public/registerSettingsPane";
+import { SETTINGS_PANE } from "@/features/settings/public/panes";
 import { BEHAVIOR_FIELDS } from "@/features/settings/public/fieldFocus";
 import { BEHAVIOR_PANE } from "@/features/settings/public/paneIDs";
 import { STREAM_REVEALS } from "@/features/theme/public/appearance";
@@ -14,7 +14,7 @@ const BehaviorPane = deferred(() =>
 export default definePlugin({
   name: "flame.builtin.behavior",
   setup(ctx) {
-    registerSettingsPane(ctx.contributions, {
+    ctx.contributions.add(SETTINGS_PANE, {
       id: BEHAVIOR_PANE,
       label: "settings.pane.behavior",
       searchFields: [
@@ -24,6 +24,7 @@ export default definePlugin({
           keywords: STREAM_REVEALS.map((mode) => `settings.streamReveal.${mode}` as const),
         },
       ],
+      icon: "sliders",
       group: "general",
       order: 1,
       component: BehaviorPane,

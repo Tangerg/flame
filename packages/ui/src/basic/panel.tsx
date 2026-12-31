@@ -226,10 +226,11 @@ const styles = stylex.create({
     columnGap: space.s4,
     rowGap: space.s2,
     minWidth: 0,
-    // Closer to its rows, which bring their own space, than to what is above.
+    // Closer to its rows, which bring their own space, than to what is above, and still
+    // clear of the fill of the first one.
     marginBlockEnd: {
       default: null,
-      ':has(+ [data-slot="record-list"] > :first-child:not([data-slot="disclosure"]))': `calc(-1 * ${layout.rowPadding})`,
+      ':has(+ [data-slot="record-list"])': `max(${space.s1} - ${layout.contentGap}, -1 * ${layout.rowPadding})`,
     },
   },
   sectionCopy: {

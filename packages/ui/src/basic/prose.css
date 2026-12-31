@@ -155,7 +155,7 @@
 :where([data-prose]) :where(summary) {
   display: flex;
   align-items: center;
-  gap: calc(var(--spacing) * 2);
+  gap: var(--spacing);
   width: fit-content;
   max-width: 100%;
   border-radius: var(--shape-2xs);
@@ -168,11 +168,12 @@
 }
 :where([data-prose]) :where(summary) > :where(svg) {
   flex-shrink: 0;
-  color: var(--muted);
-  transition: rotate var(--dur-color) var(--ease-state);
+  color: var(--foreground-faint);
+  rotate: -90deg;
+  transition: rotate var(--dur-fast) var(--ease-state);
 }
 :where([data-prose]) :where(details[open] > summary) > :where(svg) {
-  rotate: -180deg;
+  rotate: 0deg;
 }
 :where([data-prose]) :where(details:not(:last-child)) {
   margin-block-end: calc(var(--prose-space) * 4);

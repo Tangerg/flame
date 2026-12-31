@@ -47,7 +47,7 @@ export function SourceDetails({ labels, ...source }: SourceDetailsProps) {
       summary={source.summary}
       open={open}
       onOpenChange={setOpen}
-      actions={open && <CodeActions code={source.children} labels={labels} />}
+      controls={open && <CodeActions code={source.children} labels={labels} />}
     >
       <SourcePane {...source} />
     </Disclosure>

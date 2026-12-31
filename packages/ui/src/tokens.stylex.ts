@@ -19,6 +19,8 @@ export const motion = stylex.defineVars({
   instant: "var(--dur-instant)",
   med: "var(--dur-med)",
   color: "var(--dur-color)",
+  // Most waits end sooner than a word or a spinner about them can be read.
+  wait: "250ms",
   easeOut: "var(--ease-out)",
   easeState: "var(--ease-state)",
   // How far a control gives way while it is pressed, and the thumb of one that slides.
@@ -49,7 +51,6 @@ export const surface = stylex.defineVars({
   hover: "var(--wash-hover)",
   selected: "var(--wash-selected)",
   selectedHover: "var(--wash-selected-hover)",
-  navHover: "var(--wash-nav-hover)",
   navCurrent: "var(--wash-nav-current)",
   navCurrentHover: "var(--wash-nav-current-hover)",
   card: "var(--surface)",

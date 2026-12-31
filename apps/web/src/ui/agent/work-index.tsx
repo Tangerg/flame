@@ -1,13 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ReactNode } from "react";
-import { clsx } from "clsx";
-import { HoverTrack } from "@flame/ui";
-import { ScrollArea } from "@/ui/atoms/scroll-area";
+import { HoverTrack, vocab } from "@flame/ui";
 const styles = stylex.create({
   scroll: {
     paddingInline: "var(--density-navigation-gutter)",
     paddingBottom: "calc(var(--spacing) * 5)",
     paddingTop: "calc(var(--spacing) * 2)",
+    maskImage: "linear-gradient(to bottom, #000 calc(100% - 20px), transparent)",
   },
   sections: { display: "flex", flexDirection: "column" },
   group: { display: "flex", flexDirection: "column", gap: "var(--density-navigation-group-gap)" },
@@ -26,9 +25,9 @@ const styles = stylex.create({
 
 export function AgentWorkIndexBody({ children }: { children: ReactNode }) {
   return (
-    <ScrollArea className={clsx("agent-index-scroll", stylex.props(styles.scroll).className)}>
+    <div {...stylex.props(vocab.scroller, styles.scroll)}>
       <HoverTrack styles={styles.sections}>{children}</HoverTrack>
-    </ScrollArea>
+    </div>
   );
 }
 

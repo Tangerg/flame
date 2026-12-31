@@ -12,7 +12,6 @@ import {
   Facts,
   formatMoment,
   RecordTime,
-  ListRow,
   MoreMenu,
   Notice,
   RecordBody,
@@ -99,111 +98,105 @@ function ScheduleRow({
     !sent.problem &&
     !sent.sessionId;
   return (
-    <ListRow>
-      <RecordDisclosure
-        title={
-          item.title || (
-            <RecordExcerpt lines={1}>{item.instructions}</RecordExcerpt>
-          )
-        }
-        status={starting && <RecordMeta>{t("run.starting")}</RecordMeta>}
-        description={
-          <RecordMeta>
-            <span>{repeatInZone(item, locale, t)}</span>
-            {nextRunAt !== undefined && (
-              <time dateTime={nextRunAt}>
-                {t("next", { time: formatMoment(locale, nextRunAt) })}
-              </time>
-            )}
-            {project && <span>{project}</span>}
-          </RecordMeta>
-        }
-        actions={
-          <>
-            <Switch
-              aria-label={t("enable", { name })}
-              checked={nextRunAt !== undefined}
-              disabled={unanswered}
-              onCheckedChange={(enabled) => enable(item, enabled)}
+    <RecordDisclosure
+      title={
+        item.title || (
+          <RecordExcerpt lines={1}>{item.instructions}</RecordExcerpt>
+        )
+      }
+      status={starting && <RecordMeta>{t("run.starting")}</RecordMeta>}
+      description={
+        <RecordMeta>
+          <span>{repeatInZone(item, locale, t)}</span>
+          {nextRunAt !== undefined && (
+            <time dateTime={nextRunAt}>
+              {t("next", { time: formatMoment(locale, nextRunAt) })}
+            </time>
+          )}
+          {project && <span>{project}</span>}
+        </RecordMeta>
+      }
+      actions={
+        <MoreMenu label={more}>
+          <MoreMenu.Item
+            label={t("run.now")}
+            disabled={unanswered}
+            onClick={() => run(item)}
+          />
+          <MoreMenu.Item
+            label={t("common.edit")}
+            disabled={unanswered}
+            onAfterClose={(opener) => open({ kind: "edit", item }, opener)}
+          />
+          {latestRun && session.open && (
+            <MoreMenu.Item
+              label={t("run.last")}
+              onAfterClose={() => session.open?.(latestRun.sessionId)}
             />
-            <MoreMenu label={more}>
-              <MoreMenu.Item
-                label={t("run.now")}
-                disabled={unanswered}
-                onClick={() => run(item)}
-              />
-              <MoreMenu.Item
-                label={t("common.edit")}
-                disabled={unanswered}
-                onAfterClose={(opener) => open({ kind: "edit", item }, opener)}
-              />
-              {latestRun && session.open && (
-                <MoreMenu.Item
-                  label={t("run.last")}
-                  onAfterClose={() => session.open?.(latestRun.sessionId)}
-                />
-              )}
-              <MoreMenu.Item
-                label={t("common.delete")}
-                variant="danger"
-                disabled={unanswered}
-                onAfterClose={(opener) =>
-                  open({ kind: "delete", item }, opener)
-                }
-              />
-            </MoreMenu>
-          </>
-        }
-        notice={
-          <>
-            {feedback?.id === item.id
-              ? feedback.notice
-              : latestRefusal && (
-                  <Notice
-                    status="warning"
-                    title={t("run.refused", {
-                      time: formatMoment(locale, latestRefusal.firedAt),
-                    })}
-                  >
-                    {problemText(latestRefusal, t)}
-                  </Notice>
-                )}
-            {session.failure && (
-              <Notice status="warning">{session.failure.text}</Notice>
-            )}
-          </>
-        }
-      >
-        <RecordBody>{item.instructions}</RecordBody>
-        <Facts
-          values={[
-            [
-              t("fact.lastRun"),
-              latestRun && (
-                <RecordTime at={latestRun.firedAt} locale={locale} />
-              ),
-            ],
-            [t("field.project"), project],
-            [t("field.folder"), item.cwd || t("folder.default")],
-            [
-              t("field.model"),
-              modelSelection.model
-                ? `${providerDisplayName(modelSelection.provider)} · ${modelSelection.model}`
-                : t("model.default"),
-            ],
-            [
-              t("field.effort"),
-              modelSelection.reasoningEffort &&
-                effortName(modelSelection.reasoningEffort, t),
-            ],
-            [
-              t("field.timeZone"),
-              foreignZone(item.timeZone, locale) &&
-                item.timeZone.replaceAll("_", " "),
-            ],
-          ]}
+          )}
+          <MoreMenu.Item
+            label={t("common.delete")}
+            variant="danger"
+            disabled={unanswered}
+            onAfterClose={(opener) => open({ kind: "delete", item }, opener)}
+          />
+        </MoreMenu>
+      }
+      controls={
+        <Switch
+          aria-label={t("enable", { name })}
+          checked={nextRunAt !== undefined}
+          disabled={unanswered}
+          onCheckedChange={(enabled) => enable(item, enabled)}
         />
-      </RecordDisclosure>
-    </ListRow>
+      }
+      notice={
+        <>
+          {feedback?.id === item.id
+            ? feedback.notice
+            : latestRefusal && (
+                <Notice
+                  status="warning"
+                  title={t("run.refused", {
+                    time: formatMoment(locale, latestRefusal.firedAt),
+                  })}
+                >
+                  {problemText(latestRefusal, t)}
+                </Notice>
+              )}
+          {session.failure && (
+            <Notice status="warning">{session.failure.text}</Notice>
+          )}
+        </>
+      }
+    >
+      <RecordBody>{item.instructions}</RecordBody>
+      <Facts
+        values={[
+          [
+            t("fact.lastRun"),
+            latestRun && <RecordTime at={latestRun.firedAt} locale={locale} />,
+          ],
+          [t("field.project"), project],
+          [t("field.folder"), item.cwd || t("folder.default")],
+          [
+            t("field.model"),
+            modelSelection.model
+              ? `${providerDisplayName(modelSelection.provider)} · ${modelSelection.model}`
+              : t("model.default"),
+          ],
+          [
+            t("field.effort"),
+            modelSelection.reasoningEffort &&
+              effortName(modelSelection.reasoningEffort, t),
+          ],
+          [
+            t("field.timeZone"),
+            foreignZone(item.timeZone, locale) &&
+              item.timeZone.replaceAll("_", " "),
+          ],
+        ]}
+      />
+    </RecordDisclosure>
   );
 }

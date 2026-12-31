@@ -1,7 +1,10 @@
 import type { ComponentProps } from "react";
 import { RecordButton, RecordSummary } from "../basic/records";
 
-export type RecordEntryProps = ComponentProps<typeof RecordSummary> &
+export type RecordEntryProps = Omit<
+  ComponentProps<typeof RecordSummary>,
+  "mark"
+> &
   Pick<
     ComponentProps<typeof RecordButton>,
     | "ref"
@@ -13,6 +16,7 @@ export type RecordEntryProps = ComponentProps<typeof RecordSummary> &
     | "focusableWhenDisabled"
     | "isPending"
     | "actions"
+    | "controls"
   > & {
     onOpen(row: HTMLButtonElement): void;
   };

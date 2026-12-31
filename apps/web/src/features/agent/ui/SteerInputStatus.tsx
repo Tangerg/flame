@@ -1,23 +1,14 @@
 import type { ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Button, vocab } from "@flame/ui";
-import { motion, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useAgent } from "@/features/agent/public/agent";
 import { useRuntimeAway } from "@/features/connection/public/serviceStatus";
 import type { SteerInputFeedback } from "@/features/agent/application/view/steerInputFeedback";
 import { useT } from "@/lib/i18n/index";
 
-const appear = stylex.keyframes({ from: { opacity: 0 } });
-
 const styles = stylex.create({
   text: { overflowWrap: "anywhere", whiteSpace: "normal" },
-  // Most are taken in sooner than this can be read.
-  late: {
-    animationName: appear,
-    animationDuration: motion.med,
-    animationDelay: "400ms",
-    animationFillMode: "backwards",
-  },
   delivery: {
     display: "flex",
     alignItems: "center",
@@ -72,7 +63,7 @@ export function SteerInputStatus({
         key={feedback}
         {...stylex.props(
           styles.text,
-          feedback === "pending" && styles.late,
+          feedback === "pending" && vocab.appearLate,
           typeStep.uiSm,
           vocab.muted,
         )}

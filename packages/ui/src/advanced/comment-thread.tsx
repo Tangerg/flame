@@ -1,15 +1,13 @@
 import * as stylex from "@stylexjs/stylex";
 import { useState, type ReactNode } from "react";
-import { Disclosure } from "../basic/disclosure";
 import { HeadingLevel } from "../heading-level";
-import { ListRow } from "../basic/list-row";
 import {
   RecordBody,
   RecordExcerpt,
   RecordHeading,
   RecordMeta,
-  RecordSummary,
 } from "../basic/records";
+import { RecordDisclosure } from "./record-disclosure";
 import { layout } from "../tokens.stylex";
 
 const styles = stylex.create({
@@ -89,25 +87,19 @@ export function CommentThread({
   const first = messages[0];
   if (!first) return null;
   return (
-    <ListRow>
-      <Disclosure
-        open={open}
-        onOpenChange={setOpen}
-        summary={
-          <RecordSummary
-            title={subject}
-            status={status}
-            time={!open && messages.at(-1)?.time}
-            description={!open && <RecordExcerpt>{first.text}</RecordExcerpt>}
-          />
-        }
-      >
-        <div {...stylex.props(styles.thread)}>
-          {quote && <RecordBody as="blockquote">{quote}</RecordBody>}
-          <CommentList messages={messages} />
-          {children}
-        </div>
-      </Disclosure>
-    </ListRow>
+    <RecordDisclosure
+      open={open}
+      onOpenChange={setOpen}
+      title={subject}
+      status={status}
+      time={!open && messages.at(-1)?.time}
+      description={!open && <RecordExcerpt>{first.text}</RecordExcerpt>}
+    >
+      <div {...stylex.props(styles.thread)}>
+        {quote && <RecordBody as="blockquote">{quote}</RecordBody>}
+        <CommentList messages={messages} />
+        {children}
+      </div>
+    </RecordDisclosure>
   );
 }

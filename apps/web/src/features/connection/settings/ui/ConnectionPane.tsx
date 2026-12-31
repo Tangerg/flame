@@ -109,7 +109,7 @@ function RuntimeServiceStatus({
           <span aria-live="polite">{t(status)}</span>
         </StatusDot>
       }
-      actions={
+      controls={
         <>
           <Button
             type="button"
@@ -450,7 +450,7 @@ export function ConnectionPane() {
           <RecordHeading
             title={profile.name}
             description={<InlineLiteral>{profile.endpoint}</InlineLiteral>}
-            actions={
+            controls={
               <>
                 <Button
                   type="button"

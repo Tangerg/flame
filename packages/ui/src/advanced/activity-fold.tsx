@@ -1,4 +1,3 @@
-import { ChevronDown } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import {
@@ -12,9 +11,9 @@ import {
 import { flushSync } from "react-dom";
 import { activityLine } from "./activity-line";
 import { ButtonPrimitive } from "../basic/button-primitive";
+import { Disclosure } from "../basic/disclosure";
 import { ContentVisibility } from "../content-visibility";
 import { controlStyles } from "../control.styles";
-import { Icon } from "../basic/font-scale";
 import { closestReadingViewport } from "./reading-end";
 import { registerReadingFold } from "./reading-fold";
 import { themeTiming } from "../theme-motion";
@@ -36,14 +35,6 @@ const styles = stylex.create({
     borderWidth: 0,
     backgroundColor: "transparent",
   },
-  chevron: {
-    flexShrink: 0,
-    color: color.foregroundFaint,
-    transitionProperty: "rotate",
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.easeState,
-  },
-  folded: { rotate: "-90deg" },
   closed: { height: 0, overflowY: "clip" },
   steps: { position: "relative", display: "flow-root" },
 });
@@ -223,11 +214,7 @@ export function ActivityFold({
           )}
         >
           <span {...stylex.props(activityLine.focusMark)}>{label}</span>
-          <Icon
-            glyph={ChevronDown}
-            size="xs"
-            {...stylex.props(styles.chevron, !shown && styles.folded)}
-          />
+          <Disclosure.Indicator expanded={shown} />
         </ButtonPrimitive>
       )}
       <div

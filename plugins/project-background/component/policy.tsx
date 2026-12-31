@@ -34,7 +34,7 @@ export function Policy({
       <RecordHeading
         title={t("allow")}
         description={t(policy.paused ? "allow.paused" : "allow.hint")}
-        actions={
+        controls={
           <>
             <Button
               variant="tertiary"

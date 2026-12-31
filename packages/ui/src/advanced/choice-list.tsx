@@ -32,11 +32,10 @@ import { RecordMeta, RecordSummary } from "../basic/records";
 import { Input } from "../basic/text-field";
 import { wordDiff } from "../word-diff";
 import { Icon } from "../basic/font-scale";
+import { vocab } from "../vocabulary";
 
 const activeChoice =
   ':where(:not(:disabled, [aria-disabled="true"], [data-disabled])):active';
-
-const appear = stylex.keyframes({ from: { opacity: 0 } });
 
 const styles = stylex.create({
   list: {
@@ -49,13 +48,6 @@ const styles = stylex.create({
     marginInline: `calc(-1 * ${space.s2})`,
   },
   text: { minWidth: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
-  // Most choices are taken over sooner than this can be read.
-  waiting: {
-    animationName: appear,
-    animationDuration: motion.med,
-    animationDelay: "250ms",
-    animationFillMode: "backwards",
-  },
   difference: {
     backgroundColor: surface.match,
     color: color.foreground,
@@ -67,6 +59,11 @@ const styles = stylex.create({
     minHeight: space.s8,
     width: "100%",
     alignItems: "flex-start",
+    backgroundColor: {
+      default: null,
+      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])":
+        surface.hover,
+    },
     gap: space.s2,
     borderRadius: radius.row,
     paddingInline: space.s2,
@@ -89,23 +86,11 @@ const styles = stylex.create({
         "var(--disabled-opacity)",
     },
   },
-  rowChosen: {
-    backgroundColor: {
-      default: surface.selected,
-      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])":
-        surface.selectedHover,
-    },
-  },
-  rowOpen: {
-    backgroundColor: {
-      default: null,
-      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])":
-        surface.hover,
-    },
-  },
   // The row is the field, so the words stand on the edge of the labels above them.
-  own: { alignItems: "center", paddingBlock: 0, cursor: "text" },
-  ownOpen: {
+  own: {
+    alignItems: "center",
+    paddingBlock: 0,
+    cursor: "text",
     backgroundColor: {
       default: null,
       ":hover:not([data-disabled])": surface.hover,
@@ -125,13 +110,6 @@ const styles = stylex.create({
     },
   },
 
-  // The mark centers on the label's first line, not on a wrapped label or its description.
-  markLine: {
-    display: "flex",
-    height: "1lh",
-    flexShrink: 0,
-    alignItems: "center",
-  },
   markMotion: {
     transitionProperty: "background-color, border-color, scale",
     transitionDuration: `${motion.med}, ${motion.med}, ${motion.color}`,
@@ -337,11 +315,7 @@ function OwnRow({
   return (
     <label
       data-disabled={disabled || pending ? "" : undefined}
-      {...stylex.props(
-        styles.row,
-        styles.own,
-        isWritten ? styles.rowChosen : styles.ownOpen,
-      )}
+      {...stylex.props(styles.row, styles.own)}
     >
       <span
         aria-hidden
@@ -402,13 +376,9 @@ function ChoiceRow({
       aria-description={
         [note, description].filter(Boolean).join(" · ") || undefined
       }
-      {...stylex.props(
-        styles.row,
-        selected ? styles.rowChosen : styles.rowOpen,
-        !multiple && styles.radioRow,
-      )}
+      {...stylex.props(styles.row, !multiple && styles.radioRow)}
     >
-      <span aria-hidden {...stylex.props(styles.markLine)}>
+      <span aria-hidden {...stylex.props(vocab.firstLine)}>
         <span
           {...stylex.props(
             CHOICE_SURFACE.mark,
@@ -463,7 +433,9 @@ function ChoiceRow({
             status={
               note && (
                 <RecordMeta>
-                  <span {...stylex.props(busy && styles.waiting)}>{note}</span>
+                  <span {...stylex.props(busy && vocab.appearLate)}>
+                    {note}
+                  </span>
                 </RecordMeta>
               )
             }

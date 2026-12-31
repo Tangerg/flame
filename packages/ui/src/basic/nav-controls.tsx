@@ -1,19 +1,7 @@
-import * as stylex from "@stylexjs/stylex";
-import { ChevronDown } from "@flame/icons/react";
 import type { Ref } from "react";
+import { Disclosure } from "./disclosure";
 import { Icon, type IconGlyph } from "./font-scale";
 import { Tooltip } from "./tooltip";
-import { motion } from "../tokens.stylex";
-
-export const navControls = stylex.create({
-  chevron: {
-    flexShrink: 0,
-    transitionProperty: "rotate, opacity",
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.easeState,
-  },
-  closed: { rotate: "-90deg" },
-});
 
 export interface NavAction {
   label: string;
@@ -57,13 +45,7 @@ export function NavToggleButton({ toggle }: { toggle: NavToggle }) {
       size="xs"
       isIconOnly
     >
-      <Icon
-        glyph={ChevronDown}
-        {...stylex.props(
-          navControls.chevron,
-          !toggle.open && navControls.closed,
-        )}
-      />
+      <Disclosure.Indicator expanded={toggle.open} leading size="md" />
     </Tooltip.Button>
   );
 }

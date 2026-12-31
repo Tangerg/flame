@@ -3,6 +3,7 @@ import {
   Button,
   HoverTrack,
   Icon,
+  NavGroup,
   NavRow,
   Popover,
   ScrollShadow,
@@ -19,7 +20,7 @@ import {
   SlidersHorizontal,
   Sun,
 } from "@flame/icons/react";
-import { color, space, type, weight } from "@flame/ui/tokens.stylex";
+import { space, weight } from "@flame/ui/tokens.stylex";
 import { useLayoutEffect, useRef } from "react";
 import { useScheme } from "@/lib/appearance";
 import { addressURL, LAB_FONT_SIZES, type LabAddress } from "../address";
@@ -53,8 +54,6 @@ const styles = stylex.create({
   display: { display: "grid", gap: space.s4, width: 232 },
   shelf: { marginBlock: space.s3 },
   list: { flex: 1, minHeight: 0, paddingBlockEnd: space.s10, scrollPaddingBlock: 40 },
-  group: { marginBlockStart: { default: space.s5, ":first-child": 0 } },
-  label: { paddingInline: space.s2, paddingBlock: space.s1_5, color: color.muted },
 });
 
 function ThemeButton({ address }: { address: LabAddress }) {
@@ -157,15 +156,16 @@ export function Sidebar({ address, onSearch }: { address: LabAddress; onSearch()
           options={(["all", ...LAB_KINDS] as const).map((value) => ({ value, label: t(value) }))}
         />
       </div>
-      <ScrollShadow ref={list} hideScrollBar {...stylex.props(styles.list)}>
+      <ScrollShadow
+        ref={list}
+        role="navigation"
+        aria-label={t("title")}
+        hideScrollBar
+        {...stylex.props(styles.list)}
+      >
         <HoverTrack>
           {catalog.groups(shelf).map(({ title, stories }) => (
-            <nav
-              key={title.en}
-              aria-label={localize(title, locale)}
-              {...stylex.props(styles.group)}
-            >
-              <div {...stylex.props(styles.label, type.uiSm)}>{localize(title, locale)}</div>
+            <NavGroup key={title.en} label={localize(title, locale)}>
               {stories.map((story) => {
                 const href = addressURL({ ...address, storyId: story.id, variantId: null });
                 const current = story.id === storyId;
@@ -182,7 +182,7 @@ export function Sidebar({ address, onSearch }: { address: LabAddress; onSearch()
                   </NavRow>
                 );
               })}
-            </nav>
+            </NavGroup>
           ))}
         </HoverTrack>
       </ScrollShadow>

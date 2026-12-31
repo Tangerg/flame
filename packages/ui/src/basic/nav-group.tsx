@@ -1,4 +1,3 @@
-import { ChevronDown } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { Children, useCallback, useId, useRef, type ReactNode } from "react";
 import { actionVisibility } from "../action-visibility";
@@ -6,10 +5,9 @@ import { ButtonPrimitive } from "./button-primitive";
 import { ContentVisibility } from "../content-visibility";
 import { Disclosure } from "./disclosure";
 import { availableFocusTarget } from "../focus";
-import { Icon } from "./font-scale";
 import { useHeadingTag } from "../heading-level";
 import { useHoverTrackItem } from "./item-highlight";
-import { navControls, NavActionButton, type NavAction } from "./nav-controls";
+import { NavActionButton, type NavAction } from "./nav-controls";
 import { NavRow } from "./nav-row";
 import { useSharedRef } from "../shared-ref";
 import {
@@ -78,10 +76,15 @@ const styles = stylex.create({
     transitionDuration: motion.color,
     transitionTimingFunction: motion.easeState,
   },
+  standing: {
+    paddingInline: space.s2,
+    fontFamily: font.sans,
+    color: color.foregroundFaint,
+  },
   count: { fontVariantNumeric: "tabular-nums" },
 });
 
-export interface NavGroupProps {
+interface FoldingGroupProps {
   label: string;
   open: boolean;
   onOpenChange(open: boolean): void;
@@ -90,15 +93,33 @@ export interface NavGroupProps {
   children?: ReactNode;
 }
 
-/** Rows under a title that folds them. Before a later group it keeps its distance. */
-export function NavGroup({
+export type NavGroupProps =
+  FoldingGroupProps | { label: string; open?: never; children: ReactNode };
+
+/**
+ * Rows under a title, which folds them where `open` says whether they show. Before a later group
+ * it keeps its distance.
+ */
+export function NavGroup(props: NavGroupProps) {
+  if (props.open !== undefined) return <FoldingGroup {...props} />;
+  return (
+    <div data-nav-group="" {...stylex.props(vocab.column, styles.open)}>
+      <div {...stylex.props(styles.heading, styles.standing, type.uiSm)}>
+        <span {...stylex.props(vocab.truncate)}>{props.label}</span>
+      </div>
+      {props.children}
+    </div>
+  );
+}
+
+function FoldingGroup({
   label,
   open,
   onOpenChange,
   count,
   action,
   children,
-}: NavGroupProps) {
+}: FoldingGroupProps) {
   const track = useHoverTrackItem();
   const Tag = useHeadingTag();
   const id = useId();
@@ -158,14 +179,9 @@ export function NavGroup({
             {!open && count !== undefined && count > 0 && (
               <span {...stylex.props(styles.count)}>{count}</span>
             )}
-            <Icon
-              glyph={ChevronDown}
-              size="xs"
-              {...stylex.props(
-                open ? actionVisibility.shown : navControls.closed,
-                navControls.chevron,
-              )}
-            />
+            <span {...stylex.props(vocab.line, open && actionVisibility.shown)}>
+              <Disclosure.Indicator />
+            </span>
           </Disclosure.Trigger>
         </Tag>
         {action && (

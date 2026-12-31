@@ -78,12 +78,13 @@ const styles = stylex.create({
   },
   folded: {
     paddingBlockEnd: space.s3_5,
-    backgroundColor: { "@media (hover: hover)": { ":hover": surface.hover } },
+    backgroundColor: {
+      "@media (hover: hover)": { ":hover": surface.surfaceTertiary },
+    },
     transitionProperty: "background-color",
     transitionDuration: motion.color,
   },
   caret: {
-    flexShrink: 0,
     alignSelf: "center",
     color: "var(--request-caret)",
     transitionProperty: "rotate, color",

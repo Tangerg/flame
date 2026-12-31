@@ -17,8 +17,7 @@ import { useAgentSessionSummary } from "@/features/agent/public/session";
 import { useComposer } from "@/features/composer/public/composer";
 import { dayKey, formatDay } from "@/lib/i18n/relativeTime";
 import { useT } from "@/lib/i18n/index";
-import { TranscriptMark } from "@/ui/index";
-import { space } from "@flame/ui/tokens.stylex";
+import { color, space, type, weight } from "@flame/ui/tokens.stylex";
 import { type BlockCtx } from "@/features/chat/message/ui/blockContext";
 import { messageStyles } from "@/features/chat/message/ui/messageStyles";
 import { MessageTurn } from "@/features/chat/message/ui/MessageTurn";
@@ -37,7 +36,9 @@ import { SearchableSteps, TranscriptReaders } from "./TranscriptReaders";
 import { type StepFolds, useStepFolds } from "./useStepFolds";
 import { StreamPacer } from "@/ui/atoms/stream-reveal";
 
-const styles = stylex.create({ dayPad: { paddingBlock: space.s1 } });
+const styles = stylex.create({
+  day: { paddingBlock: space.s3, color: color.foregroundFaint, fontWeight: weight.medium },
+});
 
 interface Props {
   className?: string;
@@ -62,11 +63,7 @@ function DaySeparator({ createdAt }: { createdAt?: string }) {
   useT();
   const label = formatDay(createdAt);
   if (!label) return null;
-  return (
-    <div {...stylex.props(rc.box, rc.gutter, styles.dayPad)}>
-      <TranscriptMark>{label}</TranscriptMark>
-    </div>
-  );
+  return <div {...stylex.props(rc.box, rc.gutter, styles.day, type.uiSm)}>{label}</div>;
 }
 
 const dayKeyByMessage = new WeakMap<Message, string | null>();

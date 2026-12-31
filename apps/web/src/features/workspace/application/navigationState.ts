@@ -141,6 +141,8 @@ export interface WorkspaceNavigationPort {
   ): boolean;
   useFolderVisit(): WorkspaceFolderVisit | "expired" | null;
   useSettingsPaneTarget(): string | null;
+  /** Whether Settings opened for the page it shows. */
+  useSettingsPaneRequested(): boolean;
   useViewTarget(id: string): string | null;
   useSettingsSourceViewId(): string | null;
   /**
@@ -184,7 +186,8 @@ export interface WorkspaceNavigationPort {
   closeView(id: string): void;
   activeViewId(): string | null;
   dock(): WorkspaceDockSnapshot;
-  setSettingsPane(pane: string | null): void;
+  /** Shows a page of Settings, with `null` the list of them, else the page it was left at. */
+  openSettings(pane?: string | null, options?: Pick<WorkspaceViewOpen, "origin" | "target">): void;
   focusFile(path: string): void;
   openFile(path: string, line?: number, options?: WorkspaceFileOpen): WorkspaceFileIntent;
   updateFileViewer(

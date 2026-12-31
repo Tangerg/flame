@@ -13,7 +13,7 @@ import {
   type Ref,
 } from "react";
 import { Announcement } from "../basic/announcement";
-import { isImeKey } from "../keyboard";
+import { isImeKey, rowByKey } from "../keyboard";
 import { SelectionBar, type SelectionBarProps } from "./selection-bar";
 import { isSamePassage, passageAt, passageText, type Passage } from "./passage";
 import {
@@ -351,24 +351,11 @@ export function PassageReader({
       if (!event.repeat) onPassageChange(undefined);
       return;
     }
-    if (
-      event.defaultPrevented ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      !numberOf(event.target)
-    ) {
-      return;
-    }
-    const next = {
-      ArrowUp: place - 1,
-      ArrowDown: place + 1,
-      Home: 1,
-      End: lines.length,
-    }[event.key];
-    if (next === undefined) return;
+    if (!numberOf(event.target)) return;
+    const row = rowByKey(event, place - 1, lines.length);
+    if (row === undefined) return;
     event.preventDefault();
-    if (next < 1 || next > lines.length) return;
+    const next = row + 1;
     const number = numberAt(content.current!, next);
     number.focus({ preventScroll: true });
     setPlace(next);

@@ -42,7 +42,7 @@ function MaterialRow({
       onClick={({ currentTarget }) =>
         onOpen({ part: "materials", id }, currentTarget)
       }
-      actions={
+      controls={
         !!missingPdfPages?.length && (
           <PageLinks
             {...missingPageLabels(displayTitle, t)}

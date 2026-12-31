@@ -426,6 +426,12 @@ rewrites history, wait for that revision before resubmitting.
 
 ## Settings and review
 
+Sort the pages of Settings into three groups: the app, the agent and what
+extends it, which is where the page of a plugin belongs. The rail names each
+page beside its icon. The page repeats that name as its title and keeps to the
+reading width. A key, a value or a switch ends on one edge down the whole page,
+and what is needed less often comes in on approach to its left.
+
 In Settings, Find selects the current search text so typing replaces it.
 Keep focus in an open menu or dialog until it closes. Search by the displayed
 label and location. Reveal the matched group before moving focus.

@@ -51,7 +51,7 @@ const styles = stylex.create({
   },
   highlight: {
     borderRadius: radius.row,
-    backgroundColor: surface.hover,
+    backgroundColor: surface.default,
     // Forced colors drop the fill, and draw this outline instead.
     outlineWidth: 2,
     outlineStyle: "solid",

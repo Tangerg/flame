@@ -30,8 +30,6 @@ const ro = stylex.create({
   },
   canceled: { color: color.foregroundFaint },
   details: { marginInlineStart: space.s6, color: color.muted },
-  heading: { width: "fit-content", maxWidth: "100%" },
-  detailBody: { paddingBlock: space.s1 },
 });
 
 /** How a Run ended other than well, said in one line, with what can be done about it. */
@@ -90,18 +88,12 @@ export function RootRunOutcome({
         </div>
       </div>
       {failure?.detail && (
-        <Disclosure {...stylex.props(ro.details, typeStep.uiSm)}>
-          <Disclosure.Heading {...stylex.props(ro.heading)}>
-            <Disclosure.Trigger>
-              {t("agent.runOutcome.details")}
-              <Disclosure.Indicator />
-            </Disclosure.Trigger>
-          </Disclosure.Heading>
-          <Disclosure.Content>
-            <div {...stylex.props(ro.detailBody)}>
-              <RecordBody>{failure.detail}</RecordBody>
-            </div>
-          </Disclosure.Content>
+        <Disclosure
+          detail
+          summary={t("agent.runOutcome.details")}
+          {...stylex.props(ro.details, typeStep.uiSm)}
+        >
+          <RecordBody>{failure.detail}</RecordBody>
         </Disclosure>
       )}
     </div>

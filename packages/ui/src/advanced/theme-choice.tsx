@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import type { SelectSearch } from "../basic/select";
-import { SettingChoice, type SettingChoiceProps } from "./setting-choice";
+import { SettingChoice, type SettingChoiceProps } from "./setting";
 import { corner, radius, space } from "../tokens.stylex";
 
 const styles = stylex.create({

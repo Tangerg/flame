@@ -298,7 +298,6 @@ function ReportSteps({
             complete: (done, total) =>
               copy.stepComplete.replace("{done}", String(done)).replace("{total}", String(total)),
           }}
-          onOpenChange={(open) => observe("openChange", open)}
         />
       ) : (
         <Steps items={items} statusLabel={statusLabel} />

@@ -166,7 +166,7 @@ export function ControlState({
             )}
           </RecordMeta>
         }
-        actions={
+        controls={
           controlled ? (
             <Action key="close">
               <Button

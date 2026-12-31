@@ -59,24 +59,67 @@ export function standingOf(provider: Provider): Standing | undefined {
     : "available";
 }
 
-function ProviderActions({
+interface ProviderPartProps extends ProviderProps {
+  /** Its last command has not been answered. */
+  isUnanswered: boolean;
+}
+
+function ProviderMenu({
   context,
   settings,
   provider,
   open,
   control,
-  toggle,
+  isUnanswered,
   testMenu,
   t,
-}: ProviderProps & {
-  toggle: Ref<HTMLElement>;
-  testMenu: RefObject<HTMLButtonElement | null>;
-}) {
+}: ProviderPartProps & { testMenu: RefObject<HTMLButtonElement | null> }) {
   const { id, enabled, configured } = provider;
-  const isUnanswered =
-    settings.getSnapshot().commands.get(id)?.phase === "unknown";
+  return (
+    <MoreMenu
+      ref={control}
+      label={t("providers.actions", { provider: providerDisplayName(id) })}
+    >
+      <MoreMenu.Item
+        label={t("common.edit")}
+        disabled={isUnanswered}
+        onAfterClose={() => open("connect")}
+      />
+      {configured && enabled && (
+        <MoreMenu.Item
+          label={t("providers.test")}
+          disabled={isUnanswered || settings.isHeld(testOf(provider))}
+          onAfterClose={(opener) => {
+            testMenu.current = opener;
+            opener.focus({ preventScroll: true });
+            void settings.test(context, provider);
+          }}
+        />
+      )}
+      {isRemovable(provider) && (
+        <MoreMenu.Item
+          label={t("providers.disconnect")}
+          variant="danger"
+          disabled={isUnanswered}
+          onAfterClose={() => open("disconnect")}
+        />
+      )}
+    </MoreMenu>
+  );
+}
+
+function ProviderControl({
+  context,
+  settings,
+  provider,
+  open,
+  control,
+  isUnanswered,
+  toggle,
+  t,
+}: ProviderPartProps & { toggle: Ref<HTMLElement> }) {
+  const { id, enabled, configured } = provider;
   const name = { provider: providerDisplayName(id) };
-  const more = t("providers.actions", name);
   switch (standingOf(provider)) {
     case "available":
       return (
@@ -106,45 +149,17 @@ function ProviderActions({
       );
     default:
       return (
-        <>
-          {configured && (
-            <Switch
-              ref={toggle}
-              aria-label={t("providers.enable.named", name)}
-              disabled={isUnanswered}
-              checked={enabled}
-              onCheckedChange={(value) =>
-                settings.setEnabled(context, provider, value)
-              }
-            />
-          )}
-          <MoreMenu ref={control} label={more}>
-            <MoreMenu.Item
-              label={t("common.edit")}
-              disabled={isUnanswered}
-              onAfterClose={() => open("connect")}
-            />
-            {configured && enabled && (
-              <MoreMenu.Item
-                label={t("providers.test")}
-                disabled={isUnanswered || settings.isHeld(testOf(provider))}
-                onAfterClose={(opener) => {
-                  testMenu.current = opener;
-                  opener.focus({ preventScroll: true });
-                  void settings.test(context, provider);
-                }}
-              />
-            )}
-            {isRemovable(provider) && (
-              <MoreMenu.Item
-                label={t("providers.disconnect")}
-                variant="danger"
-                disabled={isUnanswered}
-                onAfterClose={() => open("disconnect")}
-              />
-            )}
-          </MoreMenu>
-        </>
+        configured && (
+          <Switch
+            ref={toggle}
+            aria-label={t("providers.enable.named", name)}
+            disabled={isUnanswered}
+            checked={enabled}
+            onCheckedChange={(value) =>
+              settings.setEnabled(context, provider, value)
+            }
+          />
+        )
       );
   }
 }
@@ -194,7 +209,12 @@ export function ProviderRow({
     settings.getSnapshot,
   );
   const { id, configured, connectionSource, baseUrl } = provider;
-  const isIncomplete = !configured && standingOf(provider) === "configured";
+  const isKept = standingOf(provider) === "configured";
+  const isIncomplete = !configured && isKept;
+  const parts = {
+    ...props,
+    isUnanswered: commands.get(id)?.phase === "unknown",
+  };
   const test = commands.get(testOf(provider));
   const outcome = test ? undefined : outcomes.get(testOf(provider));
   const previous = previousTest(commands, provider);
@@ -243,9 +263,8 @@ export function ProviderRow({
             </span>
           )
         }
-        actions={
-          <ProviderActions {...props} toggle={toggle} testMenu={testMenu} />
-        }
+        actions={isKept && <ProviderMenu {...parts} testMenu={testMenu} />}
+        controls={<ProviderControl {...parts} toggle={toggle} />}
       />
       {!isOpen && (
         <CommandFeedback

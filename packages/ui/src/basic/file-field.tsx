@@ -22,7 +22,7 @@ const styles = stylex.create({
   clearable: {
     paddingInlineEnd: `calc(${layout.controlHeightXs} + 2 * ${space.s1})`,
   },
-  glyph: { flexShrink: 0, color: color.muted },
+  glyph: { color: color.muted },
   size: {
     flexShrink: 0,
     color: color.muted,

@@ -45,7 +45,7 @@ import {
 } from "@/features/workspace/public/views";
 import { SESSION_ACTION } from "@/features/navigation/public/sessionActions";
 import { SETTINGS_PANE } from "@/features/settings/public/panes";
-import { settingsGroupForIntent } from "@/features/settings/public/intent";
+import { installedSettingsPane } from "@/features/settings/public/intent";
 import { RecordedFileComponent } from "@/features/plugins/ui/RecordedFileComponent";
 import { RecordedToolComponent } from "@/features/plugins/ui/RecordedToolComponent";
 import { contributePaletteTheme } from "@/features/theme/public/appearance";
@@ -316,20 +316,7 @@ function contributePlacedComponent(target: PackageComponent, workspace: Workspac
       contributeLayout(lifetime, "app.overlay", { id, component: PlacedComponent });
       return;
     case "settingsPane":
-      lifetime.add(
-        SETTINGS_PANE,
-        {
-          id,
-          label: { text: entry.title },
-          localizedTitles: entry.localizedTitles,
-          keywords: [{ text: entry.title }, { text: entry.id }],
-          material: entry.material,
-          intent: entry.settingsIntent,
-          group: settingsGroupForIntent(entry.settingsIntent),
-          component: PlacedComponent,
-        },
-        { key: id },
-      );
+      lifetime.add(SETTINGS_PANE, installedSettingsPane(id, entry, PlacedComponent), { key: id });
       return;
     default:
       contributeWorkspaceView(target, PlacedComponent, workspace);

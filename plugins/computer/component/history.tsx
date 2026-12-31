@@ -7,9 +7,8 @@ import {
 import {
   ResultPager,
   DaySections,
-  Disclosure,
+  RecordDisclosure,
   RecordMeta,
-  RecordSummary,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import { MODEL_TOOLS } from "../contracts/tools";
@@ -51,19 +50,15 @@ function Operation({
 }) {
   const { t } = view;
   return (
-    <Disclosure
-      summary={
-        <RecordSummary
-          title={t(ACTIONS[method] ?? method)}
-          time={time}
-          status={
-            !settled && (
-              <RecordMeta tone={running ? "default" : "warning"}>
-                {t(running ? "history.running" : "history.unknown")}
-              </RecordMeta>
-            )
-          }
-        />
+    <RecordDisclosure
+      title={t(ACTIONS[method] ?? method)}
+      time={time}
+      status={
+        !settled && (
+          <RecordMeta tone={running ? "default" : "warning"}>
+            {t(running ? "history.running" : "history.unknown")}
+          </RecordMeta>
+        )
       }
     >
       <OperationDetails
@@ -72,7 +67,7 @@ function Operation({
         running={running}
         view={view}
       />
-    </Disclosure>
+    </RecordDisclosure>
   );
 }
 

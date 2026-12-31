@@ -39,7 +39,7 @@
       },
       "scope": "client",
       "placement": "settingsPane",
-      "material": "hooks",
+      "settingsIntent": "hooks",
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "Hooks"
     }

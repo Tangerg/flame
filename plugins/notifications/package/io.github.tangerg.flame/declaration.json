@@ -51,7 +51,6 @@
       },
       "scope": "installation",
       "placement": "settingsPane",
-      "material": "notifications",
       "settingsIntent": "notifications",
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "NotificationSettings"

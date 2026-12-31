@@ -26,7 +26,7 @@ const styles = stylex.create({
     paddingBlock: space.s0_5,
     fontVariantNumeric: "tabular-nums",
   },
-  check: { color: color.successSoftForeground, flexShrink: 0 },
+  check: { color: color.successSoftForeground },
   mark: {
     width: space.s3,
     height: "3px",

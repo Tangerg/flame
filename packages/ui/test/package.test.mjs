@@ -108,12 +108,16 @@ assert.match(cursorControls,/Earlier.*Later/);
 assert.equal(cursorControls.match(/aria-disabled="true"/g)?.length,2);
 
 const noteIndex = items => renderToStaticMarkup(h(TextIndex,{
-  items, pageSize:2, locale:'en',labels:{
+  items, locale:'en',labels:{
     search:'Find notes',clear:'Clear notes',empty:'No notes',pages:'Note pages',
     previous:'Earlier entries',next:'Later entries'
   }
 }));
-const noteRows=noteIndex([{id:'05:10',text:'First line'},{id:'06:45',text:''},{id:'09:30',text:'Later text'}]);
+const noteRows=noteIndex([
+  {id:'05:10',text:'First line'},{id:'06:45',text:''},
+  ...Array.from({length:23},(_,minute)=>({id:'07:'+(minute+10),text:'Between'})),
+  {id:'09:30',text:'Later text'}
+]);
 assert.match(noteRows,/Find notes/);
 assert.match(noteRows,/First line/);
 assert.match(noteRows,/06:45/);
@@ -881,7 +885,7 @@ const toggleSetting = extra => renderToStaticMarkup(h(SettingSwitch, {
   label:'Number weeks', checked:true, onCheckedChange(){}, ...extra
 }));
 const savedSwitch = toggleSetting({description:'Local calendar', action:h(Button,{},'Restore')});
-assert.match(savedSwitch,/Number weeks.*Local calendar.*role="switch".*Restore/);
+assert.match(savedSwitch,/Number weeks.*Local calendar.*Restore.*role="switch"/);
 assert.match(savedSwitch,/aria-checked="true"/);
 assert.equal(savedSwitch.match(/role="switch"/g)?.length,1);
 const disabledSwitch = toggleSetting({checked:false, disabled:true, hint:'Calendar locked'});

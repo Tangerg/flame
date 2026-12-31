@@ -7,7 +7,6 @@ import {
   useRef,
   useState,
   type ReactNode,
-  type RefObject,
 } from "react";
 import { Button } from "../basic/button";
 import { useContentVisible } from "../content-visibility";
@@ -71,14 +70,12 @@ export interface NoticeTrayProps {
   label: string;
   /** Beyond it the notices scroll. */
   maxHeight?: string;
-  finalFocus?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }
 
 function Tray({
   label,
   maxHeight = "min(40dvh, 16rem)",
-  finalFocus,
   children,
 }: NoticeTrayProps) {
   const visible = useContentVisible();
@@ -88,11 +85,10 @@ function Tray({
     const region = viewport.current;
     if (!region || !visible) return;
     const release = () => {
-      if (!handoffFocus(region, finalFocus?.current))
-        handoffFocus(
-          region,
-          region.parentElement?.closest<HTMLElement>('[role="region"]'),
-        );
+      handoffFocus(
+        region,
+        region.parentElement?.closest<HTMLElement>('[role="region"]'),
+      );
     };
     const measure = () => {
       const present = region.clientHeight > 0;
@@ -106,7 +102,7 @@ function Tray({
       observer.disconnect();
       release();
     };
-  }, [visible, finalFocus]);
+  }, [visible]);
 
   return (
     <ScrollRegion

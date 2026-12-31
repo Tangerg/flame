@@ -118,7 +118,6 @@ function shellPlanes(layout: AppLayout, scheme: Scheme, neutral: Scale) {
 const NAVIGATION_WASH: Record<AppLayout, Record<string, string>> = {
   islands: {},
   classic: {
-    "wash-nav-hover": "var(--wash-hover)",
     "wash-nav-current": "var(--wash-selected)",
     "wash-nav-current-hover": "var(--wash-selected-hover)",
   },

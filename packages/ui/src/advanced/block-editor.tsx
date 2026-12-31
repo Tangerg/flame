@@ -12,7 +12,7 @@ import { controlStyles } from "../control.styles";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { caretToEnd, useFocusExit } from "../focus";
 import { Icon } from "../basic/font-scale";
-import { isImeKey } from "../keyboard";
+import { isImeKey, rowByKey } from "../keyboard";
 import { useSharedRef } from "../shared-ref";
 import { TextArea } from "../basic/text-field";
 import {
@@ -250,28 +250,14 @@ export function BlockEditor({
     next.scrollIntoView({ block: locate ? "center" : "nearest" });
   });
   function navigate(event: KeyboardEvent, index: number) {
-    if (
-      event.defaultPrevented ||
-      event.metaKey ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      isImeKey(event.nativeEvent)
-    ) {
-      return;
-    }
-    const to = {
-      ArrowUp: index - 1,
-      ArrowDown: index + 1,
-      Home: 0,
-      End: blocks.length - 1,
-    }[event.key];
+    // With Shift they extend the selection of text.
+    if (event.shiftKey) return;
+    const to = rowByKey(event, index, blocks.length);
     if (to === undefined) return;
     event.preventDefault();
-    const target = blocks[to];
-    if (!target || index === to) return;
+    if (index === to) return;
     restore.current = true;
-    onSelectionChange({ key: target.key });
+    onSelectionChange({ key: blocks[to]!.key });
   }
   return (
     <div

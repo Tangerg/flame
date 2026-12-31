@@ -153,6 +153,27 @@ export function NavGroupExample({ locale, variant, observe }: LabExampleProps) {
   const [open, setOpen] = useState(variant !== views.collapsed.id);
   const [rows, setRows] = useState(() => (variant === views.empty.id ? [] : notes(locale)));
   const [current, select] = useState(0);
+  const entries = rows.map((name, i) => (
+    <NavRow
+      key={name}
+      icon={FileText}
+      active={current === i}
+      aria-current={current === i ? "page" : undefined}
+      onClick={() => {
+        select(i);
+        observe("selected", name);
+      }}
+    >
+      {name}
+    </NavRow>
+  ));
+  if (variant === views.alwaysOpen.id) {
+    return (
+      <HoverTrack styles={vocab.column}>
+        <NavGroup label={copy.readerTitle}>{entries}</NavGroup>
+      </HoverTrack>
+    );
+  }
   return (
     <HoverTrack styles={vocab.column}>
       <NavGroup
@@ -175,20 +196,7 @@ export function NavGroupExample({ locale, variant, observe }: LabExampleProps) {
           },
         }}
       >
-        {rows.map((name, i) => (
-          <NavRow
-            key={name}
-            icon={FileText}
-            active={current === i}
-            aria-current={current === i ? "page" : undefined}
-            onClick={() => {
-              select(i);
-              observe("selected", name);
-            }}
-          >
-            {name}
-          </NavRow>
-        ))}
+        {entries}
       </NavGroup>
     </HoverTrack>
   );

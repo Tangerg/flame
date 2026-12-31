@@ -28,6 +28,7 @@ import {
   weight,
 } from "../tokens.stylex";
 import { useViewPlace } from "../view-places";
+import { vocab } from "../vocabulary";
 
 // Narrower than this, a pinned column would leave too little room for the others.
 const canPin = "@container table (min-width: 22rem)";
@@ -197,7 +198,7 @@ const styles = stylex.create({
     boxSizing: "border-box",
     display: "flex",
     alignItems: "start",
-    gap: space.s2,
+    gap: space.s1,
     width: "100%",
     textAlign: "inherit",
     overflowWrap: "inherit",
@@ -216,8 +217,6 @@ const styles = stylex.create({
       ":hover": { default: null, "@media (hover: hover)": surface.hover },
     },
   },
-  // On the first line of a wrapped name, where the row's numbers are.
-  indicator: { width: "0.875rem", height: "1lh", color: color.muted },
   bar: {
     position: "absolute",
     zIndex: -1,
@@ -279,7 +278,6 @@ const styles = stylex.create({
     paddingInlineEnd: space.s1,
   },
   arrow: {
-    flexShrink: 0,
     opacity: {
       default: 0,
       ":is([aria-sort] *)": 1,
@@ -581,7 +579,9 @@ function TableRowHeader({
       {action?.kind === "details" ? (
         <Disclosure.Trigger render={<ButtonPrimitive />} {...button}>
           {name}
-          <Disclosure.Indicator {...stylex.props(styles.indicator)} />
+          <span {...stylex.props(vocab.firstLine)}>
+            <Disclosure.Indicator />
+          </span>
         </Disclosure.Trigger>
       ) : action ? (
         <ButtonPrimitive

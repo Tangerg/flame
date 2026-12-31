@@ -11,7 +11,6 @@ import {
   type ComponentProps,
   type MouseEvent,
   type ReactElement,
-  type ReactNode,
 } from "react";
 import { ChevronDown } from "@flame/icons/react";
 import ReactMarkdown, {
@@ -239,7 +238,7 @@ const document: Components = {
   summary: ({ children }) => (
     <summary>
       {children}
-      <Icon glyph={ChevronDown} size="sm" />
+      <Icon glyph={ChevronDown} size="xs" />
     </summary>
   ),
 };

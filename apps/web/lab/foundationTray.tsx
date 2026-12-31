@@ -39,7 +39,7 @@ export function NoticeTrayExample({ variant, locale, observe }: LabExampleProps)
   return (
     <div {...stylex.props(foundationStyles.pair)}>
       <div {...stylex.props(styles.example)}>
-        <NoticeTray label={copy.trayLabel} maxHeight="min(12rem, 50dvh)" finalFocus={field}>
+        <NoticeTray label={copy.trayLabel} maxHeight="min(12rem, 50dvh)">
           {variant === views.restoreList.id ? (
             <NoticeTray.List
               items={remaining.map((name) => ({
@@ -76,6 +76,7 @@ export function NoticeTrayExample({ variant, locale, observe }: LabExampleProps)
           ) : (
             <NoticeTray.Item
               shown={shown}
+              onFocusExit={() => field.current?.focus()}
               status={waiting ? "pending" : warning ? "warning" : "danger"}
               action={
                 waiting

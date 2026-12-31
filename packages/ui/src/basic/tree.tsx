@@ -1,4 +1,3 @@
-import { ChevronDown, ChevronRight } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import {
   createContext,
@@ -27,7 +26,7 @@ import {
   Virtualizer,
 } from "react-aria-components";
 import { useContentVisible } from "../content-visibility";
-import { Icon } from "./font-scale";
+import { Disclosure } from "./disclosure";
 import { isImeKey } from "../keyboard";
 import {
   color,
@@ -48,7 +47,7 @@ const styles = stylex.create({
   empty: { paddingInline: layout.controlGap },
   row: { marginInline: layout.controlGap, borderRadius: radius.row },
   current: { backgroundColor: surface.navCurrent },
-  hover: { backgroundColor: surface.navHover },
+  hover: { backgroundColor: surface.hover },
   hoverCurrent: { backgroundColor: surface.navCurrentHover },
   line: {
     display: "grid",
@@ -390,10 +389,7 @@ function TreeRow({
           >
             {rows ? (
               <ChevronButton slot="chevron" {...stylex.props(styles.chevron)}>
-                <Icon
-                  glyph={isExpanded ? ChevronDown : ChevronRight}
-                  size="xs"
-                />
+                <Disclosure.Indicator expanded={isExpanded} leading />
               </ChevronButton>
             ) : (
               icon

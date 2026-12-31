@@ -177,7 +177,7 @@ export const GenUIBlock = defineComponent<
                     {visible.failure.kind} · {visible.failure.detail}
                   </code>
                 }
-                actions={
+                controls={
                   input.closed &&
                   input.status === "complete" && (
                     <CopyButton

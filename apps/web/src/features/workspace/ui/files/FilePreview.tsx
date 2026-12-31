@@ -11,6 +11,7 @@ import {
 import {
   Button,
   EmptyState,
+  focusBar,
   isFindKey,
   Notice,
   Panel,
@@ -19,6 +20,7 @@ import {
   selectAllInReader,
   useContentVisible,
   SkeletonList,
+  vocab,
 } from "@flame/ui";
 import { color, layout, space, surface, type } from "@flame/ui/tokens.stylex";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
@@ -51,7 +53,7 @@ import { PierreReader, type SourceReader } from "@/lib/highlight/PierreReader";
 import { useT } from "@/lib/i18n/index";
 import { fileExtension, workspaceFilePath } from "@/lib/path";
 import { iconGlyph } from "@/ui/icons/index";
-import { DataError, fileIconName, ScrollArea } from "@/ui/index";
+import { DataError, fileIconName } from "@/ui/index";
 
 const styles = stylex.create({
   notices: {
@@ -61,7 +63,6 @@ const styles = stylex.create({
     paddingBlockEnd: { default: layout.controlGap, ":empty": 0 },
   },
   reading: { position: "relative", display: "flex", flex: 1, minHeight: 0, minWidth: 0 },
-  document: { flex: 1, minWidth: 0 },
   // A renderer can put the source anywhere in its page, and the source needs all of the room.
   instead: { position: "absolute", inset: 0, display: "flex", backgroundColor: surface.canvas },
   part: {
@@ -123,7 +124,7 @@ function RenderedDocument({
   const { port, onScroll } = useDocumentPlace(place);
   useReaderArrival(port, takesFocus);
   return (
-    <ScrollArea
+    <div
       ref={port}
       tabIndex={0}
       role="region"
@@ -133,14 +134,14 @@ function RenderedDocument({
         selectAllInReader(event);
         scrollReaderWithForeignSelection(event, "vertical");
       }}
-      className={stylex.props(styles.document).className}
+      {...stylex.props(vocab.scroller, vocab.min, focusBar.pane)}
     >
       <div {...quote}>
         <PluginBoundary {...boundary} fallback={file.fallback}>
           <Renderer {...file} />
         </PluginBoundary>
       </div>
-    </ScrollArea>
+    </div>
   );
 }
 
@@ -246,7 +247,7 @@ export function FilePreview({
     }
     if (!source) return <EmptyState icon={iconGlyph(fileIconName(path))} title={t("file.empty")} />;
     return (
-      <div {...stylex.props(styles.reading)}>
+      <div {...stylex.props(styles.reading, rendered && focusBar.surface)}>
         {rendered ? (
           <RenderedDocument
             key={`${renderer.id}:${path}`}

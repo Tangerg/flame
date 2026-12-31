@@ -5,6 +5,7 @@ import {
   createContext,
   use,
   useState,
+  type ComponentProps,
   type ComponentPropsWithRef,
   type ReactNode,
   type Ref,
@@ -14,30 +15,20 @@ import { composeClassName } from "../class-name";
 import { controlStyles } from "../control.styles";
 import { HeadingLevel, useHeadingLevel } from "../heading-level";
 import { Icon } from "./font-scale";
-import { DetailContext, SurfaceContext } from "../surface-context";
+import { RowEnd, type RowEndProps } from "./row-end";
+import { DetailContext } from "../surface-context";
+import { vocab } from "../vocabulary";
 import {
   color,
   fontSize,
   layout,
   motion,
-  room,
   space,
   weight,
 } from "../tokens.stylex";
 
-const RECORD = ":is([data-slot='record-list'] > *)";
-const LAST_OF_RECORD =
-  ":is([data-slot='record-list'] > [data-slot='disclosure'] > * > *)";
-
 const styles = stylex.create({
-  root: {
-    "@layer components": {
-      position: "relative",
-      // The rows of a list bleed their fills into the gutter. This one has no fill, so it
-      // takes the inset back to keep its text on the edge of the column.
-      paddingInline: { default: null, [RECORD]: room.rowInset },
-    },
-  },
+  root: { "@layer components": { position: "relative" } },
   bar: {
     display: "flex",
     flexWrap: "wrap",
@@ -45,18 +36,13 @@ const styles = stylex.create({
     gap: layout.controlGap,
   },
   lead: { flex: "1 1 12rem" },
-  actions: {
-    "--ghost-hang-end": 1,
+  words: {
     display: "flex",
     flexWrap: "wrap",
     alignItems: "center",
-    justifyContent: "flex-end",
-    gap: layout.controlGap,
-    marginInlineStart: "auto",
+    columnGap: space.s2,
     minWidth: 0,
   },
-  // What is said between the heading and the content stands clear of both.
-  notice: { marginBlock: { default: space.s2, ":empty": 0 } },
   heading: {
     "@layer components": {
       display: "flex",
@@ -80,15 +66,19 @@ const styles = stylex.create({
   trigger: {
     "@layer components": {
       "--indicator": {
-        default: color.muted,
+        default: color.foregroundFaint,
         ":hover": { default: null, "@media (hover: hover)": color.foreground },
       },
       display: "flex",
       flex: 1,
       alignItems: "center",
-      gap: space.s2,
+      gap: space.s1,
       minWidth: 0,
       paddingBlock: space.s1,
+      color: {
+        default: "inherit",
+        ":hover": { default: null, "@media (hover: hover)": color.foreground },
+      },
       textAlign: "start",
       overflowWrap: "anywhere",
       cursor: "var(--cursor-interactive)",
@@ -96,14 +86,14 @@ const styles = stylex.create({
   },
   indicator: {
     "@layer components": {
-      marginInlineStart: "auto",
-      color: "var(--indicator, inherit)",
+      color: `var(--indicator, ${color.foregroundFaint})`,
       transitionProperty: "rotate, color",
       transitionDuration: `${motion.fast}, ${motion.color}`,
       transitionTimingFunction: motion.easeState,
     },
   },
-  turned: { "@layer components": { rotate: "-180deg" } },
+  leading: { "@layer components": { color: "inherit" } },
+  folded: { "@layer components": { rotate: "-90deg" } },
   content: {
     "@layer components": {
       height: "var(--collapsible-panel-height)",
@@ -121,12 +111,7 @@ const styles = stylex.create({
     display: "flex",
     flexDirection: "column",
     gap: space.s2,
-    paddingBlockStart: space.s2,
-    // The end of an opened record stays nearer to it than the next record.
-    paddingBlockEnd: {
-      default: space.s2,
-      [LAST_OF_RECORD]: `calc(${space.s2} + ${layout.contentGap})`,
-    },
+    paddingBlock: space.s2,
   },
 });
 
@@ -139,17 +124,17 @@ export type DisclosureProps = ComponentPropsWithRef<
   typeof BaseCollapsible.Root
 > &
   (
-    | {
+    | (Pick<RowEndProps, "controls"> & {
         summary: Exclude<ReactNode, undefined>;
-        actions?: ReactNode;
-        notice?: ReactNode;
+        /** As quiet as in an opened record, for what tells more about the lines above it. */
+        detail?: boolean;
         keepMounted?: boolean;
         triggerRef?: Ref<HTMLButtonElement>;
-      }
+      })
     | {
         summary?: never;
-        actions?: never;
-        notice?: never;
+        detail?: never;
+        controls?: never;
         keepMounted?: never;
         triggerRef?: never;
       }
@@ -157,8 +142,8 @@ export type DisclosureProps = ComponentPropsWithRef<
 
 function DisclosureRoot({
   summary,
-  actions,
-  notice,
+  detail = false,
+  controls,
   triggerRef,
   keepMounted,
   children,
@@ -191,25 +176,18 @@ function DisclosureRoot({
         ) : (
           <>
             <div {...stylex.props(styles.bar)}>
-              <DisclosureHeading {...stylex.props(styles.lead)}>
+              <DisclosureHeading detail={detail} {...stylex.props(styles.lead)}>
                 <DisclosureTrigger ref={triggerRef}>
-                  {summary}
-                  <DisclosureIndicator />
+                  <span {...stylex.props(styles.words)}>{summary}</span>
+                  <span {...stylex.props(vocab.firstLine)}>
+                    <DisclosureIndicator />
+                  </span>
                 </DisclosureTrigger>
               </DisclosureHeading>
-              {actions && (
-                <div {...stylex.props(styles.actions)}>{actions}</div>
-              )}
+              <RowEnd controls={controls} />
             </div>
-            {notice && (
-              <div {...stylex.props(styles.notice)}>
-                <SurfaceContext value>{notice}</SurfaceContext>
-              </div>
-            )}
             <DisclosureContent keepMounted={keepMounted}>
-              <div {...stylex.props(styles.body)}>
-                <DetailContext value>{children}</DetailContext>
-              </div>
+              <div {...stylex.props(styles.body)}>{children}</div>
             </DisclosureContent>
           </>
         )}
@@ -219,17 +197,19 @@ function DisclosureRoot({
 }
 
 function DisclosureHeading({
+  detail,
   className,
   ...props
-}: ComponentPropsWithRef<"h3">) {
-  const isDetail = use(DetailContext);
+}: ComponentPropsWithRef<"h3"> & Pick<DisclosureProps, "detail">) {
+  const inDetail = use(DetailContext);
   const Heading = `h${useDisclosureLevel()}` as "h3";
   return (
     <Heading
       data-slot="disclosure-heading"
       {...props}
       className={clsx(
-        stylex.props(styles.heading, isDetail && styles.detail).className,
+        stylex.props(styles.heading, (detail || inDetail) && styles.detail)
+          .className,
         className,
       )}
     />
@@ -283,27 +263,38 @@ function DisclosureContent({
         className,
       )}
     >
-      <HeadingLevel value={level + 1}>{children}</HeadingLevel>
+      <HeadingLevel value={level + 1}>
+        <DetailContext value>{children}</DetailContext>
+      </HeadingLevel>
     </BaseCollapsible.Panel>
   );
 }
 
+/** The mark of every fold. It points at what is folded away, and down at it once it is open. */
 function DisclosureIndicator({
-  className,
   expanded: own,
+  leading,
+  className,
   ...props
-}: Omit<ComponentPropsWithRef<"svg">, "children"> & {
+}: Omit<ComponentProps<typeof Icon>, "glyph"> & {
   /** For a fold that is no `Disclosure`. */
   expanded?: boolean;
+  /** It stands where the icon would, instead of after the words. */
+  leading?: boolean;
 }) {
   const inherited = use(ExpandedContext);
   const expanded = own ?? inherited;
   return (
     <Icon
       glyph={ChevronDown}
+      size="xs"
       {...props}
       className={clsx(
-        stylex.props(styles.indicator, expanded && styles.turned).className,
+        stylex.props(
+          styles.indicator,
+          leading && styles.leading,
+          !expanded && styles.folded,
+        ).className,
         className,
       )}
     />

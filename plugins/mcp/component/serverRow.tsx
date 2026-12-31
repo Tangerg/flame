@@ -164,46 +164,46 @@ export function ServerRow({
           </>
         }
         actions={
-          <>
-            <Switch
-              ref={toggle}
-              aria-label={t("mcp.enable.aria", { server: name })}
+          <MoreMenu label={more}>
+            {enabled && (
+              <MoreMenu.Item
+                label={t("mcp.reconnect")}
+                disabled={isHeld}
+                onAfterClose={(opener) => {
+                  trigger.current = opener;
+                  opener.focus({ preventScroll: true });
+                  void settings.reconnect(context, directoryTarget(server));
+                }}
+              />
+            )}
+            <MoreMenu.Item
+              label={t("common.edit")}
               disabled={isHeld}
-              checked={enabled}
-              onCheckedChange={(value) => {
-                trigger.current = toggle.current;
-                return settings.setEnabled(
-                  context,
-                  directoryTarget(server),
-                  value,
-                );
-              }}
+              onAfterClose={(opener) => open("edit", opener)}
             />
-            <MoreMenu label={more}>
-              {enabled && (
-                <MoreMenu.Item
-                  label={t("mcp.reconnect")}
-                  disabled={isHeld}
-                  onAfterClose={(opener) => {
-                    trigger.current = opener;
-                    opener.focus({ preventScroll: true });
-                    void settings.reconnect(context, directoryTarget(server));
-                  }}
-                />
-              )}
-              <MoreMenu.Item
-                label={t("common.edit")}
-                disabled={isHeld}
-                onAfterClose={(opener) => open("edit", opener)}
-              />
-              <MoreMenu.Item
-                label={t("common.delete")}
-                variant="danger"
-                disabled={isHeld}
-                onAfterClose={(opener) => open("delete", opener)}
-              />
-            </MoreMenu>
-          </>
+            <MoreMenu.Item
+              label={t("common.delete")}
+              variant="danger"
+              disabled={isHeld}
+              onAfterClose={(opener) => open("delete", opener)}
+            />
+          </MoreMenu>
+        }
+        controls={
+          <Switch
+            ref={toggle}
+            aria-label={t("mcp.enable.aria", { server: name })}
+            disabled={isHeld}
+            checked={enabled}
+            onCheckedChange={(value) => {
+              trigger.current = toggle.current;
+              return settings.setEnabled(
+                context,
+                directoryTarget(server),
+                value,
+              );
+            }}
+          />
         }
       />
       {!isOpen && (

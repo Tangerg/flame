@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import type { ComponentProps } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
   Activity,
@@ -16,8 +16,8 @@ import type { ItemKind, TokenUsage } from "@flame/runtime-client/wire";
 import {
   RecordExcerpt,
   RecordMeta,
-  RecordSummary,
   type IconGlyph,
+  type RecordSummary,
 } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
 import type { ObservationRow } from "./evidence";
@@ -100,44 +100,33 @@ function describe(
 // The row shows one line, but a screen reader hears all of it as the row's name.
 const DETAIL_LENGTH = 240;
 
-export function ObservationSummary({
-  time,
-  row,
-  t,
-  fmt,
-}: {
-  time: ReactElement;
-  row: ObservationRow;
-  t: Translate;
-  fmt: Formatters;
-}) {
+export function summaryOf(
+  row: ObservationRow,
+  t: Translate,
+  fmt: Formatters,
+): ComponentProps<typeof RecordSummary> {
   const { state, ordinary } = readable(row, t);
   const took = duration(row);
   const detail = describe(row, t, fmt).filter(Boolean).join(" · ");
-  return (
-    <RecordSummary
-      icon={glyph(row)}
-      title={title(row, t)}
-      status={
-        !ordinary && <RecordMeta tone={statusTone(row)}>{state}</RecordMeta>
-      }
-      time={time}
-      description={
-        (detail || took !== undefined) && (
-          <span style={{ display: "flex", gap: token.layout.contentGap }}>
-            <span style={{ flex: 1, minWidth: 0 }}>
-              <RecordExcerpt lines={1}>
-                {detail.slice(0, DETAIL_LENGTH)}
-              </RecordExcerpt>
-            </span>
-            {took !== undefined && (
-              <span style={{ fontVariantNumeric: "tabular-nums" }}>
-                {fmt.duration(took)}
-              </span>
-            )}
+  return {
+    icon: glyph(row),
+    title: title(row, t),
+    status: !ordinary && (
+      <RecordMeta tone={statusTone(row)}>{state}</RecordMeta>
+    ),
+    description: (detail || took !== undefined) && (
+      <span style={{ display: "flex", gap: token.layout.contentGap }}>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <RecordExcerpt lines={1}>
+            {detail.slice(0, DETAIL_LENGTH)}
+          </RecordExcerpt>
+        </span>
+        {took !== undefined && (
+          <span style={{ fontVariantNumeric: "tabular-nums" }}>
+            {fmt.duration(took)}
           </span>
-        )
-      }
-    />
-  );
+        )}
+      </span>
+    ),
+  };
 }

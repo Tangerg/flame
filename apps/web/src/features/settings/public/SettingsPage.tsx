@@ -1,17 +1,8 @@
 import { useWorkspace } from "@/features/workspace/public/workspace";
-import * as stylex from "@stylexjs/stylex";
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { Waiting } from "@/ui/deferred";
 import { SettingsNavigation } from "@/features/settings/ui/SettingsNavigation";
-import {
-  HeadingLevel,
-  isConcealed,
-  isFindKey,
-  Panel,
-  PanelHeader,
-  searchWithWordSegmentation,
-  SkeletonList,
-} from "@flame/ui";
+import { isConcealed, isFindKey, searchWithWordSegmentation, SkeletonList } from "@flame/ui";
 import { SettingsFieldFocus } from "@/features/settings/public/fieldFocus";
 import { labelText, type MessageKey, useT } from "@/lib/i18n/index";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
@@ -21,23 +12,7 @@ import {
   useWorkspaceSettingsPaneTarget,
   WORKSPACE_SETTINGS_VIEW,
 } from "@/features/workspace/public/navigation";
-import { useSettingsPanes } from "@/features/settings/public/panes";
-import { layout, space } from "@flame/ui/tokens.stylex";
-const sp = stylex.create({
-  frame: { maxWidth: "48rem", marginInlineStart: 0, "--layout-page-block": space.s5 },
-  body: { display: "flex", flexDirection: "column", gap: layout.sectionGap, minWidth: 0 },
-});
-
-const GROUPS: { id: string; labelKey: MessageKey }[] = [
-  { id: "general", labelKey: "settings.group.general" },
-  { id: "models", labelKey: "settings.group.models" },
-  { id: "agent", labelKey: "settings.group.agent" },
-  { id: "integrations", labelKey: "settings.group.integrations" },
-  { id: "extensions", labelKey: "settings.group.extensions" },
-  { id: "advanced", labelKey: "settings.group.advanced" },
-];
-
-const FALLBACK_GROUP = "advanced";
+import { SETTINGS_GROUPS, useSettingsPanes } from "@/features/settings/public/panes";
 
 type SettingResult = { paneId: string; label: string; context: string; field?: MessageKey };
 type SearchSelection = {
@@ -68,7 +43,7 @@ export function handleSettingsFind(event: KeyboardEvent<HTMLElement>) {
   // The window owns its title bar and initial focus, but not portalled menus.
   if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
   const field = event.currentTarget.querySelector<HTMLInputElement>(
-    '[data-slot="settings-rail"] input[role="combobox"]',
+    '[data-settings-rail] input[role="combobox"]',
   );
   if (!field || isConcealed(field)) return;
   event.preventDefault();
@@ -82,39 +57,42 @@ export function SettingsPage() {
   const t = useT();
   const panes = useSettingsPanes();
   const targetPane = useWorkspaceSettingsPaneTarget();
+  const paneRequested = workspaceAccess.navigation.useSettingsPaneRequested();
   const [query, setQuery] = useState("");
   const [searchSelection, setSearchSelection] = useState<SearchSelection | null>(null);
   const normalizedQuery = query.trim().toLocaleLowerCase().replace(/\s+/gu, " ");
   const queryTerms = normalizedQuery.split(" ");
 
-  const known = new Set(GROUPS.map((g) => g.id));
-  const grouped = GROUPS.map((g) => ({
-    ...g,
-    label: t(g.labelKey),
+  const grouped = SETTINGS_GROUPS.map((id) => ({
+    id,
+    label: t(`settings.group.${id}`),
     items: panes
-      .filter((p) => (p.group && known.has(p.group) ? p.group : FALLBACK_GROUP) === g.id)
+      .filter((p) => p.group === id)
       .map((p) => ({
         id: p.id,
         label: labelText(p.label, t),
+        icon: p.icon,
         fields: (p.searchFields ?? []).map((field) => {
           const key = typeof field === "string" ? field : field.key;
           const label = t(key);
           const keywords =
             typeof field === "string" ? [] : field.keywords.map((keyword) => t(keyword));
-          return { key, label, terms: [label, ...keywords].map((term) => term.toLocaleLowerCase()) };
+          return {
+            key,
+            label,
+            terms: [label, ...keywords].map((term) => term.toLocaleLowerCase()),
+          };
         }),
         terms: [
           labelText(p.label, t),
           ...(p.keywords ?? []).map((keyword) => labelText(keyword, t)),
         ].map((term) => term.toLocaleLowerCase()),
         content: (
-          <SettingsPaneFrame title={labelText(p.label, t)}>
-            <PluginBoundary plugin={`settings:${p.id}`} label={labelText(p.label, t)}>
-              <Waiting value={<SkeletonList label={t("common.loading")} />}>
-                <p.component />
-              </Waiting>
-            </PluginBoundary>
-          </SettingsPaneFrame>
+          <PluginBoundary plugin={`settings:${p.id}`} label={labelText(p.label, t)}>
+            <Waiting value={<SkeletonList label={t("common.loading")} />}>
+              <p.component />
+            </Waiting>
+          </PluginBoundary>
         ),
       })),
   })).filter((g) => g.items.length > 0);
@@ -172,9 +150,7 @@ export function SettingsPage() {
   return (
     <SettingsFieldFocus.Provider
       value={
-        pendingResult?.field
-          ? { key: pendingResult.field, acknowledge: acknowledgeFocus }
-          : null
+        pendingResult?.field ? { key: pendingResult.field, acknowledge: acknowledgeFocus } : null
       }
     >
       <SettingsNavigation
@@ -190,7 +166,7 @@ export function SettingsPage() {
         returnLabel={t("settings.backToList")}
         onReturn={() => {
           setSearchSelection(null);
-          workspaceAccess.navigation.setSettingsPane(null);
+          workspaceAccess.navigation.openSettings(null);
         }}
         search={{
           value: query,
@@ -199,6 +175,7 @@ export function SettingsPage() {
           placeholder: t("settings.searchPlaceholder"),
           clearLabel: t("common.clearSearch"),
           noResults: t("settings.search.empty", { query: query.trim() }),
+          startsFocused: !paneRequested,
           results: normalizedQuery
             ? displayed.map((result) => ({
                 id: searchEntryId(result),
@@ -210,19 +187,5 @@ export function SettingsPage() {
         }}
       />
     </SettingsFieldFocus.Provider>
-  );
-}
-
-function SettingsPaneFrame({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <HeadingLevel value={1}>
-      <Panel
-        label={title}
-        className={stylex.props(sp.frame).className}
-        header={<PanelHeader title={title} />}
-      >
-        <div {...stylex.props(sp.body)}>{children}</div>
-      </Panel>
-    </HeadingLevel>
   );
 }

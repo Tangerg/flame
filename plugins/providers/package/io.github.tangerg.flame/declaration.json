@@ -67,7 +67,6 @@
       "scope": "client",
       "placement": "settingsPane",
       "settingsIntent": "model-providers",
-      "material": "providers",
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "Providers"
     }

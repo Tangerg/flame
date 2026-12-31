@@ -1,5 +1,4 @@
 import * as stylex from "@stylexjs/stylex";
-import { ChevronDown } from "@flame/icons/react";
 import {
   isValidElement,
   type ReactElement,
@@ -14,11 +13,11 @@ import { actionVisibility } from "../action-visibility";
 import { approach } from "../approach.stylex";
 import { ArrivingText } from "./arriving-text";
 import { ButtonPrimitive, type ButtonPrimitiveProps } from "./button-primitive";
+import { Disclosure } from "./disclosure";
 import { Icon, type IconGlyph } from "./font-scale";
 import { GlyphSwap } from "./glyph-swap";
 import { ItemHighlight, useHoverTrackItem } from "./item-highlight";
 import {
-  navControls,
   NavActionButton,
   NavToggleButton,
   type NavAction,
@@ -47,7 +46,7 @@ const MENU_OPEN =
 const rowStyles = stylex.create({
   held: {
     [room.rowInk]: { default: null, [MENU_OPEN]: color.foreground },
-    [room.rowFill]: { default: null, [MENU_OPEN]: surface.navHover },
+    [room.rowFill]: { default: null, [MENU_OPEN]: surface.hover },
   },
   base: {
     display: "flex",
@@ -78,8 +77,8 @@ const rowStyles = stylex.create({
     backgroundColor: {
       default: room.rowFill,
       ":hover:not(:disabled, [aria-disabled=true], [data-disabled])":
-        surface.navHover,
-      ":focus-visible": surface.navHover,
+        surface.hover,
+      ":focus-visible": surface.hover,
       ":is([data-active])": surface.navCurrent,
       ":is([data-active]):is(:hover:not(:disabled, [aria-disabled=true], [data-disabled]), :focus-visible)":
         surface.navCurrentHover,
@@ -94,7 +93,7 @@ const rowStyles = stylex.create({
       ":not([data-active]):has(> [data-slot=item-highlight])": "transparent",
       ":hover:not(:disabled, [aria-disabled=true], [data-disabled])":
         "transparent",
-      ":focus-visible": surface.navHover,
+      ":focus-visible": surface.hover,
       ":is([data-active])": surface.navCurrent,
       ":is([data-active]):is(:hover:not(:disabled, [aria-disabled=true], [data-disabled]), :focus-visible)":
         surface.navCurrent,
@@ -253,16 +252,7 @@ function RowGlyph({
       ) : (
         <GlyphSwap
           rest={glyph}
-          hover={
-            <Icon
-              glyph={ChevronDown}
-              size="md"
-              {...stylex.props(
-                navControls.chevron,
-                !expanded && navControls.closed,
-              )}
-            />
-          }
+          hover={<Disclosure.Indicator expanded={expanded} leading size="md" />}
         />
       )}
     </span>

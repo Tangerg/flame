@@ -8,6 +8,7 @@ import {
   useLayoutEffect,
   useRef,
   type ComponentPropsWithRef,
+  type ReactElement,
   type RefObject,
 } from "react";
 import { isImeKey } from "../keyboard";
@@ -86,20 +87,30 @@ function TabsList({ onKeyDown, ...props }: TabsListProps) {
   );
 }
 
-export type TabProps = Omit<BaseTabs.Tab.Props, "render">;
+export type TabProps = Omit<BaseTabs.Tab.Props, "render"> & {
+  /** Draws it as another control, which takes these props as its own. */
+  render?: (
+    tab: ComponentPropsWithRef<"button">,
+    state: { active: boolean },
+  ) => ReactElement;
+};
 
-function Tab(props: TabProps) {
+function Tab({ render = plainTab, ...props }: TabProps) {
   return (
     <BaseTabs.Tab
       data-slot="tabs-tab"
       {...props}
-      render={(tab, { active }) => (
-        <button {...tab}>
-          <SelectedContext value={active}>{tab.children}</SelectedContext>
-        </button>
+      render={(tab, state) => (
+        <SelectedContext value={state.active}>
+          {render(tab, state)}
+        </SelectedContext>
       )}
     />
   );
+}
+
+function plainTab(tab: ComponentPropsWithRef<"button">) {
+  return <button {...tab} />;
 }
 
 /** Lies under the selected tab and slides there from the one before. */

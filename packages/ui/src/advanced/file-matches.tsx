@@ -3,7 +3,7 @@ import { useMemo, useState, type KeyboardEvent } from "react";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { CodeFrame } from "./code-block";
 import { FileRow, fileRow } from "./file-row";
-import { isImeKey } from "../keyboard";
+import { rowByKey } from "../keyboard";
 import { ScrollFrame } from "../basic/scroll-frame";
 import {
   color,
@@ -93,28 +93,13 @@ const rowsOf = (group: Element) => [
 ];
 
 function move(event: KeyboardEvent<HTMLDivElement>) {
-  if (
-    event.defaultPrevented ||
-    isImeKey(event.nativeEvent) ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.altKey
-  ) {
-    return;
-  }
-  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
   const rows = rowsOf(event.currentTarget);
-  const index = rows.findIndex((row) => row === event.target);
-  if (index < 0) return;
-  const next = {
-    ArrowDown: rows[index + 1],
-    ArrowUp: rows[index - 1],
-    Home: rows[0],
-    End: rows.at(-1),
-  }[event.key];
+  const at = rows.findIndex((row) => row === event.target);
+  const next = at < 0 ? undefined : rowByKey(event, at, rows.length);
+  if (next === undefined) return;
   event.preventDefault();
   event.stopPropagation();
-  next?.focus();
+  rows[next]!.focus();
 }
 
 function clipped(row: Element) {
