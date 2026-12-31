@@ -11,48 +11,15 @@
     "de": "Werkzeugergebnisse"
   },
   "localizedDescriptions": {
-    "zh": "把命令、技能等工具返回的内容整理得更易读。",
-    "zh-TW": "將命令、技能等工具傳回的內容整理得更易讀。",
-    "ja": "コマンドやスキルなどのツールが返した内容を、読みやすく表示します。",
-    "ko": "명령, 스킬 같은 도구가 돌려준 내용을 읽기 쉽게 보여 줍니다.",
-    "es": "Muestra de forma legible lo que devuelven los comandos, los Skills y otras herramientas.",
-    "fr": "Présente de façon lisible ce que renvoient les commandes, les Skills et les autres outils.",
-    "de": "Zeigt gut lesbar, was Befehle, Skills und andere Werkzeuge zurückgeben."
+    "zh": "把技能、脚本等工具返回的内容整理得更易读。",
+    "zh-TW": "將技能、指令碼等工具傳回的內容整理得更易讀。",
+    "ja": "スキルやスクリプトなどのツールが返した内容を、読みやすく表示します。",
+    "ko": "스킬, 스크립트 같은 도구가 돌려준 내용을 읽기 쉽게 보여 줍니다.",
+    "es": "Muestra de forma legible lo que devuelven los Skills, los scripts y otras herramientas.",
+    "fr": "Présente de façon lisible ce que renvoient les Skills, les scripts et les autres outils.",
+    "de": "Zeigt gut lesbar, was Skills, Skripte und andere Werkzeuge zurückgeben."
   },
   "components": [
-    {
-      "id": "shell",
-      "title": "Shell",
-      "scope": "toolResult",
-      "placement": "toolResultRenderer",
-      "selector": {
-        "kind": "builtInTool",
-        "name": "shell"
-      },
-      "entry": "io.github.tangerg.flame/components/component.js",
-      "export": "RecordedResult"
-    },
-    {
-      "id": "read-shell-output",
-      "title": "Read shell output",
-      "localizedTitles": {
-        "zh": "读取 Shell 输出",
-        "zh-TW": "讀取 Shell 輸出",
-        "ja": "シェル出力の読み取り",
-        "ko": "셸 출력 읽기",
-        "es": "Leer la salida del shell",
-        "fr": "Lire la sortie du shell",
-        "de": "Shell-Ausgabe lesen"
-      },
-      "scope": "toolResult",
-      "placement": "toolResultRenderer",
-      "selector": {
-        "kind": "builtInTool",
-        "name": "read_shell_output"
-      },
-      "entry": "io.github.tangerg.flame/components/component.js",
-      "export": "RecordedResult"
-    },
     {
       "id": "list-skills",
       "title": "List skills",
@@ -217,27 +184,6 @@
       "selector": {
         "kind": "builtInTool",
         "name": "search_tools"
-      },
-      "entry": "io.github.tangerg.flame/components/component.js",
-      "export": "RecordedResult"
-    },
-    {
-      "id": "shape-command",
-      "title": "Command result",
-      "localizedTitles": {
-        "zh": "命令结果",
-        "zh-TW": "命令結果",
-        "ja": "コマンドの結果",
-        "ko": "명령 결과",
-        "es": "Resultado del comando",
-        "fr": "Résultat de la commande",
-        "de": "Befehlsergebnis"
-      },
-      "scope": "toolResult",
-      "placement": "toolResultRenderer",
-      "selector": {
-        "kind": "resultShape",
-        "shape": "command"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "RecordedResult"

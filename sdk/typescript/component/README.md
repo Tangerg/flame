@@ -352,6 +352,9 @@ refusal can invalidate the confirmation before the updated list arrives.
   the component's own or updates it in place. Sending the draft or removing the
   reference from it ends the hold, which `has` reports.
 - Render captured results with `@flame/component-sdk/recorded-result`.
+  `CommandOutput` is the card in which Flame shows a command. Give it the
+  lines of `terminalLines(text)`, or those a `TerminalText` has read so far
+  while the command still writes.
   `interaction.submit` sends Agent input referring to the original Run and
   Item. An `accepted` submission identifies the new input. For `unknown`,
   keep the key and call `recover()` on the original submission. Subscribe

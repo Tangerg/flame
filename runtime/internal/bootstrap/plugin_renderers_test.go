@@ -21,25 +21,15 @@ func TestInstalledRenderersPublishToolAndFileSelectors(t *testing.T) {
 	r := poMCPOpen(t, testRuntimeConfig(t))
 	installed := r.installAndInspect(filepath.Join(firstPartyPackages, "tool-results"), fixtureCommandKey("install-tools"))
 	var component protocol.PluginClientComponent
-	shaped := false
 	for _, value := range installed.Details.Components {
 		if value.InlineResult {
 			t.Fatalf("supporting tool result %q declared inline", value.ID)
 		}
-		if value.Selector != nil && value.Selector.Kind == extension.RendererResultShape {
-			if value.Selector.Name != "" || !value.Selector.Shape.Valid() {
-				t.Fatalf("published result selector: %+v", value.Selector)
-			}
-			shaped = true
-		}
-		if value.ID == "shell" {
+		if value.ID == "read-tool-result" {
 			component = value
 		}
 	}
-	if !shaped {
-		t.Fatal("installed package has no structural result selector")
-	}
-	if component.Selector == nil || component.Selector.Kind != extension.RendererBuiltInTool || component.Selector.Name != "shell" || component.Scope != extension.ComponentScopeToolResult || component.Placement != extension.ComponentPlacementToolResultRenderer {
+	if component.Selector == nil || component.Selector.Kind != extension.RendererBuiltInTool || component.Selector.Name != "read_tool_result" || component.Scope != extension.ComponentScopeToolResult || component.Placement != extension.ComponentPlacementToolResultRenderer {
 		t.Fatalf("selector: %+v", component)
 	}
 	files := r.installAndInspect(filepath.Join(firstPartyPackages, "file-renderers"), fixtureCommandKey("install-files"))

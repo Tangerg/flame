@@ -1,10 +1,9 @@
 import { prettyJSON } from "@frame/sdk/json";
 import type { ToolCall } from "@/features/agent/public/sessionView";
-import type { LiveText } from "@/lib/liveText";
 
 /** Text ready to display, with highlighting only for declared JSON. */
 export interface ToolInspectorBody {
-  text: string | LiveText;
+  text: string;
   isJson: boolean;
 }
 
@@ -20,12 +19,12 @@ export function hasToolArguments(tool: Pick<ToolCall, "args">): boolean {
   return Object.keys(tool.args).length > 0;
 }
 
-/** Preserve literal output when rendering a live preview or a settled receipt. */
+/** Preserve literal output when rendering a settled receipt. */
 export function toolInspectorModel(
-  tool: Pick<ToolCall, "args" | "output" | "result" | "status" | "lines" | "readWithoutLines">,
+  tool: Pick<ToolCall, "args" | "result" | "status" | "lines" | "readWithoutLines">,
 ): ToolInspectorModel {
   const args = hasToolArguments(tool) ? { text: prettyJSON(tool.args), isJson: true } : emptyBody();
-  const result = resultBody(tool);
+  const result = resultBody(tool.result);
   if (result.text || tool.status !== "ok") return { args, result };
   if (tool.readWithoutLines === "past-end") {
     return { args, result, emptyResult: "toolInspector.readPastEnd" };
@@ -36,8 +35,7 @@ export function toolInspectorModel(
   return { args, result, emptyResult: "toolInspector.noResult" };
 }
 
-function resultBody({ output, result }: Pick<ToolCall, "output" | "result">): ToolInspectorBody {
-  if (output) return { text: output, isJson: false };
+function resultBody(result: ToolCall["result"]): ToolInspectorBody {
   if (result === undefined) return emptyBody();
   return typeof result === "string"
     ? { text: result, isJson: false }

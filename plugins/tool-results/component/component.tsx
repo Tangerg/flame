@@ -1,12 +1,8 @@
-import { useMemo } from "react";
 import {
   type ToolResultComponentProps,
   useTranslator,
 } from "@flame/component-sdk";
-import {
-  RecordedOutput,
-  RecordedRows,
-} from "@flame/component-sdk/recorded-result";
+import { RecordedRows } from "@flame/component-sdk/recorded-result";
 import { resultContent } from "./result-content";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
@@ -23,22 +19,10 @@ const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 export function RecordedResult({ context, locale }: ToolResultComponentProps) {
   const t = useTranslator(CATALOGS, locale);
   const tool = context.toolResult;
-  const content = useMemo(() => {
-    if (!tool || tool.status === "running" || tool.result === undefined) {
-      throw new Error("A settled captured Tool result is required");
-    }
-    return resultContent(context.component.componentId, tool, t);
-  }, [context.component.componentId, tool, t]);
-  if (content.kind === "output") {
-    return (
-      <RecordedOutput
-        text={content.text}
-        command={tool?.command}
-        page={tool?.outputPage}
-        locale={locale}
-      />
-    );
+  if (!tool || tool.status === "running" || tool.result === undefined) {
+    throw new Error("A settled captured Tool result is required");
   }
+  const content = resultContent(context.component.componentId, tool, t);
   return (
     <RecordedRows
       label={content.label}

@@ -16,6 +16,7 @@ import {
   LatestButton,
   ReadingList,
   type ReadingListHandle,
+  ScrollFrame,
   Tooltip,
   copyReaderSelection,
   isFindKey,
@@ -37,15 +38,17 @@ export const outputSource = quoteSourceProps({ kind: "tool-output" });
 
 export const outputText: CSSProperties = {
   fontFamily: token.font.mono,
+  fontVariantLigatures: "none",
   fontSize: token.fontSize.code,
   lineHeight: token.leading.relaxed,
 };
+// The first line shares the height of the controls beside it.
+const besideControls = "calc((var(--control-height-sm) - 1lh) / 2)";
 export const outputHead: CSSProperties = {
   flex: 1,
   minWidth: 0,
   margin: 0,
-  // The first line shares the height of the controls beside it.
-  paddingBlock: `calc((var(--control-height-sm) - 1lh) / 2)`,
+  paddingBlock: besideControls,
 };
 const findPlace: CSSProperties = {
   position: "absolute",
@@ -56,28 +59,36 @@ const findPlace: CSSProperties = {
   fontFamily: token.font.sans,
 };
 
-export function OutputCommand({ text }: { text: string }) {
+export function OutputCommand({ text, t }: { text: string; t: Translate }) {
   return (
-    <pre
+    <ScrollFrame
+      bare
+      label={t("output.command")}
       style={{
         ...outputText,
-        ...outputHead,
-        maxHeight: "8lh",
-        overflowY: "auto",
-        whiteSpace: "pre-wrap",
-        overflowWrap: "anywhere",
-        color: token.color.foreground,
-        fontWeight: token.weight.medium,
+        maxHeight: `calc(8lh + 2 * ${besideControls})`,
+        paddingBlock: besideControls,
       }}
     >
-      <span
-        aria-hidden="true"
-        style={{ color: token.color.foregroundFaint, userSelect: "none" }}
+      <pre
+        style={{
+          margin: 0,
+          font: "inherit",
+          whiteSpace: "pre-wrap",
+          overflowWrap: "anywhere",
+          color: token.color.foreground,
+          fontWeight: token.weight.medium,
+        }}
       >
-        {"$ "}
-      </span>
-      {text}
-    </pre>
+        <span
+          aria-hidden="true"
+          style={{ color: token.color.foregroundFaint, userSelect: "none" }}
+        >
+          {"$ "}
+        </span>
+        {text}
+      </pre>
+    </ScrollFrame>
   );
 }
 
@@ -147,6 +158,7 @@ export function OutputLines({
   lines,
   inset,
   footer,
+  endRoom,
   search,
   onSearch,
   t,
@@ -155,6 +167,8 @@ export function OutputLines({
   lines: readonly TerminalLine[];
   inset: string;
   footer?: ReactNode;
+  /** Stays free below the last line. */
+  endRoom: string;
   search: OutputSearch | null;
   onSearch(search: OutputSearch | null): void;
   t: Translate;
@@ -263,6 +277,7 @@ export function OutputLines({
         wrapped={wrapped}
         data={rows}
         footer={footer}
+        endRoom={endRoom}
         keyExtractor={String}
         label={t("output.region")}
         maintainScrollAtEndThreshold={0}
