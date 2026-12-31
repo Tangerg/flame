@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.be0b8792c8bd352f43e8783142f7fec98ee20fd6fd4e6f8627be372eb4a53d2b` · 131 methods
+Protocol `flame.rpc.df283ff22fd3b222c27daed5574bc94eb4aded268a9bea539e54ac32b2446c7f` · 131 methods
 
 ## Methods
 
@@ -833,6 +833,8 @@ TypeScript validator from this single registry projection.
 | `FileChange` | `path` | `nonEmpty` |
 | `DiffRow` | `leftLine` | `positive` |
 | `DiffRow` | `rightLine` | `positive` |
+| `FileFocus` | `line` | `positive` |
+| `FileFocus` | `before` | `nonNegative` |
 | `ReadFileRequest` | `workspaceId` | `nonEmpty` |
 | `ReadFileRequest` | `path` | `nonEmpty` |
 | `ReadFileRequest` | `firstLine` | `positive` |

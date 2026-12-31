@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -117,8 +116,10 @@ type FileReadPlan struct {
 	Path                           string
 	Version                        string
 	MaxBytes, FirstLine, LineCount int
-	FromEnd                        bool
-	Mode                           FileReadMode
+	// For a focused window, FirstLine is the preferred start if the file does not fit.
+	FocusLine int
+	FromEnd   bool
+	Mode      FileReadMode
 }
 
 type FileReadResult struct {
@@ -145,7 +146,7 @@ type GrepPlan struct {
 	Position              *SearchPosition
 	Names, IncludeIgnored bool
 	Path                  string
-	Pattern               *regexp.Regexp
+	Find                  LineSearch
 	Limit                 int
 	ScanAll               bool
 }
@@ -274,7 +275,9 @@ func (f *Files) Read(ctx context.Context, root session.Workspace, input FileRead
 	if input.Path == "" {
 		return FileReadResult{}, ErrPathRequired
 	}
-	if input.FirstLine < 0 || input.LineCount < 0 || input.FromEnd && input.FirstLine > 0 {
+	if input.FirstLine < 0 || input.LineCount < 0 ||
+		input.FocusLine != 0 && input.FocusLine < input.FirstLine ||
+		input.FromEnd && (input.FirstLine != 0 || input.FocusLine != 0) {
 		return FileReadResult{}, ErrInvalidFileRange
 	}
 	if input.MaxBytes < 0 {
@@ -299,19 +302,12 @@ func (f *Files) Search(ctx context.Context, root session.Workspace, in SearchInp
 	if in.Query == "" || len(in.Query) > MaxGrepQueryBytes || !utf8.ValidString(in.Query) || strings.ContainsRune(in.Query, 0) {
 		return GrepResult{}, ErrInvalidGrepQuery
 	}
-	expression := regexp.QuoteMeta(in.Query)
-	if !in.CaseSensitive {
-		expression = "(?i)" + expression
-	}
-	pattern, err := regexp.Compile(expression)
-	if err != nil {
-		return GrepResult{}, fmt.Errorf("%w: %w", ErrInvalidGrepQuery, err)
-	}
 	if in.Path != "" {
-		in.Path, err = f.scope.paths.ResolveExistingInRoot(root.Path(), in.Path)
+		resolved, err := f.scope.paths.ResolveExistingInRoot(root.Path(), in.Path)
 		if err != nil {
 			return GrepResult{}, err
 		}
+		in.Path = resolved
 	}
 	filters := []string{root.ID(), in.Path, in.Query, strconv.FormatBool(in.Names), strconv.FormatBool(in.CaseSensitive), strconv.FormatBool(in.IncludeIgnored), strconv.FormatBool(in.ScanAll)}
 	anchor, err := pagination.Decode(in.Cursor, searchNamespace, filters)
@@ -333,7 +329,7 @@ func (f *Files) Search(ctx context.Context, root session.Workspace, in SearchInp
 		}
 		position = SearchPosition{Revision: anchor[0], Index: index, Line: line}
 	}
-	result, err := f.files.Grep(ctx, root, GrepPlan{Path: in.Path, Names: in.Names, IncludeIgnored: in.IncludeIgnored, Pattern: pattern, Limit: in.Limit, ScanAll: in.ScanAll, Position: &position})
+	result, err := f.files.Grep(ctx, root, GrepPlan{Path: in.Path, Names: in.Names, IncludeIgnored: in.IncludeIgnored, Find: LiteralSearch(in.Query, in.CaseSensitive), Limit: in.Limit, ScanAll: in.ScanAll, Position: &position})
 	if err != nil {
 		return GrepResult{}, err
 	}

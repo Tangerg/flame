@@ -63,7 +63,7 @@ func frozenPage[T any](ctx context.Context, s *handler, source protocol.SessionK
 				return nil, protocol.ErrCursorExpired
 			}
 			var block frozenBlock[T]
-			if err := decodeStoredJSON(content.Data, &block); err != nil {
+			if err := decodePrivateJSON(content, &block); err != nil {
 				return nil, err
 			}
 			if pos.Offset >= len(block.Rows) {

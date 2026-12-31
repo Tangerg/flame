@@ -100,28 +100,23 @@ func (h *handler) ListFilePaths(ctx context.Context, in protocol.ListFilePathsRe
 }
 
 func (h *handler) ReadFile(ctx context.Context, in protocol.ReadFileRequest) (*protocol.FileRead, error) {
-	mode := workspace.ReadText
-	switch in.Mode {
-	case protocol.ReadText:
-		if in.FirstLine != nil && (*in.FirstLine <= 0 || in.FromEnd) || in.LineCount != nil && *in.LineCount <= 0 || in.ByteLimit != nil && *in.ByteLimit <= 0 {
-			return nil, protocol.ErrInvalidParams
-		}
-	case protocol.ReadRaw:
-		mode = workspace.ReadRaw
-		if in.FirstLine != nil || in.LineCount != nil || in.ByteLimit != nil || in.FromEnd {
-			return nil, protocol.ErrInvalidParams
-		}
-	default:
-		return nil, protocol.ErrInvalidParams
-	}
 	root, err := h.fileRoot(ctx, in.WorkspaceID, in.Path)
 	if err != nil {
 		return nil, err
 	}
-	read, err := h.WorkspaceFiles.Read(ctx, root, workspace.FileReadPlan{
-		Path: in.Path, Version: in.Version, Mode: mode,
-		FirstLine: lo.FromPtr(in.FirstLine), LineCount: lo.FromPtr(in.LineCount), MaxBytes: lo.FromPtr(in.ByteLimit), FromEnd: in.FromEnd,
-	})
+	plan := workspace.FileReadPlan{
+		Path: in.Path, Version: in.Version, Mode: workspace.ReadText,
+		FirstLine: lo.FromPtr(in.FirstLine), LineCount: lo.FromPtr(in.LineCount),
+		MaxBytes: lo.FromPtr(in.ByteLimit), FromEnd: in.FromEnd,
+	}
+	if in.Mode == protocol.ReadRaw {
+		plan.Mode = workspace.ReadRaw
+	}
+	if focus := in.Focus; focus != nil {
+		plan.FocusLine = focus.Line
+		plan.FirstLine = max(focus.Line-focus.Before, 1)
+	}
+	read, err := h.WorkspaceFiles.Read(ctx, root, plan)
 	if err := h.verifyFileRead(ctx, in.WorkspaceID, err); err != nil {
 		return nil, err
 	}

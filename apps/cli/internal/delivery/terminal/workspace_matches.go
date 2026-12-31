@@ -21,14 +21,13 @@ const (
 	// file without line endings out of the row.
 	excerptLead  = 24
 	excerptBytes = 512
-	// linesBefore are read above a place that is too far down in its file to
-	// read it from the start.
+	// Prefer some context above the selected line in a large file.
 	linesBefore = 200
 )
 
 // filePlace is a line of a file.
 type filePlace struct {
-	path string
+	path, version string
 	// line counts from 1. Zero is the start of the file.
 	line int
 	// query is what was found there.
@@ -57,17 +56,6 @@ func parseFilePlace(argument string) (filePlace, error) {
 	return place, nil
 }
 
-// in finds the place in a window of its file.
-func (p filePlace) in(content workspace.FileContent) readingStart {
-	start := readingStart{line: max(p.line-content.FirstLine, 0), query: p.query}
-	if p.query != "" {
-		lines := strings.SplitAfterN(content.Text, "\n", start.line+1)
-		above := strings.Join(lines[:min(start.line, len(lines))], "")
-		start.ordinal = len(regexp.MustCompile("(?i)"+regexp.QuoteMeta(p.query)).FindAllStringIndex(above, -1))
-	}
-	return start
-}
-
 func (w *workspaceScreens) buildMatchList() {
 	w.matches = newPickerDialog(pickerDialogConfig[protocol.Match]{
 		stack: w.stack, title: "Matches", columns: matchColumns, stays: true, dismissed: w.forgetChoice,
@@ -85,7 +73,9 @@ func (w *workspaceScreens) buildMatchList() {
 				return nil, found
 			},
 			choose: func(match protocol.Match) {
-				w.readFile(w.searched.Workspace, filePlace{path: match.Path, line: match.Span.StartLine, query: w.searched.Query}, w.matches.dialog)
+				w.readFile(w.searched.Workspace, filePlace{
+					path: match.Path, version: match.Version, line: match.Span.StartLine, query: w.searched.Query,
+				}, w.matches.dialog)
 			},
 		},
 	})

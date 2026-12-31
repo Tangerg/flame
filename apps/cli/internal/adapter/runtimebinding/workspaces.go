@@ -377,11 +377,9 @@ func (c *Connection) Read(ctx context.Context, request workspace.ReadRequest) (w
 	if err != nil {
 		return workspace.FileContent{}, err
 	}
-	query := protocol.ReadFileRequest{WorkspaceID: root.ID, Path: path, Mode: protocol.ReadText}
-	if request.FirstLine != 0 {
-		query.FirstLine = &request.FirstLine
-	}
-	value, err := c.client.ReadFile(ctx, query)
+	value, err := c.client.ReadFile(ctx, protocol.ReadFileRequest{
+		WorkspaceID: root.ID, Path: path, Version: request.Version, Mode: protocol.ReadText, Focus: request.Focus,
+	})
 	if err != nil {
 		return workspace.FileContent{}, classifyError(err)
 	}
@@ -389,8 +387,8 @@ func (c *Connection) Read(ctx context.Context, request workspace.ReadRequest) (w
 		return workspace.FileContent{}, runtimeContractViolation("text read returned no text")
 	}
 	result := workspace.FileContent{
-		Path: value.Path, Text: strings.TrimSuffix(strings.TrimSuffix(*value.Text, "\n"), "\r"),
-		FirstLine: value.FirstLine, More: value.Range.End != value.Bytes,
+		Path: value.Path, Text: *value.Text,
+		FirstLine: value.FirstLine, LastLine: value.LastLine, More: value.Range.End != value.Bytes,
 	}
 	if err := result.Validate(); err != nil {
 		return workspace.FileContent{}, runtimeContractViolation("read workspace file returned an unreadable window: %v", err)

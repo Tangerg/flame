@@ -35,8 +35,9 @@ func (s *Server) stageContent(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, protocol.ErrPurposeForbidden, "invalid upload purpose")
 		return
 	}
+	digest := r.Header.Get(headerSHA256)
 	name, err := url.PathUnescape(r.Header.Get(headerFilename))
-	if err != nil || r.ContentLength < 0 || r.Header.Get(headerSHA256) == "" || r.Header.Get(headerContentType) == "" || r.Header.Get(headerIdempotencyKey) == "" {
+	if err != nil || r.ContentLength < 0 || digest == "" || r.Header.Get(headerContentType) == "" || r.Header.Get(headerIdempotencyKey) == "" {
 		writeProblem(w, protocol.ErrContentInvalid, "invalid or missing upload headers")
 		return
 	}
@@ -51,21 +52,21 @@ func (s *Server) stageContent(w http.ResponseWriter, r *http.Request) {
 	}
 	decision, created, err := s.endpoint.StageContent(r.Context(), protocol.Upload{
 		Scope: r.Header.Get(headerScope), Key: r.Header.Get(headerIdempotencyKey), Purpose: purpose, Name: name, MediaType: r.Header.Get(headerContentType), Data: data,
-	}, w.Header().Get(headerRequestID), r.Header.Get(headerSHA256))
+	}, w.Header().Get(headerRequestID), &digest)
 	switch {
-	case errors.Is(err, delivery.ErrPurposeForbidden):
+	case errors.Is(err, protocol.ErrPurposeForbidden):
 		writeProblem(w, protocol.ErrPurposeForbidden, "caller is not authorized for this upload")
 	case errors.Is(err, protocol.ErrScopeMismatch):
 		writeProblem(w, protocol.ErrScopeMismatch, "the scope changed")
-	case errors.Is(err, delivery.ErrDigestMismatch):
+	case errors.Is(err, protocol.ErrDigestMismatch):
 		writeProblem(w, protocol.ErrDigestMismatch, "incorrect content digest")
-	case errors.Is(err, delivery.ErrInvalidContent):
+	case errors.Is(err, protocol.ErrInvalidParams), errors.Is(err, protocol.ErrContentInvalid):
 		writeProblem(w, protocol.ErrContentInvalid, "invalid content metadata")
 	case errors.Is(err, protocol.ErrContentGone):
 		writeProblem(w, err, "original upload is unavailable")
 	case errors.Is(err, protocol.ErrCommandProcessing):
 		writeProblem(w, protocol.ErrCommandProcessing, "original upload is processing")
-	case errors.Is(err, operation.ErrStagingFull):
+	case errors.Is(err, protocol.ErrQuotaExceeded):
 		writeProblem(w, protocol.ErrQuotaExceeded, "staging capacity exhausted")
 	case errors.Is(err, protocol.ErrCommandRetired):
 		writeProblem(w, err, "the command key has been retired")
@@ -89,7 +90,7 @@ func (s *Server) readContent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	content, err := s.endpoint.ReadContent(r.Context(), chi.URLParam(r, "ref"))
-	if errors.Is(err, delivery.ErrContentGone) {
+	if errors.Is(err, protocol.ErrContentGone) {
 		writeProblem(w, protocol.ErrContentGone, "content is unavailable")
 		return
 	}

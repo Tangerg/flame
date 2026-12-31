@@ -87,6 +87,10 @@ session. Refresh both on `protocol.TopicPolicy`.
 
 ## Preserve evidence across calls
 
+For a content upload, nil and zero-length data both represent an empty file.
+Read with the complete returned `protocol.Content`. Both local and remote
+reads report `protocol.ErrContentGone` for an unavailable reference.
+
 - Capture the original request and key before submitting a command. Explicit
   keys must carry at least 128 random bits in 22–128 ASCII letters, digits,
   underscores or hyphens. `crypto/rand.Text()` produces a suitable key.
@@ -133,9 +137,15 @@ session. Refresh both on `protocol.TopicPolicy`.
   Only follow the Run in that history.
 - `GetModelRole` returns the selection version that `SetModelRole` requires.
   A nil `Model` clears a role and advances the version.
-- Follow the cursor on a page. A `protocol.List[T]` is complete. For file
-  reads, continue from the actual served coordinates. For a visual diff keep
-  the manifest, patch, baseline and truncation from the same response.
+- Follow each page's opaque cursor with the same query and filters, even
+  when the page is empty. On `protocol.ErrCursorInvalid`, discard the
+  partial result and request the first page again. A `protocol.List[T]`
+  is complete.
+- To open a line, pass `Focus: &protocol.FileFocus{Line: n, Before: 200}`
+  with `Mode: protocol.ReadText`. Use `FirstLine` for a fixed start instead.
+  Continue from the actual served coordinates.
+- For a visual diff keep the manifest, patch, baseline and truncation from
+  the same response.
 - Match a Tool by its `ToolID`: `InstallationID` and `Name` for a Tool of a plugin,
   `Server` and `Name` for one of an MCP server. The name that the model calls it
   by can carry a suffix.

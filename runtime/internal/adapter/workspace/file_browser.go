@@ -141,6 +141,10 @@ func (FileBrowser) Read(ctx context.Context, root session.Workspace, input works
 // The line visitor validates the complete source and removes delimiters.
 // Keep original byte offsets and intermediate CRLF pairs for exact ranges.
 func scanFileWindow(ctx context.Context, source io.Reader, input workspace.FileReadPlan, out *workspace.FileReadResult) error {
+	firstLine := input.FirstLine
+	if input.FocusLine > 0 && out.Size <= int64(input.MaxBytes) {
+		firstLine = 1
+	}
 	var pending, window bytes.Buffer
 	var offset int64
 	var last int
@@ -159,22 +163,30 @@ func scanFileWindow(ctx context.Context, source io.Reader, input workspace.FileR
 			raw = bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf"))
 			start = offset - int64(len(raw))
 		}
-		if number < input.FirstLine || full {
+		if number < firstLine || full {
 			return nil
 		}
+		// A focused window rolls like a tail until the requested line is
+		// present. No later line may displace it.
+		rolling := input.FromEnd || number <= input.FocusLine
 		end := start + int64(len(line))
 		if len(line) > input.MaxBytes {
-			if input.FromEnd {
-				window.Reset()
-				out.FirstLine, out.LastLine = 0, 0
-				out.Start, out.End = offset, offset
-			} else {
+			if !rolling {
+				full = true
+				return nil
+			}
+			window.Reset()
+			out.FirstLine, out.LastLine = 0, 0
+			at := offset
+			if number == input.FocusLine {
+				at = start
 				full = true
 			}
+			out.Start, out.End = at, at
 			return nil
 		}
 		for out.FirstLine > 0 && (end-out.Start > int64(input.MaxBytes) || input.LineCount > 0 && number-out.FirstLine >= input.LineCount) {
-			if !input.FromEnd {
+			if !rolling {
 				full = true
 				return nil
 			}
@@ -198,7 +210,7 @@ func scanFileWindow(ctx context.Context, source io.Reader, input workspace.FileR
 	if err != nil {
 		return err
 	}
-	if input.FirstLine > last {
+	if max(input.FirstLine, input.FocusLine) > last {
 		return workspace.ErrInvalidFileRange
 	}
 	out.Truncated = out.FirstLine != 1 || out.LastLine != last

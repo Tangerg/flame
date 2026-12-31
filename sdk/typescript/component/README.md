@@ -161,8 +161,9 @@ action receives `changes`. Workspace navigation for a task session checks
 the selected task and Session again before opening the view.
 
 File renderers receive `FileComponentProps`. The host captures the workspace,
-path and file version. `context.runtime.files.read` takes only the remaining
-read options, and `content.read` requires an authorized file reference.
+path and file version in `file.source`. Pass only read options to
+`context.runtime.files.read`, such as `{ mode: "text", focus: { line: 42 } }`.
+`content.read` requires an authorized file reference.
 A file grant cannot open another workspace, run commands or subscribe to a
 catalog. Nested uses remain bound to the live parent chain. A context change
 creates a distinct command identity even for the same release and component.

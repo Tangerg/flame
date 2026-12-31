@@ -186,6 +186,54 @@ func TestRuntimeClients(t *testing.T) {
 		issue("GET", path+"x", "", nil, 410)
 	})
 
+	t.Run("empty_upload_is_one_command_across_bindings", func(t *testing.T) {
+		ctx := t.Context()
+		remote := remoteTestClient(t, server.URL)
+		upload := protocol.Upload{
+			Key: "empty-content-upload-key", Scope: discovery.Scope,
+			Purpose: protocol.ContentAttachment, Name: "empty.txt", MediaType: "text/plain",
+		}
+		local, err := rt.StageContent(ctx, upload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		upload.Data = []byte{}
+		replay, err := remote.StageContent(ctx, upload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if local.Value.Bytes != "0" || local.Value.SHA256 != protocol.ContentDigest(nil) || !reflect.DeepEqual(local, replay) {
+			t.Fatalf("empty upload changed across bindings: %+v and %+v", local, replay)
+		}
+		for _, read := range []func(context.Context, protocol.Content) ([]byte, error){rt.ReadContent, remote.ReadContent} {
+			data, err := read(ctx, local.Value)
+			if err != nil || len(data) != 0 {
+				t.Fatalf("empty content: %d bytes, %v", len(data), err)
+			}
+			missing := local.Value
+			missing.Ref += "x"
+			if _, err := read(ctx, missing); !errors.Is(err, protocol.ErrContentGone) {
+				t.Fatalf("missing content: %v", err)
+			}
+		}
+	})
+
+	t.Run("upload_refusals_preserve_public_categories", func(t *testing.T) {
+		ctx := t.Context()
+		remote := remoteTestClient(t, server.URL)
+		for _, stage := range []func(context.Context, protocol.Upload) (*protocol.ContentDecision, error){rt.StageContent, remote.StageContent} {
+			upload := protocol.Upload{Key: "invalid-content-upload-key", Scope: discovery.Scope, Purpose: protocol.ContentFile, MediaType: "text/plain"}
+			if _, err := stage(ctx, upload); !errors.Is(err, protocol.ErrPurposeForbidden) {
+				t.Fatalf("invalid upload purpose: %v", err)
+			}
+			upload.Purpose = protocol.ContentAttachment
+			upload.Name = "../notes.txt"
+			if _, err := stage(ctx, upload); !errors.Is(err, protocol.ErrInvalidParams) {
+				t.Fatalf("invalid file name: %v", err)
+			}
+		}
+	})
+
 	t.Run("content_authority_is_shared_by_local_and_network_bindings", func(t *testing.T) {
 		// A content response may be larger than an entire RPC envelope.
 		const maxMessageBytes = 1 << 20

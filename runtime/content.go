@@ -12,7 +12,7 @@ func (r *Runtime) StageContent(ctx context.Context, upload protocol.Upload) (*pr
 	if err != nil {
 		return nil, err
 	}
-	decision, _, err := endpoint.StageContent(ctx, upload, rand.Text(), protocol.ContentDigest(upload.Data))
+	decision, _, err := endpoint.StageContent(ctx, upload, rand.Text(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -28,7 +28,7 @@ func (r *Runtime) ReadContent(ctx context.Context, content protocol.Content) ([]
 	if err != nil {
 		return nil, err
 	}
-	if !content.MatchesRepresentation(int64(len(c.Data)), c.SHA256) || protocol.ContentDigest(c.Data) != content.SHA256 {
+	if !content.MatchesRepresentation(int64(len(c.Data)), c.SHA256) {
 		return nil, protocol.ErrDigestMismatch
 	}
 	return c.Data, nil

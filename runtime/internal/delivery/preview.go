@@ -55,5 +55,5 @@ func (h *handler) inspectPreview(ctx context.Context, method Name, in protocol.P
 	if !ok || stored.Purpose != previewPurpose(method) || !samePreview(h.actions.preview(ctx, method, in.ID, stored.ExpiresAt, stored.SHA256), in) {
 		return protocol.ErrPreviewChanged
 	}
-	return decodeStoredJSON(stored.Data, value)
+	return decodePrivateJSON(stored, value)
 }

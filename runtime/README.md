@@ -304,7 +304,9 @@ blocked before admission has no accepted receipt.
 
 `POST /content` receives the bytes, `Idempotency-Key`, `Flame-Purpose`,
 `Flame-SHA256`, media type and length. The optional `Flame-Filename` is
-a percent-encoded file name. The upload and receipt share a commit.
+a percent-encoded file name. Runtime verifies the sender's digest before
+committing the upload and receipt together. An empty body has the same
+identity as a nil or zero-length slice in Go.
 The same key binds RPC and content commands. A contended upload can return
 HTTP 503 with `command_processing` and no claim about registration. Look up
 the original key. A conflicting intent and a retired key both return 409
@@ -313,7 +315,9 @@ identify the same resources in `receipt.refs`, even without a result body.
 `GET /content/{ref}` rechecks authority before cache validators or a
 single byte range. Go callers pass the complete `protocol.Content` to
 `ReadContent` so both bindings verify the bytes against the original reference.
-Staging expires independently of receipt retention.
+Runtime checks staged bytes against the stored digest before using them,
+including for attachments and private review data. Staging expires
+independently of receipt retention.
 Runtime checks the persisted deadlines at startup and wakes for the
 next expiry even when no further uploads arrive. Cleanup leaves command
 evidence and content retained by other owners intact.
@@ -844,8 +848,18 @@ Directory pages list folders first and sort names case-insensitively, breaking
 ties by exact name. Continue against the same directory revision. Recursive and
 glob matches use relative path order. Name queries rank regular files and an
 empty query returns suggestions. A catalog cursor resumes after the last
-inspected path even if it was deleted. A file read's `version` identifies the
-resolved path and SHA-256 of the entire source, including for range reads.
+inspected path even if it was deleted. A regular file's opaque `version` binds
+its resolved path and filesystem metadata. A read also returns `sha256` for
+the entire source, including when it serves only a range.
+
+`files.read` in text mode serves whole lines. Use `firstLine` for a fixed
+start or `fromEnd` for a tail, optionally with `lineCount`. To open a
+particular line, use `focus: { line, before }` instead. Lines start at one.
+If the source fits the byte limit, the entire file is served. Otherwise
+Runtime keeps up to `before` preceding lines (default zero), the requested
+line and as many following lines as fit. A missing line is invalid.
+If the requested line alone exceeds the limit the window is truncated,
+with empty text and no line numbers. The default is 1 MiB, capped at 8 MiB.
 
 `workspaces.resolve` accepts a `locator` with kind `default`, `hostPath` for
 an absolute host path, or `root` with a previously authorized `rootId` and an
@@ -869,6 +883,14 @@ continue to use an open directory handle after a rename. Before starting a
 shell or giving a plugin a workspace path, Runtime checks that the path still
 names the captured directory. An isolated Run binds its private copy separately.
 These checks cannot pin a pathname while another process opens it.
+
+`files.search` matches literal text in file names or contents. It ignores case
+by Unicode simple folding unless `caseSensitive` is set. Content matches give
+the first occurrence per line in one-based Unicode code point columns with an
+exclusive end. Keep the query and filters unchanged across pages. Pass
+the match's path and version to `files.read` to open that occurrence.
+A regular file has the same version through a selected directory link
+and its resolved directory.
 
 Workspace content search opens candidate files as needed under one captured
 root. Its `remainingPaths` coverage counts uninspected catalog paths, including

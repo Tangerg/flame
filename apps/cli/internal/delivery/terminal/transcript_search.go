@@ -22,6 +22,8 @@ type readingSearch struct {
 	// Navigation can arrive before the scan. A rescan alone must not
 	// change the selected entry.
 	selectAfterScan bool
+	// Zero starts at the first match.
+	startLine int
 	// Until the first frame of a new request, the last frame may belong
 	// to a different query or to the preview we just canceled.
 	request uint64
@@ -158,6 +160,21 @@ func (s *readingSearch) Step(content *base.Transcript, delta int) bool {
 	return stepped
 }
 
+// Rendering can remove control characters and change which occurrences
+// are searchable. Resolve the initial line against the displayed matches.
+func (s *readingSearch) openAtLine(content *base.Transcript) {
+	line := s.startLine
+	s.startLine = 0
+	layout := content.Layout()
+	for index, rect := range content.MatchesIn(layout, layout.StartRow(), layout.EndRow()) {
+		if hit, ok := layout.Hit(base.Point{Row: rect.Min.Y, Col: rect.Min.X}); ok && hit.Start.Position.Line == line {
+			// Steps taken during the scan already count from the first occurrence.
+			s.Step(content, index)
+			return
+		}
+	}
+}
+
 func (s *readingSearch) shown(frame scene.Frame, content *base.Transcript, view base.TranscriptView, rows int, theme kit.Theme) {
 	window := searchWindow{from: view.BodyFrom, width: view.Content.Width(), rows: rows, request: s.request}
 	if s.Pending(view.Content) {
@@ -202,15 +219,17 @@ func (s *readingSearch) holdMatch(content *base.Transcript) {
 // Oolong remembers the occurrence and the text at the top of the page.
 // Only the displayed window tells whether the reader had scrolled away.
 type readingPosition struct {
-	state base.ReadingState
-	match bool
+	state     base.ReadingState
+	match     bool
+	startLine int
 }
 
 func (s *readingSearch) Capture(content *base.Transcript) readingPosition {
-	return readingPosition{state: s.TranscriptSearch.Capture(content), match: s.keepsMatch(content)}
+	return readingPosition{state: s.TranscriptSearch.Capture(content), match: s.keepsMatch(content), startLine: s.startLine}
 }
 
 func (s *readingSearch) Restore(content *base.Transcript, position readingPosition, targets map[base.BlockID]base.BlockID) bool {
+	s.startLine = position.startLine
 	s.requestMatch(position.match)
 	return s.TranscriptSearch.Restore(content, position.state, targets)
 }
@@ -261,6 +280,7 @@ func (s *readingSearch) begin(content *base.Transcript, query string) {
 		s.folds(query != "")
 	}
 	s.problem, s.selectAfterScan = nil, false
+	s.startLine = 0
 	s.requestMatch(query != "")
 	s.Find(content, query)
 }
@@ -419,7 +439,9 @@ func (r taskRunner) watchSearch(slot operationSlot, search *readingSearch, curre
 			},
 			Updated: func(update base.SearchUpdate) {
 				search.problem = update.Err
-				if !update.Initial {
+				if update.Initial && search.startLine > 0 {
+					search.openAtLine(current())
+				} else if !update.Initial {
 					search.holdMatch(current())
 				}
 				if updated != nil {

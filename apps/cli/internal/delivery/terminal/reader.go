@@ -36,10 +36,8 @@ type readerDocument struct {
 // readingStart is the place in its first section at which a document opens.
 type readingStart struct {
 	// line counts from 0.
-	line int
-	// query is what to search for, from the match with this ordinal on.
-	query   string
-	ordinal int
+	line  int
+	query string
 }
 
 type readerTarget interface {
@@ -225,7 +223,7 @@ func (r *readerPane) startAt(start readingStart) {
 	}
 	if start.query != "" {
 		r.Find(start.query)
-		r.search.Step(r.content, start.ordinal)
+		r.search.startLine = start.line
 	}
 }
 

@@ -75,7 +75,8 @@ func (i *idempotencyStore) PublishContent(ctx context.Context, scope operation.C
 		}
 		earlier := false
 		for _, c := range contents {
-			_, err := conn.ExecContext(ctx, `INSERT INTO staged_content(session_id,principal,ref,purpose,media_type,name,sha256,expires_at,data) VALUES(NULLIF(?,''),?,?,?,?,?,?,?,?)`,
+			_, err := conn.ExecContext(ctx, `INSERT INTO staged_content(session_id,principal,ref,purpose,media_type,name,sha256,expires_at,data)
+				VALUES(NULLIF(?,''),?,?,?,?,?,?,?,COALESCE(?, X''))`,
 				scope.SessionID, scope.Principal, c.Ref, c.Purpose, c.MediaType, c.Name, c.SHA256, c.ExpiresAt.UnixMilli(), c.Data)
 			if err != nil {
 				return err

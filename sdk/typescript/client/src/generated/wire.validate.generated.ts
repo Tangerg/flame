@@ -131,6 +131,7 @@ export type WireTypeName =
   | "FieldKind"
   | "FileChange"
   | "FileEntry"
+  | "FileFocus"
   | "FileKind"
   | "FilePaths"
   | "FileRead"
@@ -1557,6 +1558,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     path: allOf([text(), minLength(1)]),
     version: allOf([text(), minLength(1)]),
   }, ["ignored", "kind", "path", "version"]),
+  FileFocus: object({
+    before: allOf([integer(), minimum("0")]),
+    line: allOf([integer(), minimum("1")]),
+  }, ["line"]),
   FileKind: enumOf(["file", "directory", "symlink"]),
   FilePaths: object({
     paths: array(text()),
@@ -3857,6 +3862,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     object({
       byteLimit: allOf([integer(), minimum("1")]),
       firstLine: allOf([integer(), minimum("1")]),
+      focus: ref(() => CHECKS.FileFocus),
       fromEnd: flag(),
       lineCount: allOf([integer(), minimum("1")]),
       mode: ref(() => CHECKS.ReadMode),
@@ -3871,6 +3877,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       fields({
         byteLimit: absent(),
         firstLine: absent(),
+        focus: absent(),
         fromEnd: absent(),
         lineCount: absent(),
       }, []),
@@ -3881,6 +3888,14 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["fromEnd"]),
       fields({
         firstLine: absent(),
+        focus: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({}, ["focus"]),
+      fields({
+        firstLine: absent(),
+        lineCount: absent(),
       }, []),
     ),
   ]),

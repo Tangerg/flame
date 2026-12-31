@@ -55,8 +55,8 @@ type FileNames struct {
 type ReadRequest struct {
 	Workspace string
 	Path      string
-	// FirstLine is where to start. Zero means the start of the file.
-	FirstLine int
+	Version   string
+	Focus     *protocol.FileFocus
 }
 
 func (r ReadRequest) Validate() error {
@@ -73,10 +73,9 @@ func (r ReadRequest) Validate() error {
 // FileContent is one window of a file.
 type FileContent struct {
 	Path string
-	// Text goes without the last line ending. It has no lines, and FirstLine is
-	// zero, when not even one fits in the window.
-	Text      string
-	FirstLine int
+	Text string
+	// Both line numbers are zero when the requested line does not fit.
+	FirstLine, LastLine int
 	// More reports that the file goes on after the last line.
 	More bool
 }
@@ -87,8 +86,6 @@ func (f FileContent) Validate() error {
 	}
 	return nil
 }
-
-func (f FileContent) LastLine() int { return f.FirstLine + strings.Count(f.Text, "\n") }
 
 type SearchRequest struct {
 	Workspace string

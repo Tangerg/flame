@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.be0b8792c8bd352f43e8783142f7fec98ee20fd6fd4e6f8627be372eb4a53d2b",
+  "protocolVersion": "flame.rpc.df283ff22fd3b222c27daed5574bc94eb4aded268a9bea539e54ac32b2446c7f",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -3617,6 +3617,23 @@
         "kind",
         "path",
         "version"
+      ]
+    },
+    "FileFocus": {
+      "type": "object",
+      "properties": {
+        "before": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "line"
       ]
     },
     "FileKind": {
@@ -11270,6 +11287,9 @@
           "type": "integer",
           "minimum": 1
         },
+        "focus": {
+          "$ref": "#/$defs/FileFocus"
+        },
         "fromEnd": {
           "type": "boolean"
         },
@@ -11314,6 +11334,7 @@
             "properties": {
               "byteLimit": false,
               "firstLine": false,
+              "focus": false,
               "fromEnd": false,
               "lineCount": false
             }
@@ -11332,7 +11353,21 @@
           },
           "then": {
             "properties": {
-              "firstLine": false
+              "firstLine": false,
+              "focus": false
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "focus"
+            ]
+          },
+          "then": {
+            "properties": {
+              "firstLine": false,
+              "lineCount": false
             }
           }
         }

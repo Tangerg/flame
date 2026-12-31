@@ -729,6 +729,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       expect(await access.runtime.files.read({ mode: "raw" })).toMatchObject({
         version: owner.version,
       });
+      await expect(
+        access.runtime.files.read({ mode: "text", focus: { line: 1 } }),
+      ).resolves.toMatchObject({ version: owner.version, text: "reviewed file version" });
       expect(delegated.actor.contextDigest).toBeTruthy();
       expect([...delegated.methods].sort()).toEqual(["files.read", "runtime.describe"]);
       const headers = {

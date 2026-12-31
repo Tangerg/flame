@@ -18,6 +18,67 @@ import (
 	"github.com/Tangerg/oolong/ui/uitest/ptytest"
 )
 
+func TestInteractiveReadOpensTheRequestedLineBeyondTheFirstWindow(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	path := filepath.Join(hosted.workspace, "log.txt")
+	if err := os.WriteFile(path, []byte(strings.Repeat("x", (1<<20)+1)+"\nRIGHT_LINE\nnext"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 111, Rows: 29}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "/read log.txt:2\r")
+	waitForVisibleTerminalText(t, session, "2│ RIGHT_LINE", "3│ next")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveReadKeepsTheServedLastLine(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	path := filepath.Join(hosted.workspace, "code.txt")
+	if err := os.WriteFile(path, []byte("start\r\n\r\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 111, Rows: 29}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "/read code.txt:3\r")
+	waitForVisibleTerminalText(t, session, "3 lines", "1│ start", "3│")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveSearchOpensTheRequestedLineOfRenderedText(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	path := filepath.Join(hosted.workspace, "source.txt")
+	// The reader removes the bell. Only the last line contains the literal in the file.
+	source := "ne\x07edle\n" + strings.Repeat("other lines\n", 25) + "requested needle here"
+	if err := os.WriteFile(path, []byte(source), 0600); err != nil {
+		t.Fatal(err)
+	}
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 111, Rows: 21}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "/grep needle\r")
+	waitForVisibleTerminalText(t, session, "source.txt:27", "1 match")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "27│ requested needle here", "/ needle  2/2")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveSearchDoesNotReadAnotherFileAtTheMatchedPath(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	path := filepath.Join(hosted.workspace, "notes.txt")
+	if err := os.WriteFile(path, []byte("first\nneedle"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 111, Rows: 29}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "/grep needle\r")
+	waitForVisibleTerminalText(t, session, "notes.txt:2", "needle")
+	if err := os.WriteFile(path, []byte("first\nDIFFERENT_TEXT"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "the files have changed in the meantime")
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveDraftSurvivesFilePickingAndHistorySearch(t *testing.T) {
 	local := t.TempDir()
 	if err := os.WriteFile(filepath.Join(local, "brief notes.md"), []byte("local evidence"), 0o600); err != nil {

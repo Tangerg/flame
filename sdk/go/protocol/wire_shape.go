@@ -36,6 +36,7 @@ func WireBaseType(t reflect.Type) reflect.Type {
 // Layouts are shared across calls. Values and field presence belong to a single document.
 type wireLayout struct {
 	fields []boundField
+	byName map[string]int
 	embeds []reflect.Type
 }
 
@@ -44,10 +45,15 @@ type boundField struct {
 	index []int
 }
 
-var wireLayouts sync.Map // reflect.Type -> *wireLayout
+var wireLayouts sync.Map // validated struct types (reflect.Type) -> *wireLayout
 
 func mustWireLayout(owner reflect.Type) *wireLayout {
-	layout, err := describeWireStruct(WireBaseType(owner))
+	owner = WireBaseType(owner)
+	if cached, ok := wireLayouts.Load(owner); ok {
+		return cached.(*wireLayout)
+	}
+	// Schema discovery can ask for a struct before its graph is validated.
+	layout, err := describeWireStruct(owner)
 	if err != nil {
 		panic(err)
 	}
@@ -84,10 +90,8 @@ func WireFieldNamed(owner reflect.Type, name string) (WireField, bool) {
 }
 
 func (l *wireLayout) named(name string) (boundField, bool) {
-	for _, field := range l.fields {
-		if field.Name == name {
-			return field, true
-		}
+	if i, ok := l.byName[name]; ok {
+		return l.fields[i], true
 	}
 	return boundField{}, false
 }
@@ -128,7 +132,18 @@ func ValidateWirePath(owner reflect.Type, path string) error {
 }
 
 func ValidateWireType(owner reflect.Type) error {
-	return validateWireType(owner, make(map[reflect.Type]bool))
+	pending := make(map[reflect.Type]*wireLayout)
+	if err := validateWireType(owner, pending); err != nil {
+		return err
+	}
+	// Recursive types may point back to a root that has not yet been checked.
+	// Publish layouts only after the whole graph is known to be valid.
+	for typ, layout := range pending {
+		if layout != nil {
+			wireLayouts.LoadOrStore(typ, layout)
+		}
+	}
+	return nil
 }
 
 func wireReferent(owner reflect.Type) (reflect.Type, error) {
@@ -143,7 +158,7 @@ func wireReferent(owner reflect.Type) (reflect.Type, error) {
 	return owner, nil
 }
 
-func validateWireType(owner reflect.Type, visited map[reflect.Type]bool) error {
+func validateWireType(owner reflect.Type, pending map[reflect.Type]*wireLayout) error {
 	if owner == nil {
 		return errors.New("protocol: wire type is required")
 	}
@@ -151,26 +166,32 @@ func validateWireType(owner reflect.Type, visited map[reflect.Type]bool) error {
 	if err != nil {
 		return err
 	}
-	if visited[owner] || wireScalar(owner) || owner.Kind() == reflect.Interface {
+	if wireScalar(owner) || owner.Kind() == reflect.Interface {
 		return nil
 	}
-	visited[owner] = true
+	if _, ok := wireLayouts.Load(owner); ok {
+		return nil
+	}
+	if _, seen := pending[owner]; seen {
+		return nil
+	}
+	pending[owner] = nil
 	if wireCustomCodec(owner) {
 		return fmt.Errorf("protocol: %s requires an explicit wire projection", owner)
 	}
 	switch owner.Kind() {
 	case reflect.Slice, reflect.Array:
-		return validateWireType(owner.Elem(), visited)
+		return validateWireType(owner.Elem(), pending)
 	case reflect.Map:
 		if owner.Key().Kind() != reflect.String {
 			return fmt.Errorf("protocol: %s requires string object keys", owner)
 		}
-		if err := validateWireType(owner.Key(), visited); err != nil {
+		if err := validateWireType(owner.Key(), pending); err != nil {
 			return err
 		}
-		return validateWireType(owner.Elem(), visited)
+		return validateWireType(owner.Elem(), pending)
 	case reflect.Struct:
-		return validateWireFields(owner, visited)
+		return validateWireFields(owner, pending)
 	case reflect.Bool, reflect.String, reflect.Int, reflect.Int8, reflect.Int16,
 		reflect.Int32, reflect.Int64, reflect.Uint, reflect.Uint8, reflect.Uint16,
 		reflect.Uint32, reflect.Uint64, reflect.Float32, reflect.Float64:
@@ -180,13 +201,14 @@ func validateWireType(owner reflect.Type, visited map[reflect.Type]bool) error {
 	}
 }
 
-func validateWireFields(owner reflect.Type, visited map[reflect.Type]bool) error {
+func validateWireFields(owner reflect.Type, pending map[reflect.Type]*wireLayout) error {
 	layout, err := describeWireStruct(owner)
 	if err != nil {
 		return err
 	}
+	pending[owner] = layout
 	for _, field := range layout.fields {
-		if err := validateWireType(field.Type, visited); err != nil {
+		if err := validateWireType(field.Type, pending); err != nil {
 			return fmt.Errorf("protocol field %s.%s: %w", owner, field.Name, err)
 		}
 	}
@@ -216,24 +238,20 @@ func describeWireStruct(owner reflect.Type) (*wireLayout, error) {
 	if owner == nil || owner.Kind() != reflect.Struct || wireScalar(owner) {
 		return &wireLayout{}, nil
 	}
-	if cached, ok := wireLayouts.Load(owner); ok {
-		return cached.(*wireLayout), nil
-	}
 	var layout wireLayout
 	if err := layout.include(owner, nil, make(map[reflect.Type]bool)); err != nil {
 		return nil, err
 	}
-	names := make(map[string]bool)
-	for _, field := range layout.fields {
+	layout.byName = make(map[string]int, len(layout.fields))
+	for i, field := range layout.fields {
 		// A Go selector can be shadowed even by fields excluded from JSON.
 		selector, ok := owner.FieldByName(field.GoName)
-		if names[field.Name] || !ok || !slices.Equal(selector.Index, field.index) {
+		if _, seen := layout.byName[field.Name]; seen || !ok || !slices.Equal(selector.Index, field.index) {
 			return nil, fmt.Errorf("protocol: ambiguous JSON field %s.%s", owner, field.Name)
 		}
-		names[field.Name] = true
+		layout.byName[field.Name] = i
 	}
-	stored, _ := wireLayouts.LoadOrStore(owner, &layout)
-	return stored.(*wireLayout), nil
+	return &layout, nil
 }
 
 func (l *wireLayout) include(owner reflect.Type, prefix []int, visiting map[reflect.Type]bool) error {

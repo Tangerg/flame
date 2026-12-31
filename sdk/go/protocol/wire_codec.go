@@ -12,6 +12,8 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
+var wireDecodeOptions = json.JoinOptions(json.RejectUnknownMembers(true), framevalue.Numbers())
+
 func DecodeWire(encoded []byte, target any) error {
 	_, err := decodeWire(encoded, target)
 	return err
@@ -27,7 +29,7 @@ func decodeWire(encoded []byte, target any) (WireMembers, error) {
 		return WireMembers{}, err
 	}
 	value := reflect.New(owner)
-	if err := json.Unmarshal(encoded, value.Interface(), json.RejectUnknownMembers(true), framevalue.Numbers()); err != nil {
+	if err := json.Unmarshal(encoded, value.Interface(), wireDecodeOptions); err != nil {
 		return WireMembers{}, err
 	}
 	members, err := validateWireDocument(value.Elem(), encoded)
@@ -39,8 +41,8 @@ func decodeWire(encoded []byte, target any) (WireMembers, error) {
 }
 
 func validateWireDocument(value reflect.Value, encoded jsontext.Value) (WireMembers, error) {
-	members := WireMembers{document: encoded, objects: make(map[jsontext.Pointer]wireFields)}
-	fields, err := members.inspect(encoded, value, "")
+	members := WireMembers{document: encoded, objects: make(map[jsontext.Pointer]*wireFields)}
+	fields, err := members.inspect(encoded, value, nil, "")
 	if err != nil {
 		if violation, ok := errors.AsType[*ConstraintError](err); ok {
 			violation.Shape = wireShapeName(value.Type())
@@ -55,22 +57,49 @@ func validateWireDocument(value reflect.Value, encoded jsontext.Value) (WireMemb
 
 type WireMembers struct {
 	document jsontext.Value
-	objects  map[jsontext.Pointer]wireFields
+	objects  map[jsontext.Pointer]*wireFields
 }
 
-// Spans are relative to the containing object. Keep its field index so
-// presence and constraints read the same bytes without indexing every leaf twice.
+// Each Go type supplies a single name index. A document records only the
+// spans into its own bytes, with a zero end offset for an absent field.
 type wireFields struct {
 	document jsontext.Value
-	fields   map[string]wireSpan
+	byName   map[string]int
+	spans    []wireSpan
+	count    int
 }
 
-func (f wireFields) lookup(name string) jsontext.Value {
-	span, ok := f.fields[name]
+func (f *wireFields) UnmarshalJSONFrom(d *jsontext.Decoder) error {
+	if _, err := d.ReadToken(); err != nil {
+		return err
+	}
+	for d.PeekKind() != jsontext.KindEndObject {
+		name, err := d.ReadToken()
+		if err != nil {
+			return err
+		}
+		index, ok := f.byName[name.String()]
+		if !ok {
+			return errors.New("protocol: unexpected wire field " + name.String())
+		}
+		if err := f.spans[index].UnmarshalJSONFrom(d); err != nil {
+			return err
+		}
+		f.count++
+	}
+	_, err := d.ReadToken()
+	return err
+}
+
+func (f *wireFields) lookup(name string) jsontext.Value {
+	if f == nil {
+		return nil
+	}
+	i, ok := f.byName[name]
 	if !ok {
 		return nil
 	}
-	return span.value(f.document)
+	return f.spans[i].value(f.document)
 }
 
 func (m WireMembers) lookup(path jsontext.Pointer) jsontext.Value {
@@ -106,7 +135,14 @@ func (m WireMembers) IsTrue(path jsontext.Pointer) bool {
 	return m.lookup(path).Kind() == jsontext.KindTrue
 }
 
-func (m WireMembers) inspect(encoded jsontext.Value, value reflect.Value, path jsontext.Pointer) ([]FieldError, error) {
+func (m WireMembers) inspect(encoded jsontext.Value, value reflect.Value, parent *jsontext.Pointer, name string) ([]FieldError, error) {
+	// A valid leaf needs no entry in the object index or error path.
+	path := func() jsontext.Pointer {
+		if parent == nil {
+			return ""
+		}
+		return parent.AppendToken(name)
+	}
 	owner := value.Type()
 	for owner.Kind() == reflect.Pointer {
 		owner = owner.Elem()
@@ -115,7 +151,7 @@ func (m WireMembers) inspect(encoded jsontext.Value, value reflect.Value, path j
 		return nil, nil
 	}
 	if encoded.Kind() == jsontext.KindNull {
-		return nil, &ConstraintError{Fields: []FieldError{{Field: path, Detail: "must not be null"}}}
+		return nil, &ConstraintError{Fields: []FieldError{{Field: path(), Detail: "must not be null"}}}
 	}
 	if wireScalar(owner) {
 		return nil, nil
@@ -125,16 +161,16 @@ func (m WireMembers) inspect(encoded jsontext.Value, value reflect.Value, path j
 	}
 	switch owner.Kind() {
 	case reflect.Struct:
-		return m.inspectObject(encoded, value, path)
+		return m.inspectObject(encoded, value, path())
 	case reflect.Slice, reflect.Array:
 		if owner.Elem().Kind() != reflect.Uint8 {
-			return m.inspectArray(encoded, value, path)
+			return m.inspectArray(encoded, value, path())
 		}
 	case reflect.Map:
-		return m.inspectMap(encoded, value, path)
+		return m.inspectMap(encoded, value, path())
 	case reflect.String:
-		if field := enumViolation(value, path); field.Detail != "" {
-			return []FieldError{field}, nil
+		if detail := enumViolation(value); detail != "" {
+			return []FieldError{{Field: path(), Detail: detail}}, nil
 		}
 	}
 	return nil, nil
@@ -154,17 +190,20 @@ func (s *wireSpan) UnmarshalJSONFrom(d *jsontext.Decoder) error {
 }
 
 func (s wireSpan) value(document jsontext.Value) jsontext.Value {
+	if s.end == 0 {
+		return nil
+	}
 	return document[s.start:s.end]
 }
 
 func (m WireMembers) inspectArray(encoded jsontext.Value, value reflect.Value, path jsontext.Pointer) ([]FieldError, error) {
-	var values []wireSpan
+	values := make([]wireSpan, 0, value.Len())
 	if err := json.Unmarshal(encoded, &values); err != nil {
 		return nil, err
 	}
 	var violations []FieldError
 	for index, child := range values {
-		fields, err := m.inspect(child.value(encoded), value.Index(index), path.AppendToken(strconv.Itoa(index)))
+		fields, err := m.inspect(child.value(encoded), value.Index(index), &path, strconv.Itoa(index))
 		if err != nil {
 			return nil, err
 		}
@@ -181,7 +220,7 @@ func (m WireMembers) inspectMap(encoded jsontext.Value, value reflect.Value, pat
 	var violations []FieldError
 	for _, key := range slices.Sorted(maps.Keys(object)) {
 		item := value.MapIndex(reflect.ValueOf(key).Convert(value.Type().Key()))
-		fields, err := m.inspect(object[key].value(encoded), item, path.AppendToken(key))
+		fields, err := m.inspect(object[key].value(encoded), item, &path, key)
 		if err != nil {
 			return nil, err
 		}
@@ -191,14 +230,15 @@ func (m WireMembers) inspectMap(encoded jsontext.Value, value reflect.Value, pat
 }
 
 func (m WireMembers) inspectObject(encoded jsontext.Value, value reflect.Value, path jsontext.Pointer) ([]FieldError, error) {
-	object := wireFields{document: encoded}
-	if err := json.Unmarshal(encoded, &object.fields); err != nil {
+	layout := mustWireLayout(value.Type())
+	object := wireFields{document: encoded, byName: layout.byName, spans: make([]wireSpan, len(layout.fields))}
+	if err := json.Unmarshal(encoded, &object); err != nil {
 		return nil, err
 	}
-	m.objects[path] = object
+	m.objects[path] = &object
 	var nested []FieldError
-	for _, field := range mustWireLayout(value.Type()).fields {
-		child := object.lookup(field.Name)
+	for index, field := range layout.fields {
+		child := object.spans[index].value(encoded)
 		if child == nil {
 			if field.Optional {
 				continue
@@ -208,7 +248,7 @@ func (m WireMembers) inspectObject(encoded jsontext.Value, value reflect.Value, 
 		if field.Nullable && child.Kind() == jsontext.KindNull {
 			continue
 		}
-		fields, err := m.inspect(child, field.value(value), path.AppendToken(field.Name))
+		fields, err := m.inspect(child, field.value(value), &path, field.Name)
 		if err != nil {
 			return nil, err
 		}

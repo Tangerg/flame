@@ -8,8 +8,10 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -85,6 +87,82 @@ func TestWorkspaceFileWindowsAndRawSnapshot(t *testing.T) {
 	}
 }
 
+func TestWorkspaceFileWindowKeepsTheRequestedLine(t *testing.T) {
+	root := t.TempDir()
+	const source = "\ufefftoo-long\r\nabcd\r\n猫\r\nz\r\nend"
+	if err := os.WriteFile(filepath.Join(root, "lines.txt"), []byte(source), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := poMCPOpen(t, testRuntimeConfig(t))
+	req := protocol.ReadFileRequest{
+		WorkspaceID: testWorkspaceID(t, r.api, root), Path: "lines.txt", Mode: protocol.ReadText,
+		Focus: &protocol.FileFocus{Line: 3, Before: 200}, ByteLimit: new(7),
+	}
+	read := func() (*protocol.FileRead, error) {
+		return r.api.query[*protocol.FileRead](t.Context(), "files.read", req)
+	}
+	window, err := read()
+	if err != nil || window.Text == nil || *window.Text != "猫\r\nz" || window.FirstLine != 3 || window.LastLine != 4 ||
+		window.Range != (protocol.Range{Start: "19", End: "25"}) || !window.Truncated || window.SHA256 != fmt.Sprintf("%x", sha256.Sum256([]byte(source))) {
+		t.Fatalf("focus lost to earlier or later lines: %+v %v", window, err)
+	}
+	req.Focus = &protocol.FileFocus{Line: 1}
+	empty, err := read()
+	if err != nil || empty.Text == nil || *empty.Text != "" || empty.FirstLine != 0 || empty.LastLine != 0 || !empty.Truncated || empty.Range != (protocol.Range{Start: "3", End: "3"}) {
+		t.Fatalf("oversized focus: %+v %v", empty, err)
+	}
+	req.Focus.Line = 5
+	req.ByteLimit = nil
+	whole, err := read()
+	if err != nil || whole.Text == nil || *whole.Text != strings.TrimPrefix(source, "\ufeff") || whole.FirstLine != 1 || whole.LastLine != 5 || whole.Truncated {
+		t.Fatalf("small file: %+v %v", whole, err)
+	}
+	req.Focus.Line = 6
+	if _, err := read(); !errors.Is(err, protocol.ErrInvalidParams) {
+		t.Fatalf("missing line: %v", err)
+	}
+}
+
+func TestWorkspaceFileVersionsFollowTheSelectedDirectory(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "docs"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "docs", "file.txt"), []byte("needle"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("docs", filepath.Join(root, "reading")); err != nil {
+		t.Fatal(err)
+	}
+	r := poMCPOpen(t, testRuntimeConfig(t))
+	id := testWorkspaceID(t, r.api, root)
+	check := func(path, version string) {
+		t.Helper()
+		file, err := r.api.query[*protocol.FileRead](t.Context(), "files.read", protocol.ReadFileRequest{WorkspaceID: id, Mode: protocol.ReadText, Path: path, Version: version})
+		if err != nil || file.Text == nil || *file.Text != "needle" || file.Path != "docs/file.txt" || file.Version != version {
+			t.Errorf("open %q under its supplied version: %+v %v", path, file, err)
+		}
+	}
+	for _, recursive := range []bool{false, true} {
+		page, err := r.api.query[*protocol.Files](t.Context(), "files.list", protocol.ListFilesRequest{WorkspaceID: id, Directory: "reading", Recursive: recursive})
+		if err != nil || len(page.Data) != 1 {
+			t.Fatalf("list: %+v %v", page, err)
+		}
+		check(page.Data[0].Path, page.Data[0].Version)
+	}
+	for _, field := range []protocol.SearchField{protocol.SearchContent, protocol.SearchName} {
+		word := "needle"
+		if field == protocol.SearchName {
+			word = "file"
+		}
+		found, err := r.api.query[*protocol.Search](t.Context(), "files.search", protocol.SearchFilesRequest{WorkspaceID: id, Directory: "reading", Query: word, In: field})
+		if err != nil || len(found.Data) != 1 {
+			t.Fatalf("search: %+v %v", found, err)
+		}
+		check(found.Data[0].Path, found.Data[0].Version)
+	}
+}
+
 func TestMissingFileIsNotAMissingWorkspace(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "project")
 	if err := os.Mkdir(root, 0o700); err != nil {
@@ -152,6 +230,58 @@ func TestWorkspaceFileSearchResumesAtTheFirstUnservedLine(t *testing.T) {
 	req.Cursor = first.NextCursor
 	if _, err := r.api.query[*protocol.Search](ctx, "files.search", req); !errors.Is(err, protocol.ErrWorkspaceChanged) {
 		t.Fatalf("stale continuation: %v", err)
+	}
+}
+
+func TestWorkspaceSearchCanContinueAtTheQueryLimit(t *testing.T) {
+	root := t.TempDir()
+	query := strings.Repeat("q", workspace.MaxGrepQueryBytes)
+	if err := os.WriteFile(filepath.Join(root, "hits.txt"), []byte(query+"\n"+query+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := poMCPOpen(t, testRuntimeConfig(t))
+	req := protocol.SearchFilesRequest{WorkspaceID: testWorkspaceID(t, r.api, root), In: protocol.SearchContent, Query: query, CaseSensitive: true, PageQuery: protocol.PageQuery{Limit: new(1)}}
+	search := func() (*protocol.Search, error) {
+		return r.api.query[*protocol.Search](t.Context(), "files.search", req)
+	}
+	first, err := search()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first.Data) != 1 || first.Data[0].Span == nil || first.Data[0].Span.StartLine != 1 || first.NextCursor == "" {
+		t.Fatal("missing first match or continuation")
+	}
+	req.Cursor = first.NextCursor
+	req.Query = query[:len(query)-1]
+	if _, err = search(); !errors.Is(err, protocol.ErrCursorInvalid) {
+		t.Fatalf("cursor accepted for another query: %v", err)
+	}
+	req.Query = query
+	last, err := search()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(last.Data) != 1 || last.Data[0].Span == nil || last.Data[0].Span.StartLine != 2 || last.NextCursor != "" {
+		t.Fatal("did not finish at the second match")
+	}
+}
+
+func TestWorkspaceSearchReportsOriginalColumnsAcrossCaseVariants(t *testing.T) {
+	root := t.TempDir()
+	const text = "🙂KkKſΣ!\n"
+	if err := os.WriteFile(filepath.Join(root, "source.txt"), []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := poMCPOpen(t, testRuntimeConfig(t))
+	found, err := r.api.query[*protocol.Search](t.Context(), "files.search", protocol.SearchFilesRequest{
+		WorkspaceID: testWorkspaceID(t, r.api, root), In: protocol.SearchContent, Query: "kksς",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := protocol.Span{StartLine: 1, EndLine: 1, StartColumn: 3, EndColumn: 7}
+	if len(found.Data) != 1 || found.Data[0].Span == nil || *found.Data[0].Span != want || found.Data[0].Excerpt != strings.TrimSuffix(text, "\n") {
+		t.Fatalf("case-folded search changed the source span: %+v", found.Data)
 	}
 }
 

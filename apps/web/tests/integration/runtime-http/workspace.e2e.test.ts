@@ -1471,6 +1471,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       range: { start: "9", end: "20" },
     });
     const { version, ...withoutVersion } = originalWindow;
+    const focus = { line: 2, before: 1 };
+    await expect(reader.read({ ...query, version, focus, byteLimit: 11 })).resolves.toEqual(
+      originalWindow,
+    );
     await expect(reader.read({ ...query, path: "notes.txt", version })).resolves.toMatchObject({
       version,
       text: original,

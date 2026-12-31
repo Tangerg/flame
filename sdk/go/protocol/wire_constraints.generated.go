@@ -997,10 +997,14 @@ func (r ReadFileRequest) validateWire(object wireObject) []FieldError {
 	}
 	violations.add(
 		forbiddenWhen(object.equals("mode", "raw"), "firstLine", object),
+		forbiddenWhen(object.equals("mode", "raw"), "focus", object),
 		forbiddenWhen(object.equals("mode", "raw"), "lineCount", object),
 		forbiddenWhen(object.equals("mode", "raw"), "byteLimit", object),
 		forbiddenWhen(object.equals("mode", "raw"), "fromEnd", object),
 		forbiddenWhen(object.isTrue("fromEnd"), "firstLine", object),
+		forbiddenWhen(object.isTrue("fromEnd"), "focus", object),
+		forbiddenWhen(object.present("focus"), "firstLine", object),
+		forbiddenWhen(object.present("focus"), "lineCount", object),
 	)
 	return violations
 }
@@ -3717,6 +3721,19 @@ func (c Comparison) validateWire(object wireObject) []FieldError {
 		nonEmptyText("revision", c.Revision),
 		nonEmptyText("indexDigest", c.IndexDigest),
 	)
+	return violations
+}
+
+func (f FileFocus) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		positiveNumber("line", f.Line),
+	)
+	if object.present("before") {
+		violations.add(
+			nonNegativeNumber("before", f.Before),
+		)
+	}
 	return violations
 }
 

@@ -46,21 +46,21 @@ func (h *handler) readItemContent(ctx context.Context, ref string) (operation.St
 	var empty operation.StagedContent
 	var source itemSource
 	if !h.openReference(ctx, itemContentPrefix, ref, &source) || !componentHistory(ctx, source.SessionKey, source.ItemID) {
-		return empty, ErrContentGone
+		return empty, protocol.ErrContentGone
 	}
 	id, err := identity.ParseSession(source.SessionID)
 	if err != nil {
-		return empty, ErrContentGone
+		return empty, protocol.ErrContentGone
 	}
 	itemID, err := identity.ParseItem(source.ItemID)
 	if err != nil {
-		return empty, ErrContentGone
+		return empty, protocol.ErrContentGone
 	}
 	value := operation.StagedContent{Ref: ref, Purpose: string(protocol.ContentResult), SHA256: source.Digest}
 	item, found, err := h.Queries.Item(ctx, id, source.HistoryID, itemID)
 	if err != nil && !errors.Is(err, sessions.ErrItemNotCommitted) {
 		if errors.Is(err, session.ErrNotFound) || errors.Is(err, sessions.ErrHistoryChanged) {
-			return empty, ErrContentGone
+			return empty, protocol.ErrContentGone
 		}
 		return empty, err
 	}
@@ -78,25 +78,25 @@ func (h *handler) readItemContent(ctx context.Context, ref string) (operation.St
 			input, err := h.Queries.Input(ctx, id, source.HistoryID, itemID)
 			if err != nil {
 				if errors.Is(err, sessions.ErrInputUnavailable) || errors.Is(err, session.ErrNotFound) || errors.Is(err, sessions.ErrHistoryChanged) {
-					return empty, ErrContentGone
+					return empty, protocol.ErrContentGone
 				}
 				return empty, err
 			}
 			blocks = input.Body.Content
 		}
 		if source.Part >= len(blocks) {
-			return empty, ErrContentGone
+			return empty, protocol.ErrContentGone
 		}
 		block := blocks[source.Part]
 		if block.Kind != transcript.ImageContent && block.Kind != transcript.AttachmentContent {
-			return empty, ErrContentGone
+			return empty, protocol.ErrContentGone
 		}
 		value.Purpose = string(protocol.ContentAttachment)
 		value.Data, value.MediaType, value.Name = block.Bytes, block.MediaType, block.Name
 	case found && source.Part == toolResultPart:
 		call, ok := item.ToolCall()
 		if !ok || call.Invocation.Result == nil {
-			return empty, ErrContentGone
+			return empty, protocol.ErrContentGone
 		}
 		value.Data, value.MediaType = toolResultBytes(*call.Invocation.Result)
 	case found && source.Part == completeBodyPart:
@@ -110,10 +110,10 @@ func (h *handler) readItemContent(ctx context.Context, ref string) (operation.St
 			return empty, err
 		}
 	default:
-		return empty, ErrContentGone
+		return empty, protocol.ErrContentGone
 	}
 	if protocol.ContentDigest(value.Data) != value.SHA256 {
-		return empty, ErrContentGone
+		return empty, protocol.ErrContentGone
 	}
 	return value, nil
 }
