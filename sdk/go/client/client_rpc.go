@@ -92,8 +92,10 @@ func (c *Client) invokeHTTP(ctx context.Context, meta methodMeta, name string, p
 			err = commandDeliveryError(err)
 		}
 	}()
-	if name == "runtime.describe" && c.scope.Load() == nil {
-		if err := c.checkRevision(call.ctx); err != nil {
+	var build string
+	if name == "runtime.describe" {
+		build, err = c.publicBuild(call.ctx)
+		if err != nil {
 			return protocol.OperationResult{}, call.readError(err)
 		}
 	}
@@ -127,7 +129,7 @@ func (c *Client) invokeHTTP(ctx context.Context, meta methodMeta, name string, p
 	}
 	result, err = c.readAcknowledgement(call, response, id, meta, parameters, options.IdempotencyKey)
 	if discovery, ok := result.Value.(*protocol.DiscoverResponse); ok {
-		if discovery.Scope != confirmed {
+		if discovery.Scope != confirmed || discovery.Build != build {
 			return protocol.OperationResult{}, invalidRemote("discovery disagrees with the HTTP connection")
 		}
 	}
@@ -136,36 +138,36 @@ func (c *Client) invokeHTTP(ctx context.Context, meta methodMeta, name string, p
 
 // No credentials or client metadata may leave this connection before the
 // destination has advertised the only revision this build understands.
-func (c *Client) checkRevision(ctx context.Context) error {
+func (c *Client) publicBuild(ctx context.Context) (string, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.endpoint+protocol.InfoPath, nil)
 	if err != nil {
-		return err
+		return "", err
 	}
 	request.Header.Set(headerAccept, protocol.RPCDocumentMediaType)
 	response, err := c.send(request)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer response.Body.Close()
 	mediaType, _, _ := mime.ParseMediaType(response.Header.Get(headerContentType))
 	if response.StatusCode != http.StatusOK {
-		return decodeTransportError(response, mediaType, c.maxMessageBytes)
+		return "", decodeTransportError(response, mediaType, c.maxMessageBytes)
 	}
 	if mediaType != protocol.RPCDocumentMediaType {
-		return invalidRemote("expected runtime info as json")
+		return "", invalidRemote("expected runtime info as json")
 	}
 	raw, err := readRemoteMessage(response.Body, c.maxMessageBytes)
 	if err != nil {
-		return err
+		return "", err
 	}
 	info, err := decodeRemote[protocol.RuntimeInfo](raw)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if info.Product != "flame" || info.Revision != protocol.Version {
-		return protocol.ErrRevisionMismatch
+		return "", protocol.ErrRevisionMismatch
 	}
-	return nil
+	return info.Build, nil
 }
 
 func (c *Client) newRPCRequest(ctx context.Context, id jsonrpc.ID, meta methodMeta, parameters any, options protocol.CommandOptions) (*http.Request, error) {

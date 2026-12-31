@@ -214,8 +214,9 @@ operation checks its own source before use. Private diagnostics stay with the ho
 
 Send a JSON-RPC call to `POST /rpc` with the compiled `Flame-Revision`,
 a nonempty string ID of at most 256 UTF-8 bytes, named parameters and `Accept: application/json`.
-Check `GET /info` before sending credentials. The first authenticated call
-to `runtime.describe` establishes `Flame-Scope`.
+Before sending credentials, check the public revision from `GET /info`.
+A successful `runtime.describe` must report the same build and revision.
+Only a complete, valid discovery establishes `Flame-Scope`.
 Pin that value for all subsequent requests, including content transfers.
 Keep the original scope across reconnects. A different store requires a
 new connection and cannot establish the outcome of a previous command.

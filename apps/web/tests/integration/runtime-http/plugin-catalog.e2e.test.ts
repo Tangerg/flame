@@ -150,11 +150,11 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       const connection = createRuntimeConnectionProjection();
       const client = fixture.client;
       const sidecar = createSidecarClient({ baseUrl: fixture.baseUrl });
-      const inspector = runtimeServiceInspector(() => ({
+      const inspector = runtimeServiceInspector({
         endpoint: fixture.baseUrl,
         client,
         sidecar,
-      }));
+      });
       const admit = Promise.withResolvers<void>();
       let restarts = 0;
       connection.start({
@@ -366,9 +366,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
     });
     const web = openWebSession(client, "");
     const sidecar = createSidecarClient({ baseUrl: fixture.baseUrl });
-    web.connection.start(
-      runtimeServiceInspector(() => ({ endpoint: fixture.baseUrl, client, sidecar })),
-    );
+    web.connection.start(runtimeServiceInspector({ endpoint: fixture.baseUrl, client, sidecar }));
     const { installed, workspace } = createCatalog(() => client);
     const views = contributionsTo(WORKSPACE_VIEW);
     const view = (id: string) => views.get().find((row) => row.value.id === id);
@@ -445,9 +443,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
     });
     const web = openWebSession(client, "");
     const sidecar = createSidecarClient({ baseUrl: fixture.baseUrl });
-    web.connection.start(
-      runtimeServiceInspector(() => ({ endpoint: fixture.baseUrl, client, sidecar })),
-    );
+    web.connection.start(runtimeServiceInspector({ endpoint: fixture.baseUrl, client, sidecar }));
     const { installed, workspace } = createCatalog(() => client);
     const host = await startKernel([
       definePlugin({
