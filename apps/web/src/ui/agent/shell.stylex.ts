@@ -11,10 +11,11 @@ export const shell = stylex.defineConsts({
   floor: "var(--background)",
 });
 
-const narrowGutter = "16px";
+const NARROW_GUTTER = "16px";
+const WIDE_GUTTER = "24px";
 const button = "max(var(--control-target-min), var(--control-height-sm))";
 const barHeight = `max(46px, ${button} + 2 * var(--spacing))`;
-const sidebarButton = `max(${narrowGutter}, var(--window-controls-gutter))`;
+const sidebarButton = `max(${NARROW_GUTTER}, var(--window-controls-gutter))`;
 
 /** The bar along the top of the window: its own buttons, and the header of what it shows. */
 export const windowBar = stylex.defineConsts({
@@ -27,5 +28,7 @@ export const windowBar = stylex.defineConsts({
   dockButtons: `calc(2 * ${button} + var(--spacing) * 3.5)`,
 });
 
-/** The margins of a conversation, before and after its pane is wide enough to be generous. */
-export const readingGutter = stylex.defineVars({ narrow: narrowGutter, wide: "24px" });
+/** The margins of a conversation. They get generous once its pane is 640 pixels wide. */
+export const readingGutter = stylex.defineVars({
+  inline: `clamp(${NARROW_GUTTER}, 100% - (640px - ${WIDE_GUTTER}), ${WIDE_GUTTER})`,
+});

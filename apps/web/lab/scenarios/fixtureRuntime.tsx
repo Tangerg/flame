@@ -576,7 +576,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       );
       visualClient.workspace.layout.setState({
         sidebarCollapsed: !sidebarOpen,
-        sidebarLayout: null,
+        sidebarWidth: null,
       });
       return <VisualAgentStateFixture state={state} delivery={delivery} />;
     }

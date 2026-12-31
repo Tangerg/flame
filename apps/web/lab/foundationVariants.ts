@@ -199,6 +199,7 @@ export const foundationViews = {
   kinds: { id: "kinds", title: { en: "Files and folders", "zh-CN": "文件与目录" } },
   line: { id: "line", title: { en: "Line numbers", "zh-CN": "按行定位" } },
   split: { id: "split", title: { en: "Side by side", "zh-CN": "并排对比" } },
+  slides: { id: "slides", title: { en: "Slides like a drawer", "zh-CN": "像抽屉一样滑动" } },
   oneFile: { id: "one-file", title: { en: "One file", "zh-CN": "单个文件" } },
   info: { id: "info", title: { en: "Information", "zh-CN": "提示" } },
   success: { id: "success", title: { en: "Success", "zh-CN": "成功" } },

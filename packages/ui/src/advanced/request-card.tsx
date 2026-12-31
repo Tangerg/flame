@@ -51,7 +51,7 @@ const styles = stylex.create({
     margin: 0,
     fontWeight: weight.medium,
     lineHeight: leading.body,
-    maxHeight: "min(12rem, 22cqh)",
+    maxHeight: "min(12rem, 22dvh)",
     overflowY: "auto",
     overscrollBehavior: "contain",
   },

@@ -15,8 +15,8 @@ interface AgentAppShellProps {
   sidebarOpen: boolean;
   compactSidebar: boolean;
   sidebarCovered?: boolean;
-  sidebarLayout: Readonly<Record<string, number>> | null;
-  onLayoutChanged(layout: Record<string, number>): void;
+  sidebarWidth: number | null;
+  onSidebarWidthChange(width: number | null): void;
   onSidebarChange(open: boolean): void;
   sidebarExpandLabel: string;
   sidebarCollapseLabel: string;
@@ -40,13 +40,13 @@ const styles = stylex.create({
     height: "100%",
     paddingInlineEnd: shell.gap,
     paddingBlockEnd: shell.gap,
-    isolation: "isolate",
-    transitionProperty: "padding-inline-start",
+    transitionProperty: "margin-inline-start, padding-inline-start",
     transitionDuration: "var(--dur-drawer)",
     transitionTimingFunction: "var(--ease-drawer)",
   },
-  // Beside the sidebar, its own margin is the floor between the two.
-  atEdge: { paddingInlineStart: shell.gap },
+  // Beside the sidebar, its own margin is the floor between the two. The line against it leaves
+  // the window along with it.
+  atEdge: { marginInlineStart: `calc(-1 * ${shell.line})`, paddingInlineStart: shell.gap },
   messages: { "--toast-top": windowBar.height, display: "contents" },
 });
 
@@ -64,8 +64,8 @@ export function AgentAppShell({
   sidebarOpen,
   compactSidebar,
   sidebarCovered = false,
-  sidebarLayout,
-  onLayoutChanged,
+  sidebarWidth,
+  onSidebarWidthChange,
   onSidebarChange,
   sidebarExpandLabel,
   sidebarCollapseLabel,
@@ -107,30 +107,27 @@ export function AgentAppShell({
           </AgentCompactSidebar>
         )}
         <PaneSplit
-          resizeLabel={sidebarCovered ? null : sidebarResizeLabel}
-          slide={dockedSidebar ? "drawer" : "none"}
-          defaultLayout={sidebarLayout}
-          onLayoutCommit={onLayoutChanged}
-        >
-          {dockedSidebar && (
-            <PaneSplit.Pane
-              id="sidebar"
-              defaultSize={275}
-              minSize={240}
-              maxSize={520}
-              collapsed={!sidebarOpen}
-              align="end"
-            >
-              <Retained shown={!sidebarCovered} {...stylex.props(seam.end, styles.sidebar)}>
+          edge="start"
+          shows={beside ? "both" : "main"}
+          side={
+            dockedSidebar ? (
+              <Retained shown={!sidebarCovered} {...stylex.props(styles.sidebar)}>
                 <AgentSidebar label={sidebarLabel}>{sidebar}</AgentSidebar>
               </Retained>
-            </PaneSplit.Pane>
-          )}
-          <PaneSplit.Pane id="main" minSize={compactSidebar ? 0 : 440}>
-            <div {...stylex.props(styles.main, !beside && styles.atEdge)}>
-              <HeaderStart value={corner}>{main}</HeaderStart>
-            </div>
-          </PaneSplit.Pane>
+            ) : undefined
+          }
+          width={sidebarWidth}
+          defaultWidth={275}
+          minWidth={240}
+          maxWidth={520}
+          minMainWidth={440}
+          onWidthCommit={onSidebarWidthChange}
+          resizeLabel={sidebarCovered ? null : sidebarResizeLabel}
+          slide="drawer"
+        >
+          <div {...stylex.props(seam.start, styles.main, !beside && styles.atEdge)}>
+            <HeaderStart value={corner}>{main}</HeaderStart>
+          </div>
         </PaneSplit>
         {overlay}
         {/* Band insets change with the composer; published here, they restyle only notifications. */}

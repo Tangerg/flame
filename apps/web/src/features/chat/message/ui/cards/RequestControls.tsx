@@ -5,7 +5,7 @@ import { requestStyles } from "./requestStyles";
 
 const styles = stylex.create({
   text: {
-    paddingBlockStart: { default: space.s1_5, "@container (max-height: 30rem)": 0 },
+    paddingBlockStart: { default: space.s1_5, "@media (max-height: 33rem)": 0 },
     paddingBlockEnd: space.s1_5,
   },
   textArea: { maxHeight: "min(8lh, 32dvh)", display: "block", resize: "none" },

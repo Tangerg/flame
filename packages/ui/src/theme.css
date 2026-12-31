@@ -330,7 +330,7 @@
     --dur-fast: calc(150ms * var(--motion-scale));
     --dur-med: calc(200ms * var(--motion-scale));
     --dur-slow: calc(300ms * var(--motion-scale));
-    --dur-drawer: calc(500ms * var(--motion-scale));
+    --dur-drawer: calc(300ms * var(--motion-scale));
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     --ease-state: cubic-bezier(0.4, 0, 0.2, 1);
     --ease-drawer: linear(
@@ -359,9 +359,7 @@
 
     --visual-viewport-height: 100dvh;
 
-    /* A pane's handle lies over the panes, a drawer over what stays at the top of the window,
-       and messages over both. */
-    --layer-resizer: 25;
+    /* A drawer lies over what stays at the top of the window, and messages over both. */
     --layer-drawer: 31;
     --layer-notification: 40;
     --layer-overlay: 100000;

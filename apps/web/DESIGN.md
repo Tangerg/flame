@@ -54,8 +54,9 @@ measure. An icon-only action needs an accessible name on its control.
 - Keep the active Session identifiable when its list scrolls. Show pending
   decisions before routine history. Preserve the user's expansion and search
   choices across resize. A compact drawer must return focus when dismissed.
-  Slide the desktop sidebar at its open width. Keep labels on one line and
-  remove a closing section from keyboard navigation as soon as it folds.
+  Slide the work over the desktop sidebar, whose rows stay where they are.
+  Keep labels on one line and remove a closing section from keyboard
+  navigation as soon as it folds.
   Close the section gap as its rows recede. A folded heading takes one
   navigation row, with the full height available to click. Keep the heading
   under the pointer still.
@@ -103,10 +104,11 @@ measure. An icon-only action needs an accessible name on its control.
   one row too.
 - Size the Dock from [available panel space](src/features/shell/workbench/panel/shellGeometry.ts).
   Give every view the same width, so changing tabs never moves the
-  conversation. Save a ratio only after an explicit resize. When the reader and
+  conversation. Save a width only after an explicit resize. When the reader and
   conversation cannot both fit, give the reader the available width. Restore
-  the split when space returns. Respect an explicit full-width choice. Keep the
-  reading width of a hidden pane and its tab strip during the transition.
+  the split when space returns. Respect an explicit full-width choice. Open and
+  close the Dock in one step, so that the conversation wraps once. Keep the
+  reading width of a hidden pane.
   Dragging follows the pointer. A pointer toggle preserves the draft selection
   unless the newly opened view needs focus for input. Keep the same passage
   through a width change. Keep a visible search hit at the same height while

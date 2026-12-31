@@ -1,11 +1,13 @@
 import * as stylex from "@stylexjs/stylex";
-import type { ReactNode, Ref } from "react";
+import { useLayoutEffect, useRef, type ReactNode, type Ref } from "react";
 import { actionVisibility } from "../action-visibility";
 import { ScrollFrame } from "../basic/scroll-frame";
 import { frame } from "../basic/scroll-frame.stylex";
 import { radius, room, space } from "../tokens.stylex";
+import { trackReadingWidth } from "./reading-width";
+import { reading } from "./reading.stylex";
 
-const WIDTH = `max(100%, min(var(--figure-width, 0px), ${room.figure}))`;
+const WIDTH = `max(100%, min(var(--figure-width, 0px), ${reading.width} - 2 * ${room.wideMargin}))`;
 
 const styles = stylex.create({
   frame: {
@@ -44,8 +46,8 @@ export interface FigureFrameProps {
 }
 
 /**
- * Holds a drawing among text. One that does not fit takes the free room beside the text, where
- * its place gives that as `room.figure`.
+ * Holds a drawing among text. In a `ReadingList`, one that does not fit takes the free room
+ * beside the text, up to `room.wideMargin` from the edge.
  */
 export function FigureFrame({
   label,
@@ -54,14 +56,18 @@ export function FigureFrame({
   stageRef,
   children,
 }: FigureFrameProps) {
+  const own = useRef<HTMLDivElement>(null);
+  const isDrawn = width !== undefined;
+  useLayoutEffect(
+    () => (isDrawn ? trackReadingWidth(own.current!) : undefined),
+    [isDrawn],
+  );
   return (
     <div
+      ref={own}
       data-slot="figure-frame"
       data-approach=""
-      {...stylex.props(
-        styles.frame,
-        width !== undefined && styles.drawn(width),
-      )}
+      {...stylex.props(styles.frame, isDrawn && styles.drawn(width))}
     >
       {actions && (
         <span

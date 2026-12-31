@@ -18,6 +18,7 @@ import { LightboxDialog } from "./lightbox-dialog";
 import { lightbox } from "./lightbox-dialog.stylex";
 import { Prose } from "../basic/prose";
 import { ProseTable } from "../basic/prose-table";
+import { reading } from "./reading.stylex";
 import { ScrollFrame } from "../basic/scroll-frame";
 import { hasScrollRange, useScrollReach } from "../scroll-reach";
 import {
@@ -51,7 +52,8 @@ const styles = stylex.create({
     rowGap: "var(--table-gap)",
     width: {
       default: "calc(100% + 2 * var(--table-bleed, 0px))",
-      ":is([data-wide])": `max(100% + 2 * var(--table-bleed, 0px), ${room.table})`,
+      // It keeps its start in line with the text and grows at its end.
+      ":is([data-wide])": `max(100% + 2 * var(--table-bleed, 0px), (100% + ${reading.width}) / 2 - ${room.wideMargin})`,
     },
     minWidth: 0,
     minHeight: "var(--table-min-height, 0px)",
@@ -288,8 +290,8 @@ export function TableReader({
   const [shown, setShown] = useState<RowRange | null>(null);
   const track = useCallback(
     (node: HTMLElement) => {
-      const room = trackTableRoom(node);
-      const reading = trackTableScroll(
+      const width = trackTableRoom(node);
+      const rows = trackTableScroll(
         node,
         (next) => {
           setShown((prev) => (isSameRange(prev, next) ? prev : next));
@@ -298,10 +300,13 @@ export function TableReader({
       );
       return {
         measure() {
-          room.measure();
-          reading.measure();
+          width.measure();
+          rows.measure();
         },
-        disconnect: reading.disconnect,
+        disconnect() {
+          width.disconnect();
+          rows.disconnect();
+        },
       };
     },
     [direction],

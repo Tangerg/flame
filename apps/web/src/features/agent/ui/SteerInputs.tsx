@@ -9,19 +9,22 @@ import { messageRowKey } from "@/features/agent/public/sessionView";
 import { SteerInputStatus } from "./SteerInputStatus";
 import { Icon } from "@/ui/index";
 
+const NARROW = "@container (max-width: 448px)";
+
 const si = stylex.create({
+  place: { containerType: "inline-size" },
   row: {
     display: "grid",
     gridTemplateColumns: {
       default: "auto minmax(0, 1fr) fit-content(60%)",
-      "@container conversation (max-width: 480px)": "auto minmax(0, 1fr)",
+      [NARROW]: "auto minmax(0, 1fr)",
     },
     alignItems: "center",
     columnGap: space.s2,
     rowGap: space.s1,
     minHeight: "max(calc(var(--spacing) * 6), var(--control-target-min))",
     paddingInline: space.s3,
-    paddingBlock: { default: space.s1, "@container (max-height: 24rem)": space.s0_5 },
+    paddingBlock: { default: space.s1, "@media (max-height: 27rem)": space.s0_5 },
   },
   input: { display: "flex", alignItems: "center", gap: space.s1_5 },
   status: {
@@ -30,7 +33,7 @@ const si = stylex.create({
     flexWrap: "wrap",
     minWidth: 0,
     gap: space.s2,
-    gridColumn: { default: "auto", "@container conversation (max-width: 480px)": 2 },
+    gridColumn: { default: "auto", [NARROW]: 2 },
   },
   image: { blockSize: "18px", inlineSize: "auto", borderRadius: radius.sm },
 });
@@ -46,43 +49,45 @@ export function SteerInputs() {
     <AnimatePresence key={sessionId} initial={false}>
       {inputs.map((message) => (
         <NoticeTray.Fold key={messageRowKey(message)}>
-          <div role="status" {...stylex.props(si.row, typeStep.uiMd)}>
-            <Icon
-              name="arrow-up"
-              size="md"
-              className={stylex.props(vocab.hold, vocab.muted).className}
-            />
-            <span {...stylex.props(si.input, vocab.min)}>
-              {message.blocks.map((block, index) => {
-                if (block.kind === "image") {
-                  return (
-                    <img
-                      key={index}
-                      alt=""
-                      src={`data:${block.mime};base64,${block.data}`}
-                      {...stylex.props(si.image, vocab.hold)}
-                    />
-                  );
-                }
-                const text =
-                  block.kind === "text"
-                    ? block.text
-                    : block.kind === "reference" || block.kind === "attachment"
-                      ? block.label
-                      : "";
-                return text ? (
-                  <span key={index} {...stylex.props(vocab.truncate)}>
-                    {text}
-                  </span>
-                ) : null;
-              })}
-            </span>
-            <div {...stylex.props(si.status)}>
-              <SteerInputStatus
-                feedback={steerInputFeedback(message)}
-                messageId={message.id}
-                reason={message.steer?.reason}
+          <div {...stylex.props(si.place)}>
+            <div role="status" {...stylex.props(si.row, typeStep.uiMd)}>
+              <Icon
+                name="arrow-up"
+                size="md"
+                className={stylex.props(vocab.hold, vocab.muted).className}
               />
+              <span {...stylex.props(si.input, vocab.min)}>
+                {message.blocks.map((block, index) => {
+                  if (block.kind === "image") {
+                    return (
+                      <img
+                        key={index}
+                        alt=""
+                        src={`data:${block.mime};base64,${block.data}`}
+                        {...stylex.props(si.image, vocab.hold)}
+                      />
+                    );
+                  }
+                  const text =
+                    block.kind === "text"
+                      ? block.text
+                      : block.kind === "reference" || block.kind === "attachment"
+                        ? block.label
+                        : "";
+                  return text ? (
+                    <span key={index} {...stylex.props(vocab.truncate)}>
+                      {text}
+                    </span>
+                  ) : null;
+                })}
+              </span>
+              <div {...stylex.props(si.status)}>
+                <SteerInputStatus
+                  feedback={steerInputFeedback(message)}
+                  messageId={message.id}
+                  reason={message.steer?.reason}
+                />
+              </div>
             </div>
           </div>
         </NoticeTray.Fold>

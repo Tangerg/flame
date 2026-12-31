@@ -15,25 +15,22 @@ import { draft, layout, space, toast } from "@flame/ui/tokens.stylex";
 import { MarkdownNotice, readingColumn as rc } from "@/features/chat/public/message/rendering";
 
 const TRAY_LIMIT =
-  "min(var(--composer-frame-height, 100cqh) * 0.4, max(var(--control-target-min), var(--composer-available-height) - var(--composer-resting-height)))";
+  "min(var(--composer-frame-height, 100dvh) * 0.4, max(var(--control-target-min), var(--composer-available-height) - var(--composer-resting-height)))";
 const LINE = "var(--fs-prose) * var(--leading-body)";
 
 const fc = stylex.create({
   overlay: {
     "--composer-message-room": "0px",
-    "--composer-available-height": `calc(var(--composer-frame-height, 100cqh) - var(--composer-transcript-gap) - ${layout.controlHeight} - 1rem - var(--composer-message-room))`,
-    "--composer-floor-padding": {
-      default: space.s3,
-      "@container conversation (min-width: 640px)": space.s4,
-    },
+    "--composer-available-height": `calc(var(--composer-frame-height, 100dvh) - var(--composer-transcript-gap) - ${layout.controlHeight} - 1rem - var(--composer-message-room))`,
+    "--composer-floor-padding": space.s4,
     "--composer-text-height": {
       default: `calc(${LINE} * 1.5)`,
-      "@container (max-height: 24rem)": `calc(${LINE})`,
+      "@media (max-height: 27rem)": `calc(${LINE})`,
     },
     "--composer-resting-height": `calc(var(--composer-text-height) + ${draft.above} + ${draft.below} + var(--composer-footer-height, 0px) + var(--composer-floor-padding))`,
     // Reading can shorten the draft's scrolling area while keeping the wrapped toolbar in view.
     "--composer-draft-height-limit":
-      "min(var(--composer-available-height), max(var(--composer-resting-height), var(--composer-frame-height, 100cqh) * var(--composer-height-share, 1)))",
+      "min(var(--composer-available-height), max(var(--composer-resting-height), var(--composer-frame-height, 100dvh) * var(--composer-height-share, 1)))",
     pointerEvents: "none",
     position: "relative",
     flexShrink: 0,
@@ -125,11 +122,14 @@ export function yieldDraftToReading({ currentTarget, target }: FocusEvent<HTMLEl
 
 export function FloatingComposer({
   overlayRef,
+  scrollbarRoom,
   jump,
   newSession,
   children,
 }: {
   overlayRef: RefObject<HTMLDivElement | null>;
+  /** What the rows above leave to their scrollbars. It stands in line with them. */
+  scrollbarRoom: number;
   jump: ReactNode;
   newSession: boolean;
   children: ReactNode;
@@ -140,6 +140,7 @@ export function FloatingComposer({
       ref={overlayRef}
       data-slot="composer-overlay"
       {...stylex.props(rc.box, fc.overlay, messages && fc.belowMessages)}
+      style={{ width: `calc(100% - ${scrollbarRoom}px)` }}
     >
       <div {...stylex.props(rc.gutter, fc.floor)}>
         {jump}

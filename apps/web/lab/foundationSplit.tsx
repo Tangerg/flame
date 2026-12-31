@@ -55,7 +55,9 @@ const styles = stylex.create({
 export function PaneSplitExample({ locale, variant, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
   const withRecords = variant === views.withRecords.id;
+  const slides = variant === views.slides.id;
   const [open, setOpen] = useState(variant !== views.collapsed.id);
+  const [width, setWidth] = useState<number | null>(null);
   const [first = "", second = ""] = copy.readerJournal.split("\n\n");
   const editor = (label: string, text: string) => (
     <label {...stylex.props(styles.note)}>
@@ -77,19 +79,25 @@ export function PaneSplitExample({ locale, variant, observe }: LabExampleProps) 
         {open ? copy.paneHide : copy.paneShow}
       </Button>
       <PaneSplit
+        edge={slides ? "start" : "end"}
+        slide={slides ? "drawer" : "none"}
+        shows={open ? "both" : "main"}
+        side={withRecords ? editor(copy.note, "") : editor(copy.bankPier, second)}
+        width={width}
+        defaultWidth={232}
+        minWidth={92}
+        minMainWidth={92}
+        onWidthCommit={(next) => {
+          setWidth(next);
+          observe("width", next);
+        }}
         resizeLabel={copy.paneResize}
-        onLayoutCommit={({ ferry }) => observe("firstPanePercent", ferry)}
       >
-        <PaneSplit.Pane id="ferry" minSize={92}>
-          {withRecords ? (
-            <RecordPanelExample locale={locale} variant={views.eventList.id} observe={observe} />
-          ) : (
-            editor(copy.bankFerry, first)
-          )}
-        </PaneSplit.Pane>
-        <PaneSplit.Pane id="pier" minSize={92} defaultSize="40%" collapsed={!open}>
-          {withRecords ? editor(copy.note, "") : editor(copy.bankPier, second)}
-        </PaneSplit.Pane>
+        {withRecords ? (
+          <RecordPanelExample locale={locale} variant={views.eventList.id} observe={observe} />
+        ) : (
+          editor(copy.bankFerry, first)
+        )}
       </PaneSplit>
     </div>
   );

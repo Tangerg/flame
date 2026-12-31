@@ -1951,7 +1951,7 @@ const components: readonly Omit<ComponentStory, "kind">[] = [
     group: groups.navigation,
     source: "packages/ui/src/basic/pane-split.tsx",
     fit: "reading",
-    variants: [views.split, views.collapsed, views.withRecords],
+    variants: [views.split, views.slides, views.collapsed, views.withRecords],
     load: () =>
       import("./foundationSplit").then((module) => ({ default: module.PaneSplitExample })),
   },

@@ -1,6 +1,6 @@
 import {
-  useDockLayout,
+  useDockWidth,
   useSidebarDrawer,
-  useSidebarLayout,
+  useSidebarWidth,
 } from "@/features/workspace/application/navigation";
-export { useDockLayout, useSidebarDrawer, useSidebarLayout };
+export { useDockWidth, useSidebarDrawer, useSidebarWidth };

@@ -12,7 +12,8 @@ const styles = stylex.create({
     flexShrink: 0,
     alignItems: "center",
     gap: space.s2,
-    transitionProperty: "padding-inline",
+    // WebKit does not run a transition of `padding-inline`.
+    transitionProperty: "padding-inline-start, padding-inline-end",
     transitionDuration: "var(--dur-drawer)",
     transitionTimingFunction: "var(--ease-drawer)",
   },
@@ -49,14 +50,8 @@ const places = stylex.create({
   conversation: {
     height: "auto",
     minHeight: windowBar.height,
-    paddingInlineStart: {
-      default: `max(${readingGutter.narrow}, var(--header-start))`,
-      "@container conversation (min-width: 640px)": `max(${readingGutter.wide}, var(--header-start))`,
-    },
-    paddingInlineEnd: {
-      default: `max(${readingGutter.narrow}, var(--header-end))`,
-      "@container conversation (min-width: 640px)": `max(${readingGutter.wide}, var(--header-end))`,
-    },
+    paddingInlineStart: `max(${readingGutter.inline}, var(--header-start))`,
+    paddingInlineEnd: `max(${readingGutter.inline}, var(--header-end))`,
   },
   page: {
     paddingInlineStart: {

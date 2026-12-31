@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { readingColumn as rc } from "@/features/chat/public/message/rendering";
 
-const short = "@container (max-height: 16rem)";
+const short = "@media (max-height: 27rem)";
 
 export const openingStyles = stylex.create({
   /** Where a conversation will be. */

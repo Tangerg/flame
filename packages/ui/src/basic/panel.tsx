@@ -38,7 +38,6 @@ import {
 const styles = stylex.create({
   panel: {
     width: "100%",
-    containerType: "inline-size",
     maxWidth: layout.pageWidth,
     marginInline: "auto",
     minHeight: "100%",
@@ -53,7 +52,6 @@ const styles = stylex.create({
     width: "100%",
     maxWidth: layout.pageWidth,
     marginInline: "auto",
-    containerType: "inline-size",
   },
   content: {
     display: "flex",
@@ -61,10 +59,8 @@ const styles = stylex.create({
     gap: layout.sectionGap,
     width: "100%",
     minWidth: 0,
-    paddingInline: {
-      default: layout.pageGutter,
-      "@container (max-width: 600px)": layout.compactGutter,
-    },
+    // The wide margins come with a width of 600 pixels.
+    paddingInline: `clamp(${layout.compactGutter}, 100% - (600px - ${layout.pageGutter}), ${layout.pageGutter})`,
     [room.panelBlock]: layout.pageBlock,
     paddingBlock: room.panelBlock,
   },

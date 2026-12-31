@@ -5,6 +5,7 @@ import {
   ReadingSurface,
   readingViewport,
   TranscriptLoading,
+  useScrollbarRoom,
 } from "@flame/ui";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useActiveTranscript, useEarlierHistoryCursor } from "@/features/agent/public/conversation";
@@ -18,7 +19,6 @@ import { tupleKey } from "@/lib/tupleKey";
 import { useSessionContent } from "@/features/agent/public/sessionMaterial";
 import { useCurrentRootMaterial } from "@/features/agent/public/run";
 import { useActiveGoalMaterial } from "@/features/goal/public/goals";
-import { Slot } from "@/extensions/host/Slot";
 import {
   useExpandedWorkspaceToolIds,
   useSetWorkspaceToolExpanded,
@@ -29,6 +29,7 @@ import { ComposerSurface } from "@/features/shell/workbench/panel/ComposerSurfac
 import { FloatingComposer } from "@/features/shell/workbench/panel/FloatingComposer";
 import { MessageStream } from "@/features/shell/workbench/panel/MessageStream";
 import { SessionWelcome } from "@/features/shell/workbench/panel/SessionWelcome";
+import { TranscriptRail } from "@/features/shell/workbench/panel/TranscriptRail";
 import {
   readingColumn,
   revealTranscriptRunOutcome,
@@ -47,7 +48,7 @@ import { useStartupHold } from "@/lib/startup";
 import { layout, space } from "@flame/ui/tokens.stylex";
 import { useContentVisible } from "@/ui/index";
 import { useSeen } from "@/ui/atoms/use-seen";
-import { AgentJumpToBottom, retainDraftFocus, useAgentNotificationLayer } from "@/ui/agent/index";
+import { AgentJumpToBottom, useAgentNotificationLayer } from "@/ui/agent/index";
 import {
   NOTIFICATION_BOTTOM_PROPERTY,
   NOTIFICATION_TOP_PROPERTY,
@@ -56,25 +57,11 @@ import {
 import { useHistoryLoading } from "./historyLoading";
 
 const cst = stylex.create({
-  queryable: {
-    containerType: "inline-size",
+  frame: {
     "--transcript-jump-gap": space.s2,
     "--composer-transcript-gap": `calc(var(--transcript-jump-gap) + ${layout.controlGap})`,
   },
-  layoutFrame: { containerType: "size" },
-  transcriptFrame: { containerType: "size" },
   opening: { position: "absolute", inset: 0, pointerEvents: "none" },
-  transcriptRail: {
-    position: "absolute",
-    insetInlineStart: space.s2,
-    insetBlock: space.s6,
-    display: { default: "none", "@container (min-width: 928px)": "flex" },
-    flexDirection: "column",
-    justifyContent: "center",
-    alignItems: "center",
-    pointerEvents: "none",
-    width: space.s10,
-  },
 });
 
 export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
@@ -96,8 +83,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   const opening = useDraftOpening();
   const welcome = blank && (sessionId ? content === "empty" : !opening);
 
-  const paneRef = useRef<HTMLDivElement>(null);
-  const layoutRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
   const transcriptRef = useRef<HTMLDivElement>(null);
   const composerOverlayRef = useRef<HTMLDivElement>(null);
   const jumpRef = useRef<HTMLDivElement>(null);
@@ -108,6 +94,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   const { messages } = useNotifications();
   const [reveal, setReveal] = useTranscriptReveal();
   const reader = useTranscriptReader();
+  const scrollbarRoom = useScrollbarRoom(reader?.list);
   const hasSearchAnchor = useSearchAnchor();
   // Explicit navigation must not race the first placement.
   const list = reader?.atEnd === undefined ? undefined : reader.list;
@@ -147,7 +134,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
 
   const { runId, ordinal } = root;
   const ended = root.status === "finished" && rows.some(({ message }) => message.runId === runId);
-  useSeen(paneRef, visible && atEnd && ended && ordinal ? ordinal : undefined, () => {
+  useSeen(frameRef, visible && atEnd && ended && ordinal ? ordinal : undefined, () => {
     if (ordinal) markRunOutcomeRead(sessionId, ordinal);
   });
 
@@ -165,7 +152,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
       if (shown && isCurrentOutcome && root.ordinal) markRunOutcomeRead(sessionId, root.ordinal);
     };
     if (!outcomeRowKey || !list) {
-      const banner = paneRef.current?.querySelector<HTMLElement>(
+      const banner = frameRef.current?.querySelector<HTMLElement>(
         `[data-session-run-problem="${CSS.escape(wanted.runId)}"]`,
       );
       if (banner && !isConcealed(banner)) {
@@ -195,14 +182,14 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
 
   const publishInsets = useEffectEvent(() => {
     if (!visible) return;
-    const layout = layoutRef.current;
+    const frame = frameRef.current;
     const overlay = composerOverlayRef.current;
-    if (!layout || !overlay) return;
+    if (!frame || !overlay) return;
     const jump = reader?.atEnd === false ? jumpRef.current : null;
     const viewport = readingViewport(reader?.list);
 
     // Read the frame before setting any of its insets.
-    const layoutRect = layout.getBoundingClientRect();
+    const frameRect = frame.getBoundingClientRect();
     const footerHeight = composerFooter?.getBoundingClientRect().height;
     const overlayRect = overlay.getBoundingClientRect();
     const jumpRect = jump?.getBoundingClientRect();
@@ -211,7 +198,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
     // Native hidden reflow can clamp scrolling before cleanup; retain this published frame.
     // Only the composer reads these, and an inherited property set on the pane would
     // restyle every transcript row whenever it changes.
-    overlay.style.setProperty("--composer-frame-height", `${layoutRect.height}px`);
+    overlay.style.setProperty("--composer-frame-height", `${frameRect.height}px`);
     if (footerHeight !== undefined)
       overlay.style.setProperty("--composer-footer-height", `${footerHeight}px`);
     if (viewport) {
@@ -221,7 +208,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
     }
     if (!notificationLayer) return;
     const insets = notificationInsets(
-      layoutRect.top,
+      frameRect.top,
       Math.min(overlayRect.top, jumpRect?.top ?? overlayRect.top),
       viewportHeight,
     );
@@ -245,7 +232,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
         publishInsets();
       });
     });
-    for (const ref of [layoutRef, transcriptRef, composerOverlayRef, jumpRef])
+    for (const ref of [frameRef, transcriptRef, composerOverlayRef, jumpRef])
       if (ref.current) observer.observe(ref.current);
     if (composerFooter) observer.observe(composerFooter, { box: "border-box" });
     return () => {
@@ -257,62 +244,59 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   }, [visible, notificationLayer, composerFooter]);
 
   return (
-    <div ref={paneRef} {...stylex.props(sh.paneAnchored, cst.queryable)}>
-      <div ref={layoutRef} {...stylex.props(sh.paneAnchored, cst.layoutFrame)}>
-        <ReadingSurface
-          ref={transcriptRef}
-          reader={list ?? null}
-          widthKey={fullWidth}
-          isHeld={hasSearchAnchor}
-          {...stylex.props(sh.paneAnchored, cst.transcriptFrame)}
-        >
-          <ChatErrorBoundary resetKey={sessionId} label={`session:${sessionId}`}>
-            {hasTranscript && historyId && readingId && !preparingText && (
-              <>
-                <MessageStream
-                  key={tupleKey(sessionId, readingId)}
-                  historyId={historyId}
-                  rows={rows}
-                  ctx={ctx}
-                  sessionId={sessionId}
-                  hasEarlier={hasEarlier}
-                />
-                <div {...stylex.props(cst.transcriptRail)} onMouseDown={retainDraftFocus}>
-                  <Slot name="chat.transcript.rail" />
-                </div>
-              </>
-            )}
-            {loading && (
-              <div
-                data-surface-pending={openingText ? "" : undefined}
-                {...stylex.props(readingColumn.viewport, cst.opening)}
-              >
-                <TranscriptLoading
-                  label={t("common.loading")}
-                  columnClassName={
-                    stylex.props(
-                      readingColumn.box,
-                      readingColumn.gutter,
-                      readingColumn.messageTextStart,
-                    ).className
-                  }
-                />
-              </div>
-            )}
-          </ChatErrorBoundary>
-          <SessionWelcome shown={welcome} />
-        </ReadingSurface>
-        <FloatingComposer
-          overlayRef={composerOverlayRef}
-          jump={<AgentJumpToBottom reader={reader} placement="above-composer" dockRef={jumpRef} />}
-          newSession={welcome}
-        >
-          {content !== "loading" && (
-            <ComposerRequest key={sessionId} sessionId={sessionId} rows={rows} />
+    <div ref={frameRef} {...stylex.props(sh.paneAnchored, cst.frame)}>
+      <ReadingSurface
+        ref={transcriptRef}
+        reader={list ?? null}
+        widthKey={fullWidth}
+        isHeld={hasSearchAnchor}
+        {...stylex.props(sh.paneAnchored)}
+      >
+        <ChatErrorBoundary resetKey={sessionId} label={`session:${sessionId}`}>
+          {hasTranscript && historyId && readingId && !preparingText && (
+            <>
+              <MessageStream
+                key={tupleKey(sessionId, readingId)}
+                historyId={historyId}
+                rows={rows}
+                ctx={ctx}
+                sessionId={sessionId}
+                hasEarlier={hasEarlier}
+              />
+              <TranscriptRail />
+            </>
           )}
-          <ComposerSurface initial={welcome} footerRef={setComposerFooter} />
-        </FloatingComposer>
-      </div>
+          {loading && (
+            <div
+              data-surface-pending={openingText ? "" : undefined}
+              {...stylex.props(readingColumn.viewport, cst.opening)}
+            >
+              <TranscriptLoading
+                label={t("common.loading")}
+                columnClassName={
+                  stylex.props(
+                    readingColumn.box,
+                    readingColumn.gutter,
+                    readingColumn.messageTextStart,
+                  ).className
+                }
+              />
+            </div>
+          )}
+        </ChatErrorBoundary>
+        <SessionWelcome shown={welcome} />
+      </ReadingSurface>
+      <FloatingComposer
+        overlayRef={composerOverlayRef}
+        scrollbarRoom={scrollbarRoom}
+        jump={<AgentJumpToBottom reader={reader} placement="above-composer" dockRef={jumpRef} />}
+        newSession={welcome}
+      >
+        {content !== "loading" && (
+          <ComposerRequest key={sessionId} sessionId={sessionId} rows={rows} />
+        )}
+        <ComposerSurface initial={welcome} footerRef={setComposerFooter} />
+      </FloatingComposer>
     </div>
   );
 }

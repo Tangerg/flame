@@ -100,9 +100,10 @@ export interface WorkspaceFileFocusSnapshot {
   readonly revision: bigint;
 }
 
-export interface WorkspacePanelLayout {
-  layout: Readonly<Record<string, number>> | null;
-  save(layout: Record<string, number>): void;
+/** The width of a panel in pixels, or null for the one it comes with. */
+export interface WorkspacePanelWidth {
+  width: number | null;
+  save(width: number | null): void;
 }
 
 export interface WorkspaceDrawer {
@@ -159,8 +160,8 @@ export interface WorkspaceNavigationPort {
   useExpandedToolIds(): Set<string>;
   useSetToolExpanded(): (id: string, expanded: boolean) => void;
   useSidebarDrawer(): WorkspaceDrawer;
-  useSidebarLayout(): WorkspacePanelLayout;
-  useDockLayout(): WorkspacePanelLayout;
+  useSidebarWidth(): WorkspacePanelWidth;
+  useDockWidth(): WorkspacePanelWidth;
   toggleSidebar(): void;
   closeCompactSidebar(): void;
   selectChat(presentation?: WorkspaceChatPresentation): void;

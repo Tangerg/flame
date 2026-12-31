@@ -39,11 +39,10 @@ const styles = stylex.create({
     display: "flex",
     flexWrap: "wrap",
     // In the Dock a longer selection must not push the results down a row.
-    flexBasis: { default: "auto", "@container (max-width: 600px)": "100%" },
+    minWidth: "clamp(0px, (568px - 100%) * 999, 100%)",
     minHeight: "var(--control-height-md)",
     gap: layout.controlGap,
     alignItems: "center",
-    minWidth: 0,
   },
 });
 

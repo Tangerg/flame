@@ -5,7 +5,7 @@ import { useCommandShortcutLabel } from "@/features/command/public/shortcutOverr
 import { SessionDialogHost } from "@/features/navigation/public/SessionActionsMenu";
 import { isConcealed } from "@flame/ui";
 import { SidebarProvider } from "@/features/sidebar/public/SidebarPanel";
-import { useSidebarDrawer, useSidebarLayout } from "@/features/workspace/public/sidebarDrawer";
+import { useSidebarDrawer, useSidebarWidth } from "@/features/workspace/public/sidebarDrawer";
 import { AgentAppShell, shownSidebar, sidebarToggle } from "@/ui/agent/index";
 import { TranscriptReaderProvider } from "@/ui/agent/transcript-reader";
 
@@ -13,8 +13,8 @@ type SessionWorkbenchShellProps = Omit<
   ComponentProps<typeof AgentAppShell>,
   | "sidebarOpen"
   | "compactSidebar"
-  | "sidebarLayout"
-  | "onLayoutChanged"
+  | "sidebarWidth"
+  | "onSidebarWidthChange"
   | "onSidebarChange"
   | "sidebarShortcut"
 >;
@@ -24,7 +24,7 @@ export function SessionWorkbenchShell(props: SessionWorkbenchShellProps) {
   const historyId = useActiveHistoryId();
   const drawer = useSidebarDrawer();
   const sidebarShortcut = useCommandShortcutLabel("view.toggle-sidebar");
-  const { layout, save } = useSidebarLayout();
+  const { width, save } = useSidebarWidth();
 
   function returnToSession(origin: HTMLElement, id: string) {
     const doc = origin.ownerDocument;
@@ -53,8 +53,8 @@ export function SessionWorkbenchShell(props: SessionWorkbenchShellProps) {
             sidebarShortcut={sidebarShortcut}
             sidebarOpen={!drawer.collapsed}
             compactSidebar={drawer.compact}
-            sidebarLayout={layout}
-            onLayoutChanged={save}
+            sidebarWidth={width}
+            onSidebarWidthChange={save}
             onSidebarChange={drawer.setOpen}
           />
         </SessionDialogHost>
