@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
-	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -256,15 +255,8 @@ func (p *interruptPrompts) showReviewDetails() {
 	}
 	review := p.questionnaire
 	body := p.questionContent(review)
-	for index, option := range review.options() {
-		if index == 0 {
-			body = append(body, kit.Gap(1))
-		}
-		number := text.Of(numberedLabel(index, ""), p.Theme.Muted)
-		body = append(body, reading.NewMarked(number, option.label, p.Theme.Text))
-		if option.description != "" {
-			body = append(body, kit.Indent{Body: kit.NewParagraph(option.description, p.Theme.Muted), Left: number.Width()})
-		}
+	if options := offeredOptions(p.Theme, review.options()); len(options) > 0 {
+		body = append(append(body, kit.Gap(1)), options...)
 	}
 	p.reader.open(&p.details, readerDocument{Title: review.Title(), body: body, prose: true})
 }

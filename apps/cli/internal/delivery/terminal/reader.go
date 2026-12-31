@@ -199,16 +199,17 @@ func (r *readerPane) replace(document readerDocument, placement *readerPlacement
 	counts := make(map[readerSectionKey]int)
 	for _, section := range document.Sections {
 		rendered := renderToolSections(r.blockPresentation, []toolSection{section}, fullToolDetail)
-		for _, block := range rendered {
-			key := readerSectionKey{title: section.Title, style: section.Style}
-			counts[key]++
-			key.ordinal = counts[key]
-			shown := readerSection{key: key, body: newReaderSectionBlock(r.Theme, section, block)}
-			if section.Style == toolSectionChange {
-				shown.change = &section.Change
-			}
-			blocks = append(blocks, shown)
+		if len(rendered) == 0 {
+			continue
 		}
+		key := readerSectionKey{title: section.Title, style: section.Style}
+		counts[key]++
+		key.ordinal = counts[key]
+		shown := readerSection{key: key, body: newReaderSectionBlock(r.Theme, section, rendered)}
+		if section.Style == toolSectionChange {
+			shown.change = &section.Change
+		}
+		blocks = append(blocks, shown)
 	}
 	if len(blocks) == 0 {
 		blocks = append(blocks, readerSection{body: &kit.Entry{Theme: r.Theme, Body: kit.NewParagraph("No content is available for this entry.", r.Theme.Text)}})
@@ -723,10 +724,10 @@ func (r *readerPane) Shutdown() {
 	r.content.Close()
 }
 
-func newReaderSectionBlock(theme kit.Theme, section toolSection, content grid.Drawable) grid.Drawable {
+func newReaderSectionBlock(theme kit.Theme, section toolSection, content []grid.Drawable) grid.Drawable {
 	var blocks kit.Stack
 	if section.Title != "" {
 		blocks = append(blocks, section.heading(theme, theme.Strong))
 	}
-	return append(blocks, content, kit.Gap(1))
+	return append(append(blocks, content...), kit.Gap(1))
 }

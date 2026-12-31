@@ -196,6 +196,26 @@ func TestInteractiveQuestionWaitsWhileAnotherSessionIsOpen(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveWaitingQuestionReadsAsItsChoices(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 108, Rows: 34}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "exercise the question branch\r")
+	waitForVisibleTerminalText(t, session, "╭─ Question ", "Describe intent", "esc read chat")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "waiting for your input", "tab question")
+	for _, view := range []struct{ open, shown string }{{"\x1b[C", "▾ Question"}, {"v", "esc close"}} {
+		writeTerminalInput(t, session, view.open)
+		screen := waitForVisibleTerminalText(t, session, view.shown, "Describe intent", "Choose platform", "2. Integration")
+		rows := screen.Rows()
+		first := slices.IndexFunc(rows, func(row string) bool { return strings.Contains(row, "1. Linux") })
+		if !strings.Contains(rows[first-1], "Choose platform") || !strings.Contains(rows[first+1], "2. Darwin") {
+			t.Fatalf("the choices do not follow their question:\n%s", strings.Join(rows, "\n"))
+		}
+	}
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveStopReachesAWaitingRunOnlyFromAnEmptyComposer(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	connection := observePTYRuntime(t, hosted.remote)

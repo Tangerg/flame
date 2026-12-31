@@ -207,7 +207,23 @@ func drawScrollThumb(view grid.View, theme kit.Theme, total, offset int) {
 	_, height := view.Size()
 	theme.Glyphs.ScrollTrack, theme.Muted = kit.CellGlyph{}, theme.Subtle
 	bar := kit.Scrollbar{Total: total, Window: height, Offset: offset, Theme: theme}
-	bar.Draw(view)
+	keepTint(view, func() { bar.Draw(view) })
+}
+
+// keepTint draws in one column on the background that is there, such as the band
+// of a prompt.
+func keepTint(column grid.View, draw func()) {
+	_, height := column.Size()
+	tints := make([]grid.Style, height)
+	for row := range tints {
+		if cell, ok := column.CellAt(0, row); ok {
+			tints[row].BG = cell.Style.BG
+		}
+	}
+	draw()
+	for row, tint := range tints {
+		column.MergeStyle(0, row, tint)
+	}
 }
 
 func (t *transcriptView) paintSelectionMarker(window base.TranscriptView) {
@@ -228,9 +244,12 @@ func (t *transcriptView) paintSelectionMarker(window base.TranscriptView) {
 	}
 	top, _, _ := window.Content.Extent(id)
 	first := max(visible.Min.Y, top+t.entries[id].lead.rows()-window.BodyFrom)
-	for row := first; row < visible.Max.Y; row++ {
-		window.Body.Text(0, row, t.Theme.Glyphs.Vertical.String(), style)
-	}
+	rail := window.Body.Sub(grid.Area(0, first, 1, visible.Max.Y-first))
+	keepTint(rail, func() {
+		for row := range visible.Max.Y - first {
+			rail.Text(0, row, t.Theme.Glyphs.Vertical.String(), style)
+		}
+	})
 }
 
 func (t *transcriptView) Focus(has bool) {

@@ -327,6 +327,19 @@ type questionOption struct {
 	value       questionChoice
 }
 
+// offeredOptions lists what a question offers, where nothing can be chosen.
+func offeredOptions(theme kit.Theme, options []questionOption) kit.Stack {
+	var stack kit.Stack
+	for index, option := range options {
+		number := text.Of(numberedLabel(index, ""), theme.Muted)
+		stack = append(stack, reading.NewMarked(number, option.label, theme.Text))
+		if option.description != "" {
+			stack = append(stack, kit.Indent{Body: kit.NewParagraph(option.description, theme.Muted), Left: number.Width()})
+		}
+	}
+	return stack
+}
+
 func (q *questionnaire) options() []questionOption {
 	if _, ok := q.request.(conversation.PlanReview); ok {
 		return planOptions

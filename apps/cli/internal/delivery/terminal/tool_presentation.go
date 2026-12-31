@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"fmt"
@@ -19,6 +20,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/planworkflow"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/question"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -69,6 +71,7 @@ const (
 	toolSectionChange
 	toolSectionParagraph
 	toolSectionSteps
+	toolSectionQuestion
 	toolSectionMarkdown
 	toolSectionTable
 	toolSectionFacts
@@ -81,6 +84,7 @@ type toolSection struct {
 	Text     string
 	Change   workspace.FileDiff
 	Steps    []protocol.PlanStep
+	Options  []questionOption
 	Table    factTable
 	Facts    []fact
 	// FirstLine numbers the lines of the text, and MarkedLine is the number that
@@ -243,6 +247,24 @@ func invocationPreview(name builtin.Name, arguments []byte) []toolSection {
 				steps[i] = protocol.PlanStep{ID: step.ID, Description: step.Description, Status: protocol.PlanStatus(step.Status)}
 			}
 			return []toolSection{{Title: "Plan", Style: toolSectionSteps, Steps: steps}}
+		}
+	case builtin.AskUser:
+		var asked struct {
+			Questions []struct {
+				Header   string            `json:"header"`
+				Question string            `json:"question"`
+				Options  []question.Choice `json:"options"`
+			} `json:"questions"`
+		}
+		if json.Unmarshal(arguments, &asked) == nil {
+			sections := make([]toolSection, len(asked.Questions))
+			for i, each := range asked.Questions {
+				sections[i] = toolSection{Title: cmp.Or(each.Header, "Question"), Style: toolSectionQuestion, Text: each.Question}
+				for _, choice := range each.Options {
+					sections[i].Options = append(sections[i].Options, questionOption{label: choice.Label, description: choice.Description})
+				}
+			}
+			return sections
 		}
 	case builtin.DelegateTask:
 		var task struct {

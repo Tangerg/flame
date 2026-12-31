@@ -342,7 +342,8 @@ them, then submit the empty form.
 `\tag`, an accent such as `\hat`, or any environment. Every script takes a row of
 its own, so `H_0` is two rows high and cannot stand in a sentence. `markdown`
 v0.36.3 reads only `$$` alone on a line and has no hook for a formula in the
-text or for `\[`. Models write most of their formulas in these forms.
+text or for `\[`. Models write most of their formulas in these forms. The
+limits of `\sum` stand to its right instead of above and below it.
 
 Flame [rewrites the formulas](../../apps/cli/internal/delivery/reading/formula.go)
 into what `latex` accepts and sets those in a sentence itself. It splits aligned

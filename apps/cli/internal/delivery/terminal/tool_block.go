@@ -665,6 +665,13 @@ func renderToolSections(p blockPresentation, sections []toolSection, detail tool
 		case toolSectionSteps:
 			blocks = append(blocks, planSteps(p.Theme, section.Steps)...)
 			continue
+		case toolSectionQuestion:
+			if len(blocks) > 0 {
+				blocks = append(blocks, kit.Gap(1))
+			}
+			blocks = append(blocks, kit.NewParagraph(section.Text, p.Theme.Strong))
+			blocks = append(blocks, offeredOptions(p.Theme, section.Options)...)
+			continue
 		case toolSectionTable:
 			blocks = append(blocks, &fittedLines{lay: func(room int) []text.Line { return section.Table.lines(p.Theme, room) }})
 			continue
