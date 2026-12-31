@@ -44,11 +44,16 @@ function ConnectionNotice({
   context,
   settings,
   server,
+  isHeld,
+  isUnanswered,
   signIn,
   isSigningIn,
   trigger,
   t,
 }: ServerProps & {
+  isHeld: boolean;
+  /** Its last command got no answer, which holds back the next one. */
+  isUnanswered: boolean;
   signIn: AuthorizationObservation | undefined;
   isSigningIn: boolean;
   trigger: RefObject<HTMLElement | null>;
@@ -69,7 +74,7 @@ function ConnectionNotice({
       trigger.current = event.currentTarget;
       void run();
     },
-    isPending: isPending || settings.busy(serverKey(server.name)),
+    isPending: isPending || isHeld,
   });
 
   const authorizationUrl = signIn?.read.data?.authorizationUrl;
@@ -91,9 +96,7 @@ function ConnectionNotice({
       />
     );
   }
-  if (settings.unanswered(server.name) || (!isSigningIn && !problem)) {
-    return null;
-  }
+  if (isUnanswered || (!isSigningIn && !problem)) return null;
 
   const target = directoryTarget(server);
   const authorize = isSigningIn || problem?.recovery === "reauthorize";
@@ -132,12 +135,12 @@ export function ServerRow({
   const { context, settings, server, t } = props;
   const trigger = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLElement>(null);
-  const { authorizations } = useSyncExternalStore(
+  const { authorizations, commands, held } = useSyncExternalStore(
     settings.subscribe,
     settings.getSnapshot,
   );
   const { name, state, enabled, toolCount } = server;
-  const isHeld = settings.busy(serverKey(name));
+  const isHeld = held.has(serverKey(name));
   const more = t("mcp.actions", { server: name });
   const observed = authorizations.get(name);
   const signIn =
@@ -219,6 +222,8 @@ export function ServerRow({
         key={server.version}
         {...props}
         trigger={trigger}
+        isHeld={isHeld}
+        isUnanswered={commands.get(serverKey(name))?.phase === "unknown"}
         signIn={signIn}
         isSigningIn={isSigningIn}
       />

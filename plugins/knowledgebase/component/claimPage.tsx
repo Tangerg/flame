@@ -18,6 +18,7 @@ import {
   RecordMeta,
   RecordTitle,
   Tooltip,
+  useNow,
 } from "@flame/ui";
 import type { Opened } from "./address";
 import { ReferenceMenu } from "./referenceMenu";
@@ -90,6 +91,7 @@ export function ClaimPage({
     },
     { subject: String(revision) },
   );
+  const today = useNow("day");
   const { claim, quotes = [] } = reading.value ?? {};
   if (refusalCode(reading.error) === "not_found") {
     return <EmptyState icon={Lightbulb} title={t("claim.gone")} />;
@@ -158,7 +160,7 @@ export function ClaimPage({
               <RecordTitle>{claim.statement}</RecordTitle>
               <RecordMeta>
                 {t("claim.accepted", {
-                  date: formatMoment(locale, claim.acceptedAt),
+                  date: formatMoment(locale, claim.acceptedAt, today),
                 })}
               </RecordMeta>
             </div>

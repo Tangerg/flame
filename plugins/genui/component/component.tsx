@@ -21,7 +21,11 @@ import {
   RecordGroup,
   Skeleton,
 } from "@flame/ui";
-import { ExpressSurface, type BlockEdits } from "./expressSurface";
+import {
+  ExpressSurface,
+  type BlockEdits,
+  type SurfaceView,
+} from "./expressSurface";
 import { DisplayCatalog } from "./renderingCatalog";
 import { genuiTiming } from "../contracts/timing";
 import { InteractionController } from "./interactionController";
@@ -40,7 +44,7 @@ import { de } from "./locales/de";
 const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 
 function repairRequest(
-  failure: NonNullable<ExpressSurface["failure"]>,
+  failure: NonNullable<SurfaceView["failure"]>,
   t: Translate,
 ) {
   // An SDK path or policy detail can contain model text. Only the category
@@ -74,8 +78,9 @@ export const GenUIBlock = defineComponent<
   }: SessionComponentProps<AssistantBlockInput>) {
     const t = useTranslator(CATALOGS, locale);
     const active = useRef<ExpressSurface | undefined>(undefined);
-    const [view, setView] = useState<{
+    const [drawn, setDrawn] = useState<{
       entry: ExpressSurface;
+      view: SurfaceView;
       mount: number;
       input: AssistantBlockInput;
     }>();
@@ -117,47 +122,39 @@ export const GenUIBlock = defineComponent<
       // A replacement processor owns a fresh React tree, including any
       // open dialogs and unfinished native input from the old surface.
       const owner = entry;
-      setView((last) => ({
+      const view = owner.view();
+      setDrawn((last) => ({
         entry: owner,
+        view,
         input,
         mount: last?.entry === owner ? last.mount : (last?.mount ?? 0) + 1,
       }));
     }, [input, locale]);
-    if (!input || view?.input.identity !== input.identity) return null;
-    const visible = view.entry;
-    const { closed, status } = view.input;
+    if (!input || drawn?.input.identity !== input.identity) return null;
+    const { closed, status } = drawn.input;
+    const { surface, failure, unsent, ...access } = drawn.view;
     const running = !closed && status === "running";
-    const readOnly = !!visible.failure || (!closed && !running);
-    const surface = visible.surface;
-    const display = surface &&
-      !surface.disposed &&
-      surface.componentsModel.has(surface.rootId) && (
-        <DisplaySurface
-          key={view.mount}
-          preferences={visible.preferences}
-          surface={surface}
-          context={context}
-          locale={locale}
-          t={t}
-          bindings={visible.bindings}
-          edit={visible.edit}
-          status={status}
-          readOnly={readOnly}
-          closed={closed}
-        />
-      );
+    const readOnly = !!failure || (!closed && !running);
+    const display = surface && (
+      <DisplaySurface
+        key={drawn.mount}
+        {...access}
+        surface={surface}
+        context={context}
+        locale={locale}
+        t={t}
+        status={status}
+        readOnly={readOnly}
+        closed={closed}
+      />
+    );
     // A partial error does not diagnose the final source. Revoke writes
     // immediately, including in open dialogs and active playback sessions.
-    if (readOnly && (!running || visible.failure?.kind === "capacity")) {
-      const unsent = visible.unsent;
+    if (readOnly && (!running || failure?.kind === "capacity")) {
       return (
         <RecordGroup>
           <p role="status">
-            {t(
-              visible.failure
-                ? `block.${visible.failure.kind}`
-                : "block.incomplete",
-            )}
+            {t(failure ? `block.${failure.kind}` : "block.incomplete")}
           </p>
           {display}
           {unsent && (
@@ -170,18 +167,18 @@ export const GenUIBlock = defineComponent<
             </SourceDetails>
           )}
           <Disclosure summary={t("block.source")}>
-            {visible.failure && (
+            {failure && (
               <RecordHeading
                 title={
                   <code>
-                    {visible.failure.kind} · {visible.failure.detail}
+                    {failure.kind} · {failure.detail}
                   </code>
                 }
                 controls={
                   input.closed &&
                   input.status === "complete" && (
                     <CopyButton
-                      material={repairRequest(visible.failure, t)}
+                      material={repairRequest(failure, t)}
                       label={t("block.copyRepair")}
                       copiedLabel={t("common.copied")}
                     />
@@ -226,11 +223,11 @@ const DisplaySurface = memo(function DisplaySurface({
   locale,
   t,
 }: {
-  surface: NonNullable<ExpressSurface["surface"]>;
-  preferences: ExpressSurface["preferences"];
+  surface: NonNullable<SurfaceView["surface"]>;
+  preferences: SurfaceView["preferences"];
   context: SessionComponentContext;
-  bindings: ExpressSurface["bindings"];
-  edit: ExpressSurface["edit"];
+  bindings: SurfaceView["bindings"];
+  edit: SurfaceView["edit"];
   readOnly: boolean;
   closed: boolean;
   status: AssistantBlockInput["status"];

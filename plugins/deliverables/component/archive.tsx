@@ -25,6 +25,7 @@ import {
   RecordGroup,
   RecordTime,
   SkeletonText,
+  useNow,
 } from "@flame/ui";
 import {
   formatSchema,
@@ -282,10 +283,12 @@ function revisionName(revision: RevisionSummary, t: Translate) {
 export function revisionLabel(
   revision: RevisionSummary,
   locale: string,
+  today: number,
   t: Translate,
 ) {
   const when =
-    formatMoment(locale, revision.createdAt, "second") || revision.createdAt;
+    formatMoment(locale, revision.createdAt, today, "second") ||
+    revision.createdAt;
   return when + " · " + revisionName(revision, t);
 }
 
@@ -363,6 +366,7 @@ export function RevisionHistory({
   onOpen,
 }: ArchiveProps & { inspection?: Inspection; onOpen: OpenForReading }) {
   const first = useRef<HTMLButtonElement>(null);
+  const today = useNow("day");
   const document = state.shown;
   const selection = document
     ? { id: document.document.id, revision: document.revision.id }
@@ -390,7 +394,7 @@ export function RevisionHistory({
             key={revision.id}
             ref={revision === entries[0] ? first : undefined}
             aria-label={[
-              revisionLabel(revision, locale, t),
+              revisionLabel(revision, locale, today, t),
               revision.id === selectedDocument?.head && t("history.current"),
             ]
               .filter(Boolean)

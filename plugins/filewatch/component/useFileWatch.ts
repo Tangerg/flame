@@ -1,10 +1,11 @@
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState } from "react";
 import {
   bindOperations,
   contributionTopic,
   failureText,
   mutationSettlementIsUnknown,
   OperationFailure,
+  useCommands,
   useContextState,
   useRuntimeSnapshot,
   type Translate,
@@ -112,13 +113,7 @@ export function useFileWatch(context: WorkbenchContext, t: Translate) {
   const [problem, setProblem] = useContextState<Problem>(context);
   const [said, setSaid] = useContextState<string>(context);
   const [checking, setChecking] = useState(false);
-  useSyncExternalStore(
-    operations.subscribeCommands,
-    operations.commandsVersion,
-  );
-  const [command] = context.signal.aborted
-    ? []
-    : operations.commands(METHODS.configure);
+  const [command] = useCommands(context, operations, [METHODS.configure]);
   const unconfirmed = command?.state === "recoverable" ? command : undefined;
   const unanswered = unconfirmed !== undefined || checking;
 

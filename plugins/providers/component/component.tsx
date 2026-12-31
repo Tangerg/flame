@@ -36,7 +36,13 @@ import {
   type Standing,
 } from "./providerRow";
 import { canEmbed, RoleRow } from "./roles";
-import { ProviderSettings, ROLES, testOf, type RoleKind } from "./settings";
+import {
+  isHeld,
+  ProviderSettings,
+  ROLES,
+  testOf,
+  type RoleKind,
+} from "./settings";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
 import { zhTW } from "./locales/zh-TW";
@@ -330,9 +336,9 @@ function ProvidersPane({
             cancelLabel={t("common.cancel")}
             destructive
             isPending={command?.phase === "running"}
-            disabled={settings.isHeld(task.provider.id)}
+            disabled={isHeld(command)}
             invalidated={
-              !settings.isHeld(task.provider.id) &&
+              !isHeld(command) &&
               confirmationIssue(
                 t,
                 task.provider.version,

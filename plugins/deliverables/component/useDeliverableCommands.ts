@@ -1,10 +1,5 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useEffect, useRef, useState } from "react";
+import { useCommands } from "@flame/component-sdk";
 import {
   METHODS as DECLARATIONS,
   type MethodInputs,
@@ -93,14 +88,7 @@ export function useDeliverableCommands({
   canceled(method: CommandMethod): void;
   fail(error: unknown, method: CommandMethod, subject?: CommandSubject): void;
 }) {
-  const version = useSyncExternalStore(
-    operations.subscribeCommands,
-    operations.commandsVersion,
-  );
-  const originals = useMemo(
-    () => (signal.aborted ? [] : operations.commands(...commandMethods)),
-    [operations, signal, version],
-  );
+  const originals = useCommands({ signal }, operations, commandMethods);
   const authored = useRef(new Map<string, CommandSubject | undefined>());
   const [errors, setErrors] = useState<
     ReadonlyMap<

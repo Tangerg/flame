@@ -1,10 +1,11 @@
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState } from "react";
 import {
   contributionTopic,
   failureText,
   mutationSettlementIsUnknown,
   OperationFailure,
   useContextState,
+  useOriginalCommand,
   useRuntimeSnapshot,
   type Translate,
   type WorkbenchContext,
@@ -59,13 +60,7 @@ const REFUSED: Readonly<Record<string, string>> = {
 
 export function useMemory(context: WorkbenchContext, t: Translate) {
   const operations = useMemo(() => bindMemoryOperations(context), [context]);
-  useSyncExternalStore(
-    operations.subscribeCommands,
-    operations.commandsVersion,
-  );
-  const command = context.signal.aborted
-    ? undefined
-    : operations.originalCommand();
+  const command = useOriginalCommand(context, operations);
   const unconfirmed = command?.state === "recoverable" ? command : undefined;
 
   // A Session in a Project keeps its memory under that Project, never under the

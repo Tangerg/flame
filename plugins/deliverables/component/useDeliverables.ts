@@ -91,7 +91,7 @@ export function useDeliverables(context: WorkbenchContext, locale: string) {
   // Inside a Project the archive lists and records only that Project's documents.
   const project = context.project?.id;
   const scoped = useMemo(() => (project ? { project } : {}), [project]);
-  const owner = useMemo(() => new AbortController(), [context]);
+  const [owner] = useState(() => new AbortController());
   const signal = useMemo(
     () => AbortSignal.any([context.signal, owner.signal]),
     [context.signal, owner],

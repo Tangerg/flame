@@ -159,8 +159,9 @@ export const controls = {
     const external = !!action?.event;
     const list = listAction(action);
     const remove = list === "remove";
-    const controller = useInteractions(external);
-    const { t, activeButton, setActiveButton, bindings, edit } = useDisplay();
+    const interactions = useInteractions(external);
+    const { t, controller, activeButton, setActiveButton, bindings, edit } =
+      useDisplay();
     const permitted =
       bindings?.closed ||
       (action?.functionCall &&
@@ -188,7 +189,7 @@ export const controls = {
     const disabled =
       !permitted ||
       !!props.disabled ||
-      (external && (!controller || controller.blocked)) ||
+      (external && (!interactions || interactions.blocked)) ||
       props.isValid === false;
     function activate() {
       if (disabled || (!external && !edit(context))) return;
@@ -219,7 +220,7 @@ export const controls = {
             remove || list === "move" ? bequeathFocus : trigger,
             accessibilityRef,
           )}
-          focusableWhenDisabled={active && controller?.blocked}
+          focusableWhenDisabled={active && interactions?.blocked}
           disabled={disabled}
           style={{
             flexGrow: external ? undefined : props.weight,

@@ -64,6 +64,10 @@ export type Command =
       check(context: SettingsContext): Promise<boolean>;
     };
 
+/** A command under way or without an answer holds back the next one on the same thing. */
+export const isHeld = (command: Command | undefined) =>
+  command?.phase === "running" || command?.phase === "unknown";
+
 interface Snapshot extends Reads {
   /** The page no longer hears of changes. */
   readonly unwatched?: unknown;
@@ -256,12 +260,6 @@ export class ProviderSettings {
     );
   }
 
-  /** Its last command is under way or unanswered, which holds back the next one. */
-  isHeld(resource: string): boolean {
-    const phase = this.#snapshot.commands.get(resource)?.phase;
-    return phase === "running" || phase === "unknown";
-  }
-
   /** Why a command was refused no longer matters once its reader moves on. */
   dismissRefusal(resource: string) {
     if (this.#snapshot.commands.get(resource)?.phase === "refused") {
@@ -295,7 +293,9 @@ export class ProviderSettings {
     this.#assert(context);
     const resource =
       "role" in subject ? subject.role : (subject.test ?? subject.provider);
-    if (this.isHeld(resource)) return Promise.resolve(false);
+    if (isHeld(this.#snapshot.commands.get(resource))) {
+      return Promise.resolve(false);
+    }
     const original = context.track(execute);
     const unanswered = (error: unknown, isChecking = false): Command => ({
       phase: "unknown",

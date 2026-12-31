@@ -29,7 +29,12 @@ import {
 } from "@flame/ui";
 import { providerDisplayName } from "@flame/ui/provider-labels";
 import { CommandFeedback } from "./feedback";
-import { previousTest, testOf, type ProviderSettings } from "./settings";
+import {
+  isHeld,
+  previousTest,
+  testOf,
+  type ProviderSettings,
+} from "./settings";
 
 export type ProviderTask = "connect" | "disconnect";
 
@@ -71,9 +76,13 @@ function ProviderMenu({
   open,
   control,
   isUnanswered,
+  isTestHeld,
   testMenu,
   t,
-}: ProviderPartProps & { testMenu: RefObject<HTMLButtonElement | null> }) {
+}: ProviderPartProps & {
+  isTestHeld: boolean;
+  testMenu: RefObject<HTMLButtonElement | null>;
+}) {
   const { id, enabled, configured } = provider;
   return (
     <MoreMenu
@@ -88,7 +97,7 @@ function ProviderMenu({
       {configured && enabled && (
         <MoreMenu.Item
           label={t("providers.test")}
-          disabled={isUnanswered || settings.isHeld(testOf(provider))}
+          disabled={isUnanswered || isTestHeld}
           onAfterClose={(opener) => {
             testMenu.current = opener;
             opener.focus({ preventScroll: true });
@@ -263,7 +272,15 @@ export function ProviderRow({
             </span>
           )
         }
-        actions={isKept && <ProviderMenu {...parts} testMenu={testMenu} />}
+        actions={
+          isKept && (
+            <ProviderMenu
+              {...parts}
+              isTestHeld={isHeld(test)}
+              testMenu={testMenu}
+            />
+          )
+        }
         controls={<ProviderControl {...parts} toggle={toggle} />}
       />
       {!isOpen && (

@@ -19,7 +19,7 @@ import {
 } from "@flame/ui";
 import { providerDisplayName } from "@flame/ui/provider-labels";
 import { CommandFeedback } from "./feedback";
-import type { ProviderSettings } from "./settings";
+import { isHeld, type ProviderSettings } from "./settings";
 
 export function EmbeddingDialog({
   context,
@@ -43,7 +43,7 @@ export function EmbeddingDialog({
   const state = useSyncExternalStore(settings.subscribe, settings.getSnapshot);
   const { role, version, model } = original;
   const command = state.commands.get(role);
-  const held = settings.isHeld(role);
+  const held = isHeld(command);
   const input = useRef<HTMLInputElement>(null);
   const [source, setSource] = useState(() =>
     providers.length === 1

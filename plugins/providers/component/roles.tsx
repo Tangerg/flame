@@ -9,7 +9,7 @@ import {
 import type { Provider } from "@flame/runtime-client/wire";
 import { Button, ListRow, type SelectOption, SettingChoice } from "@flame/ui";
 import { CommandFeedback } from "./feedback";
-import type { ProviderSettings, RoleKind } from "./settings";
+import { isHeld, type ProviderSettings, type RoleKind } from "./settings";
 
 type Snapshot = ReturnType<ProviderSettings["getSnapshot"]>;
 type Choice = ModelRef & { name: string };
@@ -119,7 +119,7 @@ export function RoleRow({
     setPicked(undefined);
   }
 
-  const held = settings.isHeld(role);
+  const held = isHeld(command);
   return (
     <ListRow>
       <SettingChoice

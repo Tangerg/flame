@@ -7,6 +7,7 @@ import {
   Disclosure,
   Metadata,
   Select,
+  useNow,
 } from "@flame/ui";
 import {
   DEFAULT_PARAGRAPH_STYLE,
@@ -76,13 +77,14 @@ export function RevisionChanges<T, Operation>({
   children(before: T, after: T): ReactNode;
 }) {
   const { comparison } = live;
+  const today = useNow("day");
   if (live.document.revision.parent === undefined) return null;
   const before = comparison.read?.value;
   const after = live.read?.value;
   const locale = dateTime.resolvedOptions().locale;
   const options = comparison.choices.map((revision) => ({
     value: revision.id,
-    label: revisionLabel(revision, locale, t),
+    label: revisionLabel(revision, locale, today, t),
     keywords: [revision.id, revision.createdAt],
   }));
   return (

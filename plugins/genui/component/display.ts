@@ -77,13 +77,13 @@ const disconnected = () => offline;
 export function useInteractions(external = true) {
   const { controller } = useDisplay();
   const current = external ? controller : undefined;
-  useSyncExternalStore(
+  return useSyncExternalStore(
     current?.subscribe ?? disconnected,
     current?.snapshot ?? offline,
     current?.snapshot ?? offline,
   );
-  return current;
 }
+
 export class InvalidReading extends Error {}
 
 export function text(value: unknown): string {

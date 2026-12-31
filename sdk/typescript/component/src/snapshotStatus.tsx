@@ -11,7 +11,7 @@ export function SnapshotStatus({
   finalFocus,
   explain = failureText,
   t,
-  placeholder = <SkeletonList label={t("common.loading")} />,
+  placeholder,
 }: {
   snapshot: {
     value?: unknown;
@@ -22,16 +22,23 @@ export function SnapshotStatus({
   /** The heading while there is no answer at all. */
   failed?: string;
   status?: "warning" | "danger";
+  /** What holds the place of the first answer. `null` leaves it empty. */
   placeholder?: ReactNode;
   finalFocus?: NoticeAction["finalFocus"];
   /** Says why in the words of a provider whose refusals are known. */
   explain?(error: unknown, t: Translate): string;
   t: Translate;
 }) {
+  const waiting =
+    placeholder === undefined ? (
+      <SkeletonList label={t("common.loading")} />
+    ) : (
+      placeholder
+    );
   return (
     <AsyncContent
       value={value}
-      loading={loading ? placeholder : null}
+      loading={loading && waiting}
       failure={
         error === undefined
           ? undefined

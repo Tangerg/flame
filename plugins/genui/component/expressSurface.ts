@@ -93,9 +93,11 @@ function editedDraft(
   };
 }
 
+export type SurfaceView = ReturnType<ExpressSurface["view"]>;
+
 /** Owns the renderer, model and edited fields for one append-only fence. */
 export class ExpressSurface {
-  preferences: ViewPreferences = new Map();
+  #preferences: ViewPreferences = new Map();
   readonly #processor: MessageProcessor<ReactCatalogComponent>;
   readonly #renderer: RendererState;
   readonly #catalog: Catalog<ReactCatalogComponent>;
@@ -118,18 +120,29 @@ export class ExpressSurface {
     this.#renderer = RendererState.of(this.#processor);
   }
 
-  get surface() {
+  get #surface() {
     return this.#processor.model.surfacesMap.values().next().value;
   }
-  get bindings() {
-    return this.#bindings;
-  }
-  get failure() {
-    return this.#failure;
+
+  /** What to draw after an update. What stands behind it changes in place. */
+  view() {
+    const surface = this.#surface;
+    const isDrawable =
+      surface &&
+      !surface.disposed &&
+      surface.componentsModel.has(surface.rootId);
+    return {
+      surface: isDrawable ? surface : undefined,
+      bindings: this.#bindings,
+      failure: this.#failure,
+      preferences: this.#preferences,
+      edit: this.#edit,
+      unsent: this.#block ? undefined : this.#unsent(),
+    };
   }
 
-  readonly edit = ({ componentModel, dataContext }: ComponentContext) => {
-    const surface = this.surface;
+  readonly #edit = ({ componentModel, dataContext }: ComponentContext) => {
+    const surface = this.#surface;
     if (!surface || surface.disposed || dataContext.surface !== surface) {
       return false;
     }
@@ -167,7 +180,7 @@ export class ExpressSurface {
     return true;
   };
 
-  get unsent() {
+  #unsent() {
     const saved = this.edits();
     if (!saved || saved.closed || !saved.writers.size) return;
     const fields = new DataModel({ draft: saved.draft });
@@ -202,7 +215,7 @@ export class ExpressSurface {
         : text.startsWith(saved.text))
     ) {
       this.#saved = saved;
-      this.preferences = saved.preferences;
+      this.#preferences = saved.preferences;
       if (!saved.closed) {
         this.#writers = saved.writers;
         this.#through = saved.through;
@@ -260,7 +273,7 @@ export class ExpressSurface {
   // definitions onto one long-lived renderer, including removal of provisional
   // IDs which the SDK does not include in the returned wire deltas.
   #present(source: SurfaceModel, bindings?: SurfaceBindings) {
-    const current = this.surface;
+    const current = this.#surface;
     if (current && current.id !== source.id) {
       throw new InvalidBinding("a block cannot replace its surface");
     }
@@ -347,14 +360,14 @@ export class ExpressSurface {
       if (projected) this.#writers = projected.writers;
       if (bindings.closed) {
         sealDraft(
-          this.surface!.dataModel,
+          this.#surface!.dataModel,
           source.dataModel.get("/draft") ?? {},
         );
       }
     }
     if (bindings && this.#saved) {
       if (this.#saved.closed && Object.keys(this.#saved.results).length) {
-        this.surface!.dataModel.set(
+        this.#surface!.dataModel.set(
           OPERATION_RESULTS_PATH,
           this.#saved.results,
         );
@@ -366,12 +379,16 @@ export class ExpressSurface {
   // Unmounted rows may retain values, never the processor or capabilities.
   edits(): BlockEdits | undefined {
     if (this.#saved) return this.#saved;
-    const data = this.surface?.dataModel;
+    const data = this.#surface?.dataModel;
     if (!data) return;
     const draft = data.get<Record<string, unknown>>("/draft") ?? {};
-    const snapshot = { text: this.#text, draft, preferences: this.preferences };
+    const snapshot = {
+      text: this.#text,
+      draft,
+      preferences: this.#preferences,
+    };
     if (!this.#bindings?.closed || this.#failure) {
-      if (!this.preferences.size && !this.#writers.size && !this.#through) {
+      if (!this.#preferences.size && !this.#writers.size && !this.#through) {
         return;
       }
       return {
@@ -391,7 +408,7 @@ export class ExpressSurface {
       ),
     );
     if (
-      !this.preferences.size &&
+      !this.#preferences.size &&
       !Object.keys(results).length &&
       !hasDraftEdits(data)
     ) {
