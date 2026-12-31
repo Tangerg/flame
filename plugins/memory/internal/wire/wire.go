@@ -94,17 +94,17 @@ type AddResult struct {
 	Changed bool `json:"changed"`
 }
 type UpdateInput struct {
-	ID               string  `json:"id"`
-	ExpectedRevision uint64  `json:"expectedRevision" jsonschema:"minimum=1"`
-	Content          *string `json:"content,omitzero"`
-	Pinned           *bool   `json:"pinned,omitzero"`
+	ID               agentmemory.ItemID `json:"id"`
+	ExpectedRevision uint64             `json:"expectedRevision" jsonschema:"minimum=1"`
+	Content          *string            `json:"content,omitzero"`
+	Pinned           *bool              `json:"pinned,omitzero"`
 }
 type ItemInput struct {
-	ID               string `json:"id"`
-	ExpectedRevision uint64 `json:"expectedRevision" jsonschema:"minimum=1"`
+	ID               agentmemory.ItemID `json:"id"`
+	ExpectedRevision uint64             `json:"expectedRevision" jsonschema:"minimum=1"`
 }
 type ReviewInput struct {
-	ID               string                     `json:"id"`
+	ID               agentmemory.ItemID         `json:"id"`
 	ExpectedRevision uint64                     `json:"expectedRevision" jsonschema:"minimum=1"`
 	Decision         agentmemory.ReviewDecision `json:"decision"`
 }

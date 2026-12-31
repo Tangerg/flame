@@ -18,24 +18,36 @@ func managementCommands(db framesqlite.Database, contracts rpc.Contracts, review
 		if err != nil {
 			return pluginstorage.CommandPlan[wire.AddResult]{}, err
 		}
-		return pluginstorage.NewCommandPlan(wire.AddResult{Item: wire.NewItem(mutation.Item()), Changed: mutation.Changed()}, mutation.Apply)
+		return pluginstorage.NewCommandPlan(wire.AddResult{Item: wire.NewItem(mutation.Item), Changed: mutation.Apply != nil}, mutation.Apply)
 	})
 	update, updateErr := pluginstorage.CommandImplementation(db, contracts.Update, classify, func(ctx context.Context, input wire.UpdateInput) (pluginstorage.CommandPlan[wire.Item], error) {
-		mutation, err := review.PrepareUpdate(ctx, input.ID, input.ExpectedRevision, input.Content, input.Pinned)
+		current, err := review.Item(ctx, input.ID)
 		if err != nil {
 			return pluginstorage.CommandPlan[wire.Item]{}, err
 		}
-		return pluginstorage.NewCommandPlan(wire.NewItem(mutation.Item()), mutation.Apply)
+		mutation, err := review.PrepareUpdate(ctx, current, input.ExpectedRevision, input.Content, input.Pinned)
+		if err != nil {
+			return pluginstorage.CommandPlan[wire.Item]{}, err
+		}
+		return pluginstorage.NewCommandPlan(wire.NewItem(mutation.Item), mutation.Apply)
 	})
 	remove, removeErr := pluginstorage.CommandImplementation(db, contracts.Delete, classify, func(ctx context.Context, input wire.ItemInput) (pluginstorage.CommandPlan[wire.Ack], error) {
-		mutation, err := review.PrepareDelete(ctx, input.ID, input.ExpectedRevision)
+		current, err := review.Item(ctx, input.ID)
+		if err != nil {
+			return pluginstorage.CommandPlan[wire.Ack]{}, err
+		}
+		mutation, err := review.PrepareDelete(current, input.ExpectedRevision)
 		if err != nil {
 			return pluginstorage.CommandPlan[wire.Ack]{}, err
 		}
 		return pluginstorage.NewCommandPlan(wire.Ack{}, mutation.Apply)
 	})
 	decide, decideErr := pluginstorage.CommandImplementation(db, contracts.Review, classify, func(ctx context.Context, input wire.ReviewInput) (pluginstorage.CommandPlan[wire.Ack], error) {
-		mutation, err := review.PrepareReview(ctx, input.ID, input.ExpectedRevision, input.Decision)
+		current, err := review.Item(ctx, input.ID)
+		if err != nil {
+			return pluginstorage.CommandPlan[wire.Ack]{}, err
+		}
+		mutation, err := review.PrepareReview(current, input.ExpectedRevision, input.Decision)
 		if err != nil {
 			return pluginstorage.CommandPlan[wire.Ack]{}, err
 		}

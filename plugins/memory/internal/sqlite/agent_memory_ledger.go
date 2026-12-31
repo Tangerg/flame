@@ -30,7 +30,7 @@ func (a *AgentMemoryStore) AppendLedger(ctx context.Context, batch agentmemory.F
 				day,
 				normalized.SessionID,
 				fact,
-				agentmemory.Digest(fact),
+				contentDigest(fact),
 				normalized.CapturedAt.UnixNano(),
 			)
 			if err != nil {

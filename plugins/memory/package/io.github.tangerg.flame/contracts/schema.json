@@ -124,7 +124,7 @@
           "type": "integer"
         },
         "id": {
-          "type": "string"
+          "$ref": "#/$defs/DeleteV3InputItemID"
         }
       },
       "required": [
@@ -132,6 +132,10 @@
         "expectedRevision"
       ],
       "type": "object"
+    },
+    "DeleteV3InputItemID": {
+      "pattern": "^mem_[0-9a-f]{32}$",
+      "type": "string"
     },
     "DeleteV3Output": {
       "additionalProperties": false,
@@ -283,7 +287,7 @@
           "type": "integer"
         },
         "id": {
-          "type": "string"
+          "$ref": "#/$defs/ReviewV3InputItemID"
         }
       },
       "required": [
@@ -292,6 +296,10 @@
         "decision"
       ],
       "type": "object"
+    },
+    "ReviewV3InputItemID": {
+      "pattern": "^mem_[0-9a-f]{32}$",
+      "type": "string"
     },
     "ReviewV3Output": {
       "additionalProperties": false,
@@ -310,7 +318,7 @@
           "type": "integer"
         },
         "id": {
-          "type": "string"
+          "$ref": "#/$defs/UpdateV3InputItemID"
         },
         "pinned": {
           "type": "boolean"
@@ -321,6 +329,10 @@
         "expectedRevision"
       ],
       "type": "object"
+    },
+    "UpdateV3InputItemID": {
+      "pattern": "^mem_[0-9a-f]{32}$",
+      "type": "string"
     },
     "UpdateV3Output": {
       "additionalProperties": false,

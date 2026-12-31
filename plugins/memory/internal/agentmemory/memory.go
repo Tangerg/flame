@@ -1,8 +1,6 @@
 package agentmemory
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"slices"
@@ -42,8 +40,6 @@ func ParseContent(raw string) (Content, error) {
 
 func (c Content) String() string { return c.text }
 
-func (c Content) Digest() string { return Digest(c.text) }
-
 func normalizeContent(content string) (string, error) {
 	content = strings.TrimSpace(content)
 	if content == "" {
@@ -56,11 +52,6 @@ func normalizeContent(content string) (string, error) {
 		return "", fmt.Errorf("content exceeds %d Unicode characters", MaxContentCharacters)
 	}
 	return content, nil
-}
-
-func Digest(content string) string {
-	sum := sha256.Sum256([]byte(content))
-	return hex.EncodeToString(sum[:])
 }
 
 var ErrInvalidFacts = errkind.New("agentmemory: invalid facts")

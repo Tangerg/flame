@@ -25,7 +25,9 @@ Use `memory_search` for active facts and `memory_list` to inspect active
 and pending records. With the user's corresponding intent, `memory_add`,
 `memory_update`, `memory_delete` and `memory_review` use the same operations
 as the management view. Update and review take an `item` with the observed
-scope, ID and revision. Delete takes that item directly.
+scope, ID and revision. Delete takes that item directly. Copy the complete
+ID returned by Memory. Malformed IDs and out-of-range revisions fail input
+validation before command admission.
 
 The list shows pending proposals first, then active facts. Within each
 group pinned items come first. A cursor keeps the first page's upper

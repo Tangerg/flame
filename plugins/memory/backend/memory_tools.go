@@ -43,7 +43,7 @@ const (
 )
 
 type memoryView struct {
-	ID        string             `json:"id"`
+	ID        agentmemory.ItemID `json:"id"`
 	Revision  uint64             `json:"revision"`
 	Scope     agentmemory.Scope  `json:"scope"`
 	Project   string             `json:"project,omitzero"`
@@ -55,7 +55,7 @@ type memoryView struct {
 }
 
 func viewMemory(item agentmemory.Item) memoryView {
-	return memoryView{ID: item.ID().String(), Revision: item.Revision(), Scope: item.Scope(), Project: item.Project(),
+	return memoryView{ID: item.ID(), Revision: item.Revision(), Scope: item.Scope(), Project: item.Project(),
 		Content: item.Content(), Origin: item.Origin(), Status: item.Status(), Pinned: item.Pinned(),
 		UpdatedAt: item.UpdatedAt()}
 }
@@ -90,9 +90,9 @@ type addMemoryArgs struct {
 }
 
 type memoryItemArgs struct {
-	Scope            agentmemory.Scope `json:"scope" jsonschema_description:"The memory's scope: project or user."`
-	ID               string            `json:"id" jsonschema:"minLength=1" jsonschema_description:"Memory ID from memory_search or memory_list."`
-	ExpectedRevision uint64            `json:"expected_revision" jsonschema:"minimum=1" jsonschema_description:"Revision returned with that memory. Read it again if the revision has changed."`
+	Scope            agentmemory.Scope  `json:"scope" jsonschema_description:"The memory's scope: project or user."`
+	ID               agentmemory.ItemID `json:"id" jsonschema_description:"Memory ID from memory_search or memory_list."`
+	ExpectedRevision uint64             `json:"expected_revision" jsonschema:"minimum=1" jsonschema_description:"Revision returned with that memory. Read it again if the revision has changed."`
 }
 
 func (memoryItemArgs) JSONSchemaConstraints() jsonschema.Constraints {
@@ -158,34 +158,35 @@ func (t memoryTools) add(ctx context.Context, input addMemoryArgs) (pluginstorag
 	if err != nil {
 		return pluginstorage.CommandPlan[memoryView]{}, err
 	}
-	return pluginstorage.NewCommandPlan(viewMemory(mutation.Item()), mutation.Apply)
+	return pluginstorage.NewCommandPlan(viewMemory(mutation.Item), mutation.Apply)
 }
 
-func (t memoryTools) authorize(ctx context.Context, input memoryItemArgs) error {
+func (t memoryTools) item(ctx context.Context, input memoryItemArgs) (agentmemory.Item, error) {
 	location, err := toolLocation(ctx)
 	if err != nil {
-		return err
+		return agentmemory.Item{}, err
 	}
-	_, err = t.coordinator.Item(ctx, input.Scope, location, input.ID)
-	return err
+	return t.coordinator.ToolItem(ctx, input.Scope, location, input.ID)
 }
 
 func (t memoryTools) update(ctx context.Context, input updateMemoryArgs) (pluginstorage.CommandPlan[memoryView], error) {
-	if err := t.authorize(ctx, input.Item); err != nil {
-		return pluginstorage.CommandPlan[memoryView]{}, err
-	}
-	mutation, err := t.coordinator.PrepareUpdate(ctx, input.Item.ID, input.Item.ExpectedRevision, input.Content, input.Pinned)
+	current, err := t.item(ctx, input.Item)
 	if err != nil {
 		return pluginstorage.CommandPlan[memoryView]{}, err
 	}
-	return pluginstorage.NewCommandPlan(viewMemory(mutation.Item()), mutation.Apply)
+	mutation, err := t.coordinator.PrepareUpdate(ctx, current, input.Item.ExpectedRevision, input.Content, input.Pinned)
+	if err != nil {
+		return pluginstorage.CommandPlan[memoryView]{}, err
+	}
+	return pluginstorage.NewCommandPlan(viewMemory(mutation.Item), mutation.Apply)
 }
 
 func (t memoryTools) remove(ctx context.Context, input memoryItemArgs) (pluginstorage.CommandPlan[wire.Ack], error) {
-	if err := t.authorize(ctx, input); err != nil {
+	current, err := t.item(ctx, input)
+	if err != nil {
 		return pluginstorage.CommandPlan[wire.Ack]{}, err
 	}
-	mutation, err := t.coordinator.PrepareDelete(ctx, input.ID, input.ExpectedRevision)
+	mutation, err := t.coordinator.PrepareDelete(current, input.ExpectedRevision)
 	if err != nil {
 		return pluginstorage.CommandPlan[wire.Ack]{}, err
 	}
@@ -193,10 +194,11 @@ func (t memoryTools) remove(ctx context.Context, input memoryItemArgs) (pluginst
 }
 
 func (t memoryTools) review(ctx context.Context, input reviewMemoryArgs) (pluginstorage.CommandPlan[wire.Ack], error) {
-	if err := t.authorize(ctx, input.Item); err != nil {
+	current, err := t.item(ctx, input.Item)
+	if err != nil {
 		return pluginstorage.CommandPlan[wire.Ack]{}, err
 	}
-	mutation, err := t.coordinator.PrepareReview(ctx, input.Item.ID, input.Item.ExpectedRevision, input.Decision)
+	mutation, err := t.coordinator.PrepareReview(current, input.Item.ExpectedRevision, input.Decision)
 	if err != nil {
 		return pluginstorage.CommandPlan[wire.Ack]{}, err
 	}

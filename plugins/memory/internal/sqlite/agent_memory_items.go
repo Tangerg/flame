@@ -2,20 +2,13 @@ package sqlite
 
 import (
 	"context"
-	"crypto/rand"
-	"database/sql"
 	"errors"
 	"fmt"
 	"time"
 
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
+	"github.com/Tangerg/flame/plugins/memory/internal/coordination"
 )
-
-func newMemoryItemID() agentmemory.ItemID {
-	var entropy [agentmemory.ItemIDEntropyBytes]byte
-	rand.Read(entropy[:])
-	return agentmemory.NewItemID(entropy)
-}
 
 func (a *AgentMemoryStore) reconcileItems(ctx context.Context, publication agentmemory.Publication) error {
 	project, now := publication.Project(), publication.State().UpdatedAt
@@ -33,12 +26,12 @@ func (a *AgentMemoryStore) reconcileItems(ctx context.Context, publication agent
 		}
 	}
 	for _, content := range plan.InsertContents {
-		id := newMemoryItemID()
+		id := coordination.NewItemID()
 		item, err := agentmemory.NewProposal(id, project, content, now)
 		if err != nil {
 			return err
 		}
-		if err := a.insertItem(ctx, item); err != nil {
+		if err := a.Insert(ctx, item); err != nil {
 			return err
 		}
 	}
@@ -87,12 +80,12 @@ func (a *AgentMemoryStore) GenerationItems(ctx context.Context, project string) 
 	return result, err
 }
 
-func (a *AgentMemoryStore) insertItem(ctx context.Context, item agentmemory.Item) error {
+func (a *AgentMemoryStore) Insert(ctx context.Context, item agentmemory.Item) error {
 	_, err := a.db.Executor(ctx).ExecContext(ctx,
 		`INSERT INTO agent_memory_items(
 			id, project, content, digest, origin, status, pinned, created_at, updated_at, revision
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		item.ID().String(), item.Project(), item.Content(), agentmemory.Digest(item.Content()),
+		item.ID().String(), item.Project(), item.Content(), contentDigest(item.Content()),
 		item.Origin(), item.Status(), item.Pinned(),
 		item.CreatedAt().UnixNano(), item.UpdatedAt().UnixNano(), item.Revision())
 	if err != nil {
@@ -157,24 +150,6 @@ func (a *AgentMemoryStore) ActiveItems(ctx context.Context, project string, pinn
 		return rows.Err()
 	})
 	return items, err
-}
-
-func (a *AgentMemoryStore) Get(ctx context.Context, id agentmemory.ItemID) (agentmemory.Item, bool, error) {
-	var storedItem agentmemory.Item
-	var foundItem bool
-	err := a.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
-		item, err := scanItem(a.db.Executor(ctx).QueryRowContext(ctx,
-			`SELECT `+agentMemoryItemColumns+` FROM agent_memory_items WHERE id = ?`, id.String()))
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		storedItem, foundItem = item, true
-		return nil
-	})
-	return storedItem, foundItem, err
 }
 
 func (a *AgentMemoryStore) visibleItems(ctx context.Context, project string) (count int, latest int64, err error) {

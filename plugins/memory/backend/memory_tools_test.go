@@ -68,18 +68,19 @@ func TestMemoryToolsShareTheOwnerAndRecoverOriginalResultsAfterRestart(t *testin
 	owner := openMemoryBackend(t, data)
 	add, addInput := callMemoryModelTool(t, owner, project, "add", addMemoryTool, addMemoryArgs{Scope: agentmemory.ScopeProject, Content: "original memory marker"})
 	original := memoryToolValue[memoryView](t, add)
-	if original.ID == "" || original.Revision != 1 || original.Status != agentmemory.StatusActive {
+	if original.ID.String() == "" || original.Revision != 1 || original.Status != agentmemory.StatusActive {
 		t.Fatalf("added item: %+v", original)
 	}
-	for _, revision := range []any{nil, 0, exactint.Maximum + 1} {
-		item := map[string]any{"scope": original.Scope, "id": original.ID}
-		if revision != nil {
-			item["expected_revision"] = revision
-		}
-		id := fmt.Sprintf("unsafe-delete-%v", revision)
+	for index, item := range []map[string]any{
+		{"scope": original.Scope, "id": original.ID},
+		{"scope": original.Scope, "id": original.ID, "expected_revision": 0},
+		{"scope": original.Scope, "id": original.ID, "expected_revision": exactint.Maximum + 1},
+		{"scope": original.Scope, "id": "not-a-memory", "expected_revision": original.Revision},
+	} {
+		id := fmt.Sprintf("unsafe-delete-%d", index)
 		result, input := callMemoryModelTool(t, owner, project, id, deleteMemoryTool, item)
 		if toolcontract.FailureKind(result.FailureKind) != toolcontract.FailureKindRejected {
-			t.Fatalf("delete without an exact revision (%v): %+v", revision, result)
+			t.Fatalf("delete without a valid item and revision (%v): %+v", item, result)
 		}
 		if receipt, err := pluginsdk.ReadToolReceipt(t.Context(), owner.exports[process.ToolsExport], id, deleteMemoryTool, input); err != nil || receipt == nil || receipt.FailureKind != toolcontract.FailureKindFailed {
 			t.Fatalf("invalid deletion reached the command store: %+v, %v", receipt, err)
@@ -89,6 +90,12 @@ func TestMemoryToolsShareTheOwnerAndRecoverOriginalResultsAfterRestart(t *testin
 	updated := memoryToolValue[memoryView](t, update)
 	if updated.ID != original.ID || updated.Revision != original.Revision+1 || !updated.Pinned {
 		t.Fatalf("updated item: %+v", updated)
+	}
+	unchanged, err := callMemory(t.Context(), owner, owner.contracts.Update, "unchanged", wire.UpdateInput{
+		ID: updated.ID, ExpectedRevision: updated.Revision, Content: new("  " + updated.Content + "  "), Pinned: new(true),
+	})
+	if err != nil || unchanged.Revision != updated.Revision || !unchanged.UpdatedAt.Equal(updated.UpdatedAt) {
+		t.Fatalf("unchanged edit advanced the memory: %+v, %v", unchanged, err)
 	}
 	human, err := callMemory(t.Context(), owner, owner.contracts.Update, "human", wire.UpdateInput{ID: updated.ID, ExpectedRevision: updated.Revision, Content: new("human memory marker")})
 	if err != nil {
@@ -180,8 +187,8 @@ func TestMemoryToolsReviewProposalsAndFenceTheCapturedProject(t *testing.T) {
 	pinned, _ := callMemoryModelTool(t, owner, project, "pin-active", updateMemoryTool, updateMemoryArgs{
 		Item: memoryItemArgs{Scope: active.Scope, ID: active.ID, ExpectedRevision: active.Revision}, Pinned: new(true),
 	})
-	memoryToolValue[memoryView](t, pinned)
-	if page.Memories[0].ID <= page.Memories[1].ID {
+	active = memoryToolValue[memoryView](t, pinned)
+	if page.Memories[0].ID.String() <= page.Memories[1].ID.String() {
 		t.Fatal("simultaneous proposals must break their timestamp tie by descending ID")
 	}
 	first, _ := callMemoryModelTool(t, owner, project, "first", listMemoriesTool, listMemoryArgs{Scope: active.Scope, Limit: new(1)})
@@ -201,7 +208,7 @@ func TestMemoryToolsReviewProposalsAndFenceTheCapturedProject(t *testing.T) {
 	second, err := callMemory(t.Context(), owner, owner.contracts.List, "", wire.ListInput{
 		Scope: active.Scope, CWD: project, Limit: new(1), Cursor: firstPage.NextCursor,
 	})
-	if err != nil || len(second.Rows) != 1 || second.Rows[0].ID.String() != page.Memories[1].ID || second.NextCursor == "" {
+	if err != nil || len(second.Rows) != 1 || second.Rows[0].ID != page.Memories[1].ID || second.NextCursor == "" {
 		t.Fatalf("capability continuation of the model page: %+v, %v", second, err)
 	}
 	last, _ := callMemoryModelTool(t, owner, project, "last", listMemoriesTool, listMemoryArgs{Scope: active.Scope, Limit: new(1), Cursor: second.NextCursor})
@@ -213,19 +220,28 @@ func TestMemoryToolsReviewProposalsAndFenceTheCapturedProject(t *testing.T) {
 		if strings.Contains(item.Content, "reject") {
 			decision = agentmemory.ReviewReject
 		}
-		result, admitted := callMemoryModelTool(t, owner, project, item.ID, reviewMemoryTool, reviewMemoryArgs{Item: memoryItemArgs{Scope: item.Scope, ID: item.ID, ExpectedRevision: item.Revision}, Decision: decision})
+		result, admitted := callMemoryModelTool(t, owner, project, item.ID.String(), reviewMemoryTool, reviewMemoryArgs{Item: memoryItemArgs{Scope: item.Scope, ID: item.ID, ExpectedRevision: item.Revision}, Decision: decision})
 		memoryToolValue[wire.Ack](t, result)
-		id, err := agentmemory.ParseItemID(item.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		stored, found, err := store.Get(t.Context(), id)
+		stored, found, err := store.Get(t.Context(), item.ID)
 		status, _ := decision.Result()
 		if err != nil || !found || stored.Status() != status || stored.Revision() != item.Revision+1 {
 			t.Fatalf("review did not reach the owner: %+v, %v", stored, err)
 		}
-		if result, err := pluginsdk.ReadToolReceipt(t.Context(), owner.exports[process.ToolsExport], item.ID, reviewMemoryTool, admitted); err != nil || result == nil || result.FailureKind != "" {
+		if result, err := pluginsdk.ReadToolReceipt(t.Context(), owner.exports[process.ToolsExport], item.ID.String(), reviewMemoryTool, admitted); err != nil || result == nil || result.FailureKind != "" {
 			t.Fatalf("review receipt is unavailable: %+v, %v", result, err)
+		}
+		if decision == agentmemory.ReviewReject {
+			_, err := callMemory(t.Context(), owner, owner.contracts.Update, "duplicate", wire.UpdateInput{
+				ID: active.ID, ExpectedRevision: active.Revision, Content: &item.Content,
+			})
+			if refusal, ok := frame.RefusalOf(err); !ok || refusal.Code != "duplicate_content" {
+				t.Fatalf("editing over a rejected proposal: %v", err)
+			}
+			saved, err := callMemory(t.Context(), owner, owner.contracts.Add, "reactivate", wire.AddInput{Scope: item.Scope, CWD: project, Content: item.Content})
+			if err != nil || !saved.Changed || saved.Item.ID != item.ID || saved.Item.Revision != stored.Revision()+1 ||
+				saved.Item.Status != agentmemory.StatusActive || saved.Item.Origin != agentmemory.OriginUser {
+				t.Fatalf("user save after rejection: %+v, %v", saved, err)
+			}
 		}
 	}
 	added, _ := callMemoryModelTool(t, owner, other, "add-foreign", addMemoryTool, addMemoryArgs{

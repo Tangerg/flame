@@ -75,75 +75,38 @@ func NewUserItem(id ItemID, project string, content Content, now time.Time) (Ite
 	return newItem(id, project, content, OriginUser, StatusActive, now)
 }
 
-func (i Item) ActivateFromUser(content Content, now time.Time) (Item, error) {
+func (i Item) ActivateFromUser(now time.Time) (Item, error) {
 	if i.status == StatusActive {
-		return Item{}, errors.New("agentmemory: active item cannot be activated again")
+		return i, nil
 	}
-	now = now.UTC()
-	if now.IsZero() || now.Before(i.updatedAt) {
-		return Item{}, errors.New("agentmemory: activation time precedes current item")
-	}
-	if err := instant.Validate(now); err != nil {
-		return Item{}, fmt.Errorf("agentmemory: activation time: %w", err)
-	}
-	revision, err := i.revision.Next()
-	if err != nil {
-		return Item{}, err
-	}
-	i.revision = revision
-	i = i.withUserContent(content.text)
+	i.origin = OriginUser
+	i.status = StatusActive
 	i.pinned = false
-	i.updatedAt = now
-	return i, nil
+	return i.advance(now)
 }
 
 func (i Item) Edit(expectedRevision uint64, content *Content, pinned *bool, now time.Time) (Item, error) {
-	if err := i.CheckRevision(expectedRevision); err != nil {
+	if err := i.CheckEditable(expectedRevision); err != nil {
 		return Item{}, err
 	}
-	if err := i.ValidateVisible(); err != nil {
-		return Item{}, err
-	}
-	canonicalContent := i.content
-	if content != nil {
-		canonicalContent = content.text
-	}
-	contentChanged := canonicalContent != i.content
-	pinChanged := pinned != nil && i.pinned != *pinned
+	contentChanged := content != nil && content.text != i.content
+	pinChanged := pinned != nil && *pinned != i.pinned
 	if !contentChanged && !pinChanged {
 		return i, nil
 	}
-	now = now.UTC()
-	if now.IsZero() || now.Before(i.updatedAt) {
-		return Item{}, errors.New("agentmemory: edit time precedes current item")
-	}
-	if err := instant.Validate(now); err != nil {
-		return Item{}, fmt.Errorf("agentmemory: edit time: %w", err)
-	}
-	revision, err := i.revision.Next()
-	if err != nil {
-		return Item{}, err
-	}
-	i.revision = revision
 	if contentChanged {
-		i = i.withUserContent(canonicalContent)
+		i.content = content.text
+		i.origin = OriginUser
+		i.status = StatusActive
 	}
 	if pinChanged {
 		i.pinned = *pinned
 	}
-	i.updatedAt = now
-	return i, nil
-}
-
-func (i Item) withUserContent(content string) Item {
-	i.content = content
-	i.origin = OriginUser
-	i.status = StatusActive
-	return i
+	return i.advance(now)
 }
 
 func (i Item) Review(expectedRevision uint64, decision ReviewDecision, now time.Time) (Item, error) {
-	if err := i.CheckRevision(expectedRevision); err != nil {
+	if err := i.checkRevision(expectedRevision); err != nil {
 		return Item{}, err
 	}
 	status, err := decision.Result()
@@ -153,30 +116,26 @@ func (i Item) Review(expectedRevision uint64, decision ReviewDecision, now time.
 	if i.status != StatusPending {
 		return Item{}, fmt.Errorf("%w: item %q is %s", ErrNotPending, i.id, i.status)
 	}
-	now = now.UTC()
-	if now.IsZero() || now.Before(i.updatedAt) {
-		return Item{}, errors.New("agentmemory: review time precedes current item")
-	}
-	if err := instant.Validate(now); err != nil {
-		return Item{}, fmt.Errorf("agentmemory: review time: %w", err)
-	}
-	i.revision, err = i.revision.Next()
+	i.status = status
+	return i.advance(now)
+}
+
+func (i Item) advance(now time.Time) (Item, error) {
+	revision, err := i.revision.Next()
 	if err != nil {
 		return Item{}, err
 	}
-	i.status = status
-	i.updatedAt = now
+	i.revision = revision
+	i.updatedAt = now.UTC()
+	if err := i.validateTimestamps(); err != nil {
+		return Item{}, err
+	}
 	return i, nil
 }
 
-func (i Item) ValidateVisible() error {
-	if i.status == StatusRejected {
-		return ErrNotVisible
-	}
-	return nil
-}
+func (i Item) Visible() bool { return i.status != StatusRejected }
 
-func (i Item) CheckRevision(expected uint64) error {
+func (i Item) checkRevision(expected uint64) error {
 	if expected == 0 || expected > exactint.Maximum {
 		return errInvalidRevision
 	}
@@ -186,11 +145,14 @@ func (i Item) CheckRevision(expected uint64) error {
 	return nil
 }
 
-func (i Item) ValidateRemoval(expectedRevision uint64) error {
-	if err := i.CheckRevision(expectedRevision); err != nil {
+func (i Item) CheckEditable(expectedRevision uint64) error {
+	if err := i.checkRevision(expectedRevision); err != nil {
 		return err
 	}
-	return i.ValidateVisible()
+	if !i.Visible() {
+		return ErrNotVisible
+	}
+	return nil
 }
 
 func newItem(id ItemID, project string, content Content, origin Origin, status Status, now time.Time) (Item, error) {

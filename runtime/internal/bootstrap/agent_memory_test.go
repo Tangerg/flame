@@ -22,7 +22,7 @@ func TestMemoryEditSurvivesBackendAndRuntimeRestart(t *testing.T) {
 	content := "user correction"
 	pinned := true
 	request := memoryRequest(r, installed.ID, testsupport.MemoryUpdateV3Method, testsupport.MemoryUpdateV3Input{
-		Id: string(item.Id), ExpectedRevision: item.Revision, Content: &content, Pinned: &pinned,
+		Id: testsupport.MemoryUpdateV3InputItemID(item.Id), ExpectedRevision: item.Revision, Content: &content, Pinned: &pinned,
 	})
 	edited := pluginOutput[testsupport.MemoryUpdateV3Output](r, request, fixtureCommandKey("edit-memory"))
 	if string(edited.Id) != string(item.Id) || edited.Content != content || !edited.Pinned || edited.Origin != testsupport.MemoryUpdateV3OutputOriginUser || edited.Status != testsupport.MemoryUpdateV3OutputStatusActive || string(edited.CreatedAt) != string(item.CreatedAt) {
@@ -51,13 +51,13 @@ func TestMemoryPageContinuesPastAnUnpinnedFact(t *testing.T) {
 		return mustMemoryAdd(r, memoryAddRequest(r, installed.ID, input), fixtureCommandKey(text))
 	}
 	selected := add("selected")
-	update := testsupport.MemoryUpdateV3Input{Id: string(selected.Id), ExpectedRevision: selected.Revision, Pinned: new(true)}
+	update := testsupport.MemoryUpdateV3Input{Id: testsupport.MemoryUpdateV3InputItemID(selected.Id), ExpectedRevision: selected.Revision, Pinned: new(true)}
 	pin := memoryRequest(r, installed.ID, testsupport.MemoryUpdateV3Method, update)
 	pinned := pluginOutput[testsupport.MemoryUpdateV3Output](r, pin, fixtureCommandKey("pin"))
 	remaining := add("remaining")
 	query := testsupport.MemoryListV3Input{Scope: testsupport.MemoryListV3InputScopeUser, Limit: generatedNumber(t, "1")}
 	first := readMemoryPage(r, installed.ID, query)
-	if len(first.Rows) != 1 || string(first.Rows[0].Id) != update.Id || !first.Rows[0].Pinned || first.NextCursor == "" {
+	if len(first.Rows) != 1 || string(first.Rows[0].Id) != string(update.Id) || !first.Rows[0].Pinned || first.NextCursor == "" {
 		t.Fatalf("first page = %+v, want pinned fact and continuation", first)
 	}
 
@@ -71,7 +71,7 @@ func TestMemoryPageContinuesPastAnUnpinnedFact(t *testing.T) {
 		t.Fatalf("continuation = %s, want only the remaining fact", generatedJSON(t, last))
 	}
 	fresh := readMemoryPage(r, installed.ID, testsupport.MemoryListV3Input{Scope: query.Scope})
-	if len(fresh.Rows) != 3 || string(fresh.Rows[0].Id) != string(later.Id) || string(fresh.Rows[1].Id) != update.Id || fresh.Rows[1].Pinned || string(fresh.Rows[2].Id) != string(remaining.Id) {
+	if len(fresh.Rows) != 3 || string(fresh.Rows[0].Id) != string(later.Id) || string(fresh.Rows[1].Id) != string(update.Id) || fresh.Rows[1].Pinned || string(fresh.Rows[2].Id) != string(remaining.Id) {
 		t.Fatalf("fresh list missed the new order: %s", generatedJSON(t, fresh))
 	}
 }
@@ -127,11 +127,11 @@ func TestMemoryReusesEmbeddingTextAcrossScopes(t *testing.T) {
 	}
 	updated := "Use the signed distribution."
 	edit := memoryRequest(r, installed.ID, testsupport.MemoryUpdateV3Method, testsupport.MemoryUpdateV3Input{
-		Id: string(project.Id), ExpectedRevision: project.Revision, Content: &updated,
+		Id: testsupport.MemoryUpdateV3InputItemID(project.Id), ExpectedRevision: project.Revision, Content: &updated,
 	})
 	pluginOutput[testsupport.MemoryUpdateV3Output](r, edit, fixtureCommandKey("edit-project-release"))
 	pin := memoryRequest(r, installed.ID, testsupport.MemoryUpdateV3Method, testsupport.MemoryUpdateV3Input{
-		Id: string(user.Id), ExpectedRevision: user.Revision, Pinned: new(true),
+		Id: testsupport.MemoryUpdateV3InputItemID(user.Id), ExpectedRevision: user.Revision, Pinned: new(true),
 	})
 	pluginOutput[testsupport.MemoryUpdateV3Output](r, pin, fixtureCommandKey("pin-user-release"))
 	search("edited", updated)

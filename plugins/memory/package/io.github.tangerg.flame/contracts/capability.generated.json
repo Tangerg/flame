@@ -128,6 +128,12 @@
     {
       "description": "Delete one memory item through its private owner.",
       "input": {
+        "$defs": {
+          "ItemID": {
+            "pattern": "^mem_[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -137,7 +143,7 @@
             "type": "integer"
           },
           "id": {
-            "type": "string"
+            "$ref": "#/$defs/ItemID"
           }
         },
         "required": [
@@ -298,6 +304,12 @@
     {
       "description": "Apply a human review decision to a pending memory item.",
       "input": {
+        "$defs": {
+          "ItemID": {
+            "pattern": "^mem_[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -314,7 +326,7 @@
             "type": "integer"
           },
           "id": {
-            "type": "string"
+            "$ref": "#/$defs/ItemID"
           }
         },
         "required": [
@@ -337,6 +349,12 @@
     {
       "description": "Edit the current content or pin state of a memory item.",
       "input": {
+        "$defs": {
+          "ItemID": {
+            "pattern": "^mem_[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -349,7 +367,7 @@
             "type": "integer"
           },
           "id": {
-            "type": "string"
+            "$ref": "#/$defs/ItemID"
           },
           "pinned": {
             "type": "boolean"
