@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
@@ -47,7 +48,6 @@ type Recovery struct {
 	waiting       WaitingExecutions
 	admissions    recoveryAdmissions
 	invalidations invalidation.Publish
-	now           func() time.Time
 }
 
 func NewRecovery(
@@ -78,7 +78,6 @@ func NewRecovery(
 		waiting:       waiting,
 		admissions:    admissions,
 		invalidations: invalidations,
-		now:           time.Now,
 	}, nil
 }
 
@@ -97,8 +96,7 @@ func (r *Recovery) reconcileTrees(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("runs: load recovery candidates: %w", err)
 	}
-	var trees []recoveryTree
-	at := r.now().UTC()
+	var commit RecoveryCommit
 	for _, candidate := range candidates {
 		release, ok, err := r.admissions.AcquireRecoverySession(ctx, candidate.SessionID)
 		if err != nil {
@@ -119,21 +117,27 @@ func (r *Recovery) reconcileTrees(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("runs: load recovery tree %q: %w", candidate.ID, err)
 		}
-		if tree.latest.After(at) {
-			at = tree.latest
-		}
-		trees = append(trees, tree)
-	}
-
-	// A reboot can move wall time backward. All repairs share one timestamp
-	// at least as recent as the last event in every claimed tree.
-	var commit RecoveryCommit
-	for _, tree := range trees {
 		reason, lost, err := r.treeLoss(ctx, tree)
 		if err != nil {
 			return err
 		}
+		if !lost && len(tree.attempts) == 0 {
+			continue
+		}
+		at := treeTime(slices.Values(values))
+		for _, attempt := range tree.attempts {
+			if attempt.StartedAt.After(at) {
+				at = attempt.StartedAt
+			}
+		}
 		if lost {
+			latest, err := r.store.LatestItemTime(ctx, candidate.SessionID)
+			if err != nil {
+				return err
+			}
+			if latest.After(at) {
+				at = latest
+			}
 			ending := run.Lost{Loss: run.Loss{Reason: reason}}
 			change, err := tree.terminate(ctx, r.store, ending, at, tree.items, tree.attempts)
 			if err != nil {

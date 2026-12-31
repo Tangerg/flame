@@ -70,6 +70,9 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 				initial, title = cut, "edited title"
 			}
 			helper.run(t, initial)
+			if cut == testsupport.ScheduleCrashCommit {
+				correctClockDuringInvocation(t, home)
+			}
 			stores := scheduleStores(t)
 			receipt, err := stores.CommandAcceptances.Lookup(t.Context(), scheduleCrashKey)
 			acceptance, recorded := receipt.Accepted()

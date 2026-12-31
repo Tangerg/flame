@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"sync"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
@@ -104,7 +103,6 @@ func buildRunComposition(
 		Runs:          cfg.stores.Runs,
 		ToolAttempts:  cfg.stores.ToolInvocations,
 		Admissions:    foundation.admissions,
-		Now:           time.Now,
 		Invalidations: policy.invalidations.publish,
 	}
 	runDependencies := runs.Dependencies{

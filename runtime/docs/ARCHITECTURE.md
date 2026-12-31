@@ -143,6 +143,12 @@ for whole-tree reads and the parent for branch reads. A branch can exclude
 its ancestors even when its Item page carries the complete tree of Runs.
 Only the root counts calls from the whole tree against its shared budget.
 
+The Segment measures active time from activation through a pause or an
+ending. Its reducer dates Items and Tool attempts from the same monotonic
+interval. After a clock correction the next transition follows the committed
+times in its own tree, including the start of any Tool being recovered.
+A restart begins measuring active work again only when execution resumes.
+
 An execution fact produces a transient preview or at most one durable write.
 Once the executor hands a write to its Segment observer, only the observer
 can settle it. The executor waits for the receipt while the observer is

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
@@ -247,7 +248,7 @@ func (o *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 	}()
 
 	runID := draft.RunID
-	createdAt := o.segments.publications.nowUTC()
+	createdAt := time.Now().UTC()
 	var initial *session.Session
 	if cmd.NewSession != nil {
 		initial = &sess

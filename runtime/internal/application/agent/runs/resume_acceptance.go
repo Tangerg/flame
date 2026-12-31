@@ -80,7 +80,7 @@ func (c *Coordinator) prepareResumeAcceptance(ctx context.Context, workspaceID s
 		}
 		stamps[i] = stamp
 	}
-	at := time.Now().UTC()
+	at := treeTime(slices.Values(parked.runs))
 	result.itemChanges = make([]transcript.Replacement, len(requests))
 	for i, request := range requests {
 		id := request.Item.ID()

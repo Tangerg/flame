@@ -75,7 +75,6 @@ func (s stagedSubtreeCancellation) Settle(ctx context.Context) error {
 		if err := s.session.state.begin(interactionBoundaryAccepted); err != nil {
 			return err
 		}
-		s.session.segmentClock.start()
 	}
 	if err := s.session.recoverInputHandoff(ctx); err != nil {
 		return err

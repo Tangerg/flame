@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"sync"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -13,15 +12,14 @@ import (
 )
 
 type executorRoute struct {
-	memberID         string
-	runID            identity.RunID
-	segmentID        identity.SegmentID
-	lineage          run.Lineage
-	reducer          *reducer
-	resumed          *run.Replacement
-	segmentStartedAt time.Time
-	boundary         *run.Run
-	settled          chan struct{}
+	memberID  string
+	runID     identity.RunID
+	segmentID identity.SegmentID
+	lineage   run.Lineage
+	reducer   *reducer
+	resumed   *run.Replacement
+	boundary  *run.Run
+	settled   chan struct{}
 }
 
 func (e *executorRoute) parked() bool {
@@ -45,7 +43,7 @@ type executorRoutes struct {
 func (s *Segments) openingRoutes(ctx context.Context, spec segmentSpec) (*executorRoutes, error) {
 	switch opening := spec.Opening.(type) {
 	case rootOpening:
-		return s.rootExecutorRoutes(spec, opening)
+		return spec.rootExecutorRoutes(opening)
 	case treeResumption:
 		return s.resumedExecutorRoutes(ctx, spec, opening.Continuation)
 	default:
@@ -53,7 +51,7 @@ func (s *Segments) openingRoutes(ctx context.Context, spec segmentSpec) (*execut
 	}
 }
 
-func (s *Segments) rootExecutorRoutes(spec segmentSpec, opening rootOpening) (*executorRoutes, error) {
+func (spec segmentSpec) rootExecutorRoutes(opening rootOpening) (*executorRoutes, error) {
 	if opening.ModelOnlyInput && opening.GoalIncarnationID.IsZero() {
 		return nil, errors.New("runs: model-only opening input requires a goal root")
 	}
@@ -67,11 +65,11 @@ func (s *Segments) rootExecutorRoutes(spec segmentSpec, opening rootOpening) (*e
 	}
 	owner := ExecutionRoot{SessionID: spec.SessionID, RunID: spec.RunID}
 	routes := newExecutorRoutes(1)
-	routes.add(s.newRoute(spec, owner.MemberID(), opened))
+	routes.add(spec.newRoute(owner.MemberID(), opened))
 	return routes, nil
 }
 
-func (s *Segments) newRoute(spec segmentSpec, memberID string, opened run.Run) *executorRoute {
+func (spec segmentSpec) newRoute(memberID string, opened run.Run) *executorRoute {
 	return &executorRoute{
 		memberID:  memberID,
 		runID:     opened.ID(),
@@ -79,7 +77,7 @@ func (s *Segments) newRoute(spec segmentSpec, memberID string, opened run.Run) *
 		lineage:   opened.Lineage(),
 		settled:   make(chan struct{}),
 		reducer: newReducer(reducerConfig{
-			Opened: opened, Workspace: spec.Workspace, Isolated: spec.Isolated, Now: s.publications.nowUTC,
+			Opened: opened, Workspace: spec.Workspace, Isolated: spec.Isolated,
 		}),
 	}
 }
@@ -134,13 +132,6 @@ func (e *executorRoutes) unfinishedCount() int {
 		}
 	}
 	return count
-}
-
-func (e *executorRoute) activeDuration(boundary time.Time) time.Duration {
-	if e.segmentStartedAt.IsZero() || boundary.Before(e.segmentStartedAt) {
-		return 0
-	}
-	return boundary.Sub(e.segmentStartedAt)
 }
 
 func (e *executorRoutes) resolve(memberID string) (*executorRoute, error) {

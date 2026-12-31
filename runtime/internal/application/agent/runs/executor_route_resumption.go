@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
@@ -14,9 +15,9 @@ func (s *Segments) resumedExecutorRoutes(ctx context.Context, spec segmentSpec, 
 		return nil, err
 	}
 	routes := newExecutorRoutes(len(continuation.continuations))
-	resumedAt := s.publications.nowUTC()
+	resumedAt := treeTime(maps.Values(continuation.runs))
 	for _, member := range continuation.continuations {
-		route, err := s.resumedRoute(spec, continuation.runs[member.RunID], member.MemberID, resumedAt)
+		route, err := spec.resumedRoute(continuation.runs[member.RunID], member.MemberID, resumedAt)
 		if err != nil {
 			return nil, err
 		}
@@ -59,7 +60,7 @@ func validateResumedRouteRequest(spec segmentSpec, continuation *treeContinuatio
 	return nil
 }
 
-func (s *Segments) resumedRoute(spec segmentSpec, opened run.Run, memberID string, at time.Time) (*executorRoute, error) {
+func (spec segmentSpec) resumedRoute(opened run.Run, memberID string, at time.Time) (*executorRoute, error) {
 	var resumed *run.Replacement
 	if spec.restoresSegments() {
 		if opened.State() != run.Running {
@@ -76,7 +77,7 @@ func (s *Segments) resumedRoute(spec segmentSpec, opened run.Run, memberID strin
 		}
 		resumed, opened = &replacement, replacement.State()
 	}
-	route := s.newRoute(spec, memberID, opened)
+	route := spec.newRoute(memberID, opened)
 	route.resumed = resumed
 	return route, nil
 }
@@ -88,6 +89,9 @@ func (e *executorRoutes) restoreAttempts(attempts []OwnedToolAttempt, recovered 
 			continue
 		}
 		r := route.reducer
+		if attempt.StartedAt.After(r.origin) {
+			r.origin = attempt.StartedAt
+		}
 		if r.restoredToolAttempts == nil {
 			r.restoredToolAttempts = make(map[string]OwnedToolAttempt)
 		}

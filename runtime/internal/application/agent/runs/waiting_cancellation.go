@@ -3,7 +3,7 @@ package runs
 import (
 	"fmt"
 	"maps"
-	"time"
+	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
@@ -12,11 +12,11 @@ import (
 func (p waitingCancellationPlan) cancellation(
 	prepared PreparedWaitingSubtreeCancellation,
 	reason string,
-	finishedAt time.Time,
 ) (waitingSubtreeCancellationState, error) {
 	if err := p.matchSubtree(prepared); err != nil {
 		return waitingSubtreeCancellationState{}, err
 	}
+	finishedAt := treeTime(slices.Values(p.parkedRuns))
 	items, err := p.canceled.withdraw(transcript.ResolutionOwnerCancel, finishedAt, nil)
 	if err != nil {
 		return waitingSubtreeCancellationState{}, err

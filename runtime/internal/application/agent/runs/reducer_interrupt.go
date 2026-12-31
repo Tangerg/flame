@@ -2,7 +2,6 @@ package runs
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
@@ -16,7 +15,7 @@ type parkedMember struct {
 	drained    []DrainedTool
 }
 
-func (r *reducer) park(requests []MemberInterruption, duration time.Duration) (parkedMember, error) {
+func (r *reducer) park(requests []MemberInterruption) (parkedMember, error) {
 	p := parkedMember{reduction: r.durable()}
 	if err := r.endModelCall(&p.reduction, ModelObservation{}); err != nil {
 		return parkedMember{}, err
@@ -43,7 +42,7 @@ func (r *reducer) park(requests []MemberInterruption, duration time.Duration) (p
 		})
 	}
 
-	waiting, err := r.parkedRun(duration)
+	waiting, err := r.parkedRun()
 	if err != nil {
 		return parkedMember{}, err
 	}

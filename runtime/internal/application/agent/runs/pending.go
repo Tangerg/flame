@@ -4,12 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/instant"
 )
 
 // Consumed all-or-nothing: member Runs do not own separate resume claims.
@@ -19,7 +17,6 @@ type Pending struct {
 	Interrupts []OpenInterrupt `json:"interrupts"`
 	// Run continuations are in tree postorder. The last member owns the park.
 	Continuations []Continuation `json:"continuations"`
-	CreatedAt     time.Time      `json:"createdAt"`
 }
 
 type Continuation struct {
@@ -112,15 +109,10 @@ func (p Pending) requireRoot(expectedRootRunID identity.RunID) error {
 }
 
 func (p Pending) validatedMembers() (map[string]identity.RunID, error) {
-	if err := instant.Validate(p.CreatedAt); err != nil {
-		return nil, fmt.Errorf("pending creation time: %w", err)
-	}
 	if err := ValidateExecutor(p.ExecutorID); err != nil {
 		return nil, fmt.Errorf("pending: %w", err)
 	}
 	switch {
-	case p.CreatedAt.IsZero() || p.CreatedAt.Location() != time.UTC:
-		return nil, errors.New("pending creation time is required in UTC")
 	case len(p.Interrupts) == 0:
 		return nil, errors.New("pending set has no interrupts")
 	case len(p.Continuations) == 0:

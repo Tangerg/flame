@@ -32,7 +32,6 @@ func (i *InteractionExecutor) BeginContinuation(
 	if err != nil {
 		return err
 	}
-	session.segmentClock.start()
 	if restore {
 		if err := session.recoverInputHandoff(ctx); err != nil {
 			return err

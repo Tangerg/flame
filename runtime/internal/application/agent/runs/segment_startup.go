@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"go.opentelemetry.io/otel/trace"
@@ -124,9 +125,9 @@ func (s *segmentStartup) activate(requestContext context.Context) error {
 }
 
 func (s *segmentStartup) markSegmentsStarted() {
-	segmentStartedAt := s.segments.publications.nowUTC()
+	startedAt := time.Now()
 	for _, route := range s.routes.byRunID {
-		route.segmentStartedAt = segmentStartedAt
+		route.reducer.start(startedAt)
 	}
 }
 

@@ -4,9 +4,11 @@ import (
 	"context"
 	"database/sql/driver"
 	"errors"
+	"fmt"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
@@ -23,6 +25,21 @@ func execRuntimeSQL(t *testing.T, home, statement string) {
 	if err := errors.Join(err, db.Close()); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// Model a wall clock correction between a durable pause and restart.
+// Only the parked Runs and their open Items are ahead of the new clock.
+func simulateParkedClockCorrection(t *testing.T, home string) {
+	t.Helper()
+	execRuntimeSQL(t, home, fmt.Sprintf(`
+    UPDATE runs SET updated_at = updated_at + %[1]d WHERE state = 'waiting';
+    UPDATE history_items SET occurred_at = occurred_at + %[1]d WHERE json_extract(payload, '$.status') = 'running';`, int64(24*time.Hour)))
+}
+
+// The effect was dispatched after admission but before the process stopped.
+func correctClockDuringInvocation(t *testing.T, home string) {
+	t.Helper()
+	execRuntimeSQL(t, home, fmt.Sprintf(`UPDATE tool_invocations SET started_at = started_at + %d WHERE finished_at IS NULL`, int64(24*time.Hour)))
 }
 
 type runEndRefusal struct{ refused <-chan struct{} }

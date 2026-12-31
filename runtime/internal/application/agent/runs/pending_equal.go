@@ -4,7 +4,6 @@ import "slices"
 
 func (p Pending) Equal(other Pending) bool {
 	return p.ExecutorID == other.ExecutorID &&
-		p.CreatedAt.Equal(other.CreatedAt) &&
 		slices.EqualFunc(p.Interrupts, other.Interrupts, OpenInterrupt.Equal) &&
 		slices.EqualFunc(p.Continuations, other.Continuations, Continuation.Equal)
 }

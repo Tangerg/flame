@@ -57,6 +57,7 @@ func TestParkedCancellationSurvivesAProcessCrash(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "parked-cancellation.json")
 			requireCrash(t, "TestParkedCancellationCrashHelper", cancelCrashCutEnv+"="+cut, cancelCrashPathEnv+"="+path)
 			execRuntimeSQL(t, home, "DROP TRIGGER crash_cancellation")
+			simulateParkedClockCorrection(t, home)
 
 			model := newLifecycleModel()
 			model.calls.Store(1)

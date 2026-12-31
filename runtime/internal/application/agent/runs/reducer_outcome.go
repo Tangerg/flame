@@ -2,26 +2,27 @@ package runs
 
 import (
 	"strings"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-func (r *reducer) parkedRun(active time.Duration) (run.Run, error) {
+func (r *reducer) parkedRun() (run.Run, error) {
+	at, active := r.clock()
 	worked, err := r.cfg.Opened.Worked(active)
 	if err != nil {
 		return run.Run{}, err
 	}
-	return worked.Suspend(r.now())
+	return worked.Suspend(at)
 }
 
-func (r *reducer) finishedRun(ending run.Ending, active time.Duration) (run.Run, error) {
+func (r *reducer) finishedRun(ending run.Ending) (run.Run, error) {
+	at, active := r.clock()
 	worked, err := r.cfg.Opened.Worked(active)
 	if err != nil {
 		return run.Run{}, err
 	}
-	return worked.Terminate(run.Termination{Ending: ending, FinishedAt: r.now()})
+	return worked.Terminate(run.Termination{Ending: ending, FinishedAt: at})
 }
 
 // settledEnding is lost for a Run that leaves a call without a known outcome,

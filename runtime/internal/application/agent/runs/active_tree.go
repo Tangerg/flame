@@ -2,6 +2,8 @@ package runs
 
 import (
 	"fmt"
+	"iter"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -45,4 +47,16 @@ func (t activeTree) orderedRuns() []run.Run {
 		values = append(values, t.runsByID[id])
 	}
 	return values
+}
+
+// A transition follows the prior commits in this tree even when the wall
+// clock moved back during a pause. Other trees have independent histories.
+func treeTime(members iter.Seq[run.Run]) time.Time {
+	now := time.Now()
+	for member := range members {
+		if at := member.UpdatedAt(); at.After(now) {
+			now = at
+		}
+	}
+	return now.UTC()
 }

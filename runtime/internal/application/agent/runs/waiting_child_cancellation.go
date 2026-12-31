@@ -59,7 +59,7 @@ func (c *Cancellations) settleWaitingChild(ctx context.Context, target Cancellat
 	}
 	defer prepared.Change.Discard()
 
-	state, err := plan.cancellation(prepared, reason, c.segments.publications.nowUTC())
+	state, err := plan.cancellation(prepared, reason)
 	if err != nil {
 		return false, err
 	}

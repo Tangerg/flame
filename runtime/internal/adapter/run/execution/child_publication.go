@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
@@ -21,9 +20,7 @@ func (i *interactionSession) startedChildren(change treeChange, settled *settled
 			return errors.New("execution: published child differs from its admission")
 		}
 		settled.started = append(settled.started, call)
-		settled.fact.Children = append(settled.fact.Children, runs.ChildRunStart{
-			MemberBinding: call.launch.binding, At: started.At.UTC(),
-		})
+		settled.fact.Children = append(settled.fact.Children, call.launch.binding)
 	}
 	return nil
 }
