@@ -105,9 +105,7 @@
 }
 @media (forced-colors: none) {
   /* WebKit counts a protruding header pseudo-element in the scroll height. */
-  [data-overflow-y-start]
-    > [data-slot="prose-table"][data-pinned-header]
-    > thead {
+  [data-scrolled-down] > [data-slot="prose-table"][data-pinned-header] > thead {
     box-shadow: 0 7px 7px -3px var(--table-ground);
   }
 }

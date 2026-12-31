@@ -42,22 +42,19 @@
   font-size: var(--fs-ui-md);
   line-height: var(--leading-body);
 }
-@container table-reader (width < 24rem) {
-  [data-slot="table-reader-viewport"] > table {
-    inline-size: max-content;
-    min-inline-size: 100%;
-  }
+[data-narrow] [data-slot="table-reader-viewport"] > table {
+  --table-column-limit: 12em;
+  inline-size: max-content;
+  min-inline-size: 100%;
 }
-@container table-reader (width >= 24rem) {
+[data-slot="table-reader"]:not([data-narrow])
   [data-slot="table-reader-viewport"]
-    > table
-    > tbody
-    > tr
-    > td:not([data-numeric], tr:not(:first-child) > :empty) {
-    /* Fit a whole number of regular columns at either end of a wide table. */
-    min-inline-size: 7em;
-    min-inline-size: calc(100cqi / max(1, round(100cqi / 7em, 1)));
-  }
+  > table
+  > tbody
+  > tr
+  > td:not([data-numeric], tr:not(:first-child) > :empty) {
+  /* A whole number of regular columns fits at either end of a wide table. */
+  min-inline-size: calc(var(--table-room, 7em) / var(--table-columns, 1));
 }
 [data-slot="table-reader-viewport"]
   > table
@@ -84,7 +81,7 @@
   > :is(thead, tbody, tfoot)
   > tr
   > :is(th, td):not([data-numeric]) {
-  max-inline-size: var(--table-column-limit, min(40ch, 65cqi));
+  max-inline-size: var(--table-column-limit, min(40ch, 65vw));
   overflow-wrap: anywhere;
   text-wrap: pretty;
 }
@@ -106,34 +103,34 @@
   min-width: var(--table-value-width, calc(3ch + var(--spacing) * 6));
 }
 /* Numeric series can share narrower gutters. Keep short dates and names together. */
-@container table-reader (width >= 24rem) {
+[data-slot="table-reader"]:not([data-narrow])
   [data-slot="table-reader-viewport"]
-    > table:has(> thead th:nth-child(3)):not(
-      :has(> thead th:not(:first-child, [data-numeric]))
-    ) {
-    /* Reserve the label before the first data row arrives. */
-    & > :is(thead, tbody) > tr > :is(th, td):first-child:not([data-numeric]) {
-      min-inline-size: 5em;
+  > table:has(> thead th:nth-child(3)):not(
+    :has(> thead th:not(:first-child, [data-numeric]))
+  ) {
+  /* Reserve the label before the first data row arrives. */
+  & > :is(thead, tbody) > tr > :is(th, td):first-child:not([data-numeric]) {
+    min-inline-size: 5em;
+  }
+  & > tbody > tr > td:not([data-numeric]) {
+    /* Keep space for phrases. Empty cells, signs and other short values
+       can use just the width of their heading. */
+    &:not(:first-child, [data-words]) {
+      min-inline-size: 0;
     }
-    & > tbody > tr > td:not([data-numeric]) {
-      /* Keep space for phrases. Empty cells, signs and other short values
-         can use just the width of their heading. */
-      &:not(:first-child, [data-words]) {
-        min-inline-size: 0;
-      }
-      max-inline-size: calc(100cqi / 3);
-      word-break: keep-all;
-      overflow-wrap: break-word;
-      text-wrap: balance;
-    }
-    & > :is(thead, tbody) > tr > [data-numeric]:not(:first-child) {
-      min-width: var(--table-value-width, calc(3ch + 1em));
-      /* Any column can end beside the rail. Keep the full end inset and
-         take the narrower gap from the start of each cell instead. */
-      padding-inline-start: calc(1em / 6);
-      &:last-child {
-        padding-inline-start: calc(1em / 3);
-      }
+    /* A third of the frame, which is as wide as the text until it is measured. */
+    max-inline-size: calc(var(--table-room, 45rem) / 3);
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    text-wrap: balance;
+  }
+  & > :is(thead, tbody) > tr > [data-numeric]:not(:first-child) {
+    min-width: var(--table-value-width, calc(3ch + 1em));
+    /* Any column can end beside the rail. Keep the full end inset and
+       take the narrower gap from the start of each cell instead. */
+    padding-inline-start: calc(1em / 6);
+    &:last-child {
+      padding-inline-start: calc(1em / 3);
     }
   }
 }

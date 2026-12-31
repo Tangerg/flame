@@ -16,6 +16,7 @@ import { SentMessageRow } from "./message-actions";
 import { draftPlace } from "./draft.stylex";
 import { closestReadingViewport } from "./reading-end";
 import { registerReadingFold } from "./reading-fold";
+import { onResize } from "../resize";
 import { themeTiming } from "../theme-motion";
 import { color, leading, motion, radius, space, type } from "../tokens.stylex";
 
@@ -184,24 +185,24 @@ function MessageBody({
     const body = content.current;
     if (!element || !body || hasPreview) return;
 
-    const observer = new ResizeObserver(([entry]) => {
+    return onResize([body], () => {
       const limit =
         FOLDED_LINES * parseFloat(getComputedStyle(element).lineHeight);
-      const nextOverflows = entry!.contentRect.height > limit + 1;
-      const retiring = toggle.current;
-      if (
-        !nextOverflows &&
-        retiring &&
-        retiring === retiring.ownerDocument.activeElement
-      ) {
-        element
-          .closest<HTMLElement>("[tabindex]")
-          ?.focus({ preventScroll: true });
-      }
-      flushSync(() => setLong(nextOverflows));
+      const nextOverflows = body.offsetHeight > limit + 1;
+      return () => {
+        const retiring = toggle.current;
+        if (
+          !nextOverflows &&
+          retiring &&
+          retiring === retiring.ownerDocument.activeElement
+        ) {
+          element
+            .closest<HTMLElement>("[tabindex]")
+            ?.focus({ preventScroll: true });
+        }
+        setLong(nextOverflows);
+      };
     });
-    observer.observe(body);
-    return () => observer.disconnect();
   }, [hasPreview]);
 
   useLayoutEffect(() => {

@@ -390,12 +390,7 @@ export function RequestCard({
             )}
             {children && (
               <ScrollFrame
-                contentElement={
-                  <div
-                    {...stylex.props(styles.subject)}
-                    style={{ minWidth: 0 }}
-                  />
-                }
+                contentElement={<div {...stylex.props(styles.subject)} />}
                 {...stylex.props(styles.scroller)}
               >
                 <WholeCodeContext value>

@@ -1808,8 +1808,11 @@ page. Set `focusMode="overflow"` to skip it in the tab order while it fits.
 The region keeps a focused child in view as the window changes size.
 
 Use `ScrollFrame` for independently scrolling code and tables. Its ref and
-focus props address the native viewport. Supply a `contentElement` when the
-measured content must keep its semantics, such as a table with a sticky header.
+other props address the native viewport. Give it a `label`: Tab then reaches it
+as a region for as long as it scrolls, or always with `focusMode="always"`.
+Supply a `contentElement` when the content must keep its semantics, such as a
+table with a sticky header. The frame scrolls natively and draws thin rails of
+its own, which the browser moves with the scroll position.
 Set `pinnedHeader` or `pinnedStart` for a table whose headings or first column
 stay in view. The frame measures them and keeps clear of them whatever a search
 or the keyboard brings into view. Set `wholeColumns` when each step of its
@@ -1817,9 +1820,9 @@ scroll ends on a column. A `ProseTable` pins the same parts with `pinnedHeader`
 and `pinnedColumn`.
 Pass the reading direction as `dir` when it differs from the interface.
 This keeps the scroll thumb and viewport moving in the same direction.
-An owner that measures its own content, as `TableReader` does, says which ways
-it scrolls with `reach`. With `endRoom`, the room that content leaves at its
-end, the rails stand beside the content and not over it.
+An owner that measures its own content, as `TableReader` does, says how much of
+it shows with `share`. With `endRoom`, the room that content leaves at its end,
+the rails stand beside the content and not over it.
 Use [`readingRangeLayout`](src/advanced/reading-range.ts) to reveal a selection
 or search hit inside nested readers. It respects scroll padding and returns the
 passage bounds to the owner of the outer scrollport for final positioning.
@@ -2012,6 +2015,8 @@ window that shows a long conversation, the rest is what makes a pointer lag.
 Read the layout after a change of size with `onResize`. It lets every part of
 the page read before the first one writes, so all of them share one layout. A
 part with an observer of its own has the browser lay out a long text once more.
+What depends on the result of a change returns its next reading from it, which
+again waits for all the others. A part that needs no change returns nothing.
 
 Name both sides in `transition-property`, as in
 `margin-inline-start, margin-inline-end`. WebKit skips `margin-inline` and the

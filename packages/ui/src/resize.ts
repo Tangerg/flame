@@ -1,5 +1,9 @@
+import { flushSync } from "react-dom";
+
 /** Reads the layout. What it returns changes it, once every other part has read as well. */
-export type Measure = () => (() => void) | void;
+export type Measure = () => Write | void;
+/** Changes the layout. What it returns reads the result, once every other part has written. */
+export type Write = () => Measure | void;
 
 const measures = new Map<Element, Set<Measure>>();
 let observer: ResizeObserver | undefined;
@@ -13,12 +17,26 @@ function attempt<Result>(work: () => Result): Result | undefined {
   }
 }
 
+function followUps<Next>(steps: readonly (() => Next | void)[]): Next[] {
+  return steps.map((step) => attempt(step)).filter((next) => !!next) as Next[];
+}
+
 function measureAll(entries: readonly ResizeObserverEntry[]) {
-  const due = new Set(
-    entries.flatMap(({ target }) => [...(measures.get(target) ?? [])]),
-  );
-  const writes = [...due].map((measure) => attempt(measure));
-  for (const write of writes) if (write) attempt(write);
+  let due: Measure[] = [
+    ...new Set(
+      entries.flatMap(({ target }) => [...(measures.get(target) ?? [])]),
+    ),
+  ];
+  while (due.length) {
+    const writes = followUps<Write>(due);
+    due = [];
+    // Else what React has to change would show a frame later than what is written here.
+    if (writes.length) {
+      flushSync(() => {
+        due = followUps<Measure>(writes);
+      });
+    }
+  }
 }
 
 /**

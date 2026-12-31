@@ -197,7 +197,7 @@ export function OutputLines({
     const viewport = readingViewport(followed?.list);
     if (!viewport) return;
     markReaderSource(viewport);
-    return trackHorizontalScroll(viewport).disconnect;
+    return trackHorizontalScroll(viewport);
   }, [followed?.list]);
   const renderRow = useCallback(
     (index: number) => (

@@ -229,7 +229,7 @@ function LastLines({
   const text = plainText(lines);
   useLayoutEffect(() => {
     if (viewport.current) {
-      return trackHorizontalScroll(viewport.current).disconnect;
+      return trackHorizontalScroll(viewport.current);
     }
   }, [text]);
   useLayoutEffect(() => {

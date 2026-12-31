@@ -1,3 +1,24 @@
+/* Lengths that a scroll position moves, so they have to compute. */
+@property --frame-before {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --frame-after {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --frame-above {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --frame-below {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
 /* What is pinned is never covered, so a control in it is not scrolled clear of it. */
 [data-pinned-header]
   > table

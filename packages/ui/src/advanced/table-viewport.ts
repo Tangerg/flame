@@ -1,61 +1,12 @@
 import type { KeyboardEvent } from "react";
 import { handoffFocus } from "../focus";
 import { isReaderKey } from "../reader-selection";
-import { readingRangeRevealed } from "./reading-range";
-import { trackReadingWidth } from "./reading-width";
+import type { Write } from "../resize";
 import { hasScrollRange } from "../scroll-reach";
 import { scrollWithHorizontalArrow } from "../basic/scroll-region";
+import { readingRangeRevealed } from "./reading-range";
 
 const SCROLL_EDGE_TOLERANCE = 0.5;
-
-export function headerActionInset(
-  table: HTMLTableElement,
-  direction: string,
-  width: number,
-): number | undefined {
-  const head = table.tHead;
-  if (
-    head?.rows.length !== 1 ||
-    getComputedStyle(table).direction !== direction
-  )
-    return;
-  const cells = head.rows[0]!.cells;
-  const end = cells.item(cells.length - 1);
-  if (!end) return;
-  const box = end.getBoundingClientRect();
-  if (box.width < width) return;
-  const gap = parseFloat(getComputedStyle(end).paddingInlineStart);
-  // A right-aligned number column can leave the free space before its label.
-  const content = table.ownerDocument.createRange();
-  content.selectNodeContents(end);
-  const label = content.getBoundingClientRect();
-  const after =
-    direction === "rtl" ? label.left - box.left : box.right - label.right;
-  if (!label.width || after >= width + gap) return 0;
-  const inset = after + label.width + gap;
-  return box.width - inset >= width ? inset : undefined;
-}
-
-// The preview has wider outer gutters. Compare the space for the numbers
-// independently of the padding that the last column contributes.
-export function numericColumnWidth(cells: HTMLTableCellElement[]) {
-  if (
-    !cells.every(
-      (cell) => cell.hasAttribute("data-numeric") && cell.colSpan === 1,
-    )
-  )
-    return 0;
-  const widths = cells.map((cell) => {
-    const style = getComputedStyle(cell);
-    return (
-      cell.offsetWidth -
-      parseFloat(style.paddingLeft) -
-      parseFloat(style.paddingRight)
-    );
-  });
-  if (Math.max(...widths) - Math.min(...widths) > 1) return 0;
-  return Math.max(...cells.map((cell) => cell.offsetWidth));
-}
 
 interface BodyRowAnchor {
   row: HTMLTableRowElement;
@@ -142,11 +93,6 @@ function anchoredScrollTop(
   return viewport.scrollTop + delta;
 }
 
-function inlineTable(viewport: HTMLElement): HTMLTableElement | null {
-  const table = viewport.firstElementChild;
-  return table instanceof HTMLTableElement ? table : null;
-}
-
 function fitsBodyViewport(
   element: Element,
   area: ReturnType<typeof bodyViewport>,
@@ -164,15 +110,10 @@ function fitsBodyViewport(
 
 function visibleCellFocus(
   viewport: HTMLElement,
-  table: HTMLTableElement | null,
+  table: HTMLTableElement,
 ): Element | null {
   const focused = viewport.ownerDocument.activeElement;
-  if (
-    !table ||
-    !focused ||
-    !table.contains(focused) ||
-    table.tHead?.contains(focused)
-  ) {
+  if (!focused || !table.contains(focused) || table.tHead?.contains(focused)) {
     return null;
   }
   return fitsBodyViewport(focused, bodyViewport(table, viewport))
@@ -246,88 +187,82 @@ export interface RowRange {
   range: string;
 }
 
-/** Lets a table that does not fit its column use the room that the list offers beside it. */
-export function trackTableRoom(viewport: HTMLElement) {
-  const frame = viewport.closest<HTMLElement>('[data-slot="table-reader"]')!;
-  let column = 0;
-  let stop: (() => void) | undefined;
-  const measure = () => {
-    const width = frame.parentElement!.clientWidth;
-    // Whether it fits shows only while it has the width of the column.
-    if (width !== column) {
-      frame.removeAttribute("data-wide");
-      stop?.();
-      stop = undefined;
-    }
-    column = width;
-    if (
-      !frame.hasAttribute("data-wide") &&
-      hasScrollRange(viewport.scrollWidth, viewport.clientWidth)
-    ) {
-      frame.setAttribute("data-wide", "");
-      stop = trackReadingWidth(frame);
-    }
-  };
-  measure();
-  return { measure, disconnect: () => stop?.() };
-}
+const isSameRange = (one: RowRange | null, other: RowRange | null) =>
+  one?.count === other?.count && one?.range === other?.range;
 
-export function trackTableScroll(
+const sizesOf = ({
+  clientWidth,
+  scrollWidth,
+  clientHeight,
+  scrollHeight,
+}: HTMLElement) => ({ clientWidth, scrollWidth, clientHeight, scrollHeight });
+
+/** Tells which rows are in view, and keeps them there while the table changes its size. */
+export function trackRows(
   viewport: HTMLElement,
-  showRange: (range: RowRange | null) => void,
-  direction: 1 | -1,
+  table: HTMLTableElement,
+  tell: (rows: RowRange | null) => void,
 ) {
-  let clientWidth = viewport.clientWidth;
-  let scrollWidth = viewport.scrollWidth;
-  let clientHeight = viewport.clientHeight;
-  let scrollHeight = viewport.scrollHeight;
-  let observedLeft = viewport.scrollLeft;
-  let observedTop = viewport.scrollTop;
+  let sizes: ReturnType<typeof sizesOf> | undefined;
+  let observedLeft = 0;
+  let observedTop = 0;
   // A table that initially fits has no scroll event to establish its start.
   let edge: "start" | "end" | undefined = "start";
-  const readRows = (table: HTMLTableElement | null) => {
-    const rows = visibleBodyRows(table);
-    showRange(rows && { range: rows.range, count: rows.count });
-    return rows?.anchor ?? null;
+  let anchor: BodyRowAnchor | null = null;
+  let focused: Element | null = null;
+  let told: RowRange | null = null;
+
+  const direction = () => (viewport.matches(":dir(rtl)") ? -1 : 1);
+  const showing = (
+    rows: ReturnType<typeof visibleBodyRows>,
+  ): Write | undefined => {
+    const next = rows && { range: rows.range, count: rows.count };
+    if (isSameRange(told, next)) return;
+    return () => {
+      told = next;
+      tell(next);
+    };
   };
-  let anchor = readRows(inlineTable(viewport));
-  let focused = visibleCellFocus(viewport, inlineTable(viewport));
-  const currentWidth = () =>
-    viewport.clientWidth === clientWidth &&
-    viewport.scrollWidth === scrollWidth;
-  const currentHeight = () =>
-    viewport.clientHeight === clientHeight &&
-    viewport.scrollHeight === scrollHeight;
+  const readEdge = (
+    left: number,
+    { clientWidth, scrollWidth }: HTMLElement,
+  ) => {
+    if (!hasScrollRange(scrollWidth, clientWidth)) return;
+    const offset = direction() * left;
+    if (offset <= 1) edge = "start";
+    else if (offset >= scrollWidth - clientWidth - 1) edge = "end";
+    else edge = undefined;
+  };
+  const isWidth = (now: NonNullable<typeof sizes>) =>
+    now.clientWidth === sizes?.clientWidth &&
+    now.scrollWidth === sizes.scrollWidth;
+  const isHeight = (now: NonNullable<typeof sizes>) =>
+    now.clientHeight === sizes?.clientHeight &&
+    now.scrollHeight === sizes.scrollHeight;
 
-  const capturePosition = (event?: Event) => {
-    // Native clamping can dispatch scroll before the new layout is observed.
+  const capturePosition = (event: Event) => {
+    // Native clamping can dispatch scroll before the new layout is measured.
     // A deliberate reveal already used the new dimensions.
-    const revealed = event?.type === readingRangeRevealed;
-    if (!revealed && (clientWidth <= 0 || !currentWidth())) return;
-    const {
-      scrollLeft: left,
-      clientWidth: width,
-      scrollWidth: content,
-    } = viewport;
-    if (hasScrollRange(content, width)) {
-      const offset = direction * left;
-      if (offset <= 1) edge = "start";
-      else if (offset >= content - width - 1) edge = "end";
-      else edge = undefined;
-    }
-    if (!revealed && !currentHeight()) return;
-    const top = viewport.scrollTop;
+    const revealed = event.type === readingRangeRevealed;
+    const now = sizesOf(viewport);
+    if (!revealed && (now.clientWidth <= 0 || !isWidth(now))) return;
+    const { scrollLeft: left, scrollTop: top } = viewport;
+    readEdge(left, viewport);
+    if (!revealed && !isHeight(now)) return;
     if (left === observedLeft && top === observedTop) return;
-
-    const table = inlineTable(viewport);
-    if (top !== observedTop) anchor = readRows(table);
+    if (top !== observedTop) {
+      const rows = visibleBodyRows(table);
+      anchor = rows?.anchor ?? null;
+      showing(rows)?.();
+    }
     focused = visibleCellFocus(viewport, table);
     observedLeft = left;
     observedTop = top;
   };
   const onFocusIn = () => {
-    if (currentWidth() && currentHeight()) {
-      focused = visibleCellFocus(viewport, inlineTable(viewport));
+    const now = sizesOf(viewport);
+    if (isWidth(now) && isHeight(now)) {
+      focused = visibleCellFocus(viewport, table);
     }
   };
   const onFocusOut = (event: FocusEvent) => {
@@ -338,26 +273,21 @@ export function trackTableScroll(
       focused = null;
     }
   };
-  capturePosition();
   viewport.addEventListener(readingRangeRevealed, capturePosition);
   viewport.addEventListener("scroll", capturePosition, { passive: true });
   viewport.addEventListener("focusin", onFocusIn);
   viewport.addEventListener("focusout", onFocusOut);
 
   // A width change keeps the first visible body row where it was.
-  const anchoredTop = (table: HTMLTableElement | null, currentTop: number) => {
-    if (table && anchor && table.contains(anchor.row))
+  const anchoredTop = (currentTop: number) => {
+    if (anchor && table.contains(anchor.row))
       return anchoredScrollTop(viewport, table, anchor) ?? currentTop;
     anchor = visibleBodyRows(table)?.anchor ?? null;
     return currentTop;
   };
-  const focusRevealingTop = (
-    table: HTMLTableElement | null,
-    plannedTop: number,
-  ) => {
+  const focusRevealingTop = (plannedTop: number) => {
     if (!focused) return plannedTop;
     if (
-      table &&
       table.contains(focused) &&
       focused === viewport.ownerDocument.activeElement
     )
@@ -367,62 +297,71 @@ export function trackTableScroll(
   };
 
   return {
-    measure() {
-      const nextClientWidth = viewport.clientWidth;
-      const nextScrollWidth = viewport.scrollWidth;
-      const nextClientHeight = viewport.clientHeight;
-      const nextScrollHeight = viewport.scrollHeight;
-      const widthChanged =
-        nextClientWidth !== clientWidth || nextScrollWidth !== scrollWidth;
-      const heightChanged =
-        nextClientHeight !== clientHeight || nextScrollHeight !== scrollHeight;
-      if (nextClientWidth <= 0 || nextClientHeight <= 0) return;
-      if (!widthChanged && !heightChanged) {
-        readRows(inlineTable(viewport));
-        return;
+    /** `from` is where the reader stood before the columns were measured. */
+    measure(from: { left: number; top: number }): Write | undefined {
+      const next = sizesOf(viewport);
+      if (next.clientHeight <= 0) return;
+      const last = sizes;
+      const widthChanged = !isWidth(next);
+      const heightChanged = !isHeight(next);
+      sizes = next;
+      const { scrollLeft: currentLeft, scrollTop: currentTop } = viewport;
+      if (!last) {
+        const rows = visibleBodyRows(table);
+        anchor = rows?.anchor ?? null;
+        focused = visibleCellFocus(viewport, table);
+        observedLeft = currentLeft;
+        observedTop = currentTop;
+        readEdge(currentLeft, viewport);
+        return showing(rows);
       }
+      if (
+        !widthChanged &&
+        !heightChanged &&
+        from.left === currentLeft &&
+        from.top === currentTop
+      )
+        return showing(visibleBodyRows(table));
       // A new horizontal thumb takes space from the last row. Keep that
       // edge in view without following new rows as a reply streams.
       const keepBottom =
-        nextScrollHeight === scrollHeight &&
-        hasScrollRange(scrollHeight, clientHeight) &&
-        observedTop >= scrollHeight - clientHeight - 1;
-      clientWidth = nextClientWidth;
-      scrollWidth = nextScrollWidth;
-      clientHeight = nextClientHeight;
-      scrollHeight = nextScrollHeight;
+        next.scrollHeight === last.scrollHeight &&
+        hasScrollRange(last.scrollHeight, last.clientHeight) &&
+        observedTop >= last.scrollHeight - last.clientHeight - 1;
 
       // A newly wider cell can move the browser's snap target even when
       // the reader has never left the first column.
-      let left: number | undefined;
+      let { left, top } = from;
       if (widthChanged && edge) {
-        const target =
+        left =
           edge === "start"
             ? 0
-            : direction * Math.max(0, scrollWidth - clientWidth);
-        if (viewport.scrollLeft !== target) left = target;
+            : direction() * Math.max(0, next.scrollWidth - next.clientWidth);
       }
-      const table = inlineTable(viewport);
-      const currentTop = viewport.scrollTop;
-      let targetTop = currentTop;
-      if (keepBottom) targetTop = Math.max(0, scrollHeight - clientHeight);
-      else if (widthChanged) targetTop = anchoredTop(table, currentTop);
-      const plannedTop = focusRevealingTop(table, targetTop);
-      const top =
-        Math.abs(plannedTop - currentTop) > SCROLL_EDGE_TOLERANCE
-          ? plannedTop
-          : undefined;
-      if (left !== undefined || top !== undefined) {
+      if (keepBottom) top = Math.max(0, next.scrollHeight - next.clientHeight);
+      else if (widthChanged) top = anchoredTop(top);
+      top = focusRevealingTop(top);
+
+      const settle = () => {
+        // Anchoring the bottom changes which row is at the top. If new
+        // rows arrive later, resize from that updated reading position.
+        observedLeft = viewport.scrollLeft;
+        observedTop = viewport.scrollTop;
+        const rows = visibleBodyRows(table);
+        if (keepBottom) anchor = rows?.anchor ?? null;
+        return showing(rows);
+      };
+      if (
+        left === currentLeft &&
+        Math.abs(top - currentTop) <= SCROLL_EDGE_TOLERANCE
+      )
+        return settle();
+      return () => {
         viewport.scrollTo({ left, top, behavior: "instant" });
-      }
-      // Anchoring the bottom changes which row is at the top. If new
-      // rows arrive later, resize from that updated reading position.
-      observedLeft = viewport.scrollLeft;
-      observedTop = viewport.scrollTop;
-      const visibleAnchor = readRows(table);
-      if (keepBottom) anchor = visibleAnchor;
+        return settle;
+      };
     },
-    disconnect() {
+    stop() {
       viewport.removeEventListener(readingRangeRevealed, capturePosition);
       viewport.removeEventListener("scroll", capturePosition);
       viewport.removeEventListener("focusin", onFocusIn);

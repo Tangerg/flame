@@ -30,7 +30,9 @@ export function TranscriptRail() {
     const place = placeRef.current!;
     return onResize([place], () => {
       const hasRoom = place.clientWidth >= ROOM_PX;
-      return () => place.toggleAttribute("data-rail-room", hasRoom);
+      return () => {
+        place.toggleAttribute("data-rail-room", hasRoom);
+      };
     });
   }, []);
   return (

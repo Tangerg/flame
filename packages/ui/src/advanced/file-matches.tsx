@@ -188,7 +188,7 @@ export function FileMatches({
           );
           if (at >= 0) setPosition(at);
         }}
-        contentElement={<div role="presentation" style={{ minWidth: 0 }} />}
+        contentElement={<div role="presentation" />}
         {...stylex.props(styles.list, type.uiMd)}
       >
         {files.map(({ path, line, lines, row }) => {

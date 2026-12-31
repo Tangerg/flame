@@ -100,7 +100,6 @@ const styles = stylex.create({
     minHeight: 0,
     minWidth: 0,
     maxWidth: "100%",
-    overflow: "auto",
     overscrollBehavior: "contain auto",
     borderWidth: SOURCE_EDGE,
     borderStyle: "solid",
@@ -281,15 +280,14 @@ export function CodeBody({
   useLayoutEffect(() => {
     const body = viewport.current;
     if (wrapped || !body) return;
-    return trackHorizontalScroll(body).disconnect;
+    return trackHorizontalScroll(body);
   }, [wrapped]);
   return (
     <ScrollFrame
       ref={viewport}
       dir="ltr"
-      role="region"
-      aria-label={label}
-      tabIndex={0}
+      label={label}
+      focusMode="always"
       data-slot="code-body"
       data-focus-inset=""
       data-wrap={wrapped}

@@ -9,10 +9,12 @@ import {
   type KeyboardEvent,
   type KeyboardEventHandler,
   type Ref,
+  type RefObject,
 } from "react";
 import { useContentVisible } from "../content-visibility";
 import { isImeKey } from "../keyboard";
 import { scrollReaderWithForeignSelection } from "../reader-selection";
+import { onResize } from "../resize";
 import { hasScrollRange, useScrollReach } from "../scroll-reach";
 import { useSharedRef } from "../shared-ref";
 import { space } from "../tokens.stylex";
@@ -87,14 +89,14 @@ export function horizontalPlacement(region: HTMLElement, target: Element) {
   return { frame, displacement };
 }
 
-export function trackHorizontalScroll(viewport: HTMLElement) {
-  let width = viewport.clientWidth;
-  let position = viewport.scrollLeft;
-  let projected = position;
-  let active = true;
+/** Returns a scroller to where the reader left it once it has the room for that again. */
+export function trackHorizontalScroll(viewport: HTMLElement): () => void {
+  let width = 0;
+  let position: number | undefined;
+  let projected = 0;
 
   const onScroll = () => {
-    // Layout can clamp the native position before ResizeObserver measures the viewport.
+    // Layout can clamp the native position before the viewport is measured.
     if (
       width <= 0 ||
       viewport.clientWidth !== width ||
@@ -107,28 +109,24 @@ export function trackHorizontalScroll(viewport: HTMLElement) {
     projected = left;
   };
 
-  const measure = () => {
-    if (!active || !viewport.isConnected) return;
+  const stop = onResize([viewport], () => {
     const nextWidth = viewport.clientWidth;
     if (nextWidth === width) return;
     width = nextWidth;
     if (width <= 0) return;
-    // Let the browser project the saved position into its actual fractional range.
-    if (viewport.scrollLeft !== position)
+    const left = viewport.scrollLeft;
+    position ??= left;
+    if (left === position) return;
+    return () => {
+      // Let the browser project the saved position into its actual fractional range.
       viewport.scrollTo({ left: position, behavior: "instant" });
-    projected = viewport.scrollLeft;
-  };
-
-  const observer = new ResizeObserver(measure);
-  observer.observe(viewport);
+      projected = viewport.scrollLeft;
+    };
+  });
   viewport.addEventListener("scroll", onScroll, { passive: true });
-  return {
-    measure,
-    disconnect() {
-      active = false;
-      observer.disconnect();
-      viewport.removeEventListener("scroll", onScroll);
-    },
+  return () => {
+    stop();
+    viewport.removeEventListener("scroll", onScroll);
   };
 }
 
@@ -161,40 +159,9 @@ export function scrollWithHorizontalArrow(
     region.scrollLeft += delta;
 }
 
-export function ScrollRegion({
-  as: Tag = "div",
-  label,
-  focusMode = "always",
-  children,
-  className,
-  styles: extra,
-  onKeyDown,
-  ref,
-  ...props
-}: (
-  | (ComponentPropsWithRef<"div"> & { as?: "div" })
-  | (ComponentPropsWithRef<"span"> & { as: "span" })
-) & {
-  label: string;
-  focusMode?: "overflow" | "always";
-  styles?: stylex.StyleXArray<stylex.StyleXStyles | null | false>;
-}) {
-  const styled = stylex.props(styles.region, extra);
-  const callerKeyDown: KeyboardEventHandler<HTMLElement> | undefined =
-    onKeyDown;
-  const regionRef = useRef<HTMLElement>(null);
-  useImperativeHandle(
-    ref as Ref<HTMLElement> | undefined,
-    () => regionRef.current!,
-    [Tag],
-  );
+/** Keeps the focused control of a scroller in view while the widths in it change. */
+export function useFocusInView(regionRef: RefObject<HTMLElement | null>) {
   const visible = useContentVisible();
-  const reach = useScrollReach().props;
-  const scrollRef = useSharedRef(
-    regionRef,
-    visible && focusMode === "overflow" ? reach.ref : undefined,
-  );
-  const reading = focusMode === "always" || reach.tabIndex === 0;
   useLayoutEffect(() => {
     const region = regionRef.current;
     if (!visible || !region) return;
@@ -205,6 +172,7 @@ export function ScrollRegion({
     let frame: HorizontalFrame | null = null;
     let position = region.scrollLeft;
     let pressed: Element | null = null;
+    let stopFocused: (() => void) | undefined;
     const follow = () => {
       if (!focused || !following) return;
       if (focused !== document.activeElement || !region.contains(focused)) {
@@ -213,25 +181,26 @@ export function ScrollRegion({
       }
       const placement = horizontalPlacement(region, focused);
       const pointerFocus = isPressedReadingTarget(focused, pressed);
-      // Moving a pressed control before pointerup can swallow its activation.
-      if (placement.displacement && !pointerFocus)
-        region.scrollTo({
-          left: region.scrollLeft + placement.displacement,
-          behavior: "instant",
-        });
-      frame = placement.frame;
-      position = region.scrollLeft;
+      return () => {
+        // Moving a pressed control before pointerup can swallow its activation.
+        if (placement.displacement && !pointerFocus)
+          region.scrollTo({
+            left: region.scrollLeft + placement.displacement,
+            behavior: "instant",
+          });
+        frame = placement.frame;
+        position = region.scrollLeft;
+      };
     };
-    const observer = new ResizeObserver(follow);
     const track = (target: Element | null) => {
-      if (focused) observer.unobserve(focused);
+      stopFocused?.();
       focused = target;
       following = target !== null;
       frame = null;
-      // The target's initial observation reveals it after native and Panel focus scrolling.
-      if (target) observer.observe(target, { box: "border-box" });
+      // The target's first measuring reveals it after native and Panel focus scrolling.
+      stopFocused = target ? onResize([target], follow) : undefined;
     };
-    observer.observe(region, { box: "border-box" });
+    const stop = onResize([region], follow);
     const initial = document.activeElement;
     if (initial && initial !== region && region.contains(initial)) {
       track(initial);
@@ -268,13 +237,13 @@ export function ScrollRegion({
       position = region.scrollLeft;
       if (!moved || !focused || !following || !frame) return;
       const placement = horizontalPlacement(region, focused);
-      // Reflow can notify before ResizeObserver delivery.
+      // Reflow can notify before it is measured.
       if (
         placement.frame.clientWidth !== frame.clientWidth ||
         placement.frame.scrollWidth !== frame.scrollWidth ||
         placement.frame.targetWidth !== frame.targetWidth
       )
-        follow();
+        follow()?.();
       else if (placement.displacement !== 0) following = false;
     };
     region.addEventListener("focusin", onFocusIn);
@@ -285,7 +254,8 @@ export function ScrollRegion({
     document.addEventListener("pointerup", release, true);
     document.addEventListener("pointercancel", release, true);
     return () => {
-      observer.disconnect();
+      stop();
+      stopFocused?.();
       region.removeEventListener("focusin", onFocusIn);
       region.removeEventListener("focusout", onFocusOut);
       region.removeEventListener("pointerdown", onPointerDown, true);
@@ -294,7 +264,43 @@ export function ScrollRegion({
       document.removeEventListener("pointerup", release, true);
       document.removeEventListener("pointercancel", release, true);
     };
-  }, [visible, Tag]);
+  }, [visible, regionRef]);
+}
+
+export function ScrollRegion({
+  as: Tag = "div",
+  label,
+  focusMode = "always",
+  children,
+  className,
+  styles: extra,
+  onKeyDown,
+  ref,
+  ...props
+}: (
+  | (ComponentPropsWithRef<"div"> & { as?: "div" })
+  | (ComponentPropsWithRef<"span"> & { as: "span" })
+) & {
+  label: string;
+  focusMode?: "overflow" | "always";
+  styles?: stylex.StyleXArray<stylex.StyleXStyles | null | false>;
+}) {
+  const styled = stylex.props(styles.region, extra);
+  const callerKeyDown: KeyboardEventHandler<HTMLElement> | undefined =
+    onKeyDown;
+  const regionRef = useRef<HTMLElement>(null);
+  useImperativeHandle(
+    ref as Ref<HTMLElement> | undefined,
+    () => regionRef.current!,
+    [Tag],
+  );
+  const reach = useScrollReach();
+  const scrollRef = useSharedRef(
+    regionRef,
+    focusMode === "overflow" ? reach.ref : undefined,
+  );
+  const reading = focusMode === "always" || reach.tabIndex === 0;
+  useFocusInView(regionRef);
   return createElement(
     Tag,
     {
