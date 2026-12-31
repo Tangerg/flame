@@ -916,7 +916,8 @@ session. An answer that never left opens again in its form for you to submit.
 - `/browse [path]` lists a folder, and typing there finds the files and folders
   below it. `/grep <text>` lists the lines that contain a text, in any letter
   case. `Enter` opens the folder, or the file at that line, and `b` goes back to
-  the list. `/read <path>:<line>` opens a file at a line.
+  the list. If a matched file has changed, search again before opening that
+  line. `/read <path>:<line>` opens a file at a line.
   A long file opens in parts, and its title names the command for the next one.
 - `/tools` lists every tool under the plugin or MCP server that provides it, and
   `/tools <name|source>` reads full descriptions and schemas. Both say why a

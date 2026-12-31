@@ -844,8 +844,9 @@ Directory pages list folders first and sort names case-insensitively, breaking
 ties by exact name. Continue against the same directory revision. Recursive and
 glob matches use relative path order. Name queries rank regular files and an
 empty query returns suggestions. A catalog cursor resumes after the last
-inspected path even if it was deleted. A file read's `version` identifies the
-resolved path and SHA-256 of the entire source, including for range reads.
+inspected path even if it was deleted. A regular file's opaque `version` binds
+its resolved path and filesystem metadata. A read also returns `sha256` for
+the entire source, including when it serves only a range.
 
 `workspaces.resolve` accepts a `locator` with kind `default`, `hostPath` for
 an absolute host path, or `root` with a previously authorized `rootId` and an
@@ -873,7 +874,10 @@ These checks cannot pin a pathname while another process opens it.
 `files.search` matches literal text in file names or contents. It ignores case
 by Unicode simple folding unless `caseSensitive` is set. Content matches give
 the first occurrence per line in one-based Unicode code point columns with an
-exclusive end. Keep the query and filters unchanged across pages.
+exclusive end. Keep the query and filters unchanged across pages. Pass
+the match's path and version to `files.read` to open that occurrence.
+A regular file has the same version through a selected directory link
+and its resolved directory.
 
 Workspace content search opens candidate files as needed under one captured
 root. Its `remainingPaths` coverage counts uninspected catalog paths, including

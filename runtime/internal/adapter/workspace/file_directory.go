@@ -173,7 +173,7 @@ func (s fileSelection) orderedDirectoryWindow(ctx context.Context, directory *fi
 				if !exists {
 					return nil, workspace.ErrChanged
 				}
-				if _, err := io.WriteString(digest, fileVersion(name, found.info)); err != nil {
+				if _, err := io.WriteString(digest, found.version()); err != nil {
 					return nil, err
 				}
 			}

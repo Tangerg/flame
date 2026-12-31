@@ -87,6 +87,46 @@ func TestWorkspaceFileWindowsAndRawSnapshot(t *testing.T) {
 	}
 }
 
+func TestWorkspaceFileVersionsFollowTheSelectedDirectory(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "docs"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "docs", "file.txt"), []byte("needle"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("docs", filepath.Join(root, "reading")); err != nil {
+		t.Fatal(err)
+	}
+	r := poMCPOpen(t, testRuntimeConfig(t))
+	id := testWorkspaceID(t, r.api, root)
+	check := func(path, version string) {
+		t.Helper()
+		file, err := r.api.query[*protocol.FileRead](t.Context(), "files.read", protocol.ReadFileRequest{WorkspaceID: id, Mode: protocol.ReadText, Path: path, Version: version})
+		if err != nil || file.Text == nil || *file.Text != "needle" || file.Path != "docs/file.txt" || file.Version != version {
+			t.Errorf("open %q under its supplied version: %+v %v", path, file, err)
+		}
+	}
+	for _, recursive := range []bool{false, true} {
+		page, err := r.api.query[*protocol.Files](t.Context(), "files.list", protocol.ListFilesRequest{WorkspaceID: id, Directory: "reading", Recursive: recursive})
+		if err != nil || len(page.Data) != 1 {
+			t.Fatalf("list: %+v %v", page, err)
+		}
+		check(page.Data[0].Path, page.Data[0].Version)
+	}
+	for _, field := range []protocol.SearchField{protocol.SearchContent, protocol.SearchName} {
+		word := "needle"
+		if field == protocol.SearchName {
+			word = "file"
+		}
+		found, err := r.api.query[*protocol.Search](t.Context(), "files.search", protocol.SearchFilesRequest{WorkspaceID: id, Directory: "reading", Query: word, In: field})
+		if err != nil || len(found.Data) != 1 {
+			t.Fatalf("search: %+v %v", found, err)
+		}
+		check(found.Data[0].Path, found.Data[0].Version)
+	}
+}
+
 func TestMissingFileIsNotAMissingWorkspace(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "project")
 	if err := os.Mkdir(root, 0o700); err != nil {

@@ -232,6 +232,10 @@ type foundEntry struct {
 
 func (e foundEntry) name() string { return path.Base(e.path) }
 
+// A selected directory can be a link. Bind the version to the resolved
+// file that a subsequent read will open, even when listing an alias.
+func (e foundEntry) version() string { return fileVersion(e.path, e.info) }
+
 // Pipes, sockets and devices are not entries of a workspace.
 func (e foundEntry) entry(logical string) (workspace.FileEntry, bool) {
 	var kind workspace.FileEntryKind
@@ -246,7 +250,7 @@ func (e foundEntry) entry(logical string) (workspace.FileEntry, bool) {
 		return workspace.FileEntry{}, false
 	}
 	return workspace.FileEntry{
-		Path: logical, Version: fileVersion(logical, e.info),
+		Path: logical, Version: e.version(),
 		Kind:       kind,
 		SizeBytes:  e.info.Size(),
 		ModifiedAt: e.info.ModTime(),

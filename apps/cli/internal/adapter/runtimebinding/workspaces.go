@@ -377,7 +377,7 @@ func (c *Connection) Read(ctx context.Context, request workspace.ReadRequest) (w
 	if err != nil {
 		return workspace.FileContent{}, err
 	}
-	query := protocol.ReadFileRequest{WorkspaceID: root.ID, Path: path, Mode: protocol.ReadText}
+	query := protocol.ReadFileRequest{WorkspaceID: root.ID, Path: path, Version: request.Version, Mode: protocol.ReadText}
 	if request.FirstLine != 0 {
 		query.FirstLine = &request.FirstLine
 	}

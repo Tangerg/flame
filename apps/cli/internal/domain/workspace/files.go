@@ -55,6 +55,7 @@ type FileNames struct {
 type ReadRequest struct {
 	Workspace string
 	Path      string
+	Version   string
 	// FirstLine is where to start. Zero means the start of the file.
 	FirstLine int
 }
