@@ -27,6 +27,10 @@ func systemInvariants() []invariantEntry {
 		Why:        "Item evidence and recorded annotations retain their identity when a role changes. A new observation must verify its subject and active source at commit.",
 		Boundaries: []string{"sessions.watch", "items.list", "trajectory.list", "feedback.record"},
 	}, {
+		Key:        "trajectory_preserves_recording_order",
+		Why:        "Only timeline entries follow wall time and ID. Trajectory exports keep Runs, Items and model calls in recording order. The last admitted root determines throughRunId even when the clock moves back.",
+		Boundaries: []string{"history.export", "trajectory.list"},
+	}, {
 		Key:        "distribution_management_is_installation_scoped",
 		Why:        "Startup reconciles enrolled installations against the local distribution without resetting enablement, manual pins, staged releases, removals or binding choices. Selecting a release from a source the installation does not follow pins it. Management changes apply on the next startup.",
 		Boundaries: []string{"plugins.list", "plugins.setManagement", "plugins.select", "plugins.stage", "plugins.track", "plugins.uninstall"},

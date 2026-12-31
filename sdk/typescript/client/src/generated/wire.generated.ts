@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.ba9b1e4e22dc4bf2d067dd5b1a0622245d162f66597ad11d35173422952a7db5";
+export const PROTOCOL_VERSION = "flame.rpc.be0b8792c8bd352f43e8783142f7fec98ee20fd6fd4e6f8627be372eb4a53d2b";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;

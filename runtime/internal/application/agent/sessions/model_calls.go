@@ -51,7 +51,7 @@ type ModelCall struct {
 }
 
 type modelCallReader interface {
-	Get(context.Context, string) (ModelCall, bool, error)
+	Get(context.Context, identity.SessionID, string) (ModelCall, bool, error)
 	Usage(ctx context.Context, filter UsageFilter, offset, limit int) (UsageSnapshot, []UsageBucket, error)
 }
 
@@ -63,11 +63,8 @@ func (c *QueryCoordinator) ModelCall(ctx context.Context, sessionID identity.Ses
 			return err
 		}
 		var err error
-		call, found, err = c.modelCalls.Get(ctx, id)
+		call, found, err = c.modelCalls.Get(ctx, sessionID, id)
 		return err
 	})
-	if err != nil || !found || call.SessionID != sessionID {
-		return ModelCall{}, false, err
-	}
-	return call, true, nil
+	return call, found, err
 }

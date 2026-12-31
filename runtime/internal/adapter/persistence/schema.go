@@ -247,7 +247,7 @@ func currentSchema() []string {
 		)`, oneOf("kind", modelcall.Kind("").Values()...), oneOf("use", flamemodel.Interaction, flamemodel.Utility, flamemodel.Independent),
 			oneOf("state", modelcall.State("").Values()...), oneOf("state", modelcall.Completed, modelcall.Failed), modelcall.Started),
 		`CREATE INDEX IF NOT EXISTS idx_model_calls_run ON model_calls(run_id) WHERE run_id IS NOT NULL AND request IS NOT NULL`,
-		`CREATE INDEX IF NOT EXISTS idx_model_calls_session ON model_calls(session_id, started_at, id)`,
+		`CREATE INDEX IF NOT EXISTS idx_model_calls_session ON model_calls(session_id, started_at)`,
 		`CREATE INDEX IF NOT EXISTS idx_model_calls_time ON model_calls(started_at)`,
 		`CREATE INDEX IF NOT EXISTS idx_model_calls_open ON model_calls(run_id) WHERE finished_at IS NULL`,
 		`CREATE VIEW IF NOT EXISTS visible_model_calls AS SELECT * FROM model_calls WHERE request IS NOT NULL`,
@@ -396,8 +396,6 @@ func currentSchema() []string {
 			ON history_items(run_id, seq)`,
 		`CREATE INDEX IF NOT EXISTS idx_history_items_compaction
             ON history_items(session_id, seq) WHERE ` + compacted,
-		`CREATE INDEX IF NOT EXISTS idx_history_items_trajectory
-			ON history_items(session_id, occurred_at, item_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_history_items_tool_results
 			ON history_items(` + recordedTool + `, seq) WHERE ` + completedToolResult,
 		`CREATE INDEX IF NOT EXISTS idx_history_items_unknown_outcome

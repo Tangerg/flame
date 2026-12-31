@@ -22,6 +22,7 @@ const (
 )
 
 type queryTranscriptReader interface {
+	TraceItems(context.Context, TrajectoryFilter, TrajectoryItems) error
 	LastOrdinal(context.Context, identity.SessionID) (int64, error)
 	ItemsByID(context.Context, []identity.ItemID) (map[identity.ItemID]transcript.Item, error)
 
@@ -32,7 +33,8 @@ type queryTranscriptReader interface {
 type querySessionReader interface {
 	HistoryID(context.Context, identity.SessionID) (string, error)
 	TrajectoryExportSize(context.Context, identity.SessionID) (records, bytes int64, err error)
-	PageTrajectory(context.Context, TrajectoryFilter, *TrajectoryPosition, int) ([]TrajectoryEntry, bool, error)
+	TraceRunsAndCalls(context.Context, TrajectoryFilter, TrajectoryList) error
+	ExportRunsAndCalls(context.Context, identity.SessionID, bool, TrajectoryExport) error
 	Exists(ctx context.Context, sessionID identity.SessionID) (bool, error)
 }
 
@@ -51,8 +53,6 @@ type queryRunReader interface {
 
 type QueryCoordinator struct {
 	waitForSettlement func(context.Context, identity.SessionID) error
-	annotations       trajectoryAnnotations
-	toolAttempts      trajectoryTools
 	material          MaterialReader
 	readSnapshot      func(context.Context, func(context.Context) error) error
 	modelCalls        modelCallReader
@@ -64,8 +64,6 @@ type QueryCoordinator struct {
 
 type QueryDependencies struct {
 	WaitForSettlement func(context.Context, identity.SessionID) error
-	Annotations       trajectoryAnnotations
-	ToolAttempts      trajectoryTools
 	Material          MaterialReader
 	ReadSnapshot      func(context.Context, func(context.Context) error) error
 	ModelCalls        modelCallReader
@@ -85,20 +83,18 @@ func NewQueryCoordinator(deps QueryDependencies) (*QueryCoordinator, error) {
 		"snapshot read":      deps.ReadSnapshot,
 		"session settlement": deps.WaitForSettlement,
 		"session views":      deps.Material,
-		"annotations":        deps.Annotations,
-		"tool attempts":      deps.ToolAttempts,
 	}); err != nil {
 		return nil, err
 	}
 	return &QueryCoordinator{
 		readSnapshot:      deps.ReadSnapshot,
 		waitForSettlement: deps.WaitForSettlement,
-		annotations:       deps.Annotations, toolAttempts: deps.ToolAttempts, material: deps.Material,
-		transcript: deps.Transcript,
-		modelCalls: deps.ModelCalls,
-		interrupts: deps.Interrupts,
-		runs:       deps.Runs,
-		sessions:   deps.Sessions,
+		material:          deps.Material,
+		transcript:        deps.Transcript,
+		modelCalls:        deps.ModelCalls,
+		interrupts:        deps.Interrupts,
+		runs:              deps.Runs,
+		sessions:          deps.Sessions,
 	}, nil
 }
 

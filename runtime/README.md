@@ -631,8 +631,9 @@ version in the transaction that commits the command receipt. Re-read after a
 
 `trajectory.list` pages durable evidence by source and identity. It joins
 Run, Item, and model evidence without maintaining another history store. The
-cursor belongs to the Session and descendant filter. Use the trajectory export
-for a consistent complete document across source records. An annotation
+cursor belongs to the Session and descendant filter. A Session timeline includes
+child Runs. A `runId` selects just that Run unless `includeChildren` is true.
+Use the trajectory export for a consistent document across source records. An annotation
 binds the evidence digest, author and selected provider independently.
 `feedback.record` appends an independent observation by default. Set `ifAbsent`
 for a first edit or `supersedesId` to replace a specific observation. Both
@@ -718,7 +719,10 @@ by its summary and carries any required `replay` messages. The archive retains
 the original messages at each Run boundary. A rollback or fork never applies
 a summary created after that boundary. The selected
 [Trajectory renderer](../plugins/trajectory/README.md) uses that graph for
-Markdown. The `trajectory` format is evidence for inspection only. It admits
+Markdown. The `trajectory` format is evidence for inspection only. Its timeline
+orders entries by timestamp and ID. The source arrays keep admission order for
+Runs and recording order for Items and model calls. The last admitted root
+sets `throughRunId` even if the clock moves back. The export admits
 up to 100,000 source records and 64 MiB of stored input. Oversize exports
 produce no partial document.
 

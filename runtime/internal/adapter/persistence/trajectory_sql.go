@@ -2,156 +2,130 @@ package persistence
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-	"github.com/Tangerg/flame/runtime/internal/domain/session"
+	"github.com/Tangerg/flame/runtime/internal/domain/annotation"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-// Select keys before reading payloads. A single Item may carry a large offloaded
-// result, and only evidence in the requested window belongs in memory.
-const trajectoryKeys = `SELECT occurred_at, kind, id FROM (
-	SELECT created_at AS occurred_at, '` + string(sessions.TrajectoryKindRun) + `' AS kind, run_id AS id, run_id
-	  FROM runs WHERE session_id = ?1
-	UNION ALL
-	SELECT started_at, '` + string(sessions.TrajectoryKindModelCall) + `', id, run_id
-	  FROM visible_model_calls WHERE session_id = ?1
-	UNION ALL
-	SELECT occurred_at, '` + string(sessions.TrajectoryKindItem) + `', item_id, run_id
-	  FROM history_items WHERE session_id = ?1 AND json_extract(payload,'$.kind')!='reasoning'
-) AS evidence WHERE 1 = 1`
+func trajectorySelection(f sessions.TrajectoryFilter) (string, []any) {
+	where := ` WHERE session_id = ?`
+	args := []any{f.SessionID}
+	if !f.RunID.IsZero() {
+		if f.IncludeChildren {
+			where += ` AND run_id IN ` + runSubtree
+		} else {
+			where += ` AND run_id = ?`
+		}
+		args = append(args, f.RunID)
+	} else if !f.IncludeChildren {
+		where += ` AND (run_id IS NULL OR run_id IN (
+            SELECT run_id FROM runs WHERE session_id = ? AND ` + rootRunPredicate + `))`
+		args = append(args, f.SessionID)
+	}
+	return where, args
+}
 
-func (s *SessionStore) PageTrajectory(ctx context.Context, filter sessions.TrajectoryFilter, anchor *sessions.TrajectoryPosition, limit int) ([]sessions.TrajectoryEntry, bool, error) {
-	return scopedPair(ctx, s.db.read, func(ctx context.Context) ([]sessions.TrajectoryEntry, bool, error) {
-		found, err := s.Exists(ctx, filter.SessionID)
-		if err != nil {
-			return nil, false, err
-		}
-		if !found {
-			return nil, false, session.ErrNotFound
-		}
-		keys, err := s.trajectoryPositions(ctx, filter, anchor, limit+1)
-		if err != nil {
-			return nil, false, err
-		}
-		more := len(keys) > limit
-		if more {
-			keys = keys[:limit]
-		}
-		groups := make(map[sessions.TrajectoryKind][]any)
-		for _, key := range keys {
-			groups[key.Kind] = append(groups[key.Kind], key.ID)
-		}
-		evidence := make(map[sessions.TrajectoryPosition]sessions.TrajectoryEntry, len(keys))
-		for kind, ids := range groups {
-			if err := s.readTrajectoryGroup(ctx, kind, ids, evidence); err != nil {
-				return nil, false, err
+func (s *SessionStore) TraceRunsAndCalls(ctx context.Context, f sessions.TrajectoryFilter, dst sessions.TrajectoryList) error {
+	where, args := trajectorySelection(f)
+	if f.Kind == "" || f.Kind == sessions.TrajectoryKindRun {
+		if err := s.db.eachRow(ctx, `SELECT run_id, created_at, state FROM runs`+where, args, func(row scanRow) error {
+			var id identity.RunID
+			var at int64
+			var state run.State
+			if err := row.Scan(&id, &at, &state); err != nil {
+				return err
 			}
+			dst.TraceRun(id, time.Unix(0, at).UTC(), state)
+			return nil
+		}); err != nil {
+			return err
 		}
-		entries := make([]sessions.TrajectoryEntry, len(keys))
-		for i, key := range keys {
-			entry, ok := evidence[key]
-			if !ok {
-				return nil, false, fmt.Errorf("persistence: trajectory %s %q missing from its snapshot", key.Kind, key.ID)
-			}
-			entries[i] = entry
+	}
+	if f.Kind != "" && f.Kind != sessions.TrajectoryKindModelCall {
+		return nil
+	}
+	const calls = `SELECT id, run_id, started_at, ` + effectiveModel + `, state FROM visible_model_calls m`
+	return s.db.eachRow(ctx, calls+where, args, func(row scanRow) error {
+		var id, model string
+		var owner identity.RunID
+		var at int64
+		var state modelcall.State
+		if err := row.Scan(&id, &owner, &at, &model, &state); err != nil {
+			return err
 		}
-		return entries, more, nil
+		dst.TraceCall(id, owner, time.Unix(0, at).UTC(), model, state)
+		return nil
 	})
 }
 
-func (s *SessionStore) trajectoryPositions(ctx context.Context, filter sessions.TrajectoryFilter, anchor *sessions.TrajectoryPosition, limit int) ([]sessions.TrajectoryPosition, error) {
-	query := trajectoryKeys
-	args := []any{filter.SessionID}
-	if !filter.RunID.IsZero() {
-		if filter.IncludeChildren {
-			query += ` AND run_id IN ` + runSubtree
-		} else {
-			query += ` AND run_id=?`
+func (s *SessionStore) ExportRunsAndCalls(ctx context.Context, id identity.SessionID, children bool, dst sessions.TrajectoryExport) error {
+	roots := `WHERE r.session_id = ?`
+	if !children {
+		roots += " AND r." + rootRunPredicate
+	}
+	if err := s.db.eachRunRecord(ctx, roots, 0, []any{id}, func(record sessions.RunRecord) {
+		dst.ExportRun(ctx, record)
+	}); err != nil {
+		return err
+	}
+	calls, args := trajectorySelection(sessions.TrajectoryFilter{SessionID: id, IncludeChildren: children})
+	// Sort only row IDs in admission order. A sort of whole exchanges
+	// copies every request and response into SQLite's temporary storage.
+	query := selectModelCall + ` WHERE m.seq IN (SELECT seq FROM visible_model_calls` + calls + `) ORDER BY m.seq`
+	return s.db.eachRow(ctx, query, args, func(row scanRow) error {
+		call, err := scanModelCall(row)
+		if err != nil {
+			return err
 		}
-		args = append(args, filter.RunID)
-	} else if filter.RootsOnly {
-		query += ` AND (run_id IS NULL OR EXISTS (
-				SELECT 1 FROM runs AS owner WHERE owner.run_id = evidence.run_id AND owner.` + rootRunPredicate + `))`
-	}
-	if !filter.ItemID.IsZero() {
-		query += ` AND kind=? AND id=?`
-		args = append(args, sessions.TrajectoryKindItem, filter.ItemID)
-	}
-	if filter.Kind != "" {
-		query += ` AND kind=?`
-		kind := filter.Kind
-		if kind == sessions.TrajectoryKindToolAttempt {
-			kind = sessions.TrajectoryKindItem
-		}
-		args = append(args, kind)
-	}
-	if anchor != nil {
-		query += ` AND (occurred_at, kind, id) > (?, ?, ?)`
-		args = append(args, anchor.OccurredAt.UnixNano(), anchor.Kind, anchor.ID)
-	}
-	query += ` ORDER BY occurred_at ASC, kind ASC, id ASC LIMIT ?`
-	rows, err := s.db.connection(ctx).QueryContext(ctx, query, append(args, limit)...)
-	if err != nil {
-		return nil, fmt.Errorf("persistence: page trajectory: %w", err)
-	}
-	defer rows.Close()
-	var keys []sessions.TrajectoryPosition
-	for rows.Next() {
-		var at int64
-		var key sessions.TrajectoryPosition
-		if err := rows.Scan(&at, &key.Kind, &key.ID); err != nil {
-			return nil, fmt.Errorf("persistence: read trajectory key: %w", err)
-		}
-		key.OccurredAt = time.Unix(0, at).UTC()
-		keys = append(keys, key)
-	}
-	return keys, rows.Err()
+		return dst.ExportCall(ctx, call)
+	})
 }
 
-func (s *SessionStore) readTrajectoryGroup(ctx context.Context, kind sessions.TrajectoryKind, ids []any, evidence map[sessions.TrajectoryPosition]sessions.TrajectoryEntry) error {
-	var query string
-	var scan func(scanRow) (sessions.TrajectoryEntry, error)
-	switch kind {
-	case sessions.TrajectoryKindRun:
-		records, err := s.db.runRecords(ctx, `WHERE r.run_id IN (`+placeholders(len(ids))+`)`, 0, ids...)
-		for _, record := range records {
-			entry := sessions.TrajectoryRun{RunRecord: record}
-			evidence[entry.Position()] = entry
-		}
-		return err
-	case sessions.TrajectoryKindModelCall:
-		query = `SELECT m.id,m.started_at,m.run_id,` + effectiveModel + `,m.state FROM visible_model_calls m WHERE m.id`
-		scan = func(row scanRow) (sessions.TrajectoryEntry, error) {
-			var call sessions.TrajectoryModelCall
-			var started int64
-			if err := row.Scan(&call.ID, &started, &call.RunID, &call.Model, &call.State); err != nil {
-				return nil, err
-			}
-			call.StartedAt = time.Unix(0, started).UTC()
-			return call, nil
-		}
-	case sessions.TrajectoryKindItem:
-		query = itemRecordSQL(visibleTranscriptColumns) + ` AND h.item_id`
-		scan = func(row scanRow) (sessions.TrajectoryEntry, error) {
-			value, err := readItemRecord(row)
-			return sessions.TrajectoryItem{Item: value}, err
-		}
-	default:
-		return fmt.Errorf("persistence: unknown trajectory kind %q", kind)
+func (t *TranscriptStore) TraceItems(ctx context.Context, f sessions.TrajectoryFilter, dst sessions.TrajectoryItems) error {
+	where, args := trajectorySelection(f)
+	if !f.ItemID.IsZero() {
+		where += " AND item_id = ?"
+		args = append(args, f.ItemID)
 	}
-	rows, err := s.db.connection(ctx).QueryContext(ctx, query+` IN (`+placeholders(len(ids))+`)`, ids...)
-	if err != nil {
-		return fmt.Errorf("persistence: read trajectory %s: %w", kind, err)
+	if f.Kind != sessions.TrajectoryKindItem {
+		// A Tool attempt can outlive its visible Item. Never expose a dangling reference.
+		const visible = ` AND started_at IS NOT NULL AND EXISTS (
+            SELECT 1 FROM history_items h
+            WHERE h.item_id = tool_invocations.item_id AND h.session_id = tool_invocations.session_id
+              AND h.run_id = tool_invocations.run_id AND json_extract(h.payload,'$.kind') != 'reasoning')`
+		if err := t.db.eachToolAttempt(ctx, where+visible, args, dst.TraceAttempt); err != nil {
+			return err
+		}
 	}
-	defer rows.Close()
-	for rows.Next() {
-		entry, err := scan(rows)
+	if f.Kind == sessions.TrajectoryKindToolAttempt {
+		return nil
+	}
+	notes := make(map[identity.ItemID][]annotation.Entry)
+	if err := t.db.eachRow(ctx, selectAnnotations+where+" ORDER BY created_at_ns, command_id", args, func(row scanRow) error {
+		note, err := scanAnnotation(row)
 		if err != nil {
-			return fmt.Errorf("persistence: decode trajectory %s: %w", kind, err)
+			return err
 		}
-		evidence[entry.Position()] = entry
+		id := note.Subject.ItemID
+		notes[id] = append(notes[id], note)
+		return nil
+	}); err != nil {
+		return err
 	}
-	return rows.Err()
+	filter := sessions.ItemFilter{
+		SessionID: f.SessionID, HistoryID: f.HistoryID, RunID: f.RunID,
+		IncludeChildren: f.IncludeChildren, Order: transcript.OldestFirst,
+	}
+	if !f.ItemID.IsZero() {
+		filter.AfterRevision = sessions.ItemRevisions{f.ItemID: 0}
+	}
+	_, err := t.WalkItems(ctx, filter, sessions.ItemPosition{}, sessions.UnlimitedItems, func(item sessions.ItemRecord) (bool, error) {
+		return true, dst.TraceItem(ctx, item, notes[item.ID()])
+	})
+	return err
 }
