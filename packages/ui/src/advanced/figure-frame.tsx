@@ -66,12 +66,12 @@ export function FigureFrame({
     <div
       ref={own}
       data-slot="figure-frame"
-      data-approach=""
+      data-approach="text"
       {...stylex.props(styles.frame, isDrawn && styles.drawn(width))}
     >
       {actions && (
         <span
-          data-on-approach=""
+          data-on-approach="text"
           {...stylex.props(styles.actions, actionVisibility.shown)}
         >
           {actions}

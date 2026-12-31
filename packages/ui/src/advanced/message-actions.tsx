@@ -80,7 +80,7 @@ function ActionRow({
   return (
     <Tooltip.ButtonGroup
       data-slot="message-actions"
-      data-on-approach=""
+      data-on-approach="text"
       placement={align === "end" ? "top end" : "top"}
       onPointerEnter={() => setPointed(true)}
       onPointerLeave={() => setPointed(false)}
@@ -147,7 +147,7 @@ export function SentMessageRow({
 }) {
   return (
     <div
-      data-approach=""
+      data-approach="text"
       {...stylex.props(styles.sent, editing && styles.editing)}
     >
       <div {...stylex.props(styles.content)}>{children}</div>

@@ -2017,6 +2017,11 @@ window that shows a long conversation, the rest is what makes a pointer lag.
   `:has(+ …)` a word that comes in at the end has every block before it styled
   again. Let the part that knows mark its neighbour, as a table does with the
   title above it.
+- A `:has()` that finds nothing has gone through its whole element, and does so
+  again for each word that comes in there. Around a text, say how deep it looks,
+  as in `:has(> * > [data-key])`, or put in front of it what is rarely true, as
+  in `:focus-within:has(:focus-visible)`. A frame or message that shows actions
+  on approach has `data-approach="text"` for this reason.
 - A `*` to the right of a `+` names its place, as in
   `:where([data-prose] > *):where([data-title] + *)`. Alone, it has the whole
   page styled again whenever an element comes or goes.

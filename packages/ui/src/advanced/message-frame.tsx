@@ -51,7 +51,7 @@ export function MessageFrame({
       tabIndex={-1}
       {...props}
       data-slot="message-frame"
-      data-approach={sent ? undefined : ""}
+      data-approach={sent ? undefined : "text"}
       className={clsx(
         stylex.props(
           focusBar.pane,

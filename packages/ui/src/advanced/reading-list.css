@@ -68,7 +68,7 @@
 
 /* Legend can retain an inline min-width measured while a hidden list returns.
    Rows must still wrap to the current viewport when it narrows. */
-:is(.reading-list-content > *):has([data-reading-key]) {
+:is(.reading-list-content > *):has(> * > [data-reading-key]) {
   min-inline-size: 0 !important;
 }
 /* Legend paint-contains each row, which clips card edges and focus rings at
