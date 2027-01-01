@@ -133,7 +133,8 @@ func (p itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord)
 			out.Kind, body.Type = protocol.ItemPlanReview, protocol.BodyPlanReview
 			body.Plan = presentPlan(out.SessionID, review.Proposal)
 		} else {
-			out.Kind, body.Type, body.Fields = protocol.ItemQuestion, protocol.BodyQuestion, stored.Question.Fields
+			out.Kind, body.Type = protocol.ItemQuestion, protocol.BodyQuestion
+			body.Asker, body.Fields = stored.Question.Asker, stored.Question.Fields
 		}
 		out.FinishedAt = row.Decision().At
 		if row.Status() == transcript.ItemIncomplete {
@@ -194,7 +195,7 @@ func itemEvidenceDigest(item protocol.Item) (string, error) {
 		body.Result, body.Structured, body.ResultRef = blocks(b.Result), b.Structured, stable(b.ResultRef)
 		body.Problem = b.Problem
 	case protocol.BodyQuestion:
-		body.Fields, body.Resolution = b.Fields, b.Resolution
+		body.Asker, body.Fields, body.Resolution = b.Asker, b.Fields, b.Resolution
 	case protocol.BodyPlanReview:
 		body.Plan, body.Resolution = b.Plan, b.Resolution
 	case protocol.BodyCompaction:

@@ -139,6 +139,10 @@ func (p *pluginScreens) hostAction(host *app, view pluginview.View) (extensions.
 		return extensions.Required("<path>"), func(path string) error { return host.lifecycle.prepareSessionImport(path, admitted) }, availableWithSessionTransfer
 	case extension.TerminalExportSession:
 		return extensions.Required("<archive|markdown|trajectory> [path]"), func(argument string) error { return host.lifecycle.exportSession(argument, admitted) }, availableWithSessionTransfer
+	case extension.TerminalShowContext:
+		return extensions.Arguments{}, func(string) error { host.screens.context.ShowContext(admitted); return nil }, nil
+	case extension.TerminalCompactSession:
+		return extensions.Optional("[what to keep or leave out]"), host.screens.context.Compact, availableWithoutActiveRun
 	default:
 		panic("unrecognized admitted terminal host action: " + view.HostAction)
 	}
@@ -182,6 +186,10 @@ func (p *pluginScreens) runPluginView(view pluginview.View, argument string, acc
 	fields, err := view.ListForm(here)
 	if err != nil {
 		return err
+	}
+	// A text field at the end takes the rest of the line.
+	if last := len(fields) - 1; last >= 0 && len(words) > len(fields) && fields[last].Kind == extension.TerminalFormText {
+		words = append(words[:last], strings.Join(words[last:], " "))
 	}
 	if len(words) > len(fields) {
 		return extensions.Optional(pluginViewUsage(view)).UsageError(p.commandName(view))

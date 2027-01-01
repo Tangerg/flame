@@ -56,9 +56,6 @@
           "format": "date-time",
           "type": "string"
         },
-        "day": {
-          "type": "string"
-        },
         "id": {
           "$ref": "#/$defs/AddV3OutputItemID"
         },
@@ -87,9 +84,6 @@
           ],
           "type": "string"
         },
-        "sessionId": {
-          "type": "string"
-        },
         "status": {
           "enum": [
             "active",
@@ -112,8 +106,6 @@
         "origin",
         "status",
         "pinned",
-        "sessionId",
-        "day",
         "createdAt",
         "updatedAt"
       ],
@@ -132,7 +124,7 @@
           "type": "integer"
         },
         "id": {
-          "type": "string"
+          "$ref": "#/$defs/DeleteV3InputItemID"
         }
       },
       "required": [
@@ -140,6 +132,10 @@
         "expectedRevision"
       ],
       "type": "object"
+    },
+    "DeleteV3InputItemID": {
+      "pattern": "^mem_[0-9a-f]{32}$",
+      "type": "string"
     },
     "DeleteV3Output": {
       "additionalProperties": false,
@@ -216,9 +212,6 @@
           "format": "date-time",
           "type": "string"
         },
-        "day": {
-          "type": "string"
-        },
         "id": {
           "$ref": "#/$defs/ListV3OutputItemID"
         },
@@ -247,9 +240,6 @@
           ],
           "type": "string"
         },
-        "sessionId": {
-          "type": "string"
-        },
         "status": {
           "enum": [
             "active",
@@ -272,8 +262,6 @@
         "origin",
         "status",
         "pinned",
-        "sessionId",
-        "day",
         "createdAt",
         "updatedAt"
       ],
@@ -299,7 +287,7 @@
           "type": "integer"
         },
         "id": {
-          "type": "string"
+          "$ref": "#/$defs/ReviewV3InputItemID"
         }
       },
       "required": [
@@ -308,6 +296,10 @@
         "decision"
       ],
       "type": "object"
+    },
+    "ReviewV3InputItemID": {
+      "pattern": "^mem_[0-9a-f]{32}$",
+      "type": "string"
     },
     "ReviewV3Output": {
       "additionalProperties": false,
@@ -326,7 +318,7 @@
           "type": "integer"
         },
         "id": {
-          "type": "string"
+          "$ref": "#/$defs/UpdateV3InputItemID"
         },
         "pinned": {
           "type": "boolean"
@@ -338,6 +330,10 @@
       ],
       "type": "object"
     },
+    "UpdateV3InputItemID": {
+      "pattern": "^mem_[0-9a-f]{32}$",
+      "type": "string"
+    },
     "UpdateV3Output": {
       "additionalProperties": false,
       "properties": {
@@ -348,9 +344,6 @@
         },
         "createdAt": {
           "format": "date-time",
-          "type": "string"
-        },
-        "day": {
           "type": "string"
         },
         "id": {
@@ -381,9 +374,6 @@
           ],
           "type": "string"
         },
-        "sessionId": {
-          "type": "string"
-        },
         "status": {
           "enum": [
             "active",
@@ -406,8 +396,6 @@
         "origin",
         "status",
         "pinned",
-        "sessionId",
-        "day",
         "createdAt",
         "updatedAt"
       ],

@@ -42,6 +42,8 @@ func registerSessionValues(s *Shapes) {
 	})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.SessionDestination](), Constraints: resourceIDs("projectId", "workspaceId")})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.GetSessionRequest](), Constraints: resourceIDs("sessionId")})
+	nonEmpty[protocol.ContextPart](s, "tokens")
+	nonEmpty[protocol.SessionContext](s, "window", "compactsAt")
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.SetFavoriteRequest](), Constraints: resourceIDs("sessionId")})
 	nonEmpty[protocol.HistoryProposal](s, "sourceVersion")
 	nonEmpty[protocol.HistoryOperationRequest](s, "sessionId", "operationId")

@@ -1,10 +1,6 @@
 import type { ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
-import {
-  useSessionOpener,
-  type Translate,
-  type WorkbenchContext,
-} from "@flame/component-sdk";
+import type { Translate } from "@flame/component-sdk";
 import { Bookmark } from "@flame/icons/react";
 import {
   Button,
@@ -12,7 +8,6 @@ import {
   RecordTime,
   ListRow,
   MoreMenu,
-  Notice,
   PanelSection,
   RecordBody,
   RecordGroup,
@@ -39,7 +34,6 @@ const FOOT = {
 
 interface ListProps {
   memory: MemoryState;
-  context: WorkbenchContext;
   locale: string;
   /** What came of the last command, beside the memory it was about. */
   feedback: { id: string; notice: ReactNode } | undefined;
@@ -109,14 +103,11 @@ export function MemoryList({
 function MemoryRow({
   item,
   memory: { busy, running, sent, pin, review },
-  context,
   locale,
   feedback,
   open,
   t,
 }: ListProps & { item: MemoryItem }) {
-  const session = useSessionOpener(context, t);
-  const openSession = session.open;
   const name = shortName(item.content);
   const more = t("actions.more", { name });
   const saved = item.status === "active";
@@ -138,12 +129,6 @@ function MemoryRow({
               label={t(item.pinned ? "action.unpin" : "action.pin")}
               disabled={busy}
               onClick={() => pin(item)}
-            />
-          )}
-          {item.sessionId && openSession && (
-            <MoreMenu.Item
-              label={t("common.openSession")}
-              onAfterClose={() => openSession(item.sessionId)}
             />
           )}
           {saved && (
@@ -180,11 +165,6 @@ function MemoryRow({
         )}
       </div>
       {feedback?.id === item.id && <div style={WIDE}>{feedback.notice}</div>}
-      {session.failure && (
-        <Notice status="warning" style={WIDE}>
-          {session.failure.text}
-        </Notice>
-      )}
     </ListRow>
   );
 }

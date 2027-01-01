@@ -32,7 +32,7 @@ func (id ContributionID) Validate() error {
 type Contribution struct {
 	ID       ContributionID             `json:"id"`
 	Contract *plugincontract.Capability `json:"contract"`
-	// ModelProviders are the providers that a model adapter serves.
+	// An admitted model adapter names its providers in sorted order.
 	ModelProviders []string      `json:"modelProviders,omitzero"`
 	Background     bool          `json:"background,omitzero"`
 	Requires       []Requirement `json:"requires,omitzero"`
@@ -140,4 +140,16 @@ func (c Contribution) SelectionRoles() []string {
 		roles = append(roles, extension.ModelProviderRole(provider))
 	}
 	return roles
+}
+
+func (c Contribution) OffersRole(role string) bool {
+	if len(c.ModelProviders) == 0 {
+		return slices.Contains(c.SelectionRoles(), role)
+	}
+	id, ok := extension.ProviderFromRole(role)
+	if !ok {
+		return false
+	}
+	_, found := slices.BinarySearch(c.ModelProviders, id)
+	return found
 }

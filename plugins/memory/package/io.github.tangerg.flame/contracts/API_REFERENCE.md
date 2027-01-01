@@ -1,6 +1,6 @@
 # `flame.memory.v1`
 
-Contract digest: `3ed19c3cae1c539c9ab8defd8e8f2e0395ee2f721641e18fdaea84d51c3e5dd4`
+Contract digest: `d38157bd06df08e74f38a82680242c1f781f43f5b88d31fe0487cc917d78355d`
 
 | Method | Kind | Target | Description |
 | --- | --- | --- | --- |

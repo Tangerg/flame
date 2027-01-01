@@ -483,6 +483,27 @@ func (s StartRunRequest) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (c CompactSessionRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("condition", c.Condition),
+	)
+	if object.present("direction") {
+		violations.add(
+			maxLength("direction", c.Direction, 4096),
+		)
+	}
+	violations.add(
+		nonEmptyText("sessionId", c.SessionID),
+		identifier("sessionId", c.SessionID),
+		maxLength("sessionId", c.SessionID, 256),
+		nonEmptyText("historyId", c.HistoryID),
+		identifier("historyId", c.HistoryID),
+		maxLength("historyId", c.HistoryID, 256),
+	)
+	return violations
+}
+
 func (r RespondRunRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -1961,6 +1982,7 @@ func (r Request) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("kind", "approval"), "options.editablePaths", object),
 		requiredWhen(object.equals("kind", "approval"), "options.remember", object),
 		forbiddenWhen(object.equals("kind", "approval"), "options.fields", object),
+		forbiddenWhen(object.equals("kind", "approval"), "options.asker", object),
 		forbiddenWhen(object.equals("kind", "approval"), "options.plan", object),
 		requiredWhen(object.equals("kind", "question"), "id", object),
 		requiredWhen(object.equals("kind", "question"), "sessionId", object),
@@ -1990,6 +2012,7 @@ func (r Request) validateWire(object wireObject) []FieldError {
 		forbiddenWhen(object.equals("kind", "planReview"), "options.editablePaths", object),
 		forbiddenWhen(object.equals("kind", "planReview"), "options.remember", object),
 		forbiddenWhen(object.equals("kind", "planReview"), "options.fields", object),
+		forbiddenWhen(object.equals("kind", "planReview"), "options.asker", object),
 		requiredWhen(object.equals("kind", "unavailable"), "id", object),
 		requiredWhen(object.equals("kind", "unavailable"), "sessionId", object),
 		requiredWhen(object.equals("kind", "unavailable"), "historyId", object),
@@ -2003,6 +2026,7 @@ func (r Request) validateWire(object wireObject) []FieldError {
 		forbiddenWhen(object.equals("kind", "unavailable"), "options.editablePaths", object),
 		forbiddenWhen(object.equals("kind", "unavailable"), "options.remember", object),
 		forbiddenWhen(object.equals("kind", "unavailable"), "options.fields", object),
+		forbiddenWhen(object.equals("kind", "unavailable"), "options.asker", object),
 		forbiddenWhen(object.equals("kind", "unavailable"), "options.plan", object),
 	)
 	return violations
@@ -2020,6 +2044,10 @@ func (a Answer) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("decision", "answer"), "values", object),
 		forbiddenWhen(object.equals("decision", "answer"), "preview", object),
 		forbiddenWhen(object.equals("decision", "answer"), "reason", object),
+		requiredWhen(object.equals("decision", "decline"), "requestId", object),
+		forbiddenWhen(object.equals("decision", "decline"), "preview", object),
+		forbiddenWhen(object.equals("decision", "decline"), "reason", object),
+		forbiddenWhen(object.equals("decision", "decline"), "values", object),
 		requiredWhen(object.equals("decision", "approvePlan"), "requestId", object),
 		forbiddenWhen(object.equals("decision", "approvePlan"), "preview", object),
 		forbiddenWhen(object.equals("decision", "approvePlan"), "reason", object),
@@ -2099,6 +2127,7 @@ func (i ItemBody) validateWire(object wireObject) []FieldError {
 		forbiddenWhen(object.equals("type", "message"), "problem", object),
 		forbiddenWhen(object.equals("type", "message"), "resolution", object),
 		forbiddenWhen(object.equals("type", "message"), "fields", object),
+		forbiddenWhen(object.equals("type", "message"), "asker", object),
 		forbiddenWhen(object.equals("type", "message"), "plan", object),
 		forbiddenWhen(object.equals("type", "message"), "throughItemId", object),
 		forbiddenWhen(object.equals("type", "message"), "summary", object),
@@ -2111,6 +2140,7 @@ func (i ItemBody) validateWire(object wireObject) []FieldError {
 		forbiddenWhen(object.equals("type", "tool"), "phase", object),
 		forbiddenWhen(object.equals("type", "tool"), "delivery", object),
 		forbiddenWhen(object.equals("type", "tool"), "fields", object),
+		forbiddenWhen(object.equals("type", "tool"), "asker", object),
 		forbiddenWhen(object.equals("type", "tool"), "plan", object),
 		forbiddenWhen(object.equals("type", "tool"), "throughItemId", object),
 		forbiddenWhen(object.equals("type", "tool"), "summary", object),
@@ -2150,6 +2180,7 @@ func (i ItemBody) validateWire(object wireObject) []FieldError {
 		forbiddenWhen(object.equals("type", "planReview"), "resultRef", object),
 		forbiddenWhen(object.equals("type", "planReview"), "problem", object),
 		forbiddenWhen(object.equals("type", "planReview"), "fields", object),
+		forbiddenWhen(object.equals("type", "planReview"), "asker", object),
 		forbiddenWhen(object.equals("type", "planReview"), "throughItemId", object),
 		forbiddenWhen(object.equals("type", "planReview"), "summary", object),
 		forbiddenWhen(object.equals("type", "planReview"), "content", object),
@@ -2171,6 +2202,7 @@ func (i ItemBody) validateWire(object wireObject) []FieldError {
 		forbiddenWhen(object.equals("type", "compaction"), "problem", object),
 		forbiddenWhen(object.equals("type", "compaction"), "resolution", object),
 		forbiddenWhen(object.equals("type", "compaction"), "fields", object),
+		forbiddenWhen(object.equals("type", "compaction"), "asker", object),
 		forbiddenWhen(object.equals("type", "compaction"), "plan", object),
 		forbiddenWhen(object.equals("type", "compaction"), "content", object),
 		requiredWhen(object.equals("type", "deferred"), "content", object),
@@ -2190,6 +2222,7 @@ func (i ItemBody) validateWire(object wireObject) []FieldError {
 		forbiddenWhen(object.equals("type", "deferred"), "problem", object),
 		forbiddenWhen(object.equals("type", "deferred"), "resolution", object),
 		forbiddenWhen(object.equals("type", "deferred"), "fields", object),
+		forbiddenWhen(object.equals("type", "deferred"), "asker", object),
 		forbiddenWhen(object.equals("type", "deferred"), "plan", object),
 		forbiddenWhen(object.equals("type", "deferred"), "throughItemId", object),
 		forbiddenWhen(object.equals("type", "deferred"), "summary", object),
@@ -2209,6 +2242,7 @@ func (i ItemBody) validateWire(object wireObject) []FieldError {
 		forbiddenWhen(object.equals("type", "restricted"), "problem", object),
 		forbiddenWhen(object.equals("type", "restricted"), "resolution", object),
 		forbiddenWhen(object.equals("type", "restricted"), "fields", object),
+		forbiddenWhen(object.equals("type", "restricted"), "asker", object),
 		forbiddenWhen(object.equals("type", "restricted"), "plan", object),
 		forbiddenWhen(object.equals("type", "restricted"), "throughItemId", object),
 		forbiddenWhen(object.equals("type", "restricted"), "summary", object),
@@ -2769,6 +2803,8 @@ func (p PluginTerminalView) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("hostAction", "recordFeedback"), "contributionId", object),
 		forbiddenWhen(object.equals("hostAction", "importSession"), "contributionId", object),
 		forbiddenWhen(object.equals("hostAction", "exportSession"), "contributionId", object),
+		forbiddenWhen(object.equals("hostAction", "showContext"), "contributionId", object),
+		forbiddenWhen(object.equals("hostAction", "compactSession"), "contributionId", object),
 	)
 	return violations
 }
@@ -3368,6 +3404,37 @@ func (s SessionDestination) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (c ContextPart) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("tokens", c.Tokens),
+	)
+	return violations
+}
+
+func (s SessionContext) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("window") {
+		violations.add(
+			nonEmptyText("window", s.Window),
+		)
+	}
+	if object.present("compactsAt") {
+		violations.add(
+			nonEmptyText("compactsAt", s.CompactsAt),
+		)
+	}
+	violations.add(
+		nonEmptyText("sessionId", s.SessionID),
+		identifier("sessionId", s.SessionID),
+		maxLength("sessionId", s.SessionID, 256),
+		nonEmptyText("historyId", s.HistoryID),
+		identifier("historyId", s.HistoryID),
+		maxLength("historyId", s.HistoryID, 256),
+	)
+	return violations
+}
+
 func (s SessionModel) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -3536,6 +3603,22 @@ func (s Started) validateWire(object wireObject) []FieldError {
 		nonEmptyText("historyId", s.HistoryID),
 		identifier("historyId", s.HistoryID),
 		maxLength("historyId", s.HistoryID, 256),
+	)
+	return violations
+}
+
+func (c CompactionStarted) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("runId", c.RunID),
+		identifier("runId", c.RunID),
+		maxLength("runId", c.RunID, 256),
+		nonEmptyText("sessionId", c.SessionID),
+		identifier("sessionId", c.SessionID),
+		maxLength("sessionId", c.SessionID, 256),
+		nonEmptyText("historyId", c.HistoryID),
+		identifier("historyId", c.HistoryID),
+		maxLength("historyId", c.HistoryID, 256),
 	)
 	return violations
 }

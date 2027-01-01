@@ -15,11 +15,11 @@ const catalogs = { en, de, es, fr, ja, ko, zh, "zh-TW": zhTW };
 const STARTERS: ReadonlySet<string> = new Set(["/explain"]);
 
 export function CodingPrompts({ context, locale }: PluginComponentProps) {
-  const { registerComposerSlashHint } = context;
+  const { registerComposerSlashCommand } = context;
   const t = useTranslator(catalogs, locale);
   useEffect(() => {
     const registrations = Object.keys(en).map((command) =>
-      registerComposerSlashHint({
+      registerComposerSlashCommand({
         command,
         description: t(command),
         starter: STARTERS.has(command),
@@ -30,6 +30,6 @@ export function CodingPrompts({ context, locale }: PluginComponentProps) {
         unregister();
       }
     };
-  }, [registerComposerSlashHint, t]);
+  }, [registerComposerSlashCommand, t]);
   return null;
 }

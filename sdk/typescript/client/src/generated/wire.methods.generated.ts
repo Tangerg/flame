@@ -23,6 +23,8 @@ import type {
   Checkout,
   ChooseRoleRequest,
   CommandLookup,
+  CompactSessionRequest,
+  CompactionStarted,
   ComposeRequest,
   Composition,
   ConfigurePluginRequest,
@@ -183,6 +185,7 @@ import type {
   SearchFilesRequest,
   SelectPluginRequest,
   Session,
+  SessionContext,
   SessionDefaults,
   SessionInfo,
   SessionKey,
@@ -269,6 +272,7 @@ const METHOD_NAMES = [
   "sessions.list",
   "sessions.get",
   "sessions.snapshot",
+  "sessions.context",
   "sessions.watch",
   "sessions.create",
   "sessions.update",
@@ -288,6 +292,7 @@ const METHOD_NAMES = [
   "projects.create",
   "projects.update",
   "runs.start",
+  "sessions.compact",
   "runs.respond",
   "runs.cancel",
   "runs.steer",
@@ -423,6 +428,7 @@ const VALUE_METHOD_NAMES = [
   "sessions.list",
   "sessions.get",
   "sessions.snapshot",
+  "sessions.context",
   "sessions.watch",
   "sessions.create",
   "sessions.update",
@@ -442,6 +448,7 @@ const VALUE_METHOD_NAMES = [
   "projects.create",
   "projects.update",
   "runs.start",
+  "sessions.compact",
   "runs.respond",
   "runs.cancel",
   "runs.steer",
@@ -655,6 +662,13 @@ export const WIRE_METHOD_POLICY = {
     returnsDecision: false,
     pagination: "none",
   },
+  "sessions.context": {
+    operation: "query",
+    response: "unary",
+    idempotency: "none",
+    returnsDecision: false,
+    pagination: "none",
+  },
   "sessions.watch": {
     operation: "subscription",
     response: "stream",
@@ -782,6 +796,13 @@ export const WIRE_METHOD_POLICY = {
     pagination: "none",
   },
   "runs.start": {
+    operation: "command",
+    response: "unary",
+    idempotency: "ownerRun",
+    returnsDecision: true,
+    pagination: "none",
+  },
+  "sessions.compact": {
     operation: "command",
     response: "unary",
     idempotency: "ownerRun",
@@ -1807,6 +1828,7 @@ export interface WireShapes {
   "sessions.list": { params: ListSessionsRequest; result: PageOfSessionCard };
   "sessions.get": { params: GetSessionRequest; result: SessionInfo };
   "sessions.snapshot": { params: GetSessionSnapshotRequest; result: SessionView };
+  "sessions.context": { params: GetSessionRequest; result: SessionContext };
   "sessions.watch": { params: WatchSessionRequest; result: SessionView };
   "sessions.create": { params: CreateSessionRequest; result: SessionInfo };
   "sessions.update": { params: UpdateSessionRequest; result: Session };
@@ -1826,6 +1848,7 @@ export interface WireShapes {
   "projects.create": { params: CreateProjectRequest; result: Project };
   "projects.update": { params: UpdateProjectRequest; result: Project };
   "runs.start": { params: StartRunRequest; result: Started };
+  "sessions.compact": { params: CompactSessionRequest; result: CompactionStarted };
   "runs.respond": { params: RespondRunRequest; result: Responded };
   "runs.cancel": { params: CancelRunRequest; result: Cancellation };
   "runs.steer": { params: SteerRunRequest; result: Delivery };

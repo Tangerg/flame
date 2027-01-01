@@ -53,8 +53,13 @@ const requesterColumns = 40
 // requestTitle also says which subagent needs the decision.
 func (h transcriptHistory) requestTitle(interrupt conversation.Interrupt, glyphs kit.Glyphs) string {
 	title, relation := interrupt.Heading(), " from "
-	if _, ok := interrupt.(conversation.Approval); ok {
+	switch request := interrupt.(type) {
+	case conversation.Approval:
 		relation = " for "
+	case conversation.Question:
+		if request.Asker != nil {
+			relation = " for "
+		}
 	}
 	task := h.task(interrupt.Target().RunID)
 	if task == "" {

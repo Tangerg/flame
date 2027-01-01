@@ -1,5 +1,6 @@
 import type {
   Annotation,
+  Asker,
   Citation,
   Effect,
   FailureData,
@@ -21,7 +22,6 @@ import { BUILTIN_TOOLS, type BuiltinToolName } from "@/foundation/protocolValues
 import { type GoalReadModel } from "@/features/goal/application/goalReadModel";
 import {
   VISUAL_COMPONENT_INSTALLATION,
-  VISUAL_CONTEXT_TOKENS,
   VISUAL_MEMORY_INSTALLATION,
   VISUAL_WORKSPACE_ID,
 } from "./agentFixtureFacts";
@@ -89,7 +89,6 @@ export function run(status: Run["status"], patch: Partial<Run> = {}): Run {
     recovering: false,
     usage: visualSummary([]),
     activeMs: "0",
-    contextTokens: String(VISUAL_CONTEXT_TOKENS),
     ...patch,
     status,
   };
@@ -1638,13 +1637,14 @@ function settledQuestion(
   fields: Field[],
   createdAt: string,
   resolution: Resolution,
+  asker?: Asker,
 ): Item {
   return {
     ...item(id, ROOT_RUN_ID, createdAt),
     kind: "question",
     state: resolution.resolvedBy === "owner" ? "settled" : "canceled",
     finishedAt: resolution.at,
-    body: { type: "question", fields, resolution },
+    body: { type: "question", asker, fields, resolution },
   };
 }
 const CANCELED_QUESTION = settledQuestion(
@@ -1739,22 +1739,90 @@ function pendingApproval(body: ReturnType<typeof toolBody>): RuntimeAgentSession
 function pendingQuestion(
   id: string,
   fields: Field[],
-): Pick<RuntimeAgentSessionSnapshot, "items" | "requests"> {
+  asker?: Asker,
+  before: Item[] = [],
+): RuntimeAgentSessionSnapshot {
   const createdAt = "2026-07-31T08:00:09.000Z";
   return {
+    runs: [run("waiting")],
     items: [
       PROMPT,
       COMMENTARY_RESPONSE,
+      ...before,
       {
         ...item(id, ROOT_RUN_ID, createdAt),
         kind: "question",
         state: "open",
-        body: { type: "question", fields },
+        body: { type: "question", asker, fields },
       },
     ],
-    requests: [{ ...request(id, ROOT_RUN_ID, createdAt), kind: "question", options: { fields } }],
+    requests: [
+      { ...request(id, ROOT_RUN_ID, createdAt), kind: "question", options: { asker, fields } },
+    ],
   };
 }
+
+function travelTool(name: string): ToolID {
+  return { origin: "mcp", server: "travel", name, fingerprint: "4".repeat(64) };
+}
+
+function travelCall(id: string, name: string, args: Record<string, unknown>): Item {
+  return {
+    ...item(id, ROOT_RUN_ID, "2026-07-31T08:00:08.000Z"),
+    kind: "tool",
+    state: "open",
+    body: toolBody(travelTool(name), { arguments: args }),
+  };
+}
+
+const TRAVEL_FORM: Field[] = [
+  {
+    kind: "text",
+    prompt: "Destination",
+    description: "A city, or the code of its airport",
+    required: true,
+    minimum: 3,
+    maximum: 40,
+  },
+  {
+    kind: "text",
+    format: "integer",
+    prompt: "Guests",
+    required: true,
+    minimum: 1,
+    maximum: 8,
+    proposed: { text: "2" },
+  },
+  { kind: "text", format: "date", prompt: "Arrival", required: true },
+  { kind: "confirm", prompt: "Breakfast" },
+  {
+    kind: "multi",
+    prompt: "Extras",
+    maximum: 2,
+    choices: [{ label: "Sea view" }, { label: "Parking" }, { label: "Late check-out" }],
+  },
+];
+
+const TRAVEL_CONSENT = settledQuestion(
+  "item_travel_consent",
+  [],
+  "2026-07-31T08:00:04.000Z",
+  { at: "2026-07-31T08:00:06.000Z", decision: "answer", resolvedBy: "owner", values: [] },
+  { name: "travel", message: "May the travel agency look up your past bookings?" },
+);
+
+const TRAVEL_DETAILS = settledQuestion(
+  "item_travel_details",
+  TRAVEL_FORM.slice(0, 4),
+  "2026-07-31T08:00:06.000Z",
+  {
+    at: "2026-07-31T08:00:07.000Z",
+    decision: "answer",
+    resolvedBy: "owner",
+    values: [{ text: "Lisbon" }, { text: "2" }, { text: "2026-08-14" }, { chosen: ["Yes"] }],
+  },
+  { name: "travel", message: "A few details about your last stay." },
+);
 function proposedPlan(version: string, steps: readonly string[]): Plan {
   return {
     author: {
@@ -2021,66 +2089,85 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     }),
     title: "Remember",
   }),
-  "question-multi": {
-    runs: [run("waiting")],
-    ...pendingQuestion("item_question_multi", [
-      {
-        kind: "multi",
-        allowCustom: true,
-        header: "Gates",
-        prompt: "Which gates should run before the release?",
-        choices: [
-          {
-            label: "Race detector",
-            description: "Exercise concurrency and cancellation paths.",
-          },
-          {
-            label: "Visual suite",
-            description: "Verify light, dark, long-content, and HITL states.",
-          },
-          {
-            label: "Conformance",
-            description: "Replay the canonical wire samples against the schema.",
-          },
-          {
-            label:
-              "Run all release checks for the selected workspace and include concurrency diagnostics",
-          },
-          {
-            label:
-              "Run all release checks for the selected workspace and include accessibility diagnostics",
-            description: "Keep the full option visible before choosing a release gate.",
-          },
-        ],
-      },
-    ]),
-  },
+  "question-multi": pendingQuestion("item_question_multi", [
+    {
+      kind: "multi",
+      allowCustom: true,
+      header: "Gates",
+      prompt: "Which gates should run before the release?",
+      choices: [
+        {
+          label: "Race detector",
+          description: "Exercise concurrency and cancellation paths.",
+        },
+        {
+          label: "Visual suite",
+          description: "Verify light, dark, long-content, and HITL states.",
+        },
+        {
+          label: "Conformance",
+          description: "Replay the canonical wire samples against the schema.",
+        },
+        {
+          label:
+            "Run all release checks for the selected workspace and include concurrency diagnostics",
+        },
+        {
+          label:
+            "Run all release checks for the selected workspace and include accessibility diagnostics",
+          description: "Keep the full option visible before choosing a release gate.",
+        },
+      ],
+    },
+  ]),
 
-  question: {
-    runs: [run("waiting")],
-    ...pendingQuestion("item_question", [
-      {
-        kind: "single",
-        header: "Gate",
-        prompt: "Which gate should run next?",
-        choices: [
-          {
-            label: "Race detector",
-            description: "Exercise concurrency and cancellation paths.",
-          },
-          {
-            label: "Visual suite",
-            description: "Verify light, dark, long-content, and HITL states.",
-          },
-        ],
-      },
-      {
-        kind: "text",
-        header: "Context",
-        prompt: "What should this gate protect?",
-      },
-    ]),
-  },
+  "question-server": pendingQuestion(
+    "item_travel_form",
+    TRAVEL_FORM,
+    { name: "travel", message: "Where should the trip go?" },
+    [
+      settledTool(
+        "item_travel_history",
+        travelTool("past_bookings"),
+        { limit: 5 },
+        "Lisbon, 3 nights in May.",
+      ),
+      TRAVEL_CONSENT,
+      TRAVEL_DETAILS,
+      travelCall("item_travel_booking", "book_trip", { nights: 3 }),
+    ],
+  ),
+  consent: pendingQuestion(
+    "item_travel_terms",
+    [],
+    {
+      name: "travel",
+      message: "The fare cannot be changed once it is booked.\nBook it for 184 euros?",
+    },
+    [travelCall("item_travel_booking", "book_trip", { nights: 3 })],
+  ),
+  question: pendingQuestion("item_question", [
+    {
+      kind: "single",
+      header: "Gate",
+      prompt: "Which gate should run next?",
+      choices: [
+        {
+          label: "Race detector",
+          description: "Exercise concurrency and cancellation paths.",
+        },
+        {
+          label: "Visual suite",
+          description: "Verify light, dark, long-content, and HITL states.",
+        },
+      ],
+    },
+    {
+      kind: "text",
+      header: "Context",
+      prompt: "What should this gate protect?",
+    },
+  ]),
   "plan-review": { runs: [run("waiting")], ...pendingPlanReview() },
   terminal: {
     runs: [

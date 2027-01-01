@@ -9,7 +9,7 @@ import (
 )
 
 func (c *Connection) ListSessionShells(ctx context.Context, sessionID string) ([]protocol.Shell, error) {
-	return catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.Shell], error) {
+	return c.catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.Shell], error) {
 		return c.client.ListShells(ctx, protocol.ListShellsRequest{SessionID: sessionID, PageQuery: q})
 	}, func(sh protocol.Shell) string { return sh.ID })
 }

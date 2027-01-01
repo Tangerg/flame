@@ -19,7 +19,7 @@ func Schema() []string {
 			captured_at INTEGER NOT NULL,
 			UNIQUE(project, digest)
 		)`, agentmemory.MaxContentCharacters),
-		`CREATE INDEX IF NOT EXISTS idx_agent_memory_ledger_project
+		`CREATE UNIQUE INDEX IF NOT EXISTS idx_agent_memory_ledger_project
 			ON agent_memory_ledger(project, seq)`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS agent_memory_items (
 			id         TEXT    PRIMARY KEY CHECK (
@@ -27,37 +27,32 @@ func Schema() []string {
 				substr(id, 1, length('%[2]s')) = '%[2]s' AND
 				substr(id, length('%[2]s') + 1) NOT GLOB '*[^0-9a-f]*'
 			),
-			scope      TEXT    NOT NULL CHECK (scope IN ('%[4]s', '%[5]s')),
-			project    TEXT    NOT NULL DEFAULT '',
+			project    TEXT    NOT NULL,
 			content    TEXT    NOT NULL CHECK (length(content) BETWEEN 1 AND %[3]d),
 			digest     TEXT    NOT NULL,
-			origin     TEXT    NOT NULL CHECK (origin IN ('%[6]s', '%[7]s')),
+			origin     TEXT    NOT NULL CHECK (origin IN ('%[4]s', '%[5]s')),
 			-- HITL review lifecycle: active (approved/injected/searched), pending
 			-- (proposed, awaiting review), rejected (tombstone that blocks the same
 			-- fact from being re-proposed).
-			status     TEXT    NOT NULL DEFAULT '%[8]s' CHECK (status IN ('%[8]s', '%[9]s', '%[10]s')),
+			status     TEXT    NOT NULL CHECK (status IN ('%[6]s', '%[7]s', '%[8]s')),
 			pinned     INTEGER NOT NULL DEFAULT 0 CHECK (pinned IN (0, 1)),
-			session_id TEXT    NOT NULL DEFAULT '',
-			day        TEXT    NOT NULL DEFAULT '',
 			created_at INTEGER NOT NULL,
 			updated_at INTEGER NOT NULL,
-			revision   INTEGER NOT NULL CHECK (revision BETWEEN 1 AND %[11]d),
+			revision   INTEGER NOT NULL CHECK (revision BETWEEN 1 AND %[9]d),
 			-- Search-owned derived cache. embedding_space identifies the exact
 			-- vector space that produced the content vector; both values are empty
 			-- until a configured embedder lazily fills them.
 			embedding_space TEXT NOT NULL DEFAULT '',
 			embedding       BLOB NOT NULL DEFAULT x'',
-			CHECK ((scope = '%[4]s' AND project <> '') OR (scope = '%[5]s' AND project = '')),
-			CHECK (origin <> '%[7]s' OR status = '%[8]s'),
+			CHECK (origin <> '%[4]s' OR project <> ''),
+			CHECK (origin <> '%[5]s' OR status = '%[6]s'),
 			CHECK ((embedding_space = '' AND length(embedding) = 0) OR
 			       (embedding_space <> '' AND length(embedding) > 0 AND length(embedding) %% 4 = 0)),
-			UNIQUE(scope, project, digest)
+			UNIQUE(project, digest)
 		)`,
 			agentmemory.MaximumItemIDCharacters,
 			agentmemory.ItemIDPrefix,
 			agentmemory.MaxContentCharacters,
-			agentmemory.ScopeProject,
-			agentmemory.ScopeUser,
 			agentmemory.OriginAuto,
 			agentmemory.OriginUser,
 			agentmemory.StatusActive,
@@ -66,11 +61,12 @@ func Schema() []string {
 			exactint.Maximum,
 		),
 		`CREATE INDEX IF NOT EXISTS idx_agent_memory_items_management
-			ON agent_memory_items(scope, project, ` + managementOrder + `)`,
+			ON agent_memory_items(project, ` + managementOrder + `)`,
 		`CREATE TABLE IF NOT EXISTS agent_memory_state (
-			project    TEXT    PRIMARY KEY,
-			watermark  INTEGER NOT NULL DEFAULT 0,
-			updated_at INTEGER NOT NULL DEFAULT 0
+			project    TEXT    NOT NULL PRIMARY KEY,
+			watermark  INTEGER NOT NULL,
+			updated_at INTEGER NOT NULL,
+			FOREIGN KEY (project, watermark) REFERENCES agent_memory_ledger(project, seq)
 		)`,
 	}
 }

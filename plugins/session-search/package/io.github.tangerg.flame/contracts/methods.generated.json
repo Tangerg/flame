@@ -1,0 +1,10 @@
+[
+  {
+    "name": "flame.session-search/find.v1",
+    "kind": "query",
+    "target": "installation",
+    "description": "Find what was said in Sessions. A message has to contain every word of the query, also as the beginning of a longer one. Each Session appears once with its newest match, newest first, at most 20 of them.",
+    "input": "schema.json#/$defs/FindV1Input",
+    "output": "schema.json#/$defs/FindV1Output"
+  }
+]

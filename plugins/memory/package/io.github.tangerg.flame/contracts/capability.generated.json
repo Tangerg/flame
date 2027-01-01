@@ -47,9 +47,6 @@
                 "format": "date-time",
                 "type": "string"
               },
-              "day": {
-                "type": "string"
-              },
               "id": {
                 "$ref": "#/$defs/ItemID"
               },
@@ -78,9 +75,6 @@
                 ],
                 "type": "string"
               },
-              "sessionId": {
-                "type": "string"
-              },
               "status": {
                 "enum": [
                   "active",
@@ -103,8 +97,6 @@
               "origin",
               "status",
               "pinned",
-              "sessionId",
-              "day",
               "createdAt",
               "updatedAt"
             ],
@@ -136,6 +128,12 @@
     {
       "description": "Delete one memory item through its private owner.",
       "input": {
+        "$defs": {
+          "ItemID": {
+            "pattern": "^mem_[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -145,7 +143,7 @@
             "type": "integer"
           },
           "id": {
-            "type": "string"
+            "$ref": "#/$defs/ItemID"
           }
         },
         "required": [
@@ -215,9 +213,6 @@
                 "format": "date-time",
                 "type": "string"
               },
-              "day": {
-                "type": "string"
-              },
               "id": {
                 "$ref": "#/$defs/ItemID"
               },
@@ -246,9 +241,6 @@
                 ],
                 "type": "string"
               },
-              "sessionId": {
-                "type": "string"
-              },
               "status": {
                 "enum": [
                   "active",
@@ -271,8 +263,6 @@
               "origin",
               "status",
               "pinned",
-              "sessionId",
-              "day",
               "createdAt",
               "updatedAt"
             ],
@@ -314,6 +304,12 @@
     {
       "description": "Apply a human review decision to a pending memory item.",
       "input": {
+        "$defs": {
+          "ItemID": {
+            "pattern": "^mem_[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -330,7 +326,7 @@
             "type": "integer"
           },
           "id": {
-            "type": "string"
+            "$ref": "#/$defs/ItemID"
           }
         },
         "required": [
@@ -353,6 +349,12 @@
     {
       "description": "Edit the current content or pin state of a memory item.",
       "input": {
+        "$defs": {
+          "ItemID": {
+            "pattern": "^mem_[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -365,7 +367,7 @@
             "type": "integer"
           },
           "id": {
-            "type": "string"
+            "$ref": "#/$defs/ItemID"
           },
           "pinned": {
             "type": "boolean"
@@ -398,9 +400,6 @@
             "format": "date-time",
             "type": "string"
           },
-          "day": {
-            "type": "string"
-          },
           "id": {
             "$ref": "#/$defs/ItemID"
           },
@@ -429,9 +428,6 @@
             ],
             "type": "string"
           },
-          "sessionId": {
-            "type": "string"
-          },
           "status": {
             "enum": [
               "active",
@@ -454,8 +450,6 @@
           "origin",
           "status",
           "pinned",
-          "sessionId",
-          "day",
           "createdAt",
           "updatedAt"
         ],

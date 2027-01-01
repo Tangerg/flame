@@ -15,7 +15,7 @@ import (
 )
 
 func TestModelPickerFollowsAnEmptyPageWhenModelsLeaveTheCatalog(t *testing.T) {
-	const size = pagination.DefaultPageSize
+	const size = pagination.MaximumPageSize
 	var rows, want []string
 	for i := range 2*size + 1 {
 		id := fmt.Sprintf("model-%04d", i)
@@ -24,10 +24,10 @@ func TestModelPickerFollowsAnEmptyPageWhenModelsLeaveTheCatalog(t *testing.T) {
 			want = append(want, id)
 		}
 	}
-	var listed atomic.Bool
+	var reads atomic.Int32
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		models := rows
-		if listed.Swap(true) {
+		if reads.Add(1) > 1 {
 			models = slices.Concat(rows[:size], rows[2*size:])
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -49,6 +49,9 @@ func TestModelPickerFollowsAnEmptyPageWhenModelsLeaveTheCatalog(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("model picker after the middle page disappeared = %v, want %v", got, want)
+	}
+	if n := reads.Load(); n != 3 {
+		t.Fatalf("provider catalog reads = %d, want one per page including the empty middle page", n)
 	}
 }
 

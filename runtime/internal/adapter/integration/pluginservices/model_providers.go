@@ -23,7 +23,6 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/google/uuid"
-	"github.com/samber/lo"
 )
 
 type providerConnections interface {
@@ -64,22 +63,20 @@ func NewModelProviders(config ModelProvidersConfig) (*ModelProviders, error) {
 	return &ModelProviders{config: config, contract: contract}, nil
 }
 
-// serving finds the plugin that serves a provider. Its caller holds the
-// admission, or a change of the plugin could be half done.
-func (p *ModelProviders) serving(ctx context.Context, id string) (plugin.ContributionSource, error) {
-	resolved, err := plugins.ResolveRole(ctx, p.config.Framework, p.config.Installations, p.config.Selections, p.contract, extension.ModelProviderRole(id))
-	if err != nil {
-		return plugin.ContributionSource{}, err
-	}
-	if resolved.Availability == plugin.Unselected {
-		return plugin.ContributionSource{}, fmt.Errorf("%w: %w", models.ErrProviderUnsupported, plugin.Unselected.Require(id))
-	}
-	return resolved.Required()
+func unsupportedProvider(id string) error {
+	return fmt.Errorf("%w: %w", models.ErrProviderUnsupported, plugin.Unselected.Require(id))
 }
 
 func (p *ModelProviders) current(ctx context.Context, id string) (source plugin.ContributionSource, err error) {
 	err = p.config.Framework.Admission().Admit(ctx, func(ctx context.Context) error {
-		source, err = p.serving(ctx, id)
+		resolved, err := plugins.ResolveRole(ctx, p.config.Framework, p.config.Installations, p.config.Selections, p.contract, extension.ModelProviderRole(id))
+		if err != nil {
+			return err
+		}
+		if resolved.Availability == plugin.Unselected {
+			return unsupportedProvider(id)
+		}
+		source, err = resolved.Required()
 		return err
 	})
 	return source, err
@@ -87,37 +84,65 @@ func (p *ModelProviders) current(ctx context.Context, id string) (source plugin.
 
 func (p *ModelProviders) Offers(ctx context.Context, filter string) (map[string]models.Offer, error) {
 	offers := make(map[string]models.Offer)
-	bySource := make(map[plugin.ContributionSource][]string)
-	err := p.config.Framework.Admission().Admit(ctx, func(ctx context.Context) error {
+	type adapter struct {
+		resolved    plugins.RoleResolution
+		unavailable error
+		ids         []string
+	}
+	adapters := make(map[plugin.BindingChoice]*adapter)
+	read := func(ctx context.Context) error {
 		chosen, err := p.chosen(ctx, filter)
 		if err != nil {
 			return err
 		}
-		for _, id := range chosen {
-			source, err := p.serving(ctx, id)
-			switch {
-			case err == nil:
-				bySource[source] = append(bySource[source], id)
-			case errors.Is(err, plugin.ErrUnavailable):
+		for _, selection := range chosen {
+			record := selection.Snapshot()
+			id, ok := extension.ProviderFromRole(record.Role)
+			if !ok {
+				continue
+			}
+			if !record.Selected() {
+				offers[id] = models.Unavailable(unsupportedProvider(id))
+				continue
+			}
+			a := adapters[record.Choice]
+			if a == nil {
+				resolved, err := plugins.ResolveChoice(ctx, p.config.Framework, p.config.Installations, p.contract, record.Choice)
+				if err != nil && !errors.Is(err, plugin.ErrUnavailable) {
+					return err
+				}
+				a = &adapter{resolved: resolved, unavailable: err}
+				adapters[record.Choice] = a
+			}
+			if a.unavailable != nil {
+				offers[id] = models.Unavailable(a.unavailable)
+			} else if err := a.resolved.RequireRole(record.Role); err != nil {
 				offers[id] = models.Unavailable(err)
-			default:
-				return err
+			} else {
+				a.ids = append(a.ids, id)
 			}
 		}
 		return nil
+	}
+	err := p.config.Framework.Admission().Admit(ctx, func(ctx context.Context) error {
+		return p.config.Installations.ReadSnapshot(ctx, read)
 	})
 	if err != nil {
 		return nil, err
 	}
-	for source, ids := range bySource {
-		profiles, err := p.profiles(ctx, source, ids)
+	for _, a := range adapters {
+		if len(a.ids) == 0 {
+			continue
+		}
+		source := a.resolved.Source
+		profiles, err := p.profiles(ctx, source, a.ids)
 		if ended := frame.ContextError(ctx); ended != nil {
 			return nil, ended
 		}
 		if err != nil {
 			slog.WarnContext(ctx, "models: provider profiles unavailable", telemetry.InstallationID(source.Installation), telemetry.Error(err))
 		}
-		for _, id := range ids {
+		for _, id := range a.ids {
 			if profile, known := profiles[id]; known {
 				offers[id] = models.Offered(profile)
 				continue
@@ -128,18 +153,15 @@ func (p *ModelProviders) Offers(ctx context.Context, filter string) (map[string]
 	return offers, nil
 }
 
-func (p *ModelProviders) chosen(ctx context.Context, filter string) ([]string, error) {
-	if filter != "" {
-		_, found, err := p.config.Selections.Get(ctx, extension.ModelProviderRole(filter))
-		if err != nil || !found {
-			return nil, err
-		}
-		return []string{filter}, nil
+func (p *ModelProviders) chosen(ctx context.Context, filter string) ([]plugin.ProviderSelection, error) {
+	if filter == "" {
+		return p.config.Selections.List(ctx)
 	}
-	selections, err := p.config.Selections.List(ctx)
-	return lo.FilterMap(selections, func(selection plugin.ProviderSelection, _ int) (string, bool) {
-		return extension.ProviderFromRole(selection.Snapshot().Role)
-	}), err
+	selection, found, err := p.config.Selections.Get(ctx, extension.ModelProviderRole(filter))
+	if err != nil || !found {
+		return nil, err
+	}
+	return []plugin.ProviderSelection{selection}, nil
 }
 
 // profiles asks a plugin about the providers that it is chosen for. An error next
@@ -183,15 +205,15 @@ func (p *ModelProviders) CheckSource(ctx context.Context, id string, source plug
 		return err
 	}
 	record := choice.Snapshot()
-	if !found || !record.Selected() {
+	if !found || record.Choice != source.Choice() {
 		return models.ErrProviderChanged
 	}
-	installation, _, err := p.config.Installations.Get(ctx, record.Choice.Installation)
+	installation, _, err := p.config.Installations.Get(ctx, source.Installation)
 	if err != nil {
 		return err
 	}
-	declaration, state := record.Resolve(installation)
-	if state != plugin.Available || plugin.SourceOf(installation.Installation.ID(), installation.Selected, declaration) != source {
+	declaration, err := source.Active(installation)
+	if err != nil || !declaration.OffersRole(record.Role) {
 		return models.ErrProviderChanged
 	}
 	return nil

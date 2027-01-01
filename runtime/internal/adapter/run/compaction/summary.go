@@ -15,11 +15,12 @@ import (
 
 const summaryOutputTokens int64 = 4096
 
-func (c *Compactor) summarize(ctx context.Context, msgs []chat.Message) (string, error) {
+func (c *Compactor) summarize(ctx context.Context, msgs []chat.Message, guidance string) (string, error) {
 	instructions, err := c.instructions(ctx)
 	if err != nil {
 		return "", err
 	}
+	instructions += guidance
 	transcript := modeladapter.RenderCompactionTranscript(msgs)
 	if transcript == "" {
 		return "", errors.New("cannot summarize an empty transcript")

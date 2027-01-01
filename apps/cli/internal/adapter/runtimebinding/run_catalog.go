@@ -45,8 +45,7 @@ func (c *Connection) ListRuns(ctx context.Context, query protocol.ListRunsReques
 
 func (c *Connection) ReadSessionRuns(ctx context.Context, key protocol.SessionKey) ([]protocol.Run, error) {
 	children := c.SupportsFeature(protocol.FeatureChildRuns)
-	runs, err := catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.Run], error) {
-		q.Limit = &c.discovery.Limits.PageSize
+	runs, err := c.catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.Run], error) {
 		return c.runPage(ctx, protocol.ListRunsRequest{
 			SessionID: key.SessionID, HistoryID: key.HistoryID, IncludeChildren: children, PageQuery: q,
 		})

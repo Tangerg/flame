@@ -23,6 +23,7 @@ type screens struct {
 	goals       *goalScreens
 	modelConfig *modelConfigScreens
 	usage       *usageScreens
+	context     *contextScreens
 	mcp         *mcpScreens
 	skills      *skillScreens
 	hooks       *hookScreens
@@ -66,6 +67,7 @@ func (a *app) buildScreens(cfg appConfig) {
 	}
 	a.screens.modelConfig.buildProviderPage()
 	a.screens.usage = &usageScreens{screenHost: host, service: a.runtime}
+	a.screens.context = &contextScreens{screenHost: host, service: a.runtime}
 	a.screens.mcp = &mcpScreens{screenHost: host, service: a.runtime}
 	a.screens.skills = &skillScreens{screenHost: host, service: a.runtime}
 	a.screens.hooks = &hookScreens{screenHost: host, service: a.runtime}

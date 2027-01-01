@@ -680,6 +680,13 @@ option or return from an earlier question. Use `PageUp` and `PageDown`
 to read a long question without moving the selection. On a short screen
 the bottom border shows which lines are visible.
 
+A question of an MCP server names the server and shows its message above the
+prompt. The line below the prompt says what fits, such as a whole number from
+1 to 14, and the form keeps an answer that does not. **Skip** is there when the
+server can do without an answer. A server that only needs your consent gets
+**Accept** or **Decline**. `Ctrl+C` declines any question as a whole, and the
+agent goes on without an answer.
+
 Scrolling the list keeps your choices. If you scroll past a selected answer,
 the submit key shows the choice or the total number of checked options.
 Changing a check or editing the text brings that row back into view.

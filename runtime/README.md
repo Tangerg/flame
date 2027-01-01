@@ -362,6 +362,13 @@ independent identities. Never reinterpret an old artifact as a new format.
   preparation time, including the request itself. This snapshot reserves
   no calls. It is refreshed after compaction and stays out of conversation
   history. Runtime enforces the limit when each call starts.
+- `sessions.compact` replaces the conversation of an idle Session with a summary.
+  It takes the condition of a start and an optional `direction` that says what
+  the summary keeps or leaves out. The answer names the Run that writes it. That
+  Run carries `compaction`, takes no input and no steer, and ends with its
+  summary. Stop it like any other. The next Run starts from the summary alone.
+  Unless the summary completes, the conversation stays as it was.
+  `nothing_to_compact` means that nothing was said since the last summary.
 - `runs.steer` takes the active root, its steer condition and the input.
   Retain the returned `userItemId`. The `inputs` of a Session view are what
   was accepted and is not in the history. `inputs.get` reads one input at any
@@ -494,6 +501,15 @@ Explicit null clears it. A per-Run choice stays with that execution tree.
 `runs.get` reports the admitted selection once in `run.model`. The sibling
 `options` holds the remaining execution settings. A client must not reconstruct
 the selected model from current defaults or use a result as a start request.
+
+`sessions.context` estimates what the next message sends to the Session's model,
+one size for each kind of content. What surrounds the conversation comes from the
+last request of a root Run, and the input size that its provider reported corrects
+the estimate. A Session without an answer shows only its conversation. Runtime
+compacts on its own at `compactsAt` when a summary makes room.
+[Messages with reasoning](../docs/audit/upstream-issues.md#scope-context-of-a-model-that-thinks)
+stay during a Run. `window` is absent while it is unknown. The query returns sizes
+and never the content.
 
 Read `current.start` and the active root's `actions` with their conditions.
 A Goal may wait for an existing manual root. Both Goal activation and root
@@ -727,8 +743,9 @@ recorded author, which the destination need not have installed. Portable model
 messages omit private reasoning text without changing the local conversation,
 message positions or tool exchanges. Export rejects opaque reasoning state and
 messages with no remaining portable part. Import rejects private reasoning.
-Run `activeMs` and `contextTokens` carry execution measurements. An Item can carry its
-closed question `fields`, Plan `proposal`, block-indexed `citations` or a
+Run `activeMs` and `contextTokens` carry execution measurements. A Run with
+`compaction` is a summary that the user asked for. An Item can carry its
+closed question `fields` and `asker`, Plan `proposal`, block-indexed `citations` or a
 `compaction`. A compaction names the number of original messages covered
 by its summary and carries any required `replay` messages. The archive retains
 the original messages at each Run boundary. A rollback or fork never applies
@@ -800,7 +817,15 @@ the tool, arguments, digest, risk and effects. Respect `allowed` and
 `requests.preview` with the Request condition, decision and any edited
 `arguments` or selected `rememberId`. Review the returned proposal and rule
 before including the exact `preview` in the answer. A denial can include
-a reason. Question answers use field IDs and typed `values`.
+a reason.
+
+A question is answered with `values`, one for each of its `fields` in their
+order, or as a whole with the decision `decline`. Each field says which
+`kind` of answer it takes, its `format` and bounds, whether it is `required` and
+what is `proposed`. Runtime refuses an answer that does not meet them, and the
+question stays open. A question with an `asker` comes from an MCP server. Its
+`message` goes with all of the fields. Without any field it asks for consent, and
+the decision `answer` with no values gives it.
 
 Commit the reviewed set through `runs.respond`. A Resolution identifies
 the decision and who settled it. Use that evidence for attribution. A
@@ -1005,9 +1030,16 @@ grants, Tool approval and execution evidence. See [portable packages](../plugins
 [Tool authority](../docs/decisions/tool-identity-and-policy-ownership.md) and
 [MCP configuration](../plugins/mcp/README.md).
 
-An external MCP call that asks for more input remains incomplete. Runtime
-does not advertise external form support, convert a remote form into a Run
-prompt or repeat the call on the server's request for load shedding.
+An MCP server can ask the user for input while it works on a call. Runtime
+turns its form into a question of the Run that made the call. The call stays
+open until the answer, also across the approval of other steps, and its server
+gets the accepted values, or that the user declined. A server of an earlier
+protocol does not say which call asks. Runtime refuses its request when calls of
+several Runs could have sent it, so a question never shows in the wrong session.
+An open call lives in the connection. When Runtime, the connection or the Run
+ends first, the call ends unfinished and may have taken effect in part. Runtime
+asks for no secrets and opens no address on behalf of a server, and it never
+repeats a call on the server's request for load shedding.
 
 Use separate command keys for `host.openRealm`, `host.acquire` and
 `host.seal`. Keep the issued realm credential private. Frame control calls

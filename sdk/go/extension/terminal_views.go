@@ -8,10 +8,15 @@ const (
 	TerminalRecordFeedback TerminalHostAction = "recordFeedback"
 	TerminalImportSession  TerminalHostAction = "importSession"
 	TerminalExportSession  TerminalHostAction = "exportSession"
+	TerminalShowContext    TerminalHostAction = "showContext"
+	TerminalCompactSession TerminalHostAction = "compactSession"
 )
 
 func (TerminalHostAction) JSONSchemaEnum() []string {
-	return []string{string(TerminalRecordFeedback), string(TerminalImportSession), string(TerminalExportSession)}
+	return []string{
+		string(TerminalRecordFeedback), string(TerminalImportSession), string(TerminalExportSession),
+		string(TerminalShowContext), string(TerminalCompactSession),
+	}
 }
 
 type TerminalActionTarget string

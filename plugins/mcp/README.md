@@ -42,6 +42,16 @@ plugin and is managed on the Plugins page.
   A saved process hides its arguments, so the form cannot verify its recipient.
   Canceling the form or retiring the source clears the draft.
 
+## Questions of a server
+
+A server can ask the user for input while it works on a call, such as a date or
+the consent to a payment. The question stands where the agent's own questions do
+and names the server. The call waits for the answer, and the server learns when
+the user declines. Keep secrets out of it. A server that wants one has to ask the
+user to open a page instead, which Flame refuses. Use a managed credential for
+what the server needs. Runtime describes what happens
+[when the connection ends first](../../runtime/README.md#instructions-and-installed-packages).
+
 ## Directory and recovery
 
 A directory change carries the exact server name, expected revision, launch

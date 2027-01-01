@@ -48,6 +48,8 @@ function sessionRuntime(client: FlameClient) {
       snapshot: sessions.snapshot,
       watch: sessions.watch,
       update: sessions.update,
+      context: sessions.context,
+      compact: sessions.compact,
     }),
     items: Object.freeze({ ...recordedItems(client), list: items.list }),
     runs: Object.freeze({ get: runs.get, list: runs.list }),
@@ -92,6 +94,9 @@ function workbenchRuntime(client: FlameClient) {
     skills: client.skills,
     mcp: client.mcp,
     rules: client.rules,
+    get maximumPageSize() {
+      return client.maximumPageSize;
+    },
     providers: client.providers,
     models: client.models,
     usage: client.usage,

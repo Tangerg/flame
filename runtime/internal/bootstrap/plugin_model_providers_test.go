@@ -307,17 +307,24 @@ func TestSelectedModelAdaptersCoexistPerProvider(t *testing.T) {
 	r.must(delivery.PluginsSetEnablement, r.enablement(other.ID, true), fixtureCommandKey("other-enable"))
 	r.must(delivery.BindingsChoose, r.choose(extension.ModelProviderRole("openai"), other.ID, "model-provider"), fixtureCommandKey("other-openai"))
 	r.must(delivery.PluginsSetEnablement, r.enablement(first.ID, false), fixtureCommandKey("withdraw-first"))
-	result := r.must("providers.list", protocol.ListProvidersRequest{}, "").(*protocol.Page[protocol.Provider])
 	var available []protocol.Provider
-	for _, entry := range result.Data {
-		if entry.Profile != nil {
-			available = append(available, entry)
-		} else if entry.Configured {
-			t.Fatalf("withdrawn provider reported ready: %s", entry.ID)
+	query := protocol.ListProvidersRequest{PageQuery: protocol.PageQuery{Limit: new(10)}}
+	for {
+		page := r.must("providers.list", query, "").(*protocol.Page[protocol.Provider])
+		for _, entry := range page.Data {
+			if entry.Profile != nil {
+				available = append(available, entry)
+			} else if entry.Configured {
+				t.Fatalf("withdrawn provider reported ready: %s", entry.ID)
+			}
 		}
+		if page.NextCursor == "" {
+			break
+		}
+		query.Cursor = page.NextCursor
 	}
 	if len(available) != 1 || available[0].ID != "openai" || available[0].Profile.Source.InstallationID != other.ID {
-		t.Fatalf("available providers after withdrawal = %+v", result.Data)
+		t.Fatalf("available providers after withdrawal = %+v", available)
 	}
 	upstream := httptest.NewServer(http.HandlerFunc(serveCompletedResponses))
 	t.Cleanup(upstream.Close)

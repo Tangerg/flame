@@ -389,8 +389,10 @@ const READERS: {
     signal: AbortSignal,
   ) => Promise<Values[K]>;
 } = {
-  providers: async (client, signal) =>
-    client.providers.list({}, signal).autoPagingToArray(),
+  providers: (client, signal) =>
+    client.providers
+      .list({ limit: client.maximumPageSize }, signal)
+      .autoPagingToArray(),
   models: readConfiguredModelCatalog,
   utility: (client, signal) => client.models.role({ role: "utility" }, signal),
   embedding: (client, signal) =>

@@ -45,7 +45,7 @@ func newUnit(data string) (backend.Unit, error) {
 				return backend.Prepared{}, err
 			}
 			store := sqlite.NewAgentMemoryStore(db)
-			coordinator, err := coordination.New(coordination.Config{Store: store})
+			coordinator, err := coordination.New(store)
 			if err != nil {
 				return backend.Prepared{}, err
 			}

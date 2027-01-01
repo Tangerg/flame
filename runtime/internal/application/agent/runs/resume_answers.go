@@ -60,6 +60,9 @@ func settledItemResolution(item transcript.Item) (run.InterruptResolution, error
 		if question.Review != nil {
 			return run.NewPlanReviewAnswer(*question.Review.Decision)
 		}
+		if question.Declined {
+			return run.NewQuestionRefusal(), nil
+		}
 		return run.NewQuestionAnswer(question.Answers)
 	}
 	call, ok := item.ToolCall()

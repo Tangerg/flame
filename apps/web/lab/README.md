@@ -85,6 +85,12 @@ it by its address:
   replace only that word. Switch to approval, fold and reopen. The selected
   option should have focus. Repeat by clicking the heading in `question-multi`
   with a checked answer and a note. The composer draft should survive submission.
+- `/lab/fixture.html?fixture=agent&state=question-server&sidebar=open`
+  Answer all five with the keyboard. The focus should move between the
+  composer and the card, and typing should replace the proposed number. Enter a
+  date that does not exist, then pick three extras. Each refusal should name
+  what fits and keep the answer. Leave the first one open with the arrow. The
+  last step should lead back to it. In `consent`, decline and accept.
 - `/lab/fixture.html?fixture=agent&state=waiting-patch&sidebar=open`
   Tab into a long patch. Scroll to the last line with End. Select All and
   copy just the patch, including its last newline. Copy part of a line. Edit
@@ -143,12 +149,13 @@ it by its address:
   Fold all three groups. The headings should line up one navigation row
   apart. Click just inside the top and bottom edges to toggle each group.
   Check that no scrollbar appears beside the headings or in the empty list.
-- `/lab/fixture.html?fixture=shell&overlay=finder&finder=pages` to search
-  for `freight`. Go to the second page and open zone 21. Its session
-  disappears. The search returns to the same query and page with zone 22
-  selected. Use `&finder=unread` to fail the first read or `&finder=outdated`
-  to fail the next read. With `&fork=labels`, compare worktree codes in
-  the session picker and in Search workbench.
+- `/lab/fixture.html?fixture=shell&overlay=search` to find `replay` in titles
+  and messages. Each message names its session and marks the words. Type
+  another word, then a Chinese one, and check that the rows stay in place
+  until the next answer. Use `&messages=incomplete` while some sessions
+  cannot be searched or `&messages=failed` for a failed search. With
+  `&fork=labels`, compare worktree codes in the session picker and in
+  Search workbench.
 - `/lab/fixture.html?fixture=shell&overlay=import` to compare the current title
   with the archive. Check the earlier import to keep the current title, or
   replace the session to load the archived one. Use `&state=empty` for a new
@@ -996,7 +1003,7 @@ differ from the defaults, which are all components, the theme of the system,
 Chinese, 14 px and full motion. The theme button and the display menu change
 them in place and keep what was typed into an example.
 
-*Start over* in the corner of an example mounts it again. Where an example
+_Start over_ in the corner of an example mounts it again. Where an example
 shows nothing of its own, what the component handed to its caller appears for a
 moment at the lower edge. An example that fails to load or to render says so in
 its place.
@@ -1066,7 +1073,7 @@ release. Stop its workers and remove the disposable profile and app afterward.
 | Enter an exact path, address or identifier         | `literal-field`                                             | [Connection](../src/features/connection/settings/ui/ConnectionPane.tsx), [Worktree](../../../plugins/task-worktrees/component/dialogs.tsx)                     |
 | Enter code and check the current draft             | `code-field`                                                | [Manual code](../../../plugins/computer/component/manual.tsx), [Command arguments](../src/features/chat/message/ui/cards/ApprovalArgsEditor.tsx)               |
 | Replace or remove a saved value                    | `saved-value-field`                                         | [Plugin settings](../src/features/plugins/ui/PluginSettingsDialog.tsx), [MCP](../../../plugins/mcp/component/connectionFields.tsx)                             |
-| Check and mask a draft key                         | `secret-field`                                              | [Providers](../../../plugins/model-settings/component/connectionDialog.tsx), [MCP](../../../plugins/mcp/component/connectionFields.tsx)                             |
+| Check and mask a draft key                         | `secret-field`                                              | [Providers](../../../plugins/model-settings/component/connectionDialog.tsx), [MCP](../../../plugins/mcp/component/connectionFields.tsx)                        |
 | Copy a color in two formats                        | `color-sample`                                              | [Brand assets](../../../plugins/brand/component/component.tsx)                                                                                                 |
 | Choose a theme by its colors                       | `theme-choice`                                              | [Theme settings](../src/features/theme/public/preferences/ThemeSection.tsx)                                                                                    |
 | Choose a preset or enter an exact color            | `color-palette`, `color-field`                              | [Accent](../src/features/theme/public/preferences/AccentSection.tsx), [Theme colors](../../../plugins/custom-theme-editor/component/component.tsx)             |
@@ -1079,7 +1086,7 @@ release. Stop its workers and remove the disposable profile and app afterward.
 | Choose with number keys or filter selected items   | `choice-list`, `choice-field`                               | [Plan review](../src/features/chat/message/ui/cards/PlanForm.tsx), [Generated controls](../../../plugins/genui/component/controls.tsx)                         |
 | Change matching switches across records            | `switch-matrix`                                             | [Tool settings](../../../plugins/tools/component/component.tsx)                                                                                                |
 | Toggle a setting and retry an edit                 | `setting-switch`                                            | [Notifications](../../../plugins/notifications/component/component.tsx), [Behavior](../src/features/settings/ui/BehaviorPane.tsx)                              |
-| Change a setting in place                          | `setting-choice`, `setting-field`, `setting-group`          | [Appearance](../src/features/settings/ui/AppearancePane.tsx), [Model roles](../../../plugins/model-settings/component/roles.tsx)                                    |
+| Change a setting in place                          | `setting-choice`, `setting-field`, `setting-group`          | [Appearance](../src/features/settings/ui/AppearancePane.tsx), [Model roles](../../../plugins/model-settings/component/roles.tsx)                               |
 | Apply a change on Enter or blur                    | `commit-field`                                              | [Dimensions](../../../plugins/deliverables/component/slides-fields.tsx), [Text](../../../plugins/deliverables/component/slides-inspector.tsx)                  |
 | Select and edit a range of cells                   | `cell-grid`                                                 | [Workbooks](../../../plugins/deliverables/component/sheets-grid.tsx)                                                                                           |
 | Edit headings and numeric cells                    | `number-matrix`                                             | [Presentation charts](../../../plugins/deliverables/component/slides-chart.tsx)                                                                                |
@@ -1103,7 +1110,7 @@ release. Stop its workers and remove the disposable profile and app afterward.
 | Read events in order or visit their source         | `event-history`, `record-time`                              | [Document activity](../../../plugins/deliverables/component/activity.tsx), [Reviews](../../../plugins/deliverables/component/evidence.tsx)                     |
 | Copy displayed values and their units              | `readout`                                                   | [Live readings](../../../plugins/genui/component/readings.tsx)                                                                                                 |
 | Compare details, counts and missing readings       | `facts`, `stats`                                            | [Model details](../src/features/composer/ui/ModelPickerDetails.tsx), [Readings](../../../plugins/genui/component/readings.tsx)                                 |
-| Move through a list one page at a time             | `result-pager`                                              | [Session search](../../../plugins/session-search/component/component.tsx), [Inspected items](../../../plugins/deliverables/component/inspector.tsx)            |
+| Move through a list one page at a time             | `result-pager`                                              | [Inspected items](../../../plugins/deliverables/component/inspector.tsx)                                                                                       |
 | Mark pages and jump to the next one                | `page-checklist`, `page-stepper`, `page-overview`           | [Rendered pages](../../../plugins/deliverables/component/renderedPages.tsx)                                                                                    |
 | Keep a damaged picture identifiable                | `image`, `async-image`                                      | [Execution history](../../../plugins/trajectory/component/content.tsx), [Computer use](../../../plugins/computer/component/result.tsx)                         |
 | Load and retry an image                            | `async-image`                                               | [Page previews](../../../plugins/deliverables/component/renderedPages.tsx), [Recorded images](../../../plugins/genui/component/recordedImage.tsx)              |
@@ -1140,7 +1147,7 @@ release. Stop its workers and remove the disposable profile and app afterward.
 | Preview and select an observation                  | `metric-trend`, `plot`, `stat-switch`                       | [Usage](../../../plugins/usage/component/overview.tsx), [Generated chart](../../../plugins/genui/component/plot.tsx)                                           |
 | Sort, select and copy rows of values               | `value-table`                                               | [Values](../../../plugins/genui/component/dataViews.tsx), [Chart data](../../../plugins/deliverables/component/slides-chart.tsx)                               |
 | Compare rows and open their details                | `report-table`                                              | [Usage](../../../plugins/usage/component/breakdown.tsx), [Diagnostics](../../../plugins/diagnostics/component/signals.tsx)                                     |
-| Inspect a share and its exact amounts              | `capacity-button`, `meter`                                  | [Context window](../src/features/chat/context-usage/ContextUsageGauge.tsx)                                                                                     |
+| Inspect a share and its exact amounts              | `capacity-button`, `meter`                                  | [Context usage](../../../plugins/session-context/component/component.tsx)                                                                                      |
 | Recover a draft without leaving the editor         | `notice-tray`                                               | [Conversation notices](../src/features/shell/workbench/panel/FloatingComposer.tsx), [Interrupted edits](../src/features/composer/ui/UnfinishedHistoryRows.tsx) |
 | Retry without losing previous results              | `notice` and `async-content`                                | [Provider selection](../src/features/plugins/ui/ProviderSelections.tsx), [Live plugin reads](../../../sdk/typescript/component/src/snapshotStatus.tsx)         |
 | Read notifications and follow a result             | `update-feed`, `status-dot`                                 | [Notifications](../src/features/notifications/ui/NotificationsBadge.tsx), [connection status](../src/features/connection/settings/ui/ConnectionPane.tsx)       |

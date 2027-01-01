@@ -578,7 +578,12 @@ const components: readonly Omit<ComponentStory, "kind">[] = [
     group: groups.feedback,
     source: "packages/ui/src/advanced/capacity-button.tsx",
     fit: "column",
-    variants: [views.partialCapacity, views.zeroCapacity, views.fullCapacity],
+    variants: [
+      views.partialCapacity,
+      views.zeroCapacity,
+      views.fullCapacity,
+      views.unknownCapacity,
+    ],
     load: () =>
       import("./foundationFeedback").then((module) => ({ default: module.CapacityButtonExample })),
   },

@@ -179,7 +179,7 @@ func presentRequest(policy *approvals.RuntimePolicy, row sessions.RequestRow, ac
 		return out, nil
 	}
 	out.Kind = protocol.RequestQuestion
-	out.Options = protocol.RequestOptions{Fields: asked.Fields}
+	out.Options = protocol.RequestOptions{Asker: asked.Asker, Fields: asked.Fields}
 	return out, nil
 }
 

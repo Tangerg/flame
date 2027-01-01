@@ -12,7 +12,9 @@ import (
 // QuestionRecord is what the conversation holds of a question or a plan review.
 type QuestionRecord struct {
 	Kind protocol.RequestKind `json:"kind"`
-	// Fields is empty for a plan review.
+	// Asker is absent when the model asked.
+	Asker *question.Asker `json:"asker,omitzero"`
+	// Fields is empty for a plan review, and when the Asker wanted consent.
 	Fields []question.Field `json:"fields,omitzero"`
 	// Decision is empty until the user makes one, and when the Run ended before.
 	Decision protocol.AnswerDecision `json:"decision,omitzero"`
@@ -20,12 +22,24 @@ type QuestionRecord struct {
 	Reason   string                  `json:"reason,omitzero"`
 }
 
+func (r QuestionRecord) Heading() string {
+	if r.Kind == protocol.RequestPlanReview {
+		return PlanReview{}.Heading()
+	}
+	return questionHeading(r.Asker)
+}
+
 // Verdict says what became of the whole request. Answers need none.
 func (r QuestionRecord) Verdict() string {
 	var verdict string
 	switch r.Decision {
 	case protocol.DecisionAnswer:
-		return ""
+		if len(r.Fields) > 0 {
+			return ""
+		}
+		verdict = "Accepted"
+	case protocol.DecisionDecline:
+		verdict = "Declined"
 	case protocol.DecisionApprovePlan:
 		verdict = "Plan approved"
 	case protocol.DecisionRequestChanges:
@@ -51,8 +65,8 @@ func (r QuestionRecord) Validate() error {
 		}
 		return nil
 	}
-	err := question.Validate(r.Fields)
-	if err == nil && r.Decision != "" {
+	err := question.Validate(r.Asker, r.Fields)
+	if err == nil && r.Decision == protocol.DecisionAnswer {
 		err = question.Accept(r.Fields, r.Values)
 	}
 	if err != nil {
@@ -63,7 +77,7 @@ func (r QuestionRecord) Validate() error {
 
 // Readable leaves out of a transcript what a reader finds elsewhere. A request
 // that still waits is an interrupt, and the record of a settled one stands for
-// the call that asked.
+// the call that asked. The call of an MCP server goes on after its question.
 func Readable(transcript []Block) []Block {
 	readable := make([]Block, 0, len(transcript))
 	records := make(map[string]int)
@@ -72,7 +86,9 @@ func Readable(transcript []Block) []Block {
 		case block.Record != nil && block.Status == BlockStatusRunning:
 			continue
 		case block.Record != nil:
-			records[block.RunID]++
+			if block.Record.Asker == nil {
+				records[block.RunID]++
+			}
 		case records[block.RunID] > 0 && block.Tool != nil && block.Tool.AsksUser() && block.Tool.Status != ToolError:
 			records[block.RunID]--
 			continue

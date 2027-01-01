@@ -156,6 +156,12 @@ type CompactionBoundary struct {
 	Compaction conversation.Compaction
 }
 
+// CompactionCompleted ends a Run that was opened only to summarize its Session.
+type CompactionCompleted struct {
+	executionFactBase
+	Compaction conversation.Compaction
+}
+
 type MemberInterruption struct {
 	MemberID  string
 	RequestID string

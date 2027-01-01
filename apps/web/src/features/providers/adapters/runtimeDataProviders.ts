@@ -55,11 +55,12 @@ export function registerProviderDataProviders(
   });
   ctx.add(DATA_PROVIDER, {
     key: PROVIDERS_KEY,
-    fetcher: async (_params, signal) =>
-      (await runtimeClient().providers.list({ enabled: true }, signal).autoPagingToArray()).map(
-        ({ configured }) => ({
-          configured,
-        }),
-      ),
+    fetcher: async (_params, signal) => {
+      const client = runtimeClient();
+      const providers = await client.providers
+        .list({ enabled: true, limit: client.maximumPageSize }, signal)
+        .autoPagingToArray();
+      return providers.map(({ configured }) => ({ configured }));
+    },
   });
 }

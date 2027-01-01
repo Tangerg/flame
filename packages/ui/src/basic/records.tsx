@@ -29,7 +29,12 @@ import { bequeathFocus } from "./record-focus";
 import { SurfaceContext } from "../surface-context";
 import type { Tone } from "../tone";
 import { toneInk } from "../tone-ink";
-import { literalPhrase, MarkedPhrase } from "./text-match";
+import {
+  literalPhrase,
+  MarkedPhrase,
+  MarkedSpans,
+  type TextSpan,
+} from "./text-match";
 import { vocab } from "../vocabulary";
 
 const narrowTiles = "@container tiles (width < 24rem)";
@@ -374,17 +379,22 @@ export function RecordExcerpt({
   children,
   lines = 2,
   query,
+  found,
 }: {
   children: string;
   lines?: 1 | 2;
   query?: string;
+  /** Marks these parts of a text that is already on one line. */
+  found?: readonly TextSpan[];
 }) {
   const text = children.replace(/\s+/gu, " ").trim();
   return (
     <span
       {...stylex.props(styles.excerpt, lines === 1 && styles.oneLineExcerpt)}
     >
-      {query ? (
+      {found ? (
+        <MarkedSpans text={children} spans={found} />
+      ) : query ? (
         <MarkedPhrase text={text} phrase={literalPhrase(query)} excerpt />
       ) : (
         text

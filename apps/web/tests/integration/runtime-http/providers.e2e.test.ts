@@ -20,7 +20,7 @@ import {
 } from "@/features/agent/adapters/runtimeSessionSummary";
 import { readModelCatalog } from "@/features/providers/adapters/runtimeDataProviders";
 import { installationTarget } from "@/features/plugins/adapters/packages";
-import { createProviderGate, type ModelCatalogFault } from "./fakeProvider";
+import { createProviderGate, type ModelCatalogResponse } from "./fakeProvider";
 import {
   awaitRun,
   within,
@@ -35,16 +35,16 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
   let catalogReads = 0;
   let holdProbe:
     { entered: PromiseWithResolvers<void>; gate: PromiseWithResolvers<void> } | undefined;
-  let catalogFailure: ModelCatalogFault | undefined;
+  let catalogResponse: ModelCatalogResponse | undefined;
   const fixture = useRuntimeFixture({
     packages: ["providers", "coding-plan", "model-settings"],
-    modelCatalogFault: async () => {
+    modelCatalog: async () => {
       catalogReads++;
       if (holdProbe) {
         holdProbe.entered.resolve();
         await holdProbe.gate.promise;
       }
-      return catalogFailure;
+      return catalogResponse;
     },
   });
 
@@ -425,11 +425,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
     const { models, providers, commands } = fixture.client;
     const provider = "openai-compatible";
     try {
-      catalogFailure = "invalid";
+      catalogResponse = ["invalid model\n"];
       await expect(models.list({ provider })).rejects.toMatchObject({
         data: { code: "catalog_unavailable" },
       });
-      catalogFailure = 401;
+      catalogResponse = 401;
       const target = await providerTarget(fixture.client, provider);
       for (const request of [target, { ...target, model: "e2e-model" }]) {
         const probe = providers.test(request);
@@ -440,7 +440,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
         });
       }
     } finally {
-      catalogFailure = undefined;
+      catalogResponse = undefined;
     }
   });
 
@@ -473,18 +473,37 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
     }
   }, 30_000);
 
+  it("reads a full model picker with one discovery per maximum-sized page", async ({ signal }) => {
+    const ids = Array.from(
+      { length: fixture.discovery.limits.pageSize + 1 },
+      (_, i) => `model-${String(i).padStart(4, "0")}`,
+    );
+    const before = catalogReads;
+    catalogResponse = ids;
+    try {
+      const { models, failures } = await readModelCatalog(fixture.client, signal);
+      expect(failures).toEqual([]);
+      expect(models.filter((m) => m.provider === "openai-compatible").map((m) => m.id)).toEqual(
+        ids,
+      );
+      expect(catalogReads - before).toBe(2);
+    } finally {
+      catalogResponse = undefined;
+    }
+  });
+
   it("keeps working models selectable when another configured catalog fails, then recovers on refresh", async ({
     signal,
   }) => {
     const client = fixture.client;
     const compatible = "openai-compatible";
-    catalogFailure = 404;
+    catalogResponse = 404;
     try {
       const partial = await readModelCatalog(client, signal);
       expect(partial.models.some((model) => model.provider === "anthropic")).toBe(true);
       expect(partial.failures.map(({ provider }) => provider)).toEqual([compatible]);
     } finally {
-      catalogFailure = undefined;
+      catalogResponse = undefined;
     }
     const recovered = await readModelCatalog(client, signal);
     expect(recovered.failures).toEqual([]);

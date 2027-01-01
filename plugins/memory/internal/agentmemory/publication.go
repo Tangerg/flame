@@ -3,6 +3,8 @@ package agentmemory
 import (
 	"errors"
 	"fmt"
+	"iter"
+	"slices"
 	"time"
 )
 
@@ -10,8 +12,8 @@ type Publication struct {
 	project           string
 	expectedWatermark int64
 	state             State
-	contents          []string
-	basis             map[ItemID]uint64
+	withdrawals       []Item
+	proposals         []Content
 }
 
 func NewPublication(
@@ -22,7 +24,7 @@ func NewPublication(
 	contents []string,
 	now time.Time,
 ) (Publication, error) {
-	if err := ValidateTarget(ScopeProject, project); err != nil {
+	if err := ValidateProject(project); err != nil {
 		return Publication{}, err
 	}
 	state, err := expected.advance(through, now)
@@ -33,29 +35,35 @@ func NewPublication(
 	if err != nil {
 		return Publication{}, err
 	}
-	if len(observed) > MaxVisiblePerTarget+MaxRejectedPerTarget {
-		return Publication{}, errors.New("agentmemory: curation basis exceeds target bounds")
+	publication := Publication{project: project, expectedWatermark: expected.Watermark, state: state}
+	additions := make(map[string]struct{}, len(normalized))
+	for _, text := range normalized {
+		additions[text] = struct{}{}
 	}
-	basis := make(map[ItemID]uint64, len(observed))
 	for _, item := range observed {
-		if err := validateGenerationItem(project, item); err != nil {
-			return Publication{}, err
+		if item.project != project {
+			return Publication{}, errors.New("agentmemory: curation item belongs to another target")
 		}
-		if _, duplicate := basis[item.id]; duplicate {
-			return Publication{}, errors.New("agentmemory: curation basis repeats an item")
+		// A repeated fact keeps its original identity, even if the user edited or deleted it during curation.
+		if _, keep := additions[item.content]; keep {
+			delete(additions, item.content)
+		} else if item.status == StatusPending && !item.pinned {
+			publication.withdrawals = append(publication.withdrawals, item)
 		}
-		basis[item.id] = item.Revision()
 	}
-	return Publication{
-		project: project, expectedWatermark: expected.Watermark, state: state, contents: normalized, basis: basis,
-	}, nil
+	for _, text := range normalized {
+		if _, add := additions[text]; add {
+			publication.proposals = append(publication.proposals, Content{text: text})
+		}
+	}
+	return publication, nil
 }
 
-func (p Publication) Project() string { return p.project }
-
-func (p Publication) ExpectedWatermark() int64 { return p.expectedWatermark }
-
-func (p Publication) State() State { return p.state }
+func (p Publication) Withdrawals() iter.Seq[Item]  { return slices.Values(p.withdrawals) }
+func (p Publication) Proposals() iter.Seq[Content] { return slices.Values(p.proposals) }
+func (p Publication) Project() string              { return p.project }
+func (p Publication) ExpectedWatermark() int64     { return p.expectedWatermark }
+func (p Publication) State() State                 { return p.state }
 
 func (s State) advance(through int64, now time.Time) (State, error) {
 	if err := s.Validate(); err != nil {
@@ -68,15 +76,5 @@ func (s State) advance(through int64, now time.Time) (State, error) {
 	if through <= s.Watermark {
 		return State{}, fmt.Errorf("agentmemory: publication watermark %d does not follow %d", through, s.Watermark)
 	}
-	if !s.UpdatedAt.IsZero() && next.UpdatedAt.Before(s.UpdatedAt) {
-		return State{}, errors.New("agentmemory: publication update time precedes expected state")
-	}
 	return next, nil
-}
-
-func validateGenerationItem(project string, item Item) error {
-	if item.scope != ScopeProject || item.project != project {
-		return errors.New("agentmemory: generation item belongs to another target")
-	}
-	return nil
 }

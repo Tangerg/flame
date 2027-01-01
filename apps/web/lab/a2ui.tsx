@@ -257,6 +257,9 @@ function Document({
       registerCommand() {
         throw new Error("unexpected command registration");
       },
+      registerComposerSlashCommand() {
+        throw new Error("unexpected command registration");
+      },
       compose: () => null,
     });
     return () => owner.abort();

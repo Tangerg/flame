@@ -12,6 +12,7 @@ import type {
   Request,
   Effect,
   RunActions,
+  RunCompaction,
   Plan,
   DeliveryOrigin,
 } from "@flame/runtime-client/wire";
@@ -112,13 +113,14 @@ export interface AgentRunView {
   parentRunId: string | null;
   rootRunId: string;
   spawnedByItemId: string | null;
+  /** Set if it only summarizes its Session, which the user asked for. */
+  compaction: RunCompaction | null;
   status: AgentRunStatus;
   actions: RunActions;
   stopping: boolean;
   recovering: boolean;
   outcome: AgentRunOutcome | null;
   modelSelection?: AgentModelSelection | null;
-  contextTokens: number | null;
   createdAt: string;
   finishedAt: string | null;
   /** How long a finished Run worked, without the time it waited for an answer. */

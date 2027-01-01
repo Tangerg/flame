@@ -114,6 +114,7 @@ type ItemBody struct {
 	// submitted Arguments in full. The tool result records what took effect.
 	EditedArguments jsontext.Value `json:"editedArguments,omitzero"`
 
+	Asker  *question.Asker  `json:"asker,omitzero"`
 	Fields []question.Field `json:"fields,omitzero"`
 	Plan   *Plan            `json:"plan,omitzero"`
 	// Resolution is absent while the request waits, and from a tool call that

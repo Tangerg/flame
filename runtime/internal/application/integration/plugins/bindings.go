@@ -59,7 +59,8 @@ type RoleResolution struct {
 	Source       plugin.ContributionSource
 	Availability plugin.Availability
 	// name is what an error calls the plugin or its absence.
-	name string
+	name        string
+	declaration plugin.Contribution
 }
 
 // Required is the Source for work that cannot go on without the role.
@@ -67,23 +68,35 @@ func (r RoleResolution) Required() (plugin.ContributionSource, error) {
 	return r.Source, r.Availability.Require(r.name)
 }
 
-func ResolveRole(ctx context.Context, host framehost.Host, store Store, selections SelectionStore, required *plugincontract.Capability, role string) (RoleResolution, error) {
-	if !host.Valid() || required == nil || required.Config().Composition != plugincontract.Selection {
-		return RoleResolution{}, plugin.ErrInvalid
+// A release can drop one role while continuing to serve another.
+func (r RoleResolution) RequireRole(role string) error {
+	if r.Availability == plugin.Available && !r.declaration.OffersRole(role) {
+		return plugin.Incompatible.Require(r.name)
 	}
+	return r.Availability.Require(r.name)
+}
+
+func ResolveRole(ctx context.Context, host framehost.Host, store Store, selections SelectionStore, required *plugincontract.Capability, role string) (RoleResolution, error) {
 	resolved := RoleResolution{Availability: plugin.Unselected, name: role}
 	err := store.ReadSnapshot(ctx, func(ctx context.Context) error {
 		selection, found, err := selections.Get(ctx, role)
-		if err != nil || !found || !selection.Snapshot().Selected() {
+		record := selection.Snapshot()
+		if err != nil || !found || !record.Selected() {
 			return err
 		}
-		resolved, err = resolveSelection(ctx, store, required, selection.Snapshot())
+		resolved, err = ResolveChoice(ctx, host, store, required, record.Choice)
 		return err
 	})
 	if err != nil {
 		return RoleResolution{}, err
 	}
-	return resolved.admitted(host)
+	if resolved.Availability != plugin.Available {
+		return resolved, nil
+	}
+	if err := resolved.RequireRole(role); err != nil {
+		return RoleResolution{}, err
+	}
+	return resolved, nil
 }
 
 // ResolveChoice finds the release that now serves a recorded choice. The role
@@ -95,23 +108,15 @@ func ResolveChoice(ctx context.Context, host framehost.Host, store Store, requir
 	if err := choice.Validate(); err != nil {
 		return RoleResolution{}, err
 	}
-	resolved, err := resolveSelection(ctx, store, required, plugin.SelectionRecord{Role: required.Config().Reference, Choice: choice})
+	snapshot, _, err := store.Get(ctx, choice.Installation)
 	if err != nil {
 		return RoleResolution{}, err
 	}
-	return resolved.admitted(host)
-}
-
-func resolveSelection(ctx context.Context, store Store, required *plugincontract.Capability, record plugin.SelectionRecord) (RoleResolution, error) {
-	snapshot, _, err := store.Get(ctx, record.Choice.Installation)
-	if err != nil {
-		return RoleResolution{}, err
-	}
-	declaration, state := record.Resolve(snapshot)
+	declaration, state := choice.Resolve(snapshot)
 	if state == plugin.Available && declaration.Contract.Identity() != required.Identity() {
 		state = plugin.Incompatible
 	}
-	resolved := RoleResolution{Availability: state, name: record.Choice.Contribution.String()}
+	resolved := RoleResolution{Availability: state, name: choice.Contribution.String()}
 	if state == plugin.Missing {
 		return resolved, nil
 	}
@@ -120,16 +125,13 @@ func resolveSelection(ctx context.Context, store Store, required *plugincontract
 	case plugin.Incompatible:
 		return RoleResolution{}, state.Require(resolved.name)
 	case plugin.Available:
+		resolved.declaration = declaration
 		resolved.Source = plugin.SourceOf(snapshot.Installation.ID(), snapshot.Selected, declaration)
+		if !ReleaseEnabled(host, resolved.Source.Dependency()) {
+			return RoleResolution{}, plugin.NotRunning(resolved.name, errNotAdmitted)
+		}
 	}
 	return resolved, nil
-}
-
-func (r RoleResolution) admitted(host framehost.Host) (RoleResolution, error) {
-	if r.Availability == plugin.Available && !ReleaseEnabled(host, r.Source.Dependency()) {
-		return RoleResolution{}, plugin.NotRunning(r.name, errNotAdmitted)
-	}
-	return r, nil
 }
 
 var errNotAdmitted = errors.New("the framework does not run its selected release")
@@ -159,7 +161,7 @@ func CapturedContribution(ctx context.Context, host framehost.Host, store Store,
 	}
 	exact := plugin.ContributionSource{Installation: installation, Release: release, Contribution: plugin.ContributionID(source.Contribution), Contract: required.Config().Reference, ContractDigest: required.Identity().Digest()}
 	declaration, err := exact.Active(snapshot)
-	if err == nil && !slices.Contains(declaration.SelectionRoles(), required.Config().Reference) {
+	if err == nil && !declaration.OffersRole(required.Config().Reference) {
 		err = plugin.Incompatible.Require(snapshot.Selected.Label().Title)
 	}
 	if errors.Is(err, plugin.ErrUnavailable) {

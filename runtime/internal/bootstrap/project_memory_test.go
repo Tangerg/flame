@@ -46,7 +46,7 @@ func TestProjectsInOneWorkspaceKeepInstructionsAndMemoryApart(t *testing.T) {
 		Scope: testsupport.MemoryAddV3InputScopeProject, Project: &payments.ID, Content: pinnedFact,
 	}), fixtureCommandKey("payments-note"))
 	update := memoryRequest(r, installed.ID, testsupport.MemoryUpdateV3Method, testsupport.MemoryUpdateV3Input{
-		Id: string(pinned.Id), ExpectedRevision: pinned.Revision, Pinned: new(true),
+		Id: testsupport.MemoryUpdateV3InputItemID(pinned.Id), ExpectedRevision: pinned.Revision, Pinned: new(true),
 	})
 	pluginOutput[testsupport.MemoryUpdateV3Output](r, update, fixtureCommandKey("pin-payments-note"))
 

@@ -326,8 +326,10 @@ func (t ToolInvocation) clone() ToolInvocation {
 
 func (q Question) Clone() Question {
 	return Question{
-		Review:  q.Review.Clone(),
-		Fields:  question.CloneAll(q.Fields),
-		Answers: question.CloneAll(q.Answers),
+		Review:   q.Review.Clone(),
+		Asker:    q.Asker.Clone(),
+		Fields:   question.CloneAll(q.Fields),
+		Answers:  question.CloneAll(q.Answers),
+		Declined: q.Declined,
 	}
 }

@@ -22,25 +22,25 @@ func (c *Connection) QueryJSON(ctx context.Context, method string, input jsontex
 }
 
 func (c *Connection) ListRoles(ctx context.Context) ([]protocol.Role, error) {
-	return catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.Role], error) {
+	return c.catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.Role], error) {
 		return c.client.ListRoles(ctx, protocol.ListRolesRequest{PageQuery: q})
 	}, func(v protocol.Role) string { return v.Role })
 }
 
 func (c *Connection) ListCompositions(ctx context.Context) ([]protocol.Composition, error) {
-	return catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.Composition], error) {
+	return c.catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.Composition], error) {
 		return c.client.ListCompositions(ctx, protocol.ListCompositionsRequest{PageQuery: q})
 	}, func(v protocol.Composition) string { return v.Contract })
 }
 
 func (c *Connection) ListPlugins(ctx context.Context) ([]protocol.PluginInstallation, error) {
-	return catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.PluginInstallation], error) {
+	return c.catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.PluginInstallation], error) {
 		return c.client.ListPlugins(ctx, protocol.ListPluginsRequest{PageQuery: q})
 	}, func(v protocol.PluginInstallation) string { return v.ID })
 }
 
 func (c *Connection) ListBackends(ctx context.Context) ([]protocol.BackendStatus, error) {
-	return catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.BackendStatus], error) {
+	return c.catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.BackendStatus], error) {
 		return c.client.ListBackends(ctx, q)
 	}, func(v protocol.BackendStatus) string { return v.InstallationID })
 }
@@ -57,7 +57,7 @@ func (c *Connection) RestartBackend(ctx context.Context, request protocol.Restar
 }
 
 func (c *Connection) ListPluginCatalog(ctx context.Context, catalogID, search string) ([]protocol.CatalogEntry, error) {
-	return catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.CatalogEntry], error) {
+	return c.catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.CatalogEntry], error) {
 		return c.client.ListPluginCatalog(ctx, protocol.ListPluginCatalogRequest{PageQuery: q, CatalogID: catalogID, Search: search})
 	}, func(v protocol.CatalogEntry) string { return v.CatalogID + "\x00" + v.EntryID })
 }

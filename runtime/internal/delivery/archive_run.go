@@ -84,6 +84,9 @@ func restoreArchiveRun(sessionID identity.SessionID, in protocol.ArchiveRun) (se
 	if in.Options.MaxModelCalls != nil {
 		snap.MaxModelCalls = *in.Options.MaxModelCalls
 	}
+	if in.Compaction != nil {
+		snap.Compaction = &run.CompactionRequest{Direction: in.Compaction.Direction}
+	}
 	value, err := run.Restore(snap)
 	if err != nil {
 		return empty, err

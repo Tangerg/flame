@@ -34,6 +34,7 @@ type Openings struct {
 	sessionCreator     sessionCreator
 	rootRuns           rootRunReader
 	isolation          isolationProvider
+	compactor          ContextCompactor
 	releases           ExecutionReleaser
 	admission          *ownership.Gate
 	segments           *Segments
@@ -53,6 +54,7 @@ type OpeningDependencies struct {
 	Segments           *Segments
 	Admissions         *ownership.Gate
 	Isolation          isolationProvider
+	Compactor          ContextCompactor
 }
 
 func NewOpenings(deps OpeningDependencies) (*Openings, error) {
@@ -69,6 +71,7 @@ func NewOpenings(deps OpeningDependencies) (*Openings, error) {
 		"segment supervisor":        deps.Segments,
 		"admission gate":            deps.Admissions,
 		"isolation provider":        deps.Isolation,
+		"context compactor":         deps.Compactor,
 		"model selector":            deps.ModelSelector,
 	}); err != nil {
 		return nil, err
@@ -85,6 +88,7 @@ func NewOpenings(deps OpeningDependencies) (*Openings, error) {
 		sessionCreator:     deps.SessionCreator,
 		rootRuns:           deps.RootRuns,
 		isolation:          deps.Isolation,
+		compactor:          deps.Compactor,
 		releases:           deps.Releases,
 		admission:          deps.Admissions,
 		segments:           deps.Segments,

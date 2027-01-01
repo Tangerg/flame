@@ -33,16 +33,17 @@ func startOperation(key string, goalIncarnation goalref.IncarnationID) CommandOp
 type CommandOperation string
 
 const (
-	CommandStartOpening     CommandOperation = "start"
-	CommandGoalRoundOpening CommandOperation = "goalRound"
-	CommandResumeOpening    CommandOperation = "resume"
-	CommandSteerInput       CommandOperation = "steer"
-	CommandCancellation     CommandOperation = "cancel"
+	CommandStartOpening      CommandOperation = "start"
+	CommandGoalRoundOpening  CommandOperation = "goalRound"
+	CommandCompactionOpening CommandOperation = "compact"
+	CommandResumeOpening     CommandOperation = "resume"
+	CommandSteerInput        CommandOperation = "steer"
+	CommandCancellation      CommandOperation = "cancel"
 )
 
 func (o CommandOperation) Valid() bool {
 	switch o {
-	case CommandStartOpening, CommandGoalRoundOpening, CommandResumeOpening, CommandSteerInput, CommandCancellation:
+	case CommandStartOpening, CommandGoalRoundOpening, CommandCompactionOpening, CommandResumeOpening, CommandSteerInput, CommandCancellation:
 		return true
 	default:
 		return false
@@ -71,8 +72,8 @@ func (a CommandAcceptance) Validate() error {
 	if ReservedCommandKey(a.Key) != (a.Operation == CommandGoalRoundOpening) {
 		return errors.New("command key cannot claim another opening namespace")
 	}
-	if a.Operation == CommandGoalRoundOpening && !a.UserItemID.IsZero() {
-		return errors.New("autonomous opening cannot claim a user item")
+	if (a.Operation == CommandGoalRoundOpening || a.Operation == CommandCompactionOpening) && !a.UserItemID.IsZero() {
+		return errors.New("an opening without user input cannot claim a user item")
 	}
 	if !a.Operation.Valid() {
 		return fmt.Errorf("command acceptance has unknown operation %q", a.Operation)
@@ -169,6 +170,9 @@ func acceptCommand(key, requestFingerprint, requestID string, opening OpeningCom
 	}
 	if admission, present := opening.Admission(); present {
 		acceptance.Operation = startOperation(key, admission.GoalIncarnationID)
+		if admission.Compaction != nil {
+			acceptance.Operation = CommandCompactionOpening
+		}
 	} else if _, present := opening.Resume(); present {
 		acceptance.Operation = CommandResumeOpening
 	} else {

@@ -150,6 +150,7 @@ func (o *observedInteractionTool) dispatched(ctx context.Context, bound toolcont
 func (o *observedInteractionTool) callContext(ctx context.Context, call toolDispatch) context.Context {
 	ctx = executionctx.WithRun(runExecutionContext(ctx, o.session.start), call.runID)
 	ctx = operation.Adopt(ctx, call.id.String(), extension.Model, callerID("member", call.memberID))
+	ctx = executionctx.WithCallLifetime(ctx, o.session.callLifetime(call.invocation.Effect.ID().Process))
 	return runinput.WithCapabilities(ctx, o.session.start.InterruptTypes)
 }
 

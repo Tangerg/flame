@@ -149,6 +149,7 @@ func buildRunComposition(
 		Admissions:                         foundation.admissions,
 	}
 	openingDependencies.Isolation = composition.isolation
+	openingDependencies.Compactor = composition.compactor
 	return newRunComposition(runDependencies, openingDependencies, cancellationDependencies, runSegmentDependencies)
 }
 

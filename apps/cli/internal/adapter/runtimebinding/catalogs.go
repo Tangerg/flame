@@ -12,11 +12,11 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func catalogItems[T any](load func(protocol.PageQuery) (*protocol.Page[T], error), id func(T) string) ([]T, error) {
+func (c *Connection) catalogItems[T any](load func(protocol.PageQuery) (*protocol.Page[T], error), id func(T) string) ([]T, error) {
 	var result []T
 	var pages pagination.Traversal
 	for {
-		page, err := load(protocol.PageQuery{Cursor: pages.Cursor()})
+		page, err := load(protocol.PageQuery{Cursor: pages.Cursor(), Limit: &c.discovery.Limits.PageSize})
 		if err != nil {
 			return nil, classifyError(err)
 		}
@@ -40,7 +40,7 @@ func catalogItems[T any](load func(protocol.PageQuery) (*protocol.Page[T], error
 
 // ListModels returns what it could read, even if it could not ask every provider.
 func (c *Connection) ListModels(ctx context.Context) (models.Catalog, error) {
-	providers, err := catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.Provider], error) {
+	providers, err := c.catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.Provider], error) {
 		return c.client.ListProviders(ctx, protocol.ListProvidersRequest{PageQuery: q})
 	}, func(p protocol.Provider) string { return p.ID })
 	if err != nil {
@@ -53,7 +53,7 @@ func (c *Connection) ListModels(ctx context.Context) (models.Catalog, error) {
 			continue
 		}
 		id := provider.ID
-		values, err := catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.ModelInfo], error) {
+		values, err := c.catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.ModelInfo], error) {
 			return c.client.ListModels(ctx, protocol.ListModelsRequest{Provider: id, PageQuery: q})
 		}, func(m protocol.ModelInfo) string { return m.Model })
 		if err != nil {
@@ -132,7 +132,7 @@ func (c *Connection) SetPlanMode(ctx context.Context, request protocol.SetPlanMo
 }
 
 func (c *Connection) ListRules(ctx context.Context, sessionID string) ([]protocol.Rule, error) {
-	return catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.Rule], error) {
+	return c.catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.Rule], error) {
 		return c.client.ListRules(ctx, protocol.ListRulesRequest{SessionID: sessionID, PageQuery: page})
 	}, func(rule protocol.Rule) string { return rule.ID })
 }

@@ -118,6 +118,7 @@ const (
 	ErrMediaUnsupported      = ProblemKind("media_unsupported")
 	ErrModeForbidden         = ProblemKind("mode_forbidden")
 	ErrModelUnavailable      = ProblemKind(ProblemModelUnavailable)
+	ErrNothingToCompact      = ProblemKind("nothing_to_compact")
 	ErrNotResumable          = ProblemKind("not_resumable")
 	ErrOffsetInvalid         = ProblemKind("offset_invalid")
 	ErrOperationUnknown      = ProblemKind("operation_unknown")

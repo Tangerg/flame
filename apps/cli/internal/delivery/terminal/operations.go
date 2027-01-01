@@ -94,6 +94,7 @@ var (
 	modelConfigOperation          = exclusiveSlot("model configuration request")
 	providerTestOperation         = latestSlot()
 	goalOperation                 = exclusiveSlot("goal change")
+	compactionOperation           = exclusiveSlot("compaction request")
 	skillOperation                = exclusiveSlot("skill request")
 	mcpOperation                  = exclusiveSlot("MCP request")
 	mcpAuthorizationOperation     = exclusiveSlot("sign-in")

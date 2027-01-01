@@ -118,6 +118,8 @@ func wireLiveSegmentError(err error) error {
 		return protocol.NewFailure(protocol.ErrRunFinished, err.Error(), err)
 	case errors.Is(err, runs.ErrStaleSegment):
 		return protocol.NewFailure(protocol.ErrConditionStale, err.Error(), err)
+	case errors.Is(err, run.ErrSessionBusy):
+		return protocol.NewFailure(protocol.ErrSessionBusy, "the session is being compacted", err)
 	case errors.Is(err, runs.ErrSegmentRecovering):
 		return protocol.NewFailure(protocol.ErrUnavailable, "the run is recovering", err)
 	default:

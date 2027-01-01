@@ -121,6 +121,7 @@ Use `locale` with `useTranslator` and formatters for mounted content.
 | An action on captured changes               | `workspaceChangesAction` targeting a workspace view in this release                                                 |
 | An action on a selected Session             | `sessionAction` with `context.sessionTarget` and `SessionActionInput`                                               |
 | Session context                             | `sessionSummary`, `composerStatus`, `transcriptRail`, `transcriptSearch` or `goalEditor` with its declared workflow |
+| A small control next to the model picker    | `composerToolbar`, such as a gauge. Draw nothing while there is nothing to say                                      |
 | An appearance editor                        | `customThemeEditor` for the selected installation                                                                   |
 | An interactive block in an assistant answer | `assistantBlockRenderer` with `session` scope and an exact `markdownFence` selector                                 |
 | A file or recorded Tool result              | `fileExtension`, `builtInTool`, `resultShape` or `pluginTool` with the name of one of the plugin's own Tools        |
@@ -331,6 +332,12 @@ refusal can invalidate the confirmation before the updated list arrives.
   `useSessionOpener(context, t)` opens one from a control and keeps the
   words for a deleted Session or a failure. Use `captureFocusReturn` when
   opening a temporary surface.
+- `registerMessageSearch` answers the workbench search with messages, from one
+  client effect at a time. Return at most one message per Session, the best
+  first, with the passage on one line and its words as spans in UTF-16 units.
+  The Host shows them under the current Session titles and opens the message
+  at its first found word. Set `incomplete` while some Sessions are still
+  missing.
 - For a session picker, `createSessionSearchCatalog` in
   `@flame/component-sdk/session-search` takes the entries and a function
   that names a worktree from its short code. Set `worktree` from the
@@ -366,7 +373,13 @@ refusal can invalidate the confirmation before the updated list arrives.
   the same assistant block in the same Runtime, use the current mount's
   pending handle to recover an unknown receipt. A retired mount cannot
   submit or recover. Never submit a second input for an unknown receipt.
-- Client effects register commands, composer hints, text-selection actions
+- `registerComposerSlashCommand` offers a command to the Composer, from a
+  client effect for every Session or from a `composerToolbar` for its own.
+  Without `run`, choosing it writes the command and the text goes to the
+  model. With `run`, sending it calls the component instead. The draft stays
+  until `accept()`, so a refused command loses nothing. A thrown error is shown
+  as a notification.
+- Client effects register commands, slash commands, text-selection actions
   and Session reviews through the context. Return the unregister functions
   on cleanup. Commands receive the Session ID at dispatch or, on the new
   Session page, the selected `draftWorkspaceId` if there is one. Use that

@@ -28,7 +28,12 @@ import {
   type WorkspaceRuntime,
   type CatalogEvent,
 } from "@flame/runtime-client";
-import { type IconGlyph, type QuoteSource, useContentVisible } from "@flame/ui";
+import {
+  type IconGlyph,
+  type QuoteSource,
+  type TextSpan,
+  useContentVisible,
+} from "@flame/ui";
 import type {
   AppliedChange,
   CommandOutputPage,
@@ -374,11 +379,37 @@ export interface ClientCommand {
   ): void | string | Promise<void | string>;
 }
 
-export interface ComposerSlashHint {
+export interface ComposerSlashInvocation {
+  /** The text after the command. */
+  readonly args: string;
+  readonly hasAttachments: boolean;
+  /** Empties the Composer, which keeps the draft until then. */
+  accept(): void;
+}
+
+export interface ComposerSlashCommand {
   readonly command: string;
   readonly description: string;
   // Usable with no prior conversation; an empty Session may offer it as a start.
   readonly starter?: boolean;
+  /** Carries the command out. Without it, the text goes to the model. */
+  run?(invocation: ComposerSlashInvocation): void | Promise<void>;
+}
+
+/** A message that contains the words of a search. */
+export interface FoundMessage {
+  readonly sessionId: string;
+  readonly itemId: string;
+  readonly sentAt: string;
+  /** The passage with the words, on one line. */
+  readonly excerpt: string;
+  readonly found: readonly TextSpan[];
+}
+
+export interface FoundMessages {
+  readonly messages: readonly FoundMessage[];
+  /** Some Sessions could not be searched yet. */
+  readonly incomplete?: boolean;
 }
 
 export interface TextSelectionInvocation {
@@ -541,7 +572,12 @@ export type WorkbenchContext = Presentation & {
   // the installed component. Dispatch captures the current
   // Session or draft folder before asynchronous work; withdrawal refuses new dispatches.
   registerCommand(command: ClientCommand): () => void;
-  registerComposerSlashHint(hint: ComposerSlashHint): () => void;
+  registerComposerSlashCommand(command: ComposerSlashCommand): () => void;
+  // One client effect finds the messages of the workbench search. The Host names
+  // their Sessions and opens them.
+  registerMessageSearch(
+    search: (query: string, signal: AbortSignal) => Promise<FoundMessages>,
+  ): () => void;
   registerTextSelectionAction(action: TextSelectionAction): () => void;
   // Client effects observe the Host's settled root-run facts. The captured
   // lifetime joins callbacks and refuses new observations after withdrawal.
@@ -567,6 +603,8 @@ export type SessionComponentContext = Presentation & {
   readonly interaction?: CapturedInteraction;
   readonly captureFocusReturn?: (origin: HTMLElement) => (() => void) | null;
   registerCommand(command: ClientCommand): () => void;
+  // Composer toolbars register the slash commands of their Session.
+  registerComposerSlashCommand(command: ComposerSlashCommand): () => void;
   saveFile(request: SaveFileRequest): Promise<FileSaveResult>;
   compose(composition: ComponentComposition): ReactNode;
 };

@@ -34,12 +34,15 @@ export type {
   ToolMetaTone,
 } from "@/features/agent/presentation/toolPresentation";
 export {
+  answerExpectation,
+  answerFits,
   answerWords,
   choiceWords,
   chooseAnswer,
-  emptyQuestionDraft,
+  offeredChoices,
   questionAnswer,
   questionAnswered,
+  questionDraft,
   readAnswer,
   takesOwnWords,
   writeAnswer,

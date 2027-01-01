@@ -23,7 +23,7 @@ interface Props {
   tool: ToolCall;
   /** What its line tells instead, where the Run is at work on it. */
   live?: LiveStep;
-  /** What waits for a decision. That is given at the composer. */
+  /** What waits for the reader, who answers at the composer. */
   awaiting: ReadonlyMap<string, Request>;
   inlineRenderer?: ToolResultRendererSpec;
   expanded: boolean;
@@ -53,10 +53,14 @@ export function ToolCard({
   onExpandedChange,
 }: Props) {
   const t = useT();
-  const isWaiting = useAnswer(awaiting.get(tool.id)).available;
-  const own: LiveStep | undefined =
-    tool.status === "running" ? { kind: isWaiting ? "waiting" : "running", tool } : undefined;
-  const liveHeading = useLiveHeading(live ?? own, awaiting);
+  const request = awaiting.get(tool.id);
+  const isWaiting = useAnswer(request).available;
+  const own: LiveStep =
+    request && isWaiting ? { kind: "waiting", tool, request } : { kind: "running", tool };
+  const liveHeading = useLiveHeading(
+    live ?? (tool.status === "running" ? own : undefined),
+    awaiting,
+  );
   const model = toolCardModel(t, tool, useToolPathRoot());
   const summaryId = useId();
   const { label, detail } = model.intent;

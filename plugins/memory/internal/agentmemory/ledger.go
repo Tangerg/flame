@@ -17,7 +17,7 @@ type FactBatch struct {
 }
 
 func (f FactBatch) Normalize() (FactBatch, error) {
-	if err := ValidateTarget(ScopeProject, f.Project); err != nil {
+	if err := ValidateProject(f.Project); err != nil {
 		return FactBatch{}, err
 	}
 	if f.SessionID.IsZero() {

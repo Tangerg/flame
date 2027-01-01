@@ -2,11 +2,11 @@ package coordination
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"time"
 
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
-	"github.com/Tangerg/flame/plugins/memory/internal/management"
 	"github.com/Tangerg/flame/sdk/go/errkind"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -15,120 +15,150 @@ import (
 )
 
 var ErrWorkspaceUnavailable = errkind.New("memory: workspace is unavailable")
-
 var ErrInvalidInput = errkind.New("memory: invalid input")
 
 type Store interface {
 	Get(ctx context.Context, id agentmemory.ItemID) (agentmemory.Item, bool, error)
-	ListPage(ctx context.Context, scope agentmemory.Scope, project, cursor string, limit pagination.RequestedLimit) (pagination.Page[agentmemory.Item], error)
-	PrepareReview(ctx context.Context, id agentmemory.ItemID, expectedRevision uint64, decision agentmemory.ReviewDecision, now time.Time) (management.Mutation, error)
-	PrepareUpdate(ctx context.Context, id agentmemory.ItemID, expectedRevision uint64, content *agentmemory.Content, pinned *bool, now time.Time) (management.Mutation, error)
-	PrepareDelete(ctx context.Context, id agentmemory.ItemID, expectedRevision uint64) (management.Mutation, error)
-	PrepareAdd(ctx context.Context, scope agentmemory.Scope, project string, content agentmemory.Content, now time.Time) (management.Mutation, error)
-}
-
-type Config struct {
-	Store Store
-	Now   func() time.Time
+	ByContent(ctx context.Context, project, content string) (agentmemory.Item, bool, error)
+	AtCapacity(ctx context.Context, project string) (bool, error)
+	ListPage(ctx context.Context, project, cursor string, limit pagination.RequestedLimit) (pagination.Page[agentmemory.Item], error)
+	Insert(ctx context.Context, item agentmemory.Item) error
+	Replace(ctx context.Context, item agentmemory.Item, previousRevision uint64) error
+	Delete(ctx context.Context, item agentmemory.Item) error
 }
 
 type Coordinator struct {
 	store Store
-	now   func() time.Time
 }
 
-func New(cfg Config) (*Coordinator, error) {
-	if lo.IsNil(cfg.Store) {
+func New(store Store) (*Coordinator, error) {
+	if lo.IsNil(store) {
 		return nil, errors.New("memory: review store is required")
 	}
-	now := cfg.Now
-	if now == nil {
-		now = time.Now
-	}
-	return &Coordinator{store: cfg.Store, now: now}, nil
+	return &Coordinator{store: store}, nil
 }
 
-func (c *Coordinator) Item(ctx context.Context, scope agentmemory.Scope, location Location, id string) (agentmemory.Item, error) {
-	project, err := c.project(scope, location)
+func NewItemID() agentmemory.ItemID {
+	var entropy [agentmemory.ItemIDEntropyBytes]byte
+	rand.Read(entropy[:])
+	return agentmemory.NewItemID(entropy)
+}
+
+// The SDK prepares a reply in a read snapshot and commits Apply with that
+// reply in the same transaction. No write is needed for an unchanged item.
+type Mutation struct {
+	Item  agentmemory.Item
+	Apply func(context.Context) error
+}
+
+func (c *Coordinator) Item(ctx context.Context, id agentmemory.ItemID) (agentmemory.Item, error) {
+	item, found, err := c.store.Get(ctx, id)
 	if err != nil {
 		return agentmemory.Item{}, err
 	}
-	itemID, err := agentmemory.ParseItemID(id)
-	if err != nil {
-		return agentmemory.Item{}, ErrInvalidInput.Wrap(err)
-	}
-	item, found, err := c.store.Get(ctx, itemID)
-	if err != nil {
-		return agentmemory.Item{}, err
-	}
-	if !found || item.Scope() != scope || item.Project() != project || item.ValidateVisible() != nil {
+	if !found {
 		return agentmemory.Item{}, agentmemory.ErrNotFound
 	}
 	return item, nil
 }
 
-func (c *Coordinator) PrepareReview(ctx context.Context, id string, expectedRevision uint64, decision agentmemory.ReviewDecision) (management.Mutation, error) {
-	if _, err := decision.Result(); err != nil {
-		return management.Mutation{}, ErrInvalidInput.Wrap(err)
-	}
-	itemID, err := agentmemory.ParseItemID(id)
+func (c *Coordinator) ToolItem(ctx context.Context, scope agentmemory.Scope, location Location, id agentmemory.ItemID) (agentmemory.Item, error) {
+	project, err := location.target(scope)
 	if err != nil {
-		return management.Mutation{}, ErrInvalidInput.Wrap(err)
+		return agentmemory.Item{}, err
 	}
-	return c.store.PrepareReview(ctx, itemID, expectedRevision, decision, c.now())
+	item, err := c.Item(ctx, id)
+	if err != nil {
+		return agentmemory.Item{}, err
+	}
+	if item.Project() != project || !item.Visible() {
+		return agentmemory.Item{}, agentmemory.ErrNotFound
+	}
+	return item, nil
 }
 
-func (c *Coordinator) PrepareUpdate(ctx context.Context, id string, expectedRevision uint64, content *string, pinned *bool) (management.Mutation, error) {
-	itemID, err := agentmemory.ParseItemID(id)
+func (c *Coordinator) PrepareAdd(ctx context.Context, scope agentmemory.Scope, location Location, content string) (Mutation, error) {
+	project, err := location.target(scope)
 	if err != nil {
-		return management.Mutation{}, ErrInvalidInput.Wrap(err)
+		return Mutation{}, err
 	}
+	parsed, err := agentmemory.ParseContent(content)
+	if err != nil {
+		return Mutation{}, ErrInvalidInput.Wrap(err)
+	}
+	current, found, err := c.store.ByContent(ctx, project, parsed.String())
+	if err != nil {
+		return Mutation{}, err
+	}
+	if !found || !current.Visible() {
+		full, err := c.store.AtCapacity(ctx, project)
+		if err != nil {
+			return Mutation{}, err
+		}
+		if full {
+			return Mutation{}, agentmemory.ErrTargetFull
+		}
+	}
+	if found {
+		item, err := current.ActivateFromUser(time.Now())
+		if err != nil {
+			return Mutation{}, err
+		}
+		return c.replace(current, item), nil
+	}
+	item, err := agentmemory.NewUserItem(NewItemID(), project, parsed, time.Now())
+	if err != nil {
+		return Mutation{}, err
+	}
+	return Mutation{Item: item, Apply: func(ctx context.Context) error { return c.store.Insert(ctx, item) }}, nil
+}
+
+func (c *Coordinator) PrepareUpdate(ctx context.Context, current agentmemory.Item, expectedRevision uint64, content *string, pinned *bool) (Mutation, error) {
 	var parsed *agentmemory.Content
 	if content != nil {
 		value, err := agentmemory.ParseContent(*content)
 		if err != nil {
-			return management.Mutation{}, ErrInvalidInput.Wrap(err)
+			return Mutation{}, ErrInvalidInput.Wrap(err)
 		}
 		parsed = &value
 	}
-	return c.store.PrepareUpdate(ctx, itemID, expectedRevision, parsed, pinned, c.now())
+	item, err := current.Edit(expectedRevision, parsed, pinned, time.Now())
+	if err != nil {
+		return Mutation{}, err
+	}
+	if item.Content() != current.Content() {
+		_, found, err := c.store.ByContent(ctx, current.Project(), item.Content())
+		if err != nil {
+			return Mutation{}, err
+		}
+		if found {
+			return Mutation{}, agentmemory.ErrDuplicateContent
+		}
+	}
+	return c.replace(current, item), nil
 }
 
-func (c *Coordinator) PrepareDelete(ctx context.Context, id string, expectedRevision uint64) (management.Mutation, error) {
-	itemID, err := agentmemory.ParseItemID(id)
+func (c *Coordinator) PrepareReview(current agentmemory.Item, expectedRevision uint64, decision agentmemory.ReviewDecision) (Mutation, error) {
+	item, err := current.Review(expectedRevision, decision, time.Now())
 	if err != nil {
-		return management.Mutation{}, ErrInvalidInput.Wrap(err)
+		return Mutation{}, err
 	}
-	return c.store.PrepareDelete(ctx, itemID, expectedRevision)
+	return c.replace(current, item), nil
 }
 
-func (c *Coordinator) PrepareAdd(ctx context.Context, scope agentmemory.Scope, location Location, content string) (management.Mutation, error) {
-	project, err := c.project(scope, location)
-	if err != nil {
-		return management.Mutation{}, err
+func (c *Coordinator) PrepareDelete(current agentmemory.Item, expectedRevision uint64) (Mutation, error) {
+	if err := current.CheckEditable(expectedRevision); err != nil {
+		return Mutation{}, err
 	}
-	parsed, err := agentmemory.ParseContent(content)
-	if err != nil {
-		return management.Mutation{}, ErrInvalidInput.Wrap(err)
-	}
-	return c.store.PrepareAdd(ctx, scope, project, parsed, c.now())
+	return Mutation{Item: current, Apply: func(ctx context.Context) error { return c.store.Delete(ctx, current) }}, nil
 }
 
-func (c *Coordinator) project(scope agentmemory.Scope, location Location) (string, error) {
-	if err := scope.Validate(); err != nil {
-		return "", ErrInvalidInput.Wrap(err)
+func (c *Coordinator) replace(current, item agentmemory.Item) Mutation {
+	revision := current.Revision()
+	if item.Revision() == revision {
+		return Mutation{Item: current}
 	}
-	if scope == agentmemory.ScopeUser {
-		return "", nil
-	}
-	project, err := location.ProjectTarget()
-	if err != nil {
-		return "", err
-	}
-	if err := agentmemory.ValidateTarget(scope, project); err != nil {
-		return "", err
-	}
-	return project, nil
+	return Mutation{Item: item, Apply: func(ctx context.Context) error { return c.store.Replace(ctx, item, revision) }}
 }
 
 // Location is where a caller works: its Flame Project when its Session has one,
@@ -136,6 +166,16 @@ func (c *Coordinator) project(scope agentmemory.Scope, location Location) (strin
 type Location struct {
 	CWD     string
 	Project string
+}
+
+func (l Location) target(scope agentmemory.Scope) (string, error) {
+	if err := scope.Validate(); err != nil {
+		return "", ErrInvalidInput.Wrap(err)
+	}
+	if scope == agentmemory.ScopeUser {
+		return "", nil
+	}
+	return l.ProjectTarget()
 }
 
 // ProjectTarget keys project-scoped memory by the Flame Project when present, so a

@@ -113,7 +113,7 @@ func (u *unplannedExiter) ask(ctx context.Context, _ unplannedExitArgs) (transcr
 
 func (u *unplannedExiter) answered(ctx context.Context, asked transcript.Question) (string, error) {
 	leave := asked.Fields[0].Choices[0].Label
-	if !slices.Contains(asked.Answers[0].Chosen, leave) {
+	if asked.Declined || !slices.Contains(asked.Answers[0].Chosen, leave) {
 		return "The user did not agree to end Plan mode. The session stays read-only: keep investigating with read-only tools.", nil
 	}
 	restored, _, err := u.modes.LeavePlanMode(ctx, executionctx.SessionID(ctx))

@@ -16,12 +16,28 @@ const (
 	RuntimeContextSessionPlan    RuntimeContextKind = "session-plan"
 )
 
+const (
+	runtimeContextTag = `<flame-context kind="`
+	pluginContextTag  = `<flame-context source="`
+	hookContextTag    = "<hook-context>"
+)
+
 func RuntimeContextOpening(kind RuntimeContextKind) string {
-	return `<flame-context kind="` + string(kind) + `">`
+	return runtimeContextTag + string(kind) + `">`
 }
 
 func framePluginContext(plugin, body string) string {
-	return frameContext(`<flame-context source="`+plugin+`">`, body)
+	return frameContext(pluginContextTag+plugin+`">`, body)
+}
+
+func frameHookContext(body string) string {
+	return hookContextTag + "\n" + body + "\n</hook-context>"
+}
+
+// isAddedContext reports whether a part of a user message came from a plugin or
+// a hook.
+func isAddedContext(text string) bool {
+	return strings.HasPrefix(text, pluginContextTag) || strings.HasPrefix(text, hookContextTag)
 }
 
 // The text inside a block must not end it: what follows would read as the

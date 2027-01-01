@@ -122,6 +122,7 @@ var problemSpecs = mustProblemSpecs([]problemSpec{
 	declaredProblem(ErrMediaUnsupported, rpcDomain, RecoverFix),
 	declaredProblem(ErrModeForbidden, rpcDomain, RecoverReauthorize),
 	declaredProblem(ErrModelUnavailable, rpcDomain, RecoverReview),
+	declaredProblem(ErrNothingToCompact, rpcDomain, RecoverNone),
 	declaredProblem(ErrNotResumable, rpcDomain, RecoverRefresh),
 	declaredProblem(ErrOffsetInvalid, rpcDomain, RecoverFix),
 	declaredProblem(ErrOperationUnknown, rpcDomain, RecoverRefresh),

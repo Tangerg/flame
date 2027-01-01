@@ -3,7 +3,6 @@ package plugin
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -87,13 +86,5 @@ func (s ProviderSelection) Validate() error {
 func (r SelectionRecord) Selected() bool { return r.Choice != (BindingChoice{}) }
 
 func (r SelectionRecord) Matches(snapshot Snapshot, declaration Contribution) bool {
-	return r.Choice.Matches(snapshot, declaration) && slices.Contains(declaration.SelectionRoles(), r.Role)
-}
-
-func (r SelectionRecord) Resolve(snapshot Snapshot) (Contribution, Availability) {
-	declaration, status := r.Choice.Resolve(snapshot)
-	if status == Available && !slices.Contains(declaration.SelectionRoles(), r.Role) {
-		return Contribution{}, Incompatible
-	}
-	return declaration, status
+	return r.Choice.Matches(snapshot, declaration) && declaration.OffersRole(r.Role)
 }

@@ -259,6 +259,7 @@ func (c *Cancellations) cancelLive(ctx context.Context, target CancellationTarge
 	}
 	executor := owner.activation.executor
 	if executor == nil {
+		owner.cancel()
 		return completion.Wait(ctx, owner.done)
 	}
 

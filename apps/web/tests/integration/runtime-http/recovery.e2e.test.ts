@@ -39,11 +39,12 @@ import {
   type AgentSessionSummary,
 } from "@/features/agent/application/session/sessionQueries";
 import { regenerateMessage } from "@/features/chat/message-actions/public/messageActions";
+import { workbenchSessionCatalog } from "@/features/command/menu/application/sessionMatches";
 import { DraftContent } from "@/features/composer/domain/draft";
 import { createRuntimeConnectionProjection } from "@/features/connection/adapters/runtimeConnectionProjection";
 import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
+import { t } from "@/lib/i18n/index";
 import { GenerationRetiredError } from "@/lib/asyncOwnership";
-import { sessionSearchCatalog } from "../../../../../plugins/session-search/component/catalog";
 import { createSessionImport } from "../../../../../plugins/trajectory/component/importSession";
 import { queryClient } from "@/lib/queryClient";
 import {
@@ -234,16 +235,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const pinned = await create(true, origin + "Z", older);
     const recent = await create(false, later, later, true);
     expect([pinned.card.session.updatedAt, recent.card.session.updatedAt]).toEqual([older, later]);
-    const catalog = sessionSearchCatalog(
-      [pinned.card, recent.card],
-      await client.workspaces.list().autoPagingToArray(),
-      "Untitled",
-      (id) => `Worktree ${id}`,
-    );
-    expect(catalog.matches("").map(({ id }) => id)).toEqual([
-      recent.card.session.id,
-      pinned.card.session.id,
-    ]);
     expect(
       (
         await client.runs
@@ -258,6 +249,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const summaries = (await readRuntimeSessionSummaries(client, undefined)).filter(({ id }) =>
       ids.includes(id),
     );
+    expect(
+      workbenchSessionCatalog(summaries, [], t)
+        .matches("")
+        .map(({ id }) => id),
+    ).toEqual([recent.card.session.id, pinned.card.session.id]);
     expect(
       summaries.find(({ id }) => id === recent.card.session.id)?.lastRootOutcome,
     ).toBeUndefined();

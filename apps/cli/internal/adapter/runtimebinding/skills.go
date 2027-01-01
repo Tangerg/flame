@@ -9,7 +9,7 @@ import (
 
 func (c *Connection) Discover(ctx context.Context, workspaceID string) (protocol.Discovered, error) {
 	var catalog protocol.Discovered
-	items, err := catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.Skill], error) {
+	items, err := c.catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.Skill], error) {
 		part, err := c.client.ListDiscoveredSkills(ctx, protocol.DiscoverSkillsRequest{WorkspaceID: workspaceID, PageQuery: page})
 		if err != nil {
 			return nil, err
@@ -51,13 +51,13 @@ func (c *Connection) InspectSkill(ctx context.Context, workspaceID, name string)
 }
 
 func (c *Connection) Proposals(ctx context.Context, workspaceID string) ([]protocol.SkillProposal, error) {
-	return catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.SkillProposal], error) {
+	return c.catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.SkillProposal], error) {
 		return c.client.ListSkillProposals(ctx, protocol.ListSkillProposalsRequest{WorkspaceID: workspaceID, Status: protocol.ProposalOpen, PageQuery: page})
 	}, func(p protocol.SkillProposal) string { return p.ID })
 }
 
 func (c *Connection) SetSkillState(ctx context.Context, name string, state protocol.SkillState) error {
-	items, err := catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.ManagedSkill], error) {
+	items, err := c.catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.ManagedSkill], error) {
 		return c.client.ListManagedSkills(ctx, protocol.ListManagedSkillsRequest{PageQuery: page})
 	}, func(item protocol.ManagedSkill) string { return item.Name })
 	if err != nil {

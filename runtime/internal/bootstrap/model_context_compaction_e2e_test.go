@@ -128,6 +128,51 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 	}
 }
 
+// A provider wants a message with reasoning back unchanged, so a summary would
+// replace almost nothing here, and each further call would pay for another one.
+func TestLongRunWritesNoSummaryThatMakesNoRoom(t *testing.T) {
+	const rounds = 10
+	home := disttest.TempDirectory(t)
+	t.Setenv("FLAME_HOME", home)
+	var calls, summaries atomic.Int32
+	var tokens atomic.Int64
+	host, api, _ := openLongContextRuntime(t, chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+		if isCompactionRequest(request) {
+			summaries.Add(1)
+			return completedTextResponse("Checked the goal."), nil
+		}
+		estimate, err := flamemodel.EstimateRequestTokens(request)
+		if err != nil {
+			return nil, err
+		}
+		tokens.Store(int64(estimate))
+		round := calls.Add(1)
+		if round > rounds {
+			return completedTextResponse("Done."), nil
+		}
+		message := chat.NewAssistantMessage(
+			chat.NewReasoningPart("Check the goal again.", []byte("signature")),
+			chat.NewTextPart(modelContextPressurePayload),
+			chat.NewToolCallPart(chat.ToolCall{ID: fmt.Sprintf("goal_%d", round), Name: string(builtin.GetGoal), Arguments: `{}`}),
+		)
+		return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
+	}))
+	activateContinuityCompaction(t, host)
+	session, err := api.command[*protocol.SessionInfo](t.Context(), "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "Thinking for long",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runContextTurn(t, api, session.ID, "Check the goal ten times.")
+	if tokens.Load() <= 80_000 {
+		t.Fatalf("the last request took %d tokens, which calls for no summary", tokens.Load())
+	}
+	if count := summaries.Load(); count != 0 {
+		t.Fatalf("the model wrote %d summaries that replaced nothing", count)
+	}
+}
+
 func TestHistoryRestoresTheModelContextAtEachBoundary(t *testing.T) {
 	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)

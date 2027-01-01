@@ -16,14 +16,12 @@ export interface AddV3Output {
 export interface AddV3OutputItem {
   content: string;
   createdAt: string;
-  day: string;
   id: AddV3OutputItemID;
   origin: "auto" | "user";
   pinned: boolean;
   project: string;
   revision: JSONNumber;
   scope: "project" | "user";
-  sessionId: string;
   status: "active" | "pending" | "rejected";
   updatedAt: string;
 }
@@ -32,8 +30,10 @@ export type AddV3OutputItemID = string;
 
 export interface DeleteV3Input {
   expectedRevision: JSONNumber;
-  id: string;
+  id: DeleteV3InputItemID;
 }
+
+export type DeleteV3InputItemID = string;
 
 export type DeleteV3Output = Record<string, never>;
 
@@ -54,14 +54,12 @@ export interface ListV3Output {
 export interface ListV3OutputItem {
   content: string;
   createdAt: string;
-  day: string;
   id: ListV3OutputItemID;
   origin: "auto" | "user";
   pinned: boolean;
   project: string;
   revision: JSONNumber;
   scope: "project" | "user";
-  sessionId: string;
   status: "active" | "pending" | "rejected";
   updatedAt: string;
 }
@@ -71,29 +69,31 @@ export type ListV3OutputItemID = string;
 export interface ReviewV3Input {
   decision: "approve" | "reject";
   expectedRevision: JSONNumber;
-  id: string;
+  id: ReviewV3InputItemID;
 }
+
+export type ReviewV3InputItemID = string;
 
 export type ReviewV3Output = Record<string, never>;
 
 export interface UpdateV3Input {
   content?: string;
   expectedRevision: JSONNumber;
-  id: string;
+  id: UpdateV3InputItemID;
   pinned?: boolean;
 }
+
+export type UpdateV3InputItemID = string;
 
 export interface UpdateV3Output {
   content: string;
   createdAt: string;
-  day: string;
   id: UpdateV3OutputItemID;
   origin: "auto" | "user";
   pinned: boolean;
   project: string;
   revision: JSONNumber;
   scope: "project" | "user";
-  sessionId: string;
   status: "active" | "pending" | "rejected";
   updatedAt: string;
 }
@@ -121,5 +121,5 @@ export const METHODS = {
   ["flame.memory/review.v3"]: { kind: "command", target: "installation" },
   ["flame.memory/update.v3"]: { kind: "command", target: "installation" },
 } as const;
-export const CAPABILITY = { ["composition"]: "collection", ["protocol"]: "io.github.tangerg.flame/plugin/2", ["reference"]: "flame.memory.v1", ["scope"]: "installation", contract: "3ed19c3cae1c539c9ab8defd8e8f2e0395ee2f721641e18fdaea84d51c3e5dd4" } as const;
-export const CAPABILITY_JSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"content\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"scope\":{\"enum\":[\"project\",\"user\"],\"type\":\"string\"}},\"required\":[\"scope\",\"cwd\",\"content\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.memory/add.v3\",\"output\":{\"$defs\":{\"Item\":{\"additionalProperties\":false,\"properties\":{\"content\":{\"maxLength\":4096,\"pattern\":\"\\\\S\",\"type\":\"string\"},\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"day\":{\"type\":\"string\"},\"id\":{\"$ref\":\"#/$defs/ItemID\"},\"origin\":{\"enum\":[\"auto\",\"user\"],\"type\":\"string\"},\"pinned\":{\"type\":\"boolean\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":9.007199254740991e+15,\"minimum\":1,\"type\":\"integer\"},\"scope\":{\"enum\":[\"project\",\"user\"],\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"status\":{\"enum\":[\"active\",\"pending\",\"rejected\"],\"type\":\"string\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"scope\",\"project\",\"content\",\"origin\",\"status\",\"pinned\",\"sessionId\",\"day\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"},\"ItemID\":{\"pattern\":\"^mem_[0-9a-f]{32}$\",\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"changed\":{\"type\":\"boolean\"},\"item\":{\"$ref\":\"#/$defs/Item\"}},\"required\":[\"item\",\"changed\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"expectedRevision\":{\"maximum\":9.007199254740991e+15,\"minimum\":1,\"type\":\"integer\"},\"id\":{\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.memory/delete.v3\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cursor\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"limit\":{\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"project\":{\"type\":\"string\"},\"scope\":{\"enum\":[\"project\",\"user\"],\"type\":\"string\"}},\"required\":[\"scope\",\"cwd\",\"cursor\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.memory/list.v3\",\"output\":{\"$defs\":{\"Item\":{\"additionalProperties\":false,\"properties\":{\"content\":{\"maxLength\":4096,\"pattern\":\"\\\\S\",\"type\":\"string\"},\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"day\":{\"type\":\"string\"},\"id\":{\"$ref\":\"#/$defs/ItemID\"},\"origin\":{\"enum\":[\"auto\",\"user\"],\"type\":\"string\"},\"pinned\":{\"type\":\"boolean\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":9.007199254740991e+15,\"minimum\":1,\"type\":\"integer\"},\"scope\":{\"enum\":[\"project\",\"user\"],\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"status\":{\"enum\":[\"active\",\"pending\",\"rejected\"],\"type\":\"string\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"scope\",\"project\",\"content\",\"origin\",\"status\",\"pinned\",\"sessionId\",\"day\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"},\"ItemID\":{\"pattern\":\"^mem_[0-9a-f]{32}$\",\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"capacity\":{\"maximum\":512,\"minimum\":512,\"type\":\"integer\"},\"nextCursor\":{\"type\":\"string\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/Item\"},\"maxItems\":100,\"type\":\"array\"}},\"required\":[\"rows\",\"nextCursor\",\"capacity\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"decision\":{\"enum\":[\"approve\",\"reject\"],\"type\":\"string\"},\"expectedRevision\":{\"maximum\":9.007199254740991e+15,\"minimum\":1,\"type\":\"integer\"},\"id\":{\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\",\"decision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.memory/review.v3\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"content\":{\"type\":\"string\"},\"expectedRevision\":{\"maximum\":9.007199254740991e+15,\"minimum\":1,\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pinned\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.memory/update.v3\",\"output\":{\"$defs\":{\"ItemID\":{\"pattern\":\"^mem_[0-9a-f]{32}$\",\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"content\":{\"maxLength\":4096,\"pattern\":\"\\\\S\",\"type\":\"string\"},\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"day\":{\"type\":\"string\"},\"id\":{\"$ref\":\"#/$defs/ItemID\"},\"origin\":{\"enum\":[\"auto\",\"user\"],\"type\":\"string\"},\"pinned\":{\"type\":\"boolean\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":9.007199254740991e+15,\"minimum\":1,\"type\":\"integer\"},\"scope\":{\"enum\":[\"project\",\"user\"],\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"status\":{\"enum\":[\"active\",\"pending\",\"rejected\"],\"type\":\"string\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"scope\",\"project\",\"content\",\"origin\",\"status\",\"pinned\",\"sessionId\",\"day\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/2\",\"reference\":\"flame.memory.v1\",\"scope\":\"installation\"}";
+export const CAPABILITY = { ["composition"]: "collection", ["protocol"]: "io.github.tangerg.flame/plugin/2", ["reference"]: "flame.memory.v1", ["scope"]: "installation", contract: "d38157bd06df08e74f38a82680242c1f781f43f5b88d31fe0487cc917d78355d" } as const;
+export const CAPABILITY_JSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"content\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"scope\":{\"enum\":[\"project\",\"user\"],\"type\":\"string\"}},\"required\":[\"scope\",\"cwd\",\"content\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.memory/add.v3\",\"output\":{\"$defs\":{\"Item\":{\"additionalProperties\":false,\"properties\":{\"content\":{\"maxLength\":4096,\"pattern\":\"\\\\S\",\"type\":\"string\"},\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"id\":{\"$ref\":\"#/$defs/ItemID\"},\"origin\":{\"enum\":[\"auto\",\"user\"],\"type\":\"string\"},\"pinned\":{\"type\":\"boolean\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":9.007199254740991e+15,\"minimum\":1,\"type\":\"integer\"},\"scope\":{\"enum\":[\"project\",\"user\"],\"type\":\"string\"},\"status\":{\"enum\":[\"active\",\"pending\",\"rejected\"],\"type\":\"string\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"scope\",\"project\",\"content\",\"origin\",\"status\",\"pinned\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"},\"ItemID\":{\"pattern\":\"^mem_[0-9a-f]{32}$\",\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"changed\":{\"type\":\"boolean\"},\"item\":{\"$ref\":\"#/$defs/Item\"}},\"required\":[\"item\",\"changed\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"ItemID\":{\"pattern\":\"^mem_[0-9a-f]{32}$\",\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"expectedRevision\":{\"maximum\":9.007199254740991e+15,\"minimum\":1,\"type\":\"integer\"},\"id\":{\"$ref\":\"#/$defs/ItemID\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.memory/delete.v3\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cursor\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"limit\":{\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"project\":{\"type\":\"string\"},\"scope\":{\"enum\":[\"project\",\"user\"],\"type\":\"string\"}},\"required\":[\"scope\",\"cwd\",\"cursor\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.memory/list.v3\",\"output\":{\"$defs\":{\"Item\":{\"additionalProperties\":false,\"properties\":{\"content\":{\"maxLength\":4096,\"pattern\":\"\\\\S\",\"type\":\"string\"},\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"id\":{\"$ref\":\"#/$defs/ItemID\"},\"origin\":{\"enum\":[\"auto\",\"user\"],\"type\":\"string\"},\"pinned\":{\"type\":\"boolean\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":9.007199254740991e+15,\"minimum\":1,\"type\":\"integer\"},\"scope\":{\"enum\":[\"project\",\"user\"],\"type\":\"string\"},\"status\":{\"enum\":[\"active\",\"pending\",\"rejected\"],\"type\":\"string\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"scope\",\"project\",\"content\",\"origin\",\"status\",\"pinned\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"},\"ItemID\":{\"pattern\":\"^mem_[0-9a-f]{32}$\",\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"capacity\":{\"maximum\":512,\"minimum\":512,\"type\":\"integer\"},\"nextCursor\":{\"type\":\"string\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/Item\"},\"maxItems\":100,\"type\":\"array\"}},\"required\":[\"rows\",\"nextCursor\",\"capacity\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"ItemID\":{\"pattern\":\"^mem_[0-9a-f]{32}$\",\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"decision\":{\"enum\":[\"approve\",\"reject\"],\"type\":\"string\"},\"expectedRevision\":{\"maximum\":9.007199254740991e+15,\"minimum\":1,\"type\":\"integer\"},\"id\":{\"$ref\":\"#/$defs/ItemID\"}},\"required\":[\"id\",\"expectedRevision\",\"decision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.memory/review.v3\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"ItemID\":{\"pattern\":\"^mem_[0-9a-f]{32}$\",\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"content\":{\"type\":\"string\"},\"expectedRevision\":{\"maximum\":9.007199254740991e+15,\"minimum\":1,\"type\":\"integer\"},\"id\":{\"$ref\":\"#/$defs/ItemID\"},\"pinned\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.memory/update.v3\",\"output\":{\"$defs\":{\"ItemID\":{\"pattern\":\"^mem_[0-9a-f]{32}$\",\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"content\":{\"maxLength\":4096,\"pattern\":\"\\\\S\",\"type\":\"string\"},\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"id\":{\"$ref\":\"#/$defs/ItemID\"},\"origin\":{\"enum\":[\"auto\",\"user\"],\"type\":\"string\"},\"pinned\":{\"type\":\"boolean\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":9.007199254740991e+15,\"minimum\":1,\"type\":\"integer\"},\"scope\":{\"enum\":[\"project\",\"user\"],\"type\":\"string\"},\"status\":{\"enum\":[\"active\",\"pending\",\"rejected\"],\"type\":\"string\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"scope\",\"project\",\"content\",\"origin\",\"status\",\"pinned\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/2\",\"reference\":\"flame.memory.v1\",\"scope\":\"installation\"}";

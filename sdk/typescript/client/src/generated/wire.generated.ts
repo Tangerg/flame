@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.1cb1b493e1ead07f9b0c42eb71c335120bc9a07c9914a2b2345ad26f9e7a0131";
+export const PROTOCOL_VERSION = "flame.rpc.363eb97eeecfab95c1f2ced33e7aab3a2b7ca8ba5090bd050381c71f529c0346";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -226,6 +226,7 @@ export const PROBLEM_CODES = {
   "model_unavailable": -32010,
   "not_found": -32001,
   "not_resumable": -32010,
+  "nothing_to_compact": -32010,
   "offset_invalid": -32010,
   "operation_limited": -32006,
   "operation_unknown": -32010,
@@ -351,6 +352,7 @@ export const PROBLEM_RECOVERY = {
   "model_unavailable": "review",
   "not_found": "refresh",
   "not_resumable": "refresh",
+  "nothing_to_compact": "none",
   "offset_invalid": "fix",
   "operation_limited": "fix",
   "operation_unknown": "refresh",
@@ -469,9 +471,9 @@ export interface Annotation {
   target: Ref;
 }
 
-export type Answer = { decision: "allow"; preview?: Preview; reason?: never; requestId: string; values?: never } | { decision: "deny"; preview?: Preview; reason?: string; requestId: string; values?: never } | { decision: "answer"; preview?: never; reason?: never; requestId: string; values: Value[] } | { decision: "approvePlan"; preview?: never; reason?: never; requestId: string; values?: never } | { decision: "requestChanges"; preview?: never; reason: string; requestId: string; values?: never } | { decision: "rejectPlan"; preview?: never; reason?: string; requestId: string; values?: never };
+export type Answer = { decision: "allow"; preview?: Preview; reason?: never; requestId: string; values?: never } | { decision: "deny"; preview?: Preview; reason?: string; requestId: string; values?: never } | { decision: "answer"; preview?: never; reason?: never; requestId: string; values: Value[] } | { decision: "decline"; preview?: never; reason?: never; requestId: string; values?: never } | { decision: "approvePlan"; preview?: never; reason?: never; requestId: string; values?: never } | { decision: "requestChanges"; preview?: never; reason: string; requestId: string; values?: never } | { decision: "rejectPlan"; preview?: never; reason?: string; requestId: string; values?: never };
 
-export type AnswerDecision = "allow" | "deny" | "answer" | "approvePlan" | "requestChanges" | "rejectPlan";
+export type AnswerDecision = "allow" | "deny" | "answer" | "decline" | "approvePlan" | "requestChanges" | "rejectPlan";
 
 export interface AppliedChange {
   from?: string;
@@ -550,7 +552,7 @@ export interface ArchiveResult {
   tool: ToolID;
 }
 
-export type ArchiveRun = { activeMs?: string; contextTokens?: string; endedAt: string; id: string; messageMark?: string; model: SessionModel; openingItemId?: string; options: RunSettings; outcome: Outcome; parentRunId?: string; requiredFeatures: string[]; rootRunId: string; spawnedByItemId?: string; startedAt: string; usage: UsageSummary } & ({ parentRunId?: never } | { messageMark?: never; openingItemId?: never });
+export type ArchiveRun = { activeMs?: string; compaction?: RunCompaction; contextTokens?: string; endedAt: string; id: string; messageMark?: string; model: SessionModel; openingItemId?: string; options: RunSettings; outcome: Outcome; parentRunId?: string; requiredFeatures: string[]; rootRunId: string; spawnedByItemId?: string; startedAt: string; usage: UsageSummary } & ({ parentRunId?: never } | { messageMark?: never; openingItemId?: never });
 
 export interface ArchiveSession {
   createdAt: string;
@@ -562,6 +564,11 @@ export interface ArchiveSession {
   title: string;
   updatedAt: string;
   workspaceLabel?: string;
+}
+
+export interface Asker {
+  message?: string;
+  name: string;
 }
 
 export type BackendState = "idle" | "starting" | "running" | "failed";
@@ -758,6 +765,19 @@ export interface CommandResult {
   page?: CommandOutputPage;
 }
 
+export interface CompactSessionRequest {
+  condition: string;
+  direction?: string;
+  historyId: string;
+  sessionId: string;
+}
+
+export interface CompactionStarted {
+  historyId: string;
+  runId: string;
+  sessionId: string;
+}
+
 export interface Comparison {
   after: ComparisonAfter;
   baseCommit?: string;
@@ -780,7 +800,7 @@ export type ComparisonMode = "all" | "staged" | "unstaged" | "base";
 
 export type ComponentContext = { scope: "client"; clientId: string; historyId?: never; installationId?: never; itemId?: never; path?: never; sessionId?: never; version?: never; workspaceId?: never } | { scope: "installation"; clientId?: never; historyId?: never; installationId: string; itemId?: never; path?: never; sessionId?: never; version?: never; workspaceId?: never } | { scope: "workspace"; clientId?: never; historyId?: never; installationId?: never; itemId?: never; path?: never; sessionId?: never; version?: never; workspaceId: string } | { scope: "file"; clientId?: never; historyId?: never; installationId?: never; itemId?: never; path: string; sessionId?: never; version: string; workspaceId: string } | { scope: "session"; clientId?: never; historyId: string; installationId?: never; itemId?: never; path?: never; sessionId: string; version?: never; workspaceId?: never } | { scope: "toolResult"; clientId?: never; historyId: string; installationId?: never; itemId: string; path?: never; sessionId: string; version?: never; workspaceId?: never };
 
-export type ComponentPlacement = "workspaceChangesAction" | "sharedClientEffect" | "sessionSummary" | "export" | "workspaceView" | "projectView" | "settingsPane" | "customThemeEditor" | "clientEffect" | "messageAction" | "composerStatus" | "goalEditor" | "transcriptRail" | "transcriptSearch" | "sessionAction" | "fileRenderer" | "toolResultRenderer" | "assistantBlockRenderer";
+export type ComponentPlacement = "workspaceChangesAction" | "sharedClientEffect" | "sessionSummary" | "export" | "workspaceView" | "projectView" | "settingsPane" | "customThemeEditor" | "clientEffect" | "messageAction" | "composerStatus" | "composerToolbar" | "goalEditor" | "transcriptRail" | "transcriptSearch" | "sessionAction" | "fileRenderer" | "toolResultRenderer" | "assistantBlockRenderer";
 
 export interface ComponentRef {
   componentId: string;
@@ -842,6 +862,13 @@ export interface ContentDecision {
 }
 
 export type ContentPurpose = "attachment" | "restore" | "package" | "archive" | "trajectory" | "module" | "file" | "result" | "contract";
+
+export type ContextKind = "instructions" | "tools" | "state" | "summary" | "references" | "messages" | "replies" | "toolResults";
+
+export interface ContextPart {
+  kind: ContextKind;
+  tokens: string;
+}
 
 export interface ContractDoc {
   content?: Content;
@@ -1045,12 +1072,18 @@ export interface FeedbackRequest {
 export interface Field {
   allowCustom?: boolean;
   choices?: Choice[];
+  description?: string;
+  format?: Format;
   header?: string;
   kind: FieldKind;
+  maximum?: number;
+  minimum?: number;
   prompt: string;
+  proposed?: Value;
+  required?: boolean;
 }
 
-export type FieldKind = "text" | "single" | "multi";
+export type FieldKind = "text" | "confirm" | "single" | "multi";
 
 export interface FileChange {
   addedLines?: number;
@@ -1112,6 +1145,8 @@ export interface Forked {
   source: SessionKey;
   throughRunId?: string;
 }
+
+export type Format = "number" | "integer" | "email" | "uri" | "date" | "dateTime";
 
 export interface Gate {
   cause: string;
@@ -1413,7 +1448,7 @@ export interface Item {
   state: ItemState;
 }
 
-export type ItemBody = ({ type: "message"; arguments?: never; blocks: Block[]; childIds?: never; content?: never; delivery?: Delivery; editedArguments?: never; effects?: never; fields?: never; phase?: MessagePhase; plan?: never; problem?: never; resolution?: never; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; throughItemId?: never; title?: never; tool?: never } | { type: "tool"; arguments?: unknown; blocks?: never; childIds: string[]; content?: never; delivery?: never; editedArguments?: unknown; effects: Effect[]; fields?: never; phase?: never; plan?: never; problem?: FailureData; resolution?: Resolution; result?: Block[]; resultRef?: Content; structured?: unknown; summary?: never; target: string; throughItemId?: never; title?: string; tool: ToolID } | { type: "question"; arguments?: never; blocks?: never; childIds?: never; content?: never; delivery?: never; editedArguments?: never; effects?: never; fields: Field[]; phase?: never; plan?: never; problem?: never; resolution?: Resolution; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; throughItemId?: never; title?: never; tool?: never } | { type: "planReview"; arguments?: never; blocks?: never; childIds?: never; content?: never; delivery?: never; editedArguments?: never; effects?: never; fields?: never; phase?: never; plan: Plan; problem?: never; resolution?: Resolution; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; throughItemId?: never; title?: never; tool?: never } | { type: "compaction"; arguments?: never; blocks?: never; childIds?: never; content?: never; delivery?: never; editedArguments?: never; effects?: never; fields?: never; phase?: never; plan?: never; problem?: never; resolution?: never; result?: never; resultRef?: never; structured?: never; summary: string; target?: never; throughItemId: string; title?: never; tool?: never } | { type: "deferred"; arguments?: never; blocks?: never; childIds?: never; content: Content; delivery?: never; editedArguments?: never; effects?: never; fields?: never; phase?: never; plan?: never; problem?: never; resolution?: never; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; throughItemId?: never; title?: never; tool?: never } | { type: "restricted"; arguments?: never; blocks?: never; childIds?: never; content?: never; delivery?: never; editedArguments?: never; effects?: never; fields?: never; phase?: never; plan?: never; problem?: never; resolution?: never; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; throughItemId?: never; title?: never; tool?: never }) & ({ resultRef?: never } | { structured?: never });
+export type ItemBody = ({ type: "message"; arguments?: never; asker?: never; blocks: Block[]; childIds?: never; content?: never; delivery?: Delivery; editedArguments?: never; effects?: never; fields?: never; phase?: MessagePhase; plan?: never; problem?: never; resolution?: never; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; throughItemId?: never; title?: never; tool?: never } | { type: "tool"; arguments?: unknown; asker?: never; blocks?: never; childIds: string[]; content?: never; delivery?: never; editedArguments?: unknown; effects: Effect[]; fields?: never; phase?: never; plan?: never; problem?: FailureData; resolution?: Resolution; result?: Block[]; resultRef?: Content; structured?: unknown; summary?: never; target: string; throughItemId?: never; title?: string; tool: ToolID } | { type: "question"; arguments?: never; asker?: Asker; blocks?: never; childIds?: never; content?: never; delivery?: never; editedArguments?: never; effects?: never; fields: Field[]; phase?: never; plan?: never; problem?: never; resolution?: Resolution; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; throughItemId?: never; title?: never; tool?: never } | { type: "planReview"; arguments?: never; asker?: never; blocks?: never; childIds?: never; content?: never; delivery?: never; editedArguments?: never; effects?: never; fields?: never; phase?: never; plan: Plan; problem?: never; resolution?: Resolution; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; throughItemId?: never; title?: never; tool?: never } | { type: "compaction"; arguments?: never; asker?: never; blocks?: never; childIds?: never; content?: never; delivery?: never; editedArguments?: never; effects?: never; fields?: never; phase?: never; plan?: never; problem?: never; resolution?: never; result?: never; resultRef?: never; structured?: never; summary: string; target?: never; throughItemId: string; title?: never; tool?: never } | { type: "deferred"; arguments?: never; asker?: never; blocks?: never; childIds?: never; content: Content; delivery?: never; editedArguments?: never; effects?: never; fields?: never; phase?: never; plan?: never; problem?: never; resolution?: never; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; throughItemId?: never; title?: never; tool?: never } | { type: "restricted"; arguments?: never; asker?: never; blocks?: never; childIds?: never; content?: never; delivery?: never; editedArguments?: never; effects?: never; fields?: never; phase?: never; plan?: never; problem?: never; resolution?: never; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; throughItemId?: never; title?: never; tool?: never }) & ({ resultRef?: never } | { structured?: never });
 
 export type ItemBodyType = "message" | "tool" | "question" | "planReview" | "compaction" | "deferred" | "restricted";
 
@@ -2510,11 +2545,12 @@ export interface Removed {
 
 export type RendererSelectorKind = "builtInTool" | "pluginTool" | "resultShape" | "fileExtension" | "markdownFence";
 
-export type Request = { kind: "approval"; answer: Action; createdAt: string; historyId: string; id: string; itemId: string; options: { editablePaths: string[]; fields?: never; plan?: never; proposal: Proposal; remember: RememberChoice[] }; requiredCount: number; rootRunId: string; runId: string; sessionId: string } | { kind: "question"; answer: Action; createdAt: string; historyId: string; id: string; itemId: string; options: { editablePaths?: never; fields: Field[]; plan?: never; proposal?: never; remember?: never }; requiredCount: number; rootRunId: string; runId: string; sessionId: string } | { kind: "planReview"; answer: Action; createdAt: string; historyId: string; id: string; itemId: string; options: { editablePaths?: never; fields?: never; plan: Plan; proposal?: never; remember?: never }; requiredCount: number; rootRunId: string; runId: string; sessionId: string } | { kind: "unavailable"; answer: Action; createdAt: string; historyId: string; id: string; itemId: string; options?: never; requiredCount: number; rootRunId: string; runId: string; sessionId: string };
+export type Request = { kind: "approval"; answer: Action; createdAt: string; historyId: string; id: string; itemId: string; options: { asker?: never; editablePaths: string[]; fields?: never; plan?: never; proposal: Proposal; remember: RememberChoice[] }; requiredCount: number; rootRunId: string; runId: string; sessionId: string } | { kind: "question"; answer: Action; createdAt: string; historyId: string; id: string; itemId: string; options: { asker?: Asker; editablePaths?: never; fields: Field[]; plan?: never; proposal?: never; remember?: never }; requiredCount: number; rootRunId: string; runId: string; sessionId: string } | { kind: "planReview"; answer: Action; createdAt: string; historyId: string; id: string; itemId: string; options: { asker?: never; editablePaths?: never; fields?: never; plan: Plan; proposal?: never; remember?: never }; requiredCount: number; rootRunId: string; runId: string; sessionId: string } | { kind: "unavailable"; answer: Action; createdAt: string; historyId: string; id: string; itemId: string; options?: never; requiredCount: number; rootRunId: string; runId: string; sessionId: string };
 
 export type RequestKind = "approval" | "question" | "planReview" | "unavailable";
 
 export interface RequestOptions {
+  asker?: Asker;
   editablePaths?: string[];
   fields?: Field[];
   plan?: Plan;
@@ -2758,6 +2794,7 @@ export interface Run {
   actions: RunActions;
   activeMs: string;
   background?: TriggerRef;
+  compaction?: RunCompaction;
   contextTokens?: string;
   createdAt: string;
   finishedAt?: string;
@@ -2784,6 +2821,10 @@ export interface RunActions {
   cancel: Action;
   respond: Action;
   steer: Action;
+}
+
+export interface RunCompaction {
+  direction?: string;
 }
 
 export interface RunDetail {
@@ -2959,6 +3000,15 @@ export interface SessionCard {
   openRequests: number;
   preferences: Preferences;
   session: Session;
+}
+
+export interface SessionContext {
+  compactsAt?: string;
+  historyId: string;
+  model: SessionModel;
+  parts: ContextPart[];
+  sessionId: string;
+  window?: string;
 }
 
 export interface SessionDefaults {
@@ -3285,7 +3335,7 @@ export type TerminalContext = "workspace" | "workspaceId" | "timeZone";
 
 export type TerminalFormKind = "text" | "integer" | "number" | "boolean" | "choice" | "workspace";
 
-export type TerminalHostAction = "recordFeedback" | "importSession" | "exportSession";
+export type TerminalHostAction = "recordFeedback" | "importSession" | "exportSession" | "showContext" | "compactSession";
 
 export type TestMCPServerRequest = { draft?: MCPServerDraft; server?: string; version?: string } & ({ draft?: never } | { server?: never; version?: never });
 
@@ -3571,7 +3621,7 @@ export interface WriteRef {
 export const WIRE_ENUMS = {
   AccessMode: ["hostOwner", "roots"],
   ActorKind: ["owner", "component", "backend"],
-  AnswerDecision: ["allow", "deny", "answer", "approvePlan", "requestChanges", "rejectPlan"],
+  AnswerDecision: ["allow", "deny", "answer", "decline", "approvePlan", "requestChanges", "rejectPlan"],
   ApprovalMode: ["safe", "balanced", "auto", "yolo"],
   ApprovalRuleDecision: ["allow", "deny"],
   ApprovalRuleScope: ["session", "workspace", "global"],
@@ -3591,10 +3641,11 @@ export const WIRE_ENUMS = {
   ComparisonAfter: ["index", "worktree"],
   ComparisonBefore: ["empty", "head", "index", "mergeBase"],
   ComparisonMode: ["all", "staged", "unstaged", "base"],
-  ComponentPlacement: ["workspaceChangesAction", "sharedClientEffect", "sessionSummary", "export", "workspaceView", "projectView", "settingsPane", "customThemeEditor", "clientEffect", "messageAction", "composerStatus", "goalEditor", "transcriptRail", "transcriptSearch", "sessionAction", "fileRenderer", "toolResultRenderer", "assistantBlockRenderer"],
+  ComponentPlacement: ["workspaceChangesAction", "sharedClientEffect", "sessionSummary", "export", "workspaceView", "projectView", "settingsPane", "customThemeEditor", "clientEffect", "messageAction", "composerStatus", "composerToolbar", "goalEditor", "transcriptRail", "transcriptSearch", "sessionAction", "fileRenderer", "toolResultRenderer", "assistantBlockRenderer"],
   ComponentResource: ["files", "changes", "repositories", "tasks", "taskSessions"],
   ComponentScope: ["installation", "workspace", "session", "client", "file", "toolResult"],
   ContentPurpose: ["attachment", "restore", "package", "archive", "trajectory", "module", "file", "result", "contract"],
+  ContextKind: ["instructions", "tools", "state", "summary", "references", "messages", "replies", "toolResults"],
   DecisionState: ["done", "pending", "failed", "unconfirmed", "retired"],
   DeliveryOrigin: ["opening", "response", "steer"],
   DependencyState: ["satisfied", "optionalEmpty", "missing"],
@@ -3604,8 +3655,9 @@ export const WIRE_ENUMS = {
   DraftUnavailable: ["expired", "removed", "noOpening"],
   ExportFormat: ["archive", "trajectory", "markdown"],
   FailurePolicy: ["advisory", "required"],
-  FieldKind: ["text", "single", "multi"],
+  FieldKind: ["text", "confirm", "single", "multi"],
   FileKind: ["file", "directory", "symlink"],
+  Format: ["number", "integer", "email", "uri", "date", "dateTime"],
   GateOperation: ["read", "edit", "shell", "network", "external"],
   GateVerdict: ["allow", "ask", "deny", "review"],
   GoalEndCause: ["fulfilled", "revised", "cleared"],
@@ -3694,7 +3746,7 @@ export const WIRE_ENUMS = {
   TerminalBindingSource: ["value", "row", "context", "form"],
   TerminalContext: ["workspace", "workspaceId", "timeZone"],
   TerminalFormKind: ["text", "integer", "number", "boolean", "choice", "workspace"],
-  TerminalHostAction: ["recordFeedback", "importSession", "exportSession"],
+  TerminalHostAction: ["recordFeedback", "importSession", "exportSession", "showContext", "compactSession"],
   ToolCategory: ["shell", "edit", "read", "search", "task"],
   ToolOrigin: ["builtin", "plugin", "mcp"],
   ToolSafety: ["read", "edit", "exec", "network", "external"],

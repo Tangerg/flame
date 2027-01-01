@@ -44,7 +44,7 @@ import {
   delegatedApprovalSnapshot,
 } from "./agentSessionSnapshots";
 import {
-  isVisualFinderTrouble,
+  isVisualMessageSearch,
   isVisualShellOverlay,
   isVisualWorkIndexState,
   type VisualShellOverlay,
@@ -475,7 +475,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
             import("./VisualShellFixture"),
             import("./installVisualShellFixture"),
           ]);
-        const finderTrouble = query.get("finder");
+        const messageSearch = query.get("messages");
         const sessions = new VisualShellSessions(workIndexState, query.get("rename"));
         const runtimeClient = await installVisualRuntimeClient(
           structuredClone(RUNTIME_AGENT_SESSION_SNAPSHOTS.idle),
@@ -492,7 +492,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
           sidebarOpen,
           shellOverlay,
           query.has("long-session-action"),
-          isVisualFinderTrouble(finderTrouble) ? finderTrouble : null,
+          isVisualMessageSearch(messageSearch) ? messageSearch : null,
         );
         return <VisualShellFixture />;
       }

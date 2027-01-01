@@ -5,11 +5,13 @@ import {
   type ComponentReference,
   type TextSelectionAction,
 } from "@flame/component-sdk";
+import { DATA_PROVIDER, requiredParams } from "@/extensions/dataProvider";
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { reportPluginError } from "@/extensions/errors";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import type { AgentAccess } from "@/features/agent/public/agent";
 import { COMMAND } from "@/features/command/public/commands";
+import { FOUND_MESSAGES_KEY } from "@/features/command/public/messageSearch";
 import type { ComposerAccess } from "@/features/composer/public/composer";
 import { SLASH_COMMAND } from "@/features/composer/public/extensionPoints";
 import {
@@ -18,6 +20,8 @@ import {
 } from "@/features/composer/public/textSelection";
 import { type NotificationFeed } from "@/features/notifications/public/notifications";
 import { failureMessage } from "@/lib/diagnostics";
+import { t } from "@/lib/i18n/index";
+import { rpcErrorText } from "@/lib/rpcErrors";
 import { packageId } from "@/features/plugins/adapters/packages";
 import { pickTextFile } from "@/platform/pickTextFile";
 
@@ -85,19 +89,59 @@ export function createTextSelectionActionRegistration(
   };
 }
 
-export function createComposerSlashHintRegistration(
+export function createComposerSlashCommandRegistration(
   lifetime: ContributionScope,
   signal: AbortSignal,
-): WorkbenchContext["registerComposerSlashHint"] {
-  return ({ command, description, starter }) => {
+  component: ComponentReference,
+  notifications: NotificationFeed,
+): WorkbenchContext["registerComposerSlashCommand"] {
+  const source = packageId(component.installationId);
+  return ({ command, description, starter, run }) => {
     signal.throwIfAborted();
     if (!/^\/[a-z][a-z0-9-]*$/.test(command) || !description.trim())
-      throw new Error("A composer hint requires a slash command and description.");
+      throw new Error("A composer command requires a slash name and a description.");
+    const suggestion = { description: { text: description }, starter: starter === true };
     const contribution = lifetime.add(
       SLASH_COMMAND,
-      { description: { text: description }, starter: starter === true },
+      run
+        ? {
+            ...suggestion,
+            run: async (invocation) => {
+              try {
+                await lifetime.lifetime.track(async () => run(invocation));
+              } catch (error) {
+                if (!signal.aborted) notifyCommandFailure(notifications, source, command, error);
+              }
+            },
+          }
+        : suggestion,
       { key: command },
     );
+    const stop = () => {
+      signal.removeEventListener("abort", stop);
+      contribution.remove();
+    };
+    signal.addEventListener("abort", stop, { once: true });
+    return stop;
+  };
+}
+
+export function createMessageSearchRegistration(
+  lifetime: ContributionScope,
+  signal: AbortSignal,
+): WorkbenchContext["registerMessageSearch"] {
+  return (search) => {
+    signal.throwIfAborted();
+    if (lookupExtensionByKey(DATA_PROVIDER, FOUND_MESSAGES_KEY))
+      throw new Error("Another component already searches the messages.");
+    const contribution = lifetime.add(DATA_PROVIDER, {
+      key: FOUND_MESSAGES_KEY,
+      fetcher: (query, caller) =>
+        lifetime.track(
+          (reading) => search(requiredParams<string>(FOUND_MESSAGES_KEY, query), reading),
+          caller,
+        ),
+    });
     const stop = () => {
       signal.removeEventListener("abort", stop);
       contribution.remove();
@@ -177,5 +221,6 @@ function notifyCommandFailure(
   error: unknown,
 ) {
   reportPluginError(source, "command", error);
-  notifications.notify("error", `${label}: ${failureMessage(error)}`, { source });
+  const reason = rpcErrorText(t, error) ?? failureMessage(error);
+  notifications.notify("error", `${label}: ${reason}`, { source });
 }

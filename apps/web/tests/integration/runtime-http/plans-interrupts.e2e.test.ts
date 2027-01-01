@@ -18,6 +18,7 @@ import {
   questionAnswer,
   writeAnswer,
 } from "@/features/agent/presentation/questionPresentation";
+import { t } from "@/lib/i18n/index";
 import { queryClient } from "@/lib/queryClient";
 import {
   awaitRun,
@@ -242,9 +243,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
       .flatMap((block) => {
         if (block.kind !== "question" || block.body.type !== "question") return [];
         const { fields, resolution } = block.body;
-        return fields.map(({ prompt }, index) => [
-          prompt,
-          answerWords(resolution!.values![index]!),
+        return fields.map((field, index) => [
+          field.prompt,
+          answerWords(t, field, resolution!.values![index]!),
         ]);
       });
     expect(answered).toEqual([

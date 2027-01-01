@@ -74,12 +74,7 @@ type listedTool struct {
 }
 
 func (t listedTool) Call(ctx context.Context, invocation toolcontract.Invocation) (toolcontract.Result, error) {
-	result, err := t.Tool.Call(ctx, invocation)
-	// External clients advertise no form support. Run prompts have a different continuation contract.
-	if err == nil && result.InputRequest != nil {
-		return toolcontract.Result{}, scopemcp.ErrIncompleteResult
-	}
-	return result, err
+	return t.owner.open(ctx, t, invocation).next(ctx)
 }
 
 func (t listedTool) sameDispatchContract(current listedTool, invocation toolcontract.Invocation) bool {

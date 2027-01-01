@@ -5,12 +5,19 @@ import type {
 } from "../../../../plugins/memory/package/io.github.tangerg.flame/contracts/methods.generated";
 import { METHODS } from "../../../../plugins/memory/component/methods";
 import { VISUAL_WORKSPACE_PATH } from "./agentFixtureFacts";
-import { VISUAL_SESSION_ID } from "./agentSessionSnapshots";
 import { VISUAL_MEMORY_BINDING } from "./componentSnapshots";
 import { VisualLostReply, visualPluginRefusal } from "./visualRefusal";
 
 type Item = MethodOutputs[typeof METHODS.list]["rows"][number];
-type Scope = Item["scope"];
+const USER = "";
+
+function target({
+  scope,
+  project,
+  cwd,
+}: MethodInputs[typeof METHODS.add] | MethodInputs[typeof METHODS.list]) {
+  return scope === "user" ? USER : (project ?? cwd);
+}
 
 // What the first command meets: a change made elsewhere, or a connection that
 // closes before the answer. A full archive takes nothing more.
@@ -27,7 +34,7 @@ const MAX_CONTENT = 4096;
 const refuse = visualPluginRefusal(VISUAL_MEMORY_BINDING);
 
 const item = (
-  scope: Scope,
+  project: string,
   number: number,
   updatedAt: string,
   content: string | readonly string[],
@@ -35,32 +42,36 @@ const item = (
 ): Item => ({
   id: `mem_${number.toString(16).padStart(32, "0")}`,
   revision: 1,
-  scope,
-  project: "",
-  day: "",
+  scope: project === USER ? "user" : "project",
+  project,
   content: typeof content === "string" ? content : content.join("\n"),
-  origin: scope === "user" ? "user" : "auto",
+  origin: project === USER ? "user" : "auto",
   status: "active",
   pinned: false,
-  sessionId: scope === "user" ? "" : VISUAL_SESSION_ID,
   createdAt: updatedAt,
   updatedAt,
   ...change,
 });
 
 const RECORDED: readonly Item[] = [
-  item("project", 2, "2026-07-30T16:20:00Z", "Prefers the diff read worst-risk-first.", {
-    status: "pending",
-  }),
   item(
-    "project",
+    VISUAL_WORKSPACE_PATH,
+    2,
+    "2026-07-30T16:20:00Z",
+    "Prefers the diff read worst-risk-first.",
+    {
+      status: "pending",
+    },
+  ),
+  item(
+    VISUAL_WORKSPACE_PATH,
     1,
     "2026-07-31T10:00:00Z",
     "The compaction cutpoint is chosen by the Runtime, never by the client.",
     { pinned: true },
   ),
   item(
-    "user",
+    USER,
     3,
     "2026-07-31T10:00:00Z",
     "Prefers concise summaries with source paths and concrete next steps.",
@@ -70,7 +81,7 @@ const RECORDED: readonly Item[] = [
 const LONG: readonly Item[] = [
   ...RECORDED,
   item(
-    "project",
+    VISUAL_WORKSPACE_PATH,
     0x10,
     "2026-07-31T09:12:00Z",
     [
@@ -81,7 +92,7 @@ const LONG: readonly Item[] = [
     { status: "pending" },
   ),
   item(
-    "project",
+    VISUAL_WORKSPACE_PATH,
     0x11,
     "2026-07-30T08:05:00Z",
     [
@@ -93,7 +104,7 @@ const LONG: readonly Item[] = [
     { pinned: true },
   ),
   item(
-    "project",
+    VISUAL_WORKSPACE_PATH,
     0x12,
     "2026-07-31T11:48:00Z",
     [
@@ -106,7 +117,7 @@ const LONG: readonly Item[] = [
     { status: "pending" },
   ),
   item(
-    "project",
+    VISUAL_WORKSPACE_PATH,
     0x13,
     "2026-07-30T17:25:00Z",
     [
@@ -114,16 +125,16 @@ const LONG: readonly Item[] = [
       "",
       "Keep both versions in the same entry so reviewers can compare the wording line by line. 中英文版本放在同一条目中，便于逐行对照。",
     ],
-    { pinned: true, origin: "user", sessionId: "" },
+    { pinned: true, origin: "user" },
   ),
   item(
-    "project",
+    VISUAL_WORKSPACE_PATH,
     0x16,
     "2026-07-31T09:40:00Z",
     "Diff review reads the worktree comparison first and the branch comparison only when the user asks for it. Renamed files are reviewed under their new path, with the previous path kept beside the heading so earlier comments still resolve. Generated resources, lockfiles and snapshots are listed but not reviewed line by line unless their change is unexpected for the task; when that happens the review states which source change should have produced them and whether it is present in the same diff.",
   ),
   item(
-    "user",
+    USER,
     0x20,
     "2026-07-30T11:15:00Z",
     [
@@ -133,19 +144,19 @@ const LONG: readonly Item[] = [
     ],
     { pinned: true },
   ),
-  item("user", 0x21, "2026-07-29T08:30:00Z", [
+  item(USER, 0x21, "2026-07-29T08:30:00Z", [
     "回答时先给结论，再列出依据。",
     "",
     "涉及文件时写出完整路径；涉及命令时给出可以直接复制的形式，并说明预期输出。",
   ]),
   item(
-    "user",
+    USER,
     0x23,
     "2026-07-31T08:20:00Z",
     "Never report a task as finished while a check is failing or was skipped. State which checks ran, which were not run and why, and paste the relevant failing output verbatim instead of paraphrasing it. If a failure predates the change, say so and show how that was established, for example by running the same check on the unchanged revision.",
     { pinned: true },
   ),
-  item("user", 0x24, "2026-07-30T15:00:00Z", [
+  item(USER, 0x24, "2026-07-30T15:00:00Z", [
     "提交说明使用英文，第一行不超过七十二个字符。",
     "",
     "",
@@ -156,7 +167,7 @@ const LONG: readonly Item[] = [
 const full = (): Item[] =>
   Array.from({ length: CAPACITY }, (_, index) =>
     item(
-      "project",
+      VISUAL_WORKSPACE_PATH,
       0x1000 + index,
       new Date(Date.parse("2026-07-31T10:00:00Z") - index * 3_600_000).toISOString(),
       `${LONG[index % LONG.length]!.content.split("\n")[0]} (${index + 1})`,
@@ -202,9 +213,10 @@ export class VisualMemory {
     }
   }
 
-  #page({ scope, cursor }: MethodInputs[typeof METHODS.list]): MethodOutputs[typeof METHODS.list] {
-    const items = this.#items.filter((candidate) => candidate.scope === scope).sort(inOrder);
-    const from = Number(cursor || 0);
+  #page(input: MethodInputs[typeof METHODS.list]): MethodOutputs[typeof METHODS.list] {
+    const project = target(input);
+    const items = this.#items.filter((candidate) => candidate.project === project).sort(inOrder);
+    const from = Number(input.cursor || 0);
     const next = from + PAGE;
     return {
       rows: structuredClone(items.slice(from, next)),
@@ -216,19 +228,23 @@ export class VisualMemory {
   #change(operation: string, input: unknown): unknown {
     switch (operation) {
       case METHODS.add: {
-        const { scope, content } = input as MethodInputs[typeof METHODS.add];
+        const request = input as MethodInputs[typeof METHODS.add];
+        const { content } = request;
         this.#admit(content, operation);
-        const kept = this.#items.find(
-          (candidate) => candidate.scope === scope && candidate.content === content,
-        );
+        const project = target(request);
+        const items = this.#items.filter((candidate) => candidate.project === project);
+        const kept = items.find((candidate) => candidate.content === content);
         if (kept?.status === "active") return { item: structuredClone(kept), changed: false };
-        if (kept) return { item: this.#replace(kept, { status: "active" }), changed: true };
-        if (this.#items.length >= CAPACITY) {
+        if (kept)
+          return {
+            item: this.#replace(kept, { status: "active", origin: "user", pinned: false }),
+            changed: true,
+          };
+        if (items.length >= CAPACITY) {
           refuse("target_full", "agentmemory: target is full", operation);
         }
-        const added = item(scope, Date.now(), new Date().toISOString(), content, {
+        const added = item(project, Date.now(), new Date().toISOString(), content, {
           origin: "user",
-          sessionId: "",
         });
         this.#items.push(added);
         return { item: structuredClone(added), changed: true };
@@ -238,7 +254,12 @@ export class VisualMemory {
           input as MethodInputs[typeof METHODS.update];
         const current = this.#item(id, expectedRevision, operation);
         if (content !== undefined) this.#admit(content, operation);
-        if (this.#items.some((other) => other !== current && other.content === content)) {
+        if (
+          this.#items.some(
+            (other) =>
+              other !== current && other.project === current.project && other.content === content,
+          )
+        ) {
           refuse(
             "duplicate_content",
             "agentmemory: content already belongs to another item in this target",
@@ -251,7 +272,6 @@ export class VisualMemory {
             content,
             origin: "user",
             status: "active",
-            sessionId: "",
           }),
         });
       }
