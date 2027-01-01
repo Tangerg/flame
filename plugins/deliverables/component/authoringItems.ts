@@ -1,9 +1,12 @@
+import type { Translate } from "@flame/component-sdk";
 import { parseJSON, projectNumber, projectNumbers } from "@frame/sdk/json";
+import type { z } from "zod/v4";
 import {
   cellValueSchema,
   type Inspection,
   type CellValue,
 } from "../contracts/content";
+import { LIMITS } from "../contracts/limits";
 import type { DeliverablesState } from "./useDeliverables";
 
 /** The part of the deliverables state this view reads. */
@@ -11,6 +14,27 @@ export type AuthoringState = Pick<
   DeliverablesState,
   "blocked" | "run" | "selectRevision" | "selection" | "signal"
 >;
+
+/** The JSON that one command may carry, or an error that names what is wrong. */
+export function admittedJSON(
+  schema: z.ZodType,
+  content: unknown,
+  t: Translate,
+): string {
+  const parsed = schema.safeParse(content);
+  if (!parsed.success) {
+    throw new Error(
+      parsed.error.issues
+        .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+        .join("\n"),
+    );
+  }
+  const json = JSON.stringify(parsed.data);
+  if (new TextEncoder().encode(json).length > LIMITS.inputBytes) {
+    throw new Error(t("author.tooLarge"));
+  }
+  return json;
+}
 
 export type EditMode = "item" | "append" | "advanced";
 

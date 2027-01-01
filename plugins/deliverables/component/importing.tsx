@@ -33,7 +33,7 @@ import { DialogNotice, type DialogNoticeState } from "./notices";
 import { METHODS } from "../contracts/methods";
 import { cleanProvenance, ProvenanceEditor } from "./provenance";
 import { boundedInteger, encodeChunk, sha256 } from "./transfer";
-import type { Upload } from "./types";
+import type { Provenance, Revision, Upload } from "./types";
 import type { DeliverablesState } from "./useDeliverables";
 
 type ImportState = DialogNoticeState &
@@ -62,12 +62,21 @@ type Submission =
 
 type ChosenFile = Extract<FileSelection, { kind: "chosen" }>;
 
+interface Import {
+  local: ChosenFile;
+  /** The interrupted upload that goes on. */
+  uploadId?: string;
+  title: string;
+  format: Format;
+  provenance: Provenance;
+}
+
 // An interrupted import resumes its own upload; otherwise a new upload is
 // opened for the chosen bytes. Either way it must describe exactly those bytes.
 async function resolvedUpload(
   state: ImportState,
   current: Upload[],
-  captured: { uploadId: string | undefined; local: ChosenFile },
+  captured: Pick<Import, "uploadId" | "local">,
   t: Translate,
   opened: (uploadId: string) => void,
 ): Promise<Upload | undefined> {
@@ -128,6 +137,33 @@ async function appendRemaining(
     offset = next;
   }
   return true;
+}
+
+// Ends early where one of its commands did not run: the page tells why.
+async function importFile(
+  state: ImportState,
+  captured: Import,
+  t: Translate,
+  on: {
+    opened(uploadId: string): void;
+    progress(received: number): void;
+    imported(revision: Revision): void;
+  },
+): Promise<void> {
+  const current = await state.refreshUploads();
+  state.signal.throwIfAborted();
+  if (!current) throw new Error(t("import.readRequired"));
+  const upload = await resolvedUpload(state, current, captured, t, on.opened);
+  if (!upload) return;
+  if (!(await appendRemaining(state, upload, captured.local, on.progress))) {
+    return;
+  }
+  const { title, format, provenance } = captured;
+  await state.run(
+    METHODS.import,
+    { title, format, uploadId: upload.id, provenance },
+    on.imported,
+  );
 }
 
 function SubmissionFeedback({
@@ -204,26 +240,28 @@ export function ImportForm({
     }
     const signal = AbortSignal.any([state.signal, request.signal]);
     setSelection({ kind: "hashing", file });
+    let digest: string;
     try {
-      const digest = await sha256(new Uint8Array(await file.arrayBuffer()));
-      if (signal.aborted) return;
-      setSelection({ kind: "chosen", file, sha256: digest });
-      const extension = formatSchema.safeParse(
-        file.name.split(".").at(-1)?.toLowerCase(),
-      );
-      if (extension.success) setFormat(extension.data);
-      setTitle(
-        (previous) =>
-          previous ||
-          Array.from(file.name.replace(/\.[^.]+$/u, ""))
-            .slice(0, FIELD_LIMITS.title)
-            .join(""),
-      );
+      digest = await sha256(new Uint8Array(await file.arrayBuffer()));
     } catch (cause) {
       if (!signal.aborted) {
         setSelection({ kind: "rejected", file, error: failureText(cause, t) });
       }
+      return;
     }
+    if (signal.aborted) return;
+    setSelection({ kind: "chosen", file, sha256: digest });
+    const extension = formatSchema.safeParse(
+      file.name.split(".").at(-1)?.toLowerCase(),
+    );
+    if (extension.success) setFormat(extension.data);
+    setTitle(
+      (previous) =>
+        previous ||
+        Array.from(file.name.replace(/\.[^.]+$/u, ""))
+          .slice(0, FIELD_LIMITS.title)
+          .join(""),
+    );
   }
 
   async function submit() {
@@ -231,57 +269,33 @@ export function ImportForm({
     if (blocked || selection.kind !== "chosen" || !title.trim()) return;
     const captured = {
       local: selection,
+      uploadId,
       title: title.trim(),
       format,
       provenance: cleanProvenance(provenance),
-      uploadId,
-      selection: state.selection,
     };
+    const shown = state.selection;
     setSubmission({ kind: "transferring" });
+    let outcome: Submission = { kind: "idle" };
     try {
-      const current = await state.refreshUploads();
-      state.signal.throwIfAborted();
-      if (!current) throw new Error(t("import.readRequired"));
-      const upload = await resolvedUpload(state, current, captured, t, (id) =>
-        setUploadId(id),
-      );
-      if (!upload) return;
-      const sent = await appendRemaining(
-        state,
-        upload,
-        captured.local,
-        (received) =>
+      await importFile(state, captured, t, {
+        opened: setUploadId,
+        progress: (received) =>
           setSubmission({
             kind: "transferring",
             progress: { received, total: captured.local.file.size },
           }),
-      );
-      if (!sent) return;
-      await state.run(
-        METHODS.import,
-        {
-          title: captured.title,
-          format: captured.format,
-          uploadId: upload.id,
-          provenance: captured.provenance,
-        },
-        (revision) => {
+        imported: (revision) => {
           onClose();
-          state.selectRevision(revision, captured.selection);
+          state.selectRevision(revision, shown);
         },
-      );
+      });
     } catch (cause) {
-      if (!state.signal.aborted) {
-        setSubmission({ kind: "failed", error: failureText(cause, t) });
-      }
-    } finally {
-      if (!state.signal.aborted) {
-        setSubmission((current) =>
-          current.kind === "transferring" ? { kind: "idle" } : current,
-        );
-        void state.refreshUploads();
-      }
+      outcome = { kind: "failed", error: failureText(cause, t) };
     }
+    if (state.signal.aborted) return;
+    setSubmission(outcome);
+    void state.refreshUploads();
   }
 
   return (

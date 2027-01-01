@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useCommands } from "@flame/component-sdk";
 import {
   METHODS as DECLARATIONS,
@@ -66,6 +66,15 @@ export const COMMAND_EFFECTS: Record<CommandMethod, CommandEffect> = {
   [METHODS.append]: { reload: "none" },
 };
 
+type CommandAction = "submit" | "recover" | "retire";
+
+/** What this page knows of a command beyond its record. */
+interface CommandNote {
+  /** Set for a command that was sent from here. */
+  sent?: { subject?: CommandSubject };
+  error?: { action: CommandAction; cause: unknown };
+}
+
 export function useDeliverableCommands({
   operations,
   signal,
@@ -89,20 +98,16 @@ export function useDeliverableCommands({
   fail(error: unknown, method: CommandMethod, subject?: CommandSubject): void;
 }) {
   const originals = useCommands({ signal }, operations, commandMethods);
-  const authored = useRef(new Map<string, CommandSubject | undefined>());
-  const [errors, setErrors] = useState<
-    ReadonlyMap<
-      string,
-      { action: "submit" | "recover" | "retire"; cause: unknown }
-    >
-  >(() => new Map());
-  useEffect(() => {
-    const keys = new Set(originals.map((command) => command.idempotencyKey));
-    setErrors((previous) => {
-      const retained = new Map([...previous].filter(([key]) => keys.has(key)));
-      return retained.size === previous.size ? previous : retained;
+  const [notes, setNotes] = useState<ReadonlyMap<string, CommandNote>>(
+    () => new Map(),
+  );
+  const note = (id: string, said: CommandNote) =>
+    setNotes((current) => new Map(current).set(id, said));
+  const forget = (id: string) =>
+    setNotes((current) => {
+      const rest = new Map(current);
+      return rest.delete(id) ? rest : current;
     });
-  }, [originals]);
 
   function originalCommand(id: string, method: CommandMethod) {
     return operations
@@ -110,30 +115,22 @@ export function useDeliverableCommands({
       .find((command) => command.idempotencyKey === id);
   }
 
-  async function observe<T>(
+  // A command that is still recorded may yet succeed, so its failure stands
+  // beside it. One that is gone has failed for good.
+  function failed(
     id: string,
     method: CommandMethod,
-    attempt: () => Promise<T>,
-    action: "submit" | "recover" | "retire",
-    onConfirmed?: (result: T) => void,
-  ): Promise<T | undefined> {
-    const subject = authored.current.get(id);
-    let result: T;
-    try {
-      result = await attempt();
-    } catch (error) {
-      if (signal.aborted) return;
-      if (originalCommand(id, method)?.state === "recoverable") {
-        const cause = (error instanceof Error && error.cause) || error;
-        setErrors((previous) => new Map(previous).set(id, { action, cause }));
-      } else {
-        fail(error, method, subject);
-      }
-      return;
+    action: CommandAction,
+    error: unknown,
+    sent: CommandNote["sent"],
+  ) {
+    if (originalCommand(id, method)) {
+      const cause = (error instanceof Error && error.cause) || error;
+      note(id, { sent, error: { action, cause } });
+    } else {
+      forget(id);
+      fail(error, method, sent?.subject);
     }
-    if (signal.aborted) return;
-    onConfirmed?.(result);
-    return result;
   }
 
   async function run<K extends CommandMethod>(
@@ -141,101 +138,90 @@ export function useDeliverableCommands({
     input: MethodInputs[K],
     onConfirmed?: (value: MethodOutputs[K]) => void,
     onSubmitted?: (id: string) => void,
-  ) {
+  ): Promise<MethodOutputs[K] | undefined> {
     if (signal.aborted) return;
+    // One at a time; an upload may be discarded beside another command.
+    const rivals = method === METHODS.discard ? [method] : commandMethods;
+    if (operations.commands(...rivals).length) return;
+    const scopedInput = COMMAND_EFFECTS[method].scoped
+      ? { ...input, ...scoped }
+      : input;
+    let answer: ReturnType<typeof operations.command<K>>;
     try {
-      const original = operations.commands(...commandMethods);
-      if (
-        method === METHODS.discard
-          ? original.some((command) => command.method === method)
-          : original.length > 0
-      ) {
-        return;
-      }
-      const result = operations.command(
-        method,
-        COMMAND_EFFECTS[method].scoped ? { ...input, ...scoped } : input,
-      );
-      const id = result.idempotencyKey;
-      const confirm = (value: MethodOutputs[K]) =>
-        settle(method, id, value, onConfirmed && (() => onConfirmed(value)));
-      const stop = operations.observeRecovery(
-        method,
-        id,
-        (resolution) => {
-          authored.current.delete(id);
-          if (resolution.type === "confirmed") confirm(resolution.output);
-        },
-        signal,
-      );
-      const subject =
-        "title" in input
-          ? { title: input.title }
-          : "id" in input
-            ? findDocument(input.id)
-            : undefined;
-      authored.current.set(id, subject);
-      onSubmitted?.(id);
-      try {
-        return await observe(
-          id,
-          method,
-          () => result,
-          "submit",
-          (value) => {
-            stop();
-            authored.current.delete(id);
-            confirm(value);
-          },
-        );
-      } finally {
-        if (
-          authored.current.has(id) &&
-          (signal.aborted || !originalCommand(id, method))
-        ) {
-          authored.current.delete(id);
-          stop();
-        }
-      }
+      answer = operations.command(method, scopedInput);
     } catch (error) {
-      if (!signal.aborted) fail(error, method);
+      fail(error, method);
+      return;
     }
+    const id = answer.idempotencyKey;
+    const confirm = (value: MethodOutputs[K]) =>
+      settle(method, id, value, onConfirmed && (() => onConfirmed(value)));
+    const stop = operations.observeRecovery(
+      method,
+      id,
+      (resolution) => {
+        forget(id);
+        if (resolution.type === "confirmed") confirm(resolution.output);
+      },
+      signal,
+    );
+    const subject =
+      "title" in input
+        ? { title: input.title }
+        : "id" in input
+          ? findDocument(input.id)
+          : undefined;
+    const sent = { subject };
+    note(id, { sent });
+    onSubmitted?.(id);
+    let output: MethodOutputs[K];
+    try {
+      output = await answer;
+    } catch (error) {
+      if (signal.aborted) return;
+      if (!originalCommand(id, method)) stop();
+      failed(id, method, "submit", error, sent);
+      return;
+    }
+    stop();
+    if (signal.aborted) return;
+    forget(id);
+    confirm(output);
+    return output;
   }
 
   async function recover(id: string, method: CommandMethod) {
     if (signal.aborted) return;
+    const original = originalCommand(id, method);
+    if (original?.state !== "recoverable") return;
+    const sent = notes.get(id)?.sent;
+    let output: MethodOutputs[CommandMethod];
     try {
-      const original = originalCommand(id, method);
-      if (original?.state !== "recoverable") return;
-      await observe<MethodOutputs[CommandMethod]>(
-        id,
-        method,
-        () => original.recover(signal),
-        "recover",
-        authored.current.has(id)
-          ? undefined
-          : (value) => settle(method, id, value),
-      );
+      output = await original.recover(signal);
     } catch (error) {
-      if (!signal.aborted) fail(error, method);
+      if (!signal.aborted) failed(id, method, "recover", error, sent);
+      return;
     }
+    // What was sent here is settled where it was sent.
+    if (signal.aborted || sent) return;
+    forget(id);
+    settle(method, id, output);
   }
 
   async function retire(id: string, method: CommandMethod) {
     if (signal.aborted) return;
+    const original = originalCommand(id, method);
+    if (original?.state !== "recoverable") return;
     try {
-      const original = originalCommand(id, method);
-      if (original?.state !== "recoverable") return;
-      await observe(
-        id,
-        method,
-        () => original.retire(signal),
-        "retire",
-        () => canceled(method),
-      );
+      await original.retire(signal);
     } catch (error) {
-      if (!signal.aborted) fail(error, method);
+      const sent = notes.get(id)?.sent;
+      if (!signal.aborted) failed(id, method, "retire", error, sent);
+      return;
     }
+    if (signal.aborted) return;
+    forget(id);
+    canceled(method);
   }
 
   return {
@@ -243,8 +229,8 @@ export function useDeliverableCommands({
       id,
       method,
       state,
-      title: authored.current.get(id)?.title,
-      error: state === "recoverable" ? errors.get(id) : undefined,
+      title: notes.get(id)?.sent?.subject?.title,
+      error: state === "recoverable" ? notes.get(id)?.error : undefined,
     })),
     blocked: originals.length > 0,
     run,

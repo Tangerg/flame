@@ -23,10 +23,9 @@ import {
   type OfficeFormat,
   type PresentationContent,
 } from "../contracts/content";
-import { LIMITS } from "../contracts/limits";
 import { METHODS } from "../contracts/methods";
 import { DialogNotice, type DialogNoticeState } from "./notices";
-import type { AuthoringState } from "./authoringItems";
+import { admittedJSON, type AuthoringState } from "./authoringItems";
 import { ProvenanceEditor, Source, cleanProvenance } from "./provenance";
 import { parseEntry } from "./sheets-draft";
 
@@ -165,8 +164,10 @@ export function CreateForm({
     (empty && entry?.exampleJSON
       ? indented(entry.exampleJSON)
       : JSON.stringify(written(), null, 2));
+  const content = () =>
+    inJSON ? projectNumbers(parseJSON(json())) : written();
 
-  async function submit() {
+  function submit() {
     if (busy) return;
     setError(undefined);
     setSent(true);
@@ -176,37 +177,27 @@ export function CreateForm({
     ) {
       return;
     }
-    const selection = state.selection;
+    let contentJSON: string;
     try {
-      const content = inJSON ? projectNumbers(parseJSON(json())) : written();
-      const parsed = creationSchemas[format].safeParse(content);
-      if (!parsed.success) {
-        throw new Error(
-          parsed.error.issues
-            .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
-            .join("\n"),
-        );
-      }
-      const contentJSON = JSON.stringify(parsed.data);
-      if (new TextEncoder().encode(contentJSON).length > LIMITS.inputBytes) {
-        throw new Error(t("author.tooLarge"));
-      }
-      await state.run(
-        METHODS.create,
-        {
-          title: title.trim(),
-          format,
-          contentJSON,
-          provenance: cleanProvenance(provenance),
-        },
-        (revision) => {
-          onClose();
-          state.selectRevision(revision, selection);
-        },
-      );
+      contentJSON = admittedJSON(creationSchemas[format], content(), t);
     } catch (cause) {
-      if (!state.signal.aborted) setError(failureText(cause, t));
+      setError(failureText(cause, t));
+      return;
     }
+    const selection = state.selection;
+    void state.run(
+      METHODS.create,
+      {
+        title: title.trim(),
+        format,
+        contentJSON,
+        provenance: cleanProvenance(provenance),
+      },
+      (revision) => {
+        onClose();
+        state.selectRevision(revision, selection);
+      },
+    );
   }
 
   return (
@@ -218,7 +209,7 @@ export function CreateForm({
       size="lg"
       submitLabel={t("author.create")}
       cancelLabel={t("common.cancel")}
-      onSubmit={() => void submit()}
+      onSubmit={submit}
       onClose={onClose}
       disabled={busy || !entry}
       isPending={state.commands.some(

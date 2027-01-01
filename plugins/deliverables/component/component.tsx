@@ -7,7 +7,7 @@ import {
   Trash,
   Upload,
 } from "@flame/icons/react";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   KeptStateNotice,
   type PluginComponentProps,
@@ -55,7 +55,7 @@ import { WorkbookStudio } from "./sheets";
 import { useDeliverables, type DeliverablesState } from "./useDeliverables";
 import type { DocumentRead } from "./types";
 import { catalogs } from "./catalogs";
-import { inspectRevision } from "./capabilities";
+import { readInspection } from "./capabilities";
 import { Notices, PendingCommands } from "./notices";
 import { RevisionActivity } from "./activity";
 import { Comments } from "./comments";
@@ -73,14 +73,10 @@ export { DeliverableReviews } from "./reviews";
 
 function Workspace({ context, locale }: PluginComponentProps) {
   const t = useTranslator(catalogs, locale);
-  const dateTime = useMemo(
-    () =>
-      new Intl.DateTimeFormat(locale, {
-        dateStyle: "medium",
-        timeStyle: "medium",
-      }),
-    [locale],
-  );
+  const dateTime = new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "medium",
+  });
   const state = useDeliverables(context, locale);
   const filters = useArchiveFilters(locale);
   const [origin, setOrigin] = useState<HTMLElement>();
@@ -153,9 +149,9 @@ function Workspace({ context, locale }: PluginComponentProps) {
     : switching && !made
       ? t("common.loading")
       : undefined;
-  const inspection = useMemo(
-    () => inspectRevision(document),
-    [document?.inspectionJSON, document?.revision.format],
+  const inspection = readInspection(
+    document?.inspectionJSON,
+    document?.revision.format,
   );
   const renderTarget = focus?.render;
   const view = useRenderSelection(document, renderTarget);

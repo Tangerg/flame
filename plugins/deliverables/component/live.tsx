@@ -70,8 +70,10 @@ function useProjection<T>(
   method: ProjectionMethod,
   schema: z.ZodType<T>,
 ) {
-  const [entries, setEntries] = useState<Record<string, ProjectionRead<T>>>({});
-  const next = wanted.find((revision) => !entries[revision]);
+  const [entries, setEntries] = useState<
+    ReadonlyMap<string, ProjectionRead<T>>
+  >(() => new Map());
+  const next = wanted.find((revision) => !entries.has(revision));
   useEffect(() => {
     if (!next) return;
     const request = new AbortController();
@@ -87,16 +89,17 @@ function useProjection<T>(
       .catch((error: unknown): ProjectionRead<T> => ({ error }))
       .then((read) => {
         if (!lifetime.aborted) {
-          setEntries((current) => ({ ...current, [next]: read }));
+          setEntries((current) => new Map(current).set(next, read));
         }
       });
     return () => request.abort();
   }, [next, documentId, method, schema, state.operations, state.signal]);
   return {
-    get: (revision: string) => entries[revision],
+    get: (revision: string) => entries.get(revision),
     retry: (revision: string) =>
       setEntries((current) => {
-        const { [revision]: _retired, ...rest } = current;
+        const rest = new Map(current);
+        rest.delete(revision);
         return rest;
       }),
   };
@@ -283,29 +286,20 @@ export function useLiveEditor<T, Operation>(
         choice,
         position,
       }));
+    const input = {
+      id: documentId,
+      expectedRevision: captured.base,
+      ...(adopted?.length ? { adopted } : {}),
+      operationsJSON: operationsJSON(captured.operations),
+    };
     setSaving(true);
-    try {
-      const revision = await state.run(
-        METHODS.edit,
-        {
-          id: documentId,
-          expectedRevision: captured.base,
-          ...(adopted?.length ? { adopted } : {}),
-          operationsJSON: operationsJSON(captured.operations),
-        },
-        (value) => {
-          setSettled(captured);
-          setDraft((current) => (current === captured ? undefined : current));
-          state.selectRevision(value, {
-            id: documentId,
-            revision: captured.base,
-          });
-        },
-      );
-      if (!revision) void state.refresh();
-    } finally {
-      setSaving(false);
-    }
+    const revision = await state.run(METHODS.edit, input, (value) => {
+      setSettled(captured);
+      setDraft((current) => (current === captured ? undefined : current));
+      state.selectRevision(value, { id: documentId, revision: captured.base });
+    });
+    setSaving(false);
+    if (!revision) state.refresh();
   };
 
   return {

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { useLayoutEffect, useRef, type RefObject } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
   Checkbox,
@@ -54,13 +54,11 @@ export function DraftReview<T, Operation>({
   const failure = read?.error ?? baseRead?.error;
   const base = baseRead?.value;
   const layout = read?.value;
-  const results = useMemo(
-    () =>
-      pending && draft && viewed === head && base && layout
-        ? reconcile(layout, draft.operations, base)
-        : undefined,
-    [pending, draft?.operations, viewed, head, base, layout, reconcile],
-  );
+  const operations = draft?.operations;
+  const results =
+    pending && operations && viewed === head && base && layout
+      ? reconcile(layout, operations, base)
+      : undefined;
   const review = results && draft && reviewDraft(draft, head, results);
   const heading = useRef<HTMLHeadingElement>(null);
   const comparing = useRef(false);
