@@ -97,6 +97,62 @@ func TestTheAgentAndAPersonShareTheAgentsTerminal(t *testing.T) {
 	}
 }
 
+func TestCanceledTerminalReadLeavesThePersonsInputUnread(t *testing.T) {
+	c := openConsole(t)
+	session := c.session("Interrupted answer")
+	opened := c.use(session, openTerminalTool, map[string]any{
+		"command": `while printf 'name? '; read -r name; do echo "hello $name"; done`, "wait_for": "name? ",
+	})
+	person := c.watch(session, opened.Terminal)
+	person.sees("name?")
+
+	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
+	defer cancel()
+	watch := observeBefore(t, ctx, c.api, session.ID)
+	waiting := c.start(session, readTerminalTool, map[string]any{
+		"terminal": opened.Terminal, "wait_for": "finished",
+	})
+	var reading string
+	for event, err := range watch.changes {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if event.Change == nil {
+			continue
+		}
+		for _, item := range event.Change.Items {
+			if item.RunID == waiting.rootID && item.State == protocol.ItemOpen && item.Body.Tool != nil && item.Body.Tool.Name == readTerminalTool {
+				reading = item.ID
+			}
+		}
+		if reading != "" {
+			break
+		}
+	}
+	if reading == "" {
+		t.Fatal("the model did not start reading the terminal")
+	}
+	person.types("bob\r")
+	person.sees("hello bob")
+	c.must(delivery.RunsCancel, cancelRequest(t, c.api, waiting.rootID, ""), fixtureCommandKey("stop reading"))
+	awaitBoundary(t, waiting, "the canceled terminal read")
+	item := c.must(delivery.ItemsGet, protocol.GetItemRequest{SessionKey: session.Key(), ItemID: reading}, "").(*protocol.Item)
+	if item.State != protocol.ItemCanceled || item.Body.Problem == nil || item.Body.Problem.Code != protocol.ProblemToolCanceled || len(item.Body.Structured) != 0 {
+		t.Fatalf("the canceled read returned %+v", item)
+	}
+
+	write := map[string]any{"terminal": opened.Terminal, "text": "lee\n", "wait_for": "hello lee"}
+	if refusal := c.refusal(session, writeTerminalTool, write); !strings.Contains(refusal, "read it again") {
+		t.Fatalf("write after a canceled read: %s", refusal)
+	}
+	seen := c.use(session, readTerminalTool, map[string]any{"terminal": opened.Terminal})
+	if !seen.UserTyped || !strings.Contains(seen.Screen, "hello bob") {
+		t.Fatalf("the model read %+v", seen)
+	}
+	c.use(session, writeTerminalTool, write)
+	person.sees("hello lee")
+}
+
 // The program gets what a person made of the input, and the record tells it
 // from what the model wanted to type.
 func TestAPersonRevisesWhatTheAgentTypes(t *testing.T) {

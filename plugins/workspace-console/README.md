@@ -122,9 +122,9 @@ The Dock shows the terminals of the agent as tabs beside your own. You see the
 screen that the agent works with and can type at any time, for instance a
 password that the agent should not learn. What a program does not show, the
 agent cannot read. Once you have typed, the agent has to read the screen before
-it can type again. The program takes the size of the window in which somebody
-last clicked or typed. Closing a tab ends the program. Closing the window does
-not.
+it can type again. Canceling a read while it waits for output leaves your input
+unread. The program takes the size of the window in which somebody last clicked
+or typed. Closing a tab ends the program. Closing the window does not.
 
 The terminal client lists these terminals with `/agent-terminals` and closes
 them with `/agent-terminals close <id>`. Watching them and typing in them needs
