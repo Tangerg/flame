@@ -227,34 +227,35 @@ func (h *scriptHost) result(outcome codemode.Outcome) (builtin.ScriptResult, err
 }
 
 func scriptReport(result builtin.ScriptResult) string {
-	var report strings.Builder
+	var failure string
 	switch result.Status {
 	case builtin.ScriptCompleted:
 	case builtin.ScriptFailed:
-		fmt.Fprintf(&report, "The script failed: %s\n", result.Error)
+		failure = fmt.Sprintf("The script failed: %s", result.Error)
 	case builtin.ScriptTimedOut:
-		fmt.Fprintf(&report, "The script exceeded its %s deadline and was stopped.\n", codemode.Deadline)
+		failure = fmt.Sprintf("The script exceeded its %s deadline and was stopped.", codemode.Deadline)
 	case builtin.ScriptCallLimitExceeded:
-		fmt.Fprintf(&report, "The script requested more than %d tool calls and was stopped.\n", codemode.Calls)
+		failure = fmt.Sprintf("The script requested more than %d tool calls and was stopped.", codemode.Calls)
 	case builtin.ScriptOutputLimitExceeded:
-		fmt.Fprintf(&report, "The script produced more than %d bytes of output and was stopped.\n", codemode.OutputBytes)
+		failure = fmt.Sprintf("The script produced more than %d bytes of output and was stopped.", codemode.OutputBytes)
 	case builtin.ScriptResultLimitExceeded:
-		fmt.Fprintf(&report, "The script received more than %d bytes of tool results and was stopped.\n", codemode.ResultBytes)
+		failure = fmt.Sprintf("The script received more than %d bytes of tool results and was stopped.", codemode.ResultBytes)
 	case builtin.ScriptCanceled:
-		report.WriteString("The script was canceled.\n")
+		failure = "The script was canceled."
 	}
+	text := result.Output
 	switch {
-	case result.Output != "" && report.Len() > 0:
-		fmt.Fprintf(&report, "Output before it ended:\n%s\n", result.Output)
-	case result.Output != "":
-		report.WriteString(result.Output + "\n")
-	case report.Len() == 0:
-		report.WriteString("The script returned no output.\n")
+	case failure != "" && text != "":
+		text = failure + "\nOutput before it ended:\n" + text
+	case failure != "":
+		text = failure
+	case text == "":
+		text = "The script returned no output."
 	}
 	if counts := scriptCallCounts(result.Calls); counts != "" {
-		fmt.Fprintf(&report, "\nTool calls: %s.", counts)
+		text += "\n\nTool calls: " + counts + "."
 	}
-	return strings.TrimRight(report.String(), "\n")
+	return text
 }
 
 func scriptCallCounts(calls []builtin.ScriptCall) string {

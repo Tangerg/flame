@@ -118,8 +118,17 @@ func recordedScriptResult(t *testing.T, ctx context.Context, api *protocolFixtur
 	if index < 0 {
 		t.Fatalf("run %s has no run_script item", runID)
 	}
+	body := items.Data[index].Body
+	data := body.Structured
+	if body.ResultRef != nil {
+		content, err := api.host.Endpoint().ReadContent(ctx, body.ResultRef.Ref)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data = content.Data
+	}
 	var result builtin.ScriptResult
-	if err := json.Unmarshal(items.Data[index].Body.Structured, &result); err != nil {
+	if err := json.Unmarshal(data, &result); err != nil {
 		t.Fatal(err)
 	}
 	return result

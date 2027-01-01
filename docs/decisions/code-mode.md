@@ -26,6 +26,11 @@ effective arguments and confirmed outcomes. It keeps delivered results,
 only the size for an undelivered success, and distinguishes unconfirmed
 calls from requests that never started.
 
+Console lines and the return value share one output budget, including the
+newlines between them. When the outer promise settles, the engine stops
+processing queued jobs. A later callback cannot append output or start
+another Tool call.
+
 Canceling the Run or reaching a script limit cancels outstanding work. After
 a crash, Runtime may repeat this read-only script under the captured engine
 and call identity. Admission runs again. Execution starts at the beginning

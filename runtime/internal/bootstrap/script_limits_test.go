@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -26,6 +27,23 @@ func TestRunScriptRecordsEngineBoundaries(t *testing.T) {
 			script: `return [Object.keys(tools), ["process", "require", "fetch", "setTimeout"].filter(name => typeof globalThis[name] !== "undefined")];`,
 			status: builtin.ScriptCompleted,
 			output: `[["read"],[]]`,
+		},
+		{
+			name:   "logs_and_return_preserve_blank_lines",
+			script: `console.log(""); console.log("\nfirst"); return "last\n";`,
+			status: builtin.ScriptCompleted,
+			output: "\n\nfirst\nlast\n",
+		},
+		{
+			name: "a_settled_script_cannot_log_or_call_again",
+			script: fmt.Sprintf(`
+Promise.resolve().then(() => {}).then(() => {
+  console.log("too late");
+  return tools.read({path: "late.txt"});
+});
+return "x".repeat(%d);`, codemode.OutputBytes),
+			status: builtin.ScriptCompleted,
+			output: strings.Repeat("x", codemode.OutputBytes),
 		},
 		{
 			name:   "output_written_before_the_limit_survives",
