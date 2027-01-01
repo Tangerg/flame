@@ -12,6 +12,7 @@ interface MarkdownTail {
 // A line that has only opened a block. It waits for its text: "-" alone would also turn the line
 // above into a heading.
 const ONLY_OPENED = /^[\s>]*(?:[-+*]|\d{1,9}[.)]?|#{1,6}|-+|=+)?(?:\s+\[[ xX]?\]?)?\s*$/;
+const ITEM = /^[ \t>]*(?:[-+*]|\d{1,9}[.)])[ \t]/gm;
 
 function closeInline(
   source: string,
@@ -158,7 +159,9 @@ export function streamingMarkdown(source: string): MarkdownTail {
       return closeInline(source, source.length - row.length + lastPipe + 1, "cell");
     }
   }
-  return closeInline(source, start);
+  // What an item leaves open stays open once the next one begins.
+  const item = [...source.slice(start).matchAll(ITEM)].at(-1);
+  return closeInline(source, start + (item?.index ?? 0));
 }
 
 /** Marks the text that has just come with its place, leaving independently rendered content alone. */

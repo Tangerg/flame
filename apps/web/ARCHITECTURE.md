@@ -149,7 +149,8 @@ An answer that is being written would draw the conversation again with every
 word if its text went through the state above it. Its block holds a
 [`LiveText`](src/lib/liveText.ts) instead, and only the part that shows the words
 listens to it. The [Markdown reader](src/features/chat/message/ui/markdown/readMarkdown.tsx)
-keeps the blocks that are finished and parses the open end alone. Code is
+keeps what is finished, whole blocks as well as the items and rows of one that
+goes on, and parses the open end alone. Code is
 [read in a worker](src/lib/highlight/syntax.ts), which goes on from the last line
 that was complete, so it has its colors while it is written. The last words of a
 long answer must take no more time than its first ones.

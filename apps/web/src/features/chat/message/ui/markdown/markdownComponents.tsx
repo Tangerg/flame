@@ -132,15 +132,15 @@ export interface BlockStream {
   /** Where the code begins that is being written, and all of it that the text has just as it is. */
   codeStart?: number;
   code?: string;
+  /** The words of a cell come together. */
+  inTable?: boolean;
 }
 
 /**
  * For what stands deep in a block. React looks for its readers in all of the block at each change,
  * so a fence, which can be long, is handed its stream.
  */
-export const MarkdownStream = createContext<(BlockStream & { inTable?: boolean }) | undefined>(
-  undefined,
-);
+export const MarkdownStream = createContext<BlockStream | undefined>(undefined);
 
 function TablePreview({ children, navigation }: TableReaderPreviewProps) {
   return (
