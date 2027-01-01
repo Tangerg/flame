@@ -68,7 +68,7 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 	})
 	if dashboard != nil {
 		pane.picker = control.NewPicker(b.theme, rows)
-		b.dialog = b.stack.Page(base.DialogConfig{Title: dashboardTitle, Content: pane.page(), Dismissed: b.stopCatalogReads})
+		b.dialog = b.stack.Page(base.DialogConfig{Title: dashboardTitle, Content: pane.page(b.stack, func() bool { return b.dialog.Foreground() }), Dismissed: b.stopCatalogReads})
 	} else {
 		rows.Preview = func(row sessionRow, width int) kit.Stack { return pane.caption(*row.card, width) }
 		rows.PreviewRows = sessionPreviewRows

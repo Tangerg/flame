@@ -261,12 +261,12 @@ func (p *interruptPrompts) prepareQuestionField() {
 		footer: form.pane.Footer, hiddenAnswer: form.hiddenAnswer,
 		keys:  func(key input.Key) bool { return p.questionKey(form, key) },
 		hints: func() []control.Hint { return p.questionHints(form) },
-		write: func(event input.Event) bool { return p.write(review.sheet.Dialog, form.choices, event) },
+		write: func(event input.Event) bool { return p.write(review.sheet, form.choices, event) },
 		leave: func() {
 			switch {
 			case !current():
 			case !p.canGoBack():
-				p.park(review.sheet.Dialog)
+				p.park(review.sheet)
 			default:
 				review.responses = review.collect()
 				if review.Back() {

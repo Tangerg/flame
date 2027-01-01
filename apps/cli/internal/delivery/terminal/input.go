@@ -282,19 +282,20 @@ func (a *app) handleTranscriptAction(action keymap.Action) bool {
 }
 
 func (a *app) disarmConfirmation(event input.Event, action keymap.Action) {
+	now := time.Now()
 	switch event := event.(type) {
 	case input.Key:
 		if !event.Down() {
 			return
 		}
 		a.prompt.clearNotice()
-		if (a.confirmation.Armed(confirmClearDraft) || a.confirmation.Armed(confirmTimeline)) && action == base.Dismiss {
+		if (a.confirmation.Armed(confirmClearDraft, now) || a.confirmation.Armed(confirmTimeline, now)) && action == base.Dismiss {
 			return
 		}
-		if a.confirmation.Armed(confirmNewSession) && action == newSession {
+		if a.confirmation.Armed(confirmNewSession, now) && action == newSession {
 			return
 		}
-		if a.confirmation.Armed(confirmQuit) && action == quitApp {
+		if a.confirmation.Armed(confirmQuit, now) && action == quitApp {
 			return
 		}
 	case input.Paste:
@@ -304,6 +305,9 @@ func (a *app) disarmConfirmation(event input.Event, action keymap.Action) {
 		}
 	default:
 		return
+	}
+	if a.confirmation.Armed(confirmQuit, now) {
+		a.stack.Element().Invalidate()
 	}
 	a.confirmation.Reset()
 }
@@ -368,11 +372,22 @@ func (a *app) handleEscape() bool {
 }
 
 func (a *app) handleQuit() {
-	if !a.confirmation.Confirm(confirmQuit, time.Now()) {
-		a.prompt.flash("repeat "+formatKeyBindings(a.keys.application, quitApp, " or ")+" to quit", confirmQuit.window())
-		return
+	switch {
+	case a.confirmation.Confirm(confirmQuit, time.Now()):
+		a.loop.Quit()
+	case a.stack.HasModal():
+		a.stack.Element().Invalidate()
+		a.after(confirmQuit.window(), a.stack.Element().Invalidate)
+	default:
+		a.prompt.flash(a.repeatToQuit(), confirmQuit.window())
 	}
-	a.loop.Quit()
+}
+
+func (a *app) repeatToQuit() string {
+	if !a.confirmation.Armed(confirmQuit, time.Now()) {
+		return ""
+	}
+	return "repeat " + formatKeyBindings(a.keys.application, quitApp, " or ") + " to quit"
 }
 
 func (a *app) handleCancelGesture() {

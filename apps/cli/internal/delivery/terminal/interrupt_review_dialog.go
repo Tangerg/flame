@@ -71,7 +71,7 @@ func (p *interruptPrompts) openInterruptSummary() {
 		},
 	})
 	p.summary = summary
-	p.returnToForm(summary.sheet.Dialog)
+	p.returnToForm(summary.sheet)
 }
 
 func (p *interruptPrompts) settleReview(choice questionChoice) error {

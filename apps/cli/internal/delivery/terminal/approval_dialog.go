@@ -382,7 +382,7 @@ func (p *interruptPrompts) setApprovalForm(initial approvalAction, feedback stri
 	})
 	p.approvalPane.setForm(form, choice, reason, func() {
 		if !p.backInterrupt() {
-			p.park(p.approvalDialog.Dialog)
+			p.park(p.approvalDialog)
 		}
 	})
 }

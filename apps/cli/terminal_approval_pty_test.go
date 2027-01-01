@@ -213,7 +213,10 @@ func TestInteractiveWaitingQuestionReadsAsItsChoices(t *testing.T) {
 			t.Fatalf("the choices do not follow their question:\n%s", strings.Join(rows, "\n"))
 		}
 	}
-	quitInteractiveSession(t, session)
+	writeTerminalInput(t, session, "\x11")
+	waitForVisibleTerminalText(t, session, "Question    awaiting your answer", "repeat ctrl+q or ctrl+d to quit")
+	writeTerminalInput(t, session, "\x11")
+	waitForInteractiveExit(t, session)
 }
 
 func TestInteractiveStopReachesAWaitingRunOnlyFromAnEmptyComposer(t *testing.T) {

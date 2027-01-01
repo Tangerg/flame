@@ -178,7 +178,7 @@ func (p *interruptPrompts) focusWords(words *base.Editor) bool {
 // one. Text that a request has no place for goes on in the draft: the request
 // can come up while the user writes one message after another, and the Enter
 // that ends a message must not decide it.
-func (p *interruptPrompts) write(dialog *base.Dialog, choices *control.Choices, event input.Event) bool {
+func (p *interruptPrompts) write(dialog *control.Sheet, choices *control.Choices, event input.Event) bool {
 	key, typed := event.(input.Key)
 	paste, pasted := event.(input.Paste)
 	if !pasted && (!typed || !key.Down() || strings.TrimSpace(key.Typed()) == "") {

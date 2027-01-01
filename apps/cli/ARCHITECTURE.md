@@ -281,6 +281,8 @@ editor. If the user has already written a draft, keep the input in history.
   If a query occupies that border or the editor has no border, the
   confirmation can use spare cells between the Run state and its controls.
   The composer checks a stop reminder against the Run it described on each paint.
+  Above the shell, the [key hints](internal/delivery/control/hints.go) of the
+  layer in front give way to a reminder to repeat a key.
   Clearing a draft can still be acknowledged after that Run ends, even
   if a queued prompt has already started a new one.
   [Inline suggestions](internal/delivery/terminal/prompt_suggestion.go)

@@ -32,7 +32,7 @@ const (
 
 // The dashboard is a page like the conversation: its composer and keys stand
 // where the conversation has its own.
-func (s *sessionCenterPane) page() scene.Element {
+func (s *sessionCenterPane) page(stack *control.Stack, front func() bool) scene.Element {
 	d := s.dashboard
 	// Continuing to type can keep the same row selected. Its late form
 	// must not take the next keystroke from the filter.
@@ -43,7 +43,7 @@ func (s *sessionCenterPane) page() scene.Element {
 	s.group = scene.NewGroup(scene.GroupConfig{
 		Items: []scene.Item{
 			paint(s.drawDashboardHeader), {Element: s.picker.Element()}, paint(s.drawAgent), paint(d.drawNotice), {Element: s.agentInput()},
-			{Element: scene.NewElement(control.HintRow(s.theme, s.dashboardHints, s.clickHint))}, {Element: d.completion.panel.Element()},
+			{Element: scene.NewElement(stack.HintRow(front, s.dashboardHints, s.clickHint))}, {Element: d.completion.panel.Element()},
 		},
 		Layout: func(scene.Space, []scene.Item) []image.Rectangle { return d.areas },
 		Element: scene.ElementConfig{

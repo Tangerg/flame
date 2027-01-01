@@ -9,7 +9,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/program"
-	"github.com/Tangerg/oolong/ui/kit"
 )
 
 type queueRun interface {
@@ -35,7 +34,6 @@ type queueEditorConfig struct {
 	notices control.Notices
 	view    *queueView
 	stack   *control.Stack
-	theme   kit.Theme
 	keys    queueKeys
 	clip    program.Clipboard
 	// columns are those of the composer.
@@ -44,7 +42,7 @@ type queueEditorConfig struct {
 
 func newQueueEditor(cfg queueEditorConfig) *queueEditor {
 	q := &queueEditor{queue: cfg.queue, session: cfg.session, run: cfg.run, notices: cfg.notices, view: cfg.view}
-	q.drawer = newQueueDrawer(cfg.theme, cfg.keys, cfg.clip, cfg.notices, queueDrawerActions{
+	q.drawer = newQueueDrawer(cfg.stack, cfg.keys, cfg.clip, cfg.notices, queueDrawerActions{
 		BeginEdit:  q.holdPrompt,
 		SaveEdit:   q.savePrompt,
 		CancelEdit: q.releasePrompt,
@@ -52,6 +50,7 @@ func newQueueEditor(cfg queueEditorConfig) *queueEditor {
 		Move:       q.movePrompt,
 		SendNow:    q.sendQueuedNow,
 		Dismiss:    func() { q.dialog.Dismiss() },
+		Front:      func() bool { return q.dialog.Foreground() },
 	})
 	q.dialog = cfg.stack.Page(base.DialogConfig{
 		Title: "Queue", Content: q.drawer.Element(),

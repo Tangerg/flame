@@ -110,6 +110,7 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 		Content: column.Element(), Dismissed: r.releaseDocument, CloseRequest: r.pane.leave,
 	})
 	r.pane.title, r.pane.close = r.dialog.Title, r.dismiss
+	r.pane.front = r.dialog.Foreground
 	r.pane.find = newFindBar(cfg.stack, cfg.presentation.Theme, findConfig{
 		title: "Find in the reader", clipboard: r.pane.clipboard, notices: cfg.notices, reader: layers,
 		target: func() (*readingSearch, *base.Transcript) {

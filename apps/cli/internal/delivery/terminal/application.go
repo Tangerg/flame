@@ -175,7 +175,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		keys:           keyRouter{keyBindings: cfg.keyBindings},
 	}
 	a.stack = control.NewStack(control.StackConfig{
-		Theme: look.Theme, Shortcut: a.handleKey, Observe: a.observeInput, Opened: func() { a.sessions.Tell("") },
+		Theme: look.Theme, Shortcut: a.handleKey, Observe: a.observeInput, Opened: func() { a.sessions.Tell("") }, Repeat: a.repeatToQuit,
 	})
 	a.operations.onFailure = loop.Quit
 	cfg.keyBindings.setResolver(func(delay time.Duration, resolve func()) func() {
@@ -356,7 +356,7 @@ func (a *app) buildInterface(look reading.Look, version string) {
 
 	a.queueEditor = newQueueEditor(queueEditorConfig{
 		queue: a.queue, session: a.session, run: a.runs, notices: a.status, view: a.queueView,
-		stack: a.stack, theme: theme, keys: a.keys.queue, clip: a.loop.Clipboard(),
+		stack: a.stack, keys: a.keys.queue, clip: a.loop.Clipboard(),
 		columns: func(space image.Point) int { return a.shell.bounds(space).Dx() },
 	})
 	readerConfig := readerSurfaceConfig{catalog: a.runtime, after: a.after,

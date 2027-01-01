@@ -6,21 +6,25 @@ import (
 	"slices"
 
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
-// Stack puts dialogs above the shell. Each layer asks the
-// application's keys first from inside its own modal, so a key typed before
-// a layer has reached the screen cannot act on it.
+// Stack puts layers above the shell. Each asks the application's keys first from
+// inside its own modal, so a key typed before a layer has reached the screen
+// cannot act on it.
 type Stack struct {
 	*base.Layers
 	StackConfig
-	// request is the sheet that was sized last. A page can cover it.
-	request *Sheet
-	// frames are the dialogs on the screen.
-	frames []*Dialog
+	open []layer
+}
+
+// layer is what a dialog opens from and lines up with.
+type layer interface {
+	Open() bool
+	Foreground() bool
 }
 
 type StackConfig struct {
@@ -29,6 +33,8 @@ type StackConfig struct {
 	Observe  func(input.Event)
 	// Opened runs when a dialog comes up.
 	Opened func()
+	// Repeat asks for the key that the user has to press again.
+	Repeat func() string
 }
 
 func NewStack(config StackConfig) *Stack {
@@ -36,30 +42,43 @@ func NewStack(config StackConfig) *Stack {
 }
 
 // SetContent puts the shell below all dialogs.
-func (stack *Stack) SetContent(content scene.Element) { stack.Layers.SetContent(stack.Layer(content)) }
+func (stack *Stack) SetContent(content scene.Element) { stack.Layers.SetContent(stack.Keyed(content)) }
 
-// opener finds what a new dialog is opened from.
-func (stack *Stack) opener() (request *Sheet, parent *Dialog) {
-	stack.frames = slices.DeleteFunc(stack.frames, func(frame *Dialog) bool { return !frame.Open() })
-	for _, frame := range stack.frames {
-		if frame.Foreground() {
-			return frame.request, frame
+func (stack *Stack) raise(opening layer) {
+	if !opening.Open() {
+		stack.open = append(stack.open, opening)
+	}
+}
+
+// front is the dialog or the sheet that the user is on.
+func (stack *Stack) front() layer {
+	stack.open = slices.DeleteFunc(stack.open, func(shown layer) bool { return !shown.Open() })
+	for _, shown := range stack.open {
+		if shown.Foreground() {
+			return shown
 		}
 	}
-	if stack.request != nil && stack.request.Foreground() {
-		request = stack.request
-	}
-	return request, nil
+	return nil
 }
 
 // LeaveDialog closes the dialog in front as its own key for that does.
 func (stack *Stack) LeaveDialog() bool {
-	_, front := stack.opener()
-	if front == nil {
+	front, ok := stack.front().(*Dialog)
+	if ok {
+		front.run(base.Close)
+	}
+	return ok
+}
+
+// DrawRepeat puts the key that is to be pressed again in place of the hints of
+// the layer in front, and reports whether there is one.
+func (stack *Stack) DrawRepeat(view grid.View, front bool) bool {
+	if !front {
 		return false
 	}
-	front.run(base.Close)
-	return true
+	asked := stack.Repeat()
+	DrawHints(view, stack.Theme, []Hint{{Key: asked, Awaits: true}}, Hint{}, HintGap)
+	return asked != ""
 }
 
 func (stack *Stack) HasModal() bool {
@@ -67,7 +86,8 @@ func (stack *Stack) HasModal() bool {
 	return open
 }
 
-func (stack *Stack) Layer(content scene.Element) scene.Element {
+// Keyed asks the application's keys before those of the content.
+func (stack *Stack) Keyed(content scene.Element) scene.Element {
 	return scene.NewGroup(scene.GroupConfig{
 		Overlay: true,
 		Items:   []scene.Item{{Element: content}},
@@ -84,7 +104,7 @@ func (stack *Stack) Layer(content scene.Element) scene.Element {
 // Page opens content that does without the frame of a dialog.
 func (stack *Stack) Page(config base.DialogConfig) *base.Dialog {
 	config.Layers = stack.Layers
-	config.Content = stack.Layer(config.Content)
+	config.Content = stack.Keyed(config.Content)
 	return base.NewDialog(config)
 }
 

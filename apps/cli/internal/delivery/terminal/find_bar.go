@@ -46,7 +46,13 @@ func newFindBar(stack *control.Stack, theme kit.Theme, config findConfig) *findB
 	})
 	p := &findBar{field: editor.Controller(), config: config}
 	footer := scene.NewElement(scene.ElementConfig{
-		Paint:  func(frame scene.Frame) { p.drawFooter(frame, theme) },
+		Paint: func(frame scene.Frame) {
+			if stack.DrawRepeat(frame.View, p.bar.FocusedWithin()) {
+				p.footer.Stage(frame, footerControls{})
+				return
+			}
+			p.drawFooter(frame, theme)
+		},
 		Handle: p.click,
 	})
 	body := scene.NewGroup(scene.GroupConfig{
@@ -66,7 +72,7 @@ func newFindBar(stack *control.Stack, theme kit.Theme, config findConfig) *findB
 	p.layers = config.reader
 	if p.layers == nil {
 		// The reader already supplies the global shortcuts.
-		p.layers, panel = stack.Layers, stack.Layer(panel)
+		p.layers, panel = stack.Layers, stack.Keyed(panel)
 	}
 	// A local query can start in the same input batch as its shortcut. Keep
 	// it in the current layer so keys and bracketed pastes reach one editor.

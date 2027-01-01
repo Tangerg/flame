@@ -67,15 +67,14 @@ func (stack *Stack) Dialog(config DialogConfig) *Dialog {
 			Items: []scene.Item{
 				{Element: config.Content},
 				{Element: scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) { DrawNotice(frame.View, d.said()) }})},
-				{Element: scene.NewElement(HintRow(stack.Theme, d.keys, d.run))},
+				{Element: scene.NewElement(stack.HintRow(func() bool { return d.Foreground() }, d.keys, d.run))},
 			},
 			Element: scene.ElementConfig{Measure: layout.MeasureRows(d.height), Preview: d.pass},
 			Layout:  d.arrange,
 		}).Element(),
 	})
-	d.Dialog = base.NewDialog(base.DialogConfig{
-		Layers: stack.Layers, Title: config.Title, Description: config.Description,
-		Content: stack.Layer(d.panel.Element()), Place: d.place,
+	d.Dialog = stack.Page(base.DialogConfig{
+		Title: config.Title, Description: config.Description, Content: d.panel.Element(), Place: d.place,
 		Backdrop:     func(frame scene.Frame) { stack.Theme.Scrim.Over(frame.View) },
 		CloseRequest: config.CloseRequest, Dismissed: config.Dismissed,
 	})
@@ -84,8 +83,14 @@ func (stack *Stack) Dialog(config DialogConfig) *Dialog {
 
 func (d *Dialog) Show() bool {
 	if !d.Open() {
-		d.request, d.parent = d.stack.opener()
-		d.stack.frames = append(d.stack.frames, d)
+		d.request, d.parent = nil, nil
+		switch front := d.stack.front().(type) {
+		case *Dialog:
+			d.request, d.parent = front.request, front
+		case *Sheet:
+			d.request = front
+		}
+		d.stack.raise(d)
 		d.stack.Opened()
 	}
 	return d.Dialog.Show()

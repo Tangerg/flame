@@ -46,6 +46,8 @@ type queueDrawerActions struct {
 	Move       func(authoring.PromptID, int) error
 	SendNow    func(authoring.PromptID) error
 	Dismiss    func()
+	// Front reports whether nothing covers the drawer.
+	Front func() bool
 }
 
 type queueDrawer struct {
@@ -62,7 +64,8 @@ type queueDrawer struct {
 	frame, hints image.Rectangle
 }
 
-func newQueueDrawer(theme kit.Theme, keys queueKeys, clipboard base.Clipboard, to control.Notices, actions queueDrawerActions) *queueDrawer {
+func newQueueDrawer(stack *control.Stack, keys queueKeys, clipboard base.Clipboard, to control.Notices, actions queueDrawerActions) *queueDrawer {
+	theme := stack.Theme
 	drawer := &queueDrawer{theme: theme, keys: keys, clipboard: clipboard, notices: to, actions: actions}
 	drawer.list = base.NewList(base.ListConfig[workbench.WaitingPrompt]{RowsConfig: base.RowsConfig[workbench.WaitingPrompt]{
 		Key: func(prompt workbench.WaitingPrompt) string { return string(prompt.ID) },
@@ -76,7 +79,7 @@ func newQueueDrawer(theme kit.Theme, keys queueKeys, clipboard base.Clipboard, t
 			return scene.Applied, nil
 		},
 	}})
-	hints := control.HintRow(theme, func(int) ([]control.Hint, control.Hint) { return drawer.keyHints(), control.Hint{} }, func(action keymap.Action) {
+	hints := stack.HintRow(actions.Front, func(int) ([]control.Hint, control.Hint) { return drawer.keyHints(), control.Hint{} }, func(action keymap.Action) {
 		drawer.handleAction(action)
 	})
 	drawer.group = scene.NewGroup(scene.GroupConfig{

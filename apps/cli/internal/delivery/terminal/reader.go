@@ -89,6 +89,8 @@ type readerPane struct {
 
 	find         *findBar
 	prompts      *interruptPrompts
+	stack        *control.Stack
+	front        func() bool
 	close        func()
 	toggleSource func()
 	backToList   func()
@@ -142,7 +144,7 @@ type readerControls struct {
 func newReaderPane(cfg readerSurfaceConfig) *readerPane {
 	r := &readerPane{
 		blockPresentation: cfg.presentation, clipboard: cfg.loop.Clipboard(),
-		keys: readerKeys(), after: cfg.after, confirmShell: cfg.confirmShell,
+		keys: readerKeys(), after: cfg.after, stack: cfg.stack, confirmShell: cfg.confirmShell,
 	}
 	r.group = scene.NewGroup(scene.GroupConfig{
 		Layout: func(space scene.Space, _ []scene.Item) []image.Rectangle { return r.layout(space.Point) },
@@ -450,6 +452,10 @@ func (s reviewShortcut) draw(view grid.View, theme kit.Theme, reserve int, contr
 }
 
 func (r *readerPane) drawFooter(frame scene.Frame) {
+	if r.stack.DrawRepeat(frame.View, r.front()) {
+		r.footer.Stage(frame, readerControls{rows: r.rows})
+		return
+	}
 	header := r.header.Candidate(frame)
 	shown := readerControls{footerControls{review: r.prompts.shortcut(), query: r.search.Query()}, r.selected(), r.rows}
 	closing := control.Hint{Key: control.FirstKey(r.keys, base.Close), Label: "close", Action: base.Close}

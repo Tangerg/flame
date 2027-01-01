@@ -74,7 +74,7 @@ func (stack *Stack) Sheet(config SheetConfig) *Sheet {
 			return config.Footer(box.InnerRect(s.area.Size()).Size())
 		},
 	})
-	hints := HintRow(stack.Theme, config.Hints, config.Act)
+	hints := stack.HintRow(func() bool { return s.Foreground() }, config.Hints, config.Act)
 	hints.Content = config.Aim
 	corner := scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) {
 		text.Of(config.Corner(), stack.Theme.Muted).Draw(frame.View, 0, 0)
@@ -117,6 +117,11 @@ func (stack *Stack) Sheet(config SheetConfig) *Sheet {
 	return s
 }
 
+func (s *Sheet) Show() bool {
+	s.stack.raise(s)
+	return s.Dialog.Show()
+}
+
 func sheetFrame(padding int) kit.Frame { return kit.Frame{Padding: layout.Symmetric(padding, 1)} }
 
 // Fit gives the content the space of a sheet, with the gap inside its frame
@@ -134,7 +139,6 @@ func (s *Sheet) Fit(space image.Point, gap int, content func(columns, rows int) 
 }
 
 func (s *Sheet) Place(area, hints image.Rectangle) {
-	s.stack.request = s
 	if s.area != area || s.hints != hints {
 		s.area, s.hints = area, hints
 		s.Element().Invalidate()

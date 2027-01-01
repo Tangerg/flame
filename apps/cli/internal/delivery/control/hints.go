@@ -143,14 +143,18 @@ func DrawHints(view grid.View, theme kit.Theme, hints []Hint, guide Hint, gap in
 	return controls
 }
 
-// HintRow shows what the keys do next. A click on a hint with an action
-// runs it. The last hint can reserve space for the way back.
-func HintRow(theme kit.Theme, hints func(int) ([]Hint, Hint), act func(keymap.Action)) scene.ElementConfig {
+// HintRow shows what the keys of a layer do next. A click on a hint with an
+// action runs it. The last hint can reserve space for the way back.
+func (stack *Stack) HintRow(front func() bool, hints func(int) ([]Hint, Hint), act func(keymap.Action)) scene.ElementConfig {
 	var shown scene.Snapshot[[]Target]
 	return scene.ElementConfig{
 		Paint: func(frame scene.Frame) {
+			if stack.DrawRepeat(frame.View, front()) {
+				shown.Stage(frame, nil)
+				return
+			}
 			keys, last := hints(frame.Bounds().Dx())
-			shown.Stage(frame, DrawHints(frame.View, theme, keys, last, HintGap))
+			shown.Stage(frame, DrawHints(frame.View, stack.Theme, keys, last, HintGap))
 		},
 		Handle: func(event scene.Event) scene.EventResult {
 			mouse, ok := event.Input().(input.Mouse)

@@ -100,7 +100,7 @@ func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 			return ""
 		},
 		write: func(event input.Event) bool {
-			return p.approval != nil && p.write(p.approvalDialog.Dialog, p.approvalPane.choice.rows, event)
+			return p.approval != nil && p.write(p.approvalDialog, p.approvalPane.choice.rows, event)
 		},
 		leave: func() {
 			if leave := p.approvalPane.leave; leave != nil {
@@ -117,7 +117,7 @@ func (p *interruptPrompts) canGoBack() bool {
 	return p.review != nil && p.review.current > 0 || p.questionnaire != nil && p.questionnaire.current > 0
 }
 
-func (p *interruptPrompts) returnToForm(dialog *base.Dialog) {
+func (p *interruptPrompts) returnToForm(dialog *control.Sheet) {
 	switch {
 	case p.canGoBack():
 		p.leaving = []string{"back"}
@@ -131,7 +131,7 @@ func (p *interruptPrompts) returnToForm(dialog *base.Dialog) {
 	dialog.Show()
 }
 
-func (p *interruptPrompts) park(dialog *base.Dialog) {
+func (p *interruptPrompts) park(dialog *control.Sheet) {
 	if p.leaveReview != nil {
 		p.leaveReview()
 		return
@@ -145,7 +145,7 @@ func (p *interruptPrompts) park(dialog *base.Dialog) {
 }
 
 type reviewShortcut struct {
-	dialog *base.Dialog
+	dialog *control.Sheet
 	itemID string
 	label  string
 }
@@ -163,9 +163,9 @@ func (p *interruptPrompts) shortcut() reviewShortcut {
 		return reviewShortcut{}
 	case p.approval != nil && !p.approvalDialog.Open():
 		// One approval dialog serves multiple items in a review.
-		return reviewShortcut{p.approvalDialog.Dialog, p.approval.ItemID, "approval"}
+		return reviewShortcut{p.approvalDialog, p.approval.ItemID, "approval"}
 	case p.questionnaire != nil && p.questionnaire.sheet != nil && !p.questionnaire.sheet.Open():
-		return reviewShortcut{p.questionnaire.sheet.Dialog, p.questionnaire.request.Target().ItemID, "question"}
+		return reviewShortcut{p.questionnaire.sheet, p.questionnaire.request.Target().ItemID, "question"}
 	default:
 		return reviewShortcut{}
 	}
