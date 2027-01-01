@@ -1,4 +1,4 @@
-import type { Content, ItemBody } from "@flame/runtime-client/wire";
+import type { Content, ItemBody, RunCompaction } from "@flame/runtime-client/wire";
 
 /** A file reads from the current history or carries its own bytes after rollback. */
 export type DraftFile = { kind: "attachment"; label: string } & (
@@ -39,6 +39,16 @@ export type BlockStatus = "running" | "complete" | "incomplete";
 /** What a person is asked, and how it was resolved. It waits until it is. */
 export type QuestionBody = Extract<ItemBody, { type: "question" | "planReview" }>;
 
+export type CompactionBlock = {
+  kind: "compaction";
+  /** Set if the user asked for it. */
+  requested?: RunCompaction;
+} & (
+  | { status: "running"; since: number }
+  | { status: "complete"; summary: string }
+  | { status: "incomplete" }
+);
+
 interface ContentBlockMap {
   text: {
     kind: "text";
@@ -53,7 +63,7 @@ interface ContentBlockMap {
   reference: { kind: "reference"; label: string; text: string; itemId?: string };
   tool: { kind: "tool"; itemId: string };
   question: { kind: "question"; itemId: string; body: QuestionBody };
-  compaction: { kind: "compaction"; summary: string };
+  compaction: CompactionBlock;
 }
 
 export type ContentBlock = ContentBlockMap[keyof ContentBlockMap];

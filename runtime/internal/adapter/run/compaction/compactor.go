@@ -37,7 +37,8 @@ type Request struct {
 	History         []chat.Message
 	Protected       int
 	NativeDiscovery bool
-	Before          func() (bool, error)
+	// Authorize lets the workspace refuse before anything is summarized.
+	Authorize       func() error
 	NeedsCompaction func([]chat.Message) (bool, error)
 }
 
@@ -87,24 +88,50 @@ func (c *Compactor) Propose(ctx context.Context, r Request) (*Replacement, error
 	if err != nil {
 		return nil, err
 	}
-	allowed, err := r.Before()
+	if err := r.Authorize(); err != nil {
+		return nil, fmt.Errorf("compaction: %w", err)
+	}
+	change, err := c.replace(ctx, history[:cutoff], covered, r.NativeDiscovery, "")
 	if err != nil {
-		return nil, fmt.Errorf("compaction: pre-compaction hooks: %w", err)
+		return nil, err
 	}
-	if !allowed {
-		return nil, errors.New("compaction: required model context compaction was vetoed")
-	}
-
-	older, recent := history[:cutoff], history[cutoff:]
-	retained, err := retainReplay(older, r.NativeDiscovery)
-	if err != nil {
-		return nil, fmt.Errorf("compaction: preserve context replay: %w", err)
-	}
-	summary, err := c.summarize(ctx, older)
-	if err != nil {
-		return nil, fmt.Errorf("compaction: summarize model context: %w", err)
-	}
-	change := conversation.Compaction{Summary: summary, CoveredMessages: covered, Replay: retained}
-	next := conversation.View{Prefix: &change, Recent: slices.Concat(recent, ephemeral)}
+	next := conversation.View{Prefix: &change, Recent: slices.Concat(history[cutoff:], ephemeral)}
 	return &Replacement{Messages: next.Messages(), Compaction: change}, nil
+}
+
+const requestedCompaction = `
+
+The user asked for this summary, and their next message follows it directly. Keep the
+questions, options and lists of the last answer exact, so that a short reply still
+makes sense.`
+
+// Summarize replaces everything the next Run of a Session would read. Nobody
+// knows yet which model that Run will use, so the tools already found stay.
+func (c *Compactor) Summarize(ctx context.Context, session identity.SessionID, direction string) (conversation.Compaction, error) {
+	view, err := c.store.View(ctx, session)
+	if err != nil {
+		return conversation.Compaction{}, fmt.Errorf("compaction: read conversation: %w", err)
+	}
+	history := view.Messages()
+	covered, err := view.CoveredThrough(len(history))
+	if err != nil {
+		return conversation.Compaction{}, err
+	}
+	guidance := requestedCompaction
+	if direction != "" {
+		guidance += "\n\nThe user's direction for what to keep, shorten or leave out:\n" + direction
+	}
+	return c.replace(ctx, history, covered, true, guidance)
+}
+
+func (c *Compactor) replace(ctx context.Context, older []chat.Message, covered int, nativeDiscovery bool, guidance string) (conversation.Compaction, error) {
+	retained, err := retainReplay(older, nativeDiscovery)
+	if err != nil {
+		return conversation.Compaction{}, fmt.Errorf("compaction: preserve context replay: %w", err)
+	}
+	summary, err := c.summarize(ctx, older, guidance)
+	if err != nil {
+		return conversation.Compaction{}, fmt.Errorf("compaction: summarize model context: %w", err)
+	}
+	return conversation.Compaction{Summary: summary, CoveredMessages: covered, Replay: retained}, nil
 }

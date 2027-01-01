@@ -47,6 +47,9 @@ func (c *Client) GetSession(ctx context.Context, request protocol.GetSessionRequ
 func (c *Client) GetSessionSnapshot(ctx context.Context, request protocol.GetSessionSnapshotRequest) (*protocol.SessionView, error) {
 	return c.invoke[protocol.GetSessionSnapshotRequest, *protocol.SessionView](ctx, "sessions.snapshot", request, protocol.CommandOptions{})
 }
+func (c *Client) GetSessionContext(ctx context.Context, request protocol.GetSessionRequest) (*protocol.SessionContext, error) {
+	return c.invoke[protocol.GetSessionRequest, *protocol.SessionContext](ctx, "sessions.context", request, protocol.CommandOptions{})
+}
 func (c *Client) WatchSession(ctx context.Context, request protocol.WatchSessionRequest) (*protocol.SessionView, iter.Seq2[protocol.SessionEvent, error], error) {
 	return c.invokeStream[protocol.WatchSessionRequest, *protocol.SessionView, protocol.SessionEvent](ctx, "sessions.watch", request, protocol.CommandOptions{})
 }
@@ -103,6 +106,9 @@ func (c *Client) UpdateProject(ctx context.Context, request protocol.UpdateProje
 }
 func (c *Client) StartRun(ctx context.Context, request protocol.StartRunRequest, options protocol.CommandOptions) (*protocol.Started, error) {
 	return c.invoke[protocol.StartRunRequest, *protocol.Started](ctx, "runs.start", request, options)
+}
+func (c *Client) CompactSession(ctx context.Context, request protocol.CompactSessionRequest, options protocol.CommandOptions) (*protocol.CompactionStarted, error) {
+	return c.invoke[protocol.CompactSessionRequest, *protocol.CompactionStarted](ctx, "sessions.compact", request, options)
 }
 func (c *Client) RespondRun(ctx context.Context, request protocol.RespondRunRequest, options protocol.CommandOptions) (*protocol.Responded, error) {
 	return c.invoke[protocol.RespondRunRequest, *protocol.Responded](ctx, "runs.respond", request, options)

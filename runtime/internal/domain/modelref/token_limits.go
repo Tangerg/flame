@@ -21,6 +21,8 @@ func NewTokenLimits(window, input, output int64) (TokenLimits, error) {
 	return TokenLimits{window: window, input: input, output: output}, nil
 }
 
+func (t TokenLimits) Window() int64 { return t.window }
+
 // InputCeiling reports zero only when neither an input limit nor a window is known.
 // Some streaming models publish a larger output than their context window. Their
 // window limits input alone, so reserving output does not reduce it.
@@ -75,6 +77,8 @@ func (t TokenLimits) Budget(maxOutput *int64) (InputBudget, error) {
 func (b InputBudget) Bounded() bool { return b.ceiling > 0 }
 
 func (b InputBudget) NeedsCompaction(tokens int64) bool { return tokens >= b.trigger }
+
+func (b InputBudget) CompactsAt() int64 { return b.trigger }
 
 func (b InputBudget) Admit(tokens int64) error {
 	if b.ceiling > 0 && tokens > b.ceiling {

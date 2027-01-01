@@ -132,7 +132,7 @@ func (h *handler) presentRun(ctx context.Context, record sessions.RunRecord, con
 		ID:      value.ID().String(), SessionID: value.SessionID().String(), HistoryID: record.HistoryID, RootRunID: value.RootID().String(),
 		ParentRunID: lineage.ParentRunID().String(), SpawnedByItemID: lineage.SpawnedByItemID().String(), TaskLabel: record.TaskLabel,
 		OpeningItemID: record.OpeningItemID.String(), OpeningKeyDigest: record.OpeningKeyDigest,
-		GoalID: value.GoalIncarnationID().String(),
+		GoalID: value.GoalIncarnationID().String(), Compaction: presentCompaction(value.Compaction()),
 		Status: presentRunStatus(value.State()), Stopping: control.Stopping, Recovering: control.Recovering,
 		CreatedAt: value.CreatedAt(), FinishedAt: value.FinishedAt(),
 		Model: presentSessionModel(value.ModelSelection()), Usage: presentUsage(record.Usage.Summary),
@@ -185,7 +185,11 @@ func (h *handler) runActions(ctx context.Context, record sessions.RunState, cont
 		}
 		return actions
 	}
-	actions.Steer = h.actions.steerAction(ctx, key, record.ID().String(), record.ActiveSegmentID().String())
+	if record.Compaction() != nil {
+		actions.Steer = unavailableAction(protocol.ErrSessionBusy)
+	} else {
+		actions.Steer = h.actions.steerAction(ctx, key, record.ID().String(), record.ActiveSegmentID().String())
+	}
 	actions.Respond = unavailableAction(protocol.ErrRequestClosed)
 	return actions
 }

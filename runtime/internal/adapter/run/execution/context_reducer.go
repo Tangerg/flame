@@ -202,7 +202,7 @@ func (i *interactionModel) review(
 		proposal := compaction.Request{
 			History: history, Protected: protected,
 			NativeDiscovery: request.Discovery != nil,
-			Before:          func() (bool, error) { return i.composer.beforeCompaction(ctx, s.start.SessionID, s.start.Workspace) },
+			Authorize:       func() error { return i.composer.authorizeCompaction(ctx, s.start.SessionID, s.start.Workspace) },
 			NeedsCompaction: func(recent []chat.Message) (bool, error) {
 				n, err := measure(recent)
 				return budget.NeedsCompaction(n), err

@@ -1,6 +1,7 @@
 package runs
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
@@ -34,7 +35,12 @@ func (s *segmentPump) publishFact(route *executorRoute, next *reducer, fact Exec
 		return err
 	}
 	if commit := p.commit; commit != nil {
-		if err := s.segments.publications.events.CommitEvent(s.ownerCtx, *commit); err != nil {
+		if commit.endsRoot() {
+			s.spec.admission.BeginSettlement()
+		}
+		if err := s.commitBoundary([]EventCommit{*commit}, func(ctx context.Context) error {
+			return s.segments.publications.events.CommitEvent(ctx, *commit)
+		}); err != nil {
 			return fmt.Errorf("runs: commit execution fact for run %q: %w", commit.RunID, err)
 		}
 	}

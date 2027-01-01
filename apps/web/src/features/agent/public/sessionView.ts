@@ -12,6 +12,7 @@ import type {
   Request,
   Effect,
   RunActions,
+  RunCompaction,
   Plan,
   DeliveryOrigin,
 } from "@flame/runtime-client/wire";
@@ -109,6 +110,8 @@ export interface AgentRunView {
   parentRunId: string | null;
   rootRunId: string;
   spawnedByItemId: string | null;
+  /** Set if it only summarizes its Session, which the user asked for. */
+  compaction: RunCompaction | null;
   status: AgentRunStatus;
   actions: RunActions;
   stopping: boolean;

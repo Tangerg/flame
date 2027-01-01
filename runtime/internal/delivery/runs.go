@@ -6,12 +6,13 @@ import (
 )
 
 const (
-	RunsStart   Name = "runs.start"
-	RunsRespond Name = "runs.respond"
-	RunsCancel  Name = "runs.cancel"
-	RunsSteer   Name = "runs.steer"
-	RunsGet     Name = "runs.get"
-	RunsList    Name = "runs.list"
+	RunsStart       Name = "runs.start"
+	RunsRespond     Name = "runs.respond"
+	RunsCancel      Name = "runs.cancel"
+	RunsSteer       Name = "runs.steer"
+	RunsGet         Name = "runs.get"
+	RunsList        Name = "runs.list"
+	SessionsCompact Name = "sessions.compact"
 )
 
 func registerRuns(registry *Registry) {
@@ -26,6 +27,16 @@ func registerRuns(registry *Registry) {
 			protocol.ErrPluginRefused,
 		},
 	}, runs.CommandStartOpening, immediate((*handler).admitStart), startAdmission)
+
+	registry.runCommand(MethodMeta{
+		Name: SessionsCompact, GoName: "CompactSession",
+		Errors: []protocol.ProblemKind{
+			protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrConditionStale,
+			protocol.ErrNothingToCompact, protocol.ErrSessionBusy, protocol.ErrEffectUnresolved,
+			protocol.ErrWorkspaceUnavailable, protocol.ErrIsolationUnavailable, protocol.ErrModelUnavailable,
+			protocol.ErrBindingInvalid, protocol.ErrHooksInvalid,
+		},
+	}, runs.CommandCompactionOpening, immediate((*handler).admitCompaction), compactionAdmission)
 
 	registry.runCommand(MethodMeta{
 		Name: RunsRespond, GoName: "RespondRun",
@@ -51,7 +62,7 @@ func registerRuns(registry *Registry) {
 		Errors: []protocol.ProblemKind{
 			protocol.ErrNotFound, protocol.ErrHistoryChanged,
 			protocol.ErrCapabilityUnavailable, protocol.ErrRunWaiting, protocol.ErrRunFinished,
-			protocol.ErrRunStopping, protocol.ErrInputInvalid,
+			protocol.ErrRunStopping, protocol.ErrSessionBusy, protocol.ErrInputInvalid,
 		},
 	}, runs.CommandSteerInput, immediate((*handler).admitSteer), inputAdmission)
 

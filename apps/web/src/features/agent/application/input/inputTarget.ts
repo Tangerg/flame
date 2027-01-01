@@ -48,7 +48,7 @@ export function selectInputTarget(entry: AgentSessionViewEntry | undefined): Inp
   const root = selectCurrentRootRun(entry.view);
   const active = root?.status === "finished" ? null : root;
   // The next message opens a Run of its own once this one has ended.
-  if (active?.stopping) return { kind: "blocked" };
+  if (active?.stopping || active?.compaction) return { kind: "blocked" };
   const action = active ? active.actions.steer : start;
   if (!action?.condition) return { kind: "blocked", reason: action?.reason };
   const { condition } = action;

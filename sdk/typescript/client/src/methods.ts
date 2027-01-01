@@ -73,6 +73,9 @@ import type {
   ReviseGoalRequest,
   GoalSlot,
   CreateSessionRequest,
+  CompactSessionRequest,
+  CompactionStarted,
+  SessionContext,
   DeleteSessionRequest,
   Removed,
   CreateProjectRequest,
@@ -315,6 +318,11 @@ export interface Methods {
       request: AcknowledgeEffectsRequest,
       signal?: AbortSignal,
     ) => MutationPromise<AcknowledgedEffects>;
+    context: (sessionId: SessionId, signal?: AbortSignal) => Promise<SessionContext>;
+    compact: (
+      request: CompactSessionRequest,
+      signal?: AbortSignal,
+    ) => MutationPromise<CompactionStarted>;
     update: (request: UpdateSessionRequest) => MutationPromise<Session>;
     delete: (request: DeleteSessionRequest) => MutationPromise<Removed>;
   };
@@ -648,6 +656,8 @@ export function createMethods(
       setDefaults: (request, signal) => call("sessions.setDefaults", request, signal),
       setFavorite: (request) => call("sessions.setFavorite", request),
       acknowledgeEffects: (request, signal) => call("sessions.acknowledgeEffects", request, signal),
+      context: (sessionId, signal) => call("sessions.context", { sessionId }, signal),
+      compact: (request, signal) => call("sessions.compact", request, signal),
       delete: (request) => call("sessions.delete", request),
     },
     history: {

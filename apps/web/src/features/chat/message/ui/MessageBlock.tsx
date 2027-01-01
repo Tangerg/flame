@@ -220,7 +220,9 @@ function MessageBlockInner({
       actions={
         isLast &&
         !isRunning &&
-        ctx.childRunId === undefined && (
+        ctx.childRunId === undefined &&
+        // Another message would not do what this Run was for.
+        !msg.blocks.some((block) => block.kind === "compaction" && block.requested) && (
           <RunRecovery sessionId={sessionId} runId={msg.runId} run={terminalRun} />
         )
       }

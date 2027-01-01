@@ -362,6 +362,12 @@ independent identities. Never reinterpret an old artifact as a new format.
   preparation time, including the request itself. This snapshot reserves
   no calls. It is refreshed after compaction and stays out of conversation
   history. Runtime enforces the limit when each call starts.
+- `sessions.compact` replaces the conversation of an idle Session with a summary.
+  It takes the condition of a start and an optional `direction` that says what
+  the summary keeps or leaves out. The answer names the Run that writes it. That
+  Run carries `compaction`, takes no input and no steer, and ends with its
+  summary. Stop it like any other. Unless it completes, the conversation stays as
+  it was. `nothing_to_compact` means that nothing was said since the last summary.
 - `runs.steer` takes the active root, its steer condition and the input.
   Retain the returned `userItemId`. The `inputs` of a Session view are what
   was accepted and is not in the history. `inputs.get` reads one input at any
@@ -494,6 +500,13 @@ Explicit null clears it. A per-Run choice stays with that execution tree.
 `runs.get` reports the admitted selection once in `run.model`. The sibling
 `options` holds the remaining execution settings. A client must not reconstruct
 the selected model from current defaults or use a result as a start request.
+
+`sessions.context` estimates what the next message sends to the Session's model,
+one size for each kind of content. What surrounds the conversation comes from the
+last request of a root Run, and the input size that its provider reported corrects
+the estimate. A Session without an answer shows only its conversation. Runtime
+compacts on its own at `compactsAt`. `window` is absent while it is unknown. The
+query returns sizes and never the content.
 
 Read `current.start` and the active root's `actions` with their conditions.
 A Goal may wait for an existing manual root. Both Goal activation and root
@@ -727,7 +740,8 @@ recorded author, which the destination need not have installed. Portable model
 messages omit private reasoning text without changing the local conversation,
 message positions or tool exchanges. Export rejects opaque reasoning state and
 messages with no remaining portable part. Import rejects private reasoning.
-Run `activeMs` and `contextTokens` carry execution measurements. An Item can carry its
+Run `activeMs` and `contextTokens` carry execution measurements. A Run with
+`compaction` is a summary that the user asked for. An Item can carry its
 closed question `fields`, Plan `proposal`, block-indexed `citations` or a
 `compaction`. A compaction names the number of original messages covered
 by its summary and carries any required `replay` messages. The archive retains

@@ -39,21 +39,22 @@ type ArchiveSession struct {
 }
 
 type ArchiveRun struct {
-	ActiveMS         string       `json:"activeMs,omitempty"`
-	ID               string       `json:"id"`
-	RootRunID        string       `json:"rootRunId"`
-	ParentRunID      string       `json:"parentRunId,omitempty"`
-	SpawnedByItemID  string       `json:"spawnedByItemId,omitempty"`
-	OpeningItemID    string       `json:"openingItemId,omitempty"`
-	Model            SessionModel `json:"model"`
-	Options          RunSettings  `json:"options"`
-	Outcome          Outcome      `json:"outcome"`
-	Usage            UsageSummary `json:"usage"`
-	StartedAt        time.Time    `json:"startedAt"`
-	EndedAt          time.Time    `json:"endedAt"`
-	MessageMark      string       `json:"messageMark,omitempty"`
-	RequiredFeatures []string     `json:"requiredFeatures"`
-	ContextTokens    string       `json:"contextTokens,omitempty"`
+	ActiveMS         string         `json:"activeMs,omitempty"`
+	ID               string         `json:"id"`
+	RootRunID        string         `json:"rootRunId"`
+	ParentRunID      string         `json:"parentRunId,omitempty"`
+	SpawnedByItemID  string         `json:"spawnedByItemId,omitempty"`
+	OpeningItemID    string         `json:"openingItemId,omitempty"`
+	Compaction       *RunCompaction `json:"compaction,omitzero"`
+	Model            SessionModel   `json:"model"`
+	Options          RunSettings    `json:"options"`
+	Outcome          Outcome        `json:"outcome"`
+	Usage            UsageSummary   `json:"usage"`
+	StartedAt        time.Time      `json:"startedAt"`
+	EndedAt          time.Time      `json:"endedAt"`
+	MessageMark      string         `json:"messageMark,omitempty"`
+	RequiredFeatures []string       `json:"requiredFeatures"`
+	ContextTokens    string         `json:"contextTokens,omitempty"`
 }
 
 // Block is the position of the cited text before its projected links.

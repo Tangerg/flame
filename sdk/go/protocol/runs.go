@@ -64,6 +64,24 @@ type Started struct {
 	Delivery   Delivery `json:"delivery"`
 }
 
+// CompactSessionRequest repeats the condition of the Session's current start.
+type CompactSessionRequest struct {
+	SessionKey
+	Condition string `json:"condition"`
+	// Direction says what the summary should keep, shorten or leave out.
+	Direction string `json:"direction,omitempty"`
+}
+
+type CompactionStarted struct {
+	SessionKey
+	RunID string `json:"runId"`
+}
+
+// RunCompaction marks a Run whose only work is to summarize the conversation.
+type RunCompaction struct {
+	Direction string `json:"direction,omitempty"`
+}
+
 type GenerationParams struct {
 	Temperature     *float64 `json:"temperature,omitzero"`
 	MaxOutputTokens *int64   `json:"maxOutputTokens,omitzero"`

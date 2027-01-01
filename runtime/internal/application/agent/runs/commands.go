@@ -353,13 +353,14 @@ func validateOptions(options *chat.Options) error {
 	return nil
 }
 
-type PromptRejectedError struct {
+// HookRefusalError is the refusal of a hook that can keep a Run from starting.
+type HookRefusalError struct {
 	Event  hook.Event
 	Reason string
 }
 
-func (e *PromptRejectedError) Error() string {
-	return fmt.Sprintf("runs: %s rejected the prompt: %s", e.Event, e.Reason)
+func (e *HookRefusalError) Error() string {
+	return fmt.Sprintf("runs: a %s hook refused: %s", e.Event, e.Reason)
 }
 
 // PluginContextError names the plugin whose missing context keeps a Run from

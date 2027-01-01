@@ -137,6 +137,7 @@ func archiveRun(value sessions.HistoryRun, opening string) (protocol.ArchiveRun,
 	if ms := value.ActiveDuration().Milliseconds(); ms > 0 {
 		out.ActiveMS = strconv.FormatInt(ms, 10)
 	}
+	out.Compaction = presentCompaction(value.Compaction())
 	if limit := value.MaxModelCalls(); limit > 0 {
 		out.Options.MaxModelCalls = &limit
 	}

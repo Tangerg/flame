@@ -93,7 +93,7 @@ export function createAgentViewSelectors(
   function useSupplementedRunId(): string | null {
     return useActiveAgentView((view) => {
       const run = selectCurrentRootRun(view);
-      return run?.status === "running" && !run.stopping ? run.id : null;
+      return run?.status === "running" && !run.stopping && !run.compaction ? run.id : null;
     });
   }
 

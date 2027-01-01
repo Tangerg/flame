@@ -130,6 +130,9 @@ func RequireRunningSegment(current run.Run, segmentID identity.SegmentID) error 
 	default:
 		return fmt.Errorf("runs: run %q has unknown status %q", current.ID(), status)
 	}
+	if current.Compaction() != nil {
+		return fmt.Errorf("%w: run %q compacts it", run.ErrSessionBusy, current.ID())
+	}
 	if current.ActiveSegmentID() != segmentID {
 		return fmt.Errorf("%w: run %q is executing %q", ErrStaleSegment, current.ID(), current.ActiveSegmentID())
 	}

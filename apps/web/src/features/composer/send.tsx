@@ -56,10 +56,12 @@ function SendButton() {
   // A message can wait until the Runtime is back, an answer cannot.
   const canSend = wordsUse ? reachable : readiness !== "refused";
   const needsFolder = !activeSessionId && hasInput && place !== null && !place.folder;
-  const sending = deliveryPending || (held && !waiting) || openingDraft;
+  // What is sent now goes out once the work has come to its end or to its answer.
+  const queues = waiting || (root.running && root.compacts);
+  const sending = deliveryPending || (held && !queues) || openingDraft;
 
   const showStop = opening || root.running || root.status === "waiting" || stopping;
-  const steering = root.running && !stopping && hasInput;
+  const steering = root.running && !queues && !stopping && hasInput;
   const shortcut = bindings.find(
     (binding) =>
       binding.handler &&
@@ -83,7 +85,7 @@ function SendButton() {
         descriptionId: warningId,
         isPending: sending,
         dialogIcon: needsFolder ? FolderOpen : undefined,
-        onClick: waiting && held ? composerAccess.takeBackSend : submit,
+        onClick: queues && held ? composerAccess.takeBackSend : submit,
       }}
       stop={
         showStop
@@ -101,10 +103,17 @@ function SendButton() {
                     label: t("composer.action.steer"),
                     shortLabel: t("composer.action.steerShort"),
                   }
-                : waiting && hasInput
+                : queues && hasInput
                   ? wordsUse
                     ? { label: t(ANSWERS[wordsUse]) }
-                    : { label: t("composer.action.sendAfterAnswer"), isQueued: held }
+                    : {
+                        label: t(
+                          waiting
+                            ? "composer.action.sendAfterAnswer"
+                            : "composer.action.sendAfterCompaction",
+                        ),
+                        isQueued: held,
+                      }
                   : undefined,
             }
           : undefined

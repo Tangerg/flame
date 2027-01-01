@@ -188,6 +188,19 @@ func (ContentPurpose) wireEnumValues() []string {
 	}
 }
 
+func (ContextKind) wireEnumValues() []string {
+	return []string{
+		string(ContextInstructions),
+		string(ContextTools),
+		string(ContextState),
+		string(ContextSummary),
+		string(ContextReferences),
+		string(ContextMessages),
+		string(ContextReplies),
+		string(ContextToolResults),
+	}
+}
+
 func (DecisionState) wireEnumValues() []string {
 	return []string{
 		string(DecisionDone),

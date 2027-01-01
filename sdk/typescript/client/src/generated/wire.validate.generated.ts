@@ -78,6 +78,8 @@ export type WireTypeName =
   | "CommandLookup"
   | "CommandOutputPage"
   | "CommandResult"
+  | "CompactSessionRequest"
+  | "CompactionStarted"
   | "Comparison"
   | "ComparisonAfter"
   | "ComparisonBefore"
@@ -95,6 +97,8 @@ export type WireTypeName =
   | "Content"
   | "ContentDecision"
   | "ContentPurpose"
+  | "ContextKind"
+  | "ContextPart"
   | "ContractDoc"
   | "CreateProjectRequest"
   | "CreateSessionRequest"
@@ -442,6 +446,7 @@ export type WireTypeName =
   | "RuleTarget"
   | "Run"
   | "RunActions"
+  | "RunCompaction"
   | "RunDetail"
   | "RunOptions"
   | "RunOutcomeType"
@@ -468,6 +473,7 @@ export type WireTypeName =
   | "ServerInfo"
   | "Session"
   | "SessionCard"
+  | "SessionContext"
   | "SessionDefaults"
   | "SessionDestination"
   | "SessionEvent"
@@ -731,6 +737,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ArchiveRun: allOf([
     object({
       activeMs: text(),
+      compaction: ref(() => CHECKS.RunCompaction),
       contextTokens: text(),
       endedAt: text(),
       id: allOf([text(), minLength(1)]),
@@ -1171,6 +1178,17 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     output: text(),
     page: ref(() => CHECKS.CommandOutputPage),
   }, ["output"]),
+  CompactSessionRequest: object({
+    condition: allOf([text(), minLength(1)]),
+    direction: allOf([text(), maxLength(4096)]),
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+  }, ["condition", "historyId", "sessionId"]),
+  CompactionStarted: object({
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+  }, ["historyId", "runId", "sessionId"]),
   Comparison: object({
     after: ref(() => CHECKS.ComparisonAfter),
     baseCommit: text(),
@@ -1311,6 +1329,11 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     value: ref(() => CHECKS.Content),
   }, ["receipt", "state", "value"]),
   ContentPurpose: enumOf(["attachment", "restore", "package", "archive", "trajectory", "module", "file", "result", "contract"]),
+  ContextKind: enumOf(["instructions", "tools", "state", "summary", "references", "messages", "replies", "toolResults"]),
+  ContextPart: object({
+    kind: ref(() => CHECKS.ContextKind),
+    tokens: allOf([text(), minLength(1)]),
+  }, ["kind", "tokens"]),
   ContractDoc: object({
     content: ref(() => CHECKS.Content),
     signatures: array(ref(() => CHECKS.Signature)),
@@ -4546,6 +4569,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     actions: ref(() => CHECKS.RunActions),
     activeMs: text(),
     background: ref(() => CHECKS.TriggerRef),
+    compaction: ref(() => CHECKS.RunCompaction),
     contextTokens: text(),
     createdAt: text(),
     finishedAt: text(),
@@ -4572,6 +4596,9 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     respond: ref(() => CHECKS.Action),
     steer: ref(() => CHECKS.Action),
   }, ["cancel", "respond", "steer"]),
+  RunCompaction: object({
+    direction: text(),
+  }, []),
   RunDetail: object({
     effects: array(ref(() => CHECKS.Effect)),
     localCallsUsed: integer(),
@@ -4742,6 +4769,14 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     preferences: ref(() => CHECKS.Preferences),
     session: ref(() => CHECKS.Session),
   }, ["activity", "defaults", "hasFailedChild", "openRequests", "preferences", "session"]),
+  SessionContext: object({
+    compactsAt: allOf([text(), minLength(1)]),
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    model: ref(() => CHECKS.SessionModel),
+    parts: array(ref(() => CHECKS.ContextPart)),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    window: allOf([text(), minLength(1)]),
+  }, ["historyId", "model", "parts", "sessionId"]),
   SessionDefaults: object({
     maxModelCalls: allOf([integer(), minimum("1")]),
     model: ref(() => CHECKS.SessionModel),
@@ -5531,6 +5566,7 @@ const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "sessions.list": ref(() => CHECKS.ListSessionsRequest),
   "sessions.get": ref(() => CHECKS.GetSessionRequest),
   "sessions.snapshot": ref(() => CHECKS.GetSessionSnapshotRequest),
+  "sessions.context": ref(() => CHECKS.GetSessionRequest),
   "sessions.watch": ref(() => CHECKS.WatchSessionRequest),
   "sessions.create": ref(() => CHECKS.CreateSessionRequest),
   "sessions.update": ref(() => CHECKS.UpdateSessionRequest),
@@ -5550,6 +5586,7 @@ const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "projects.create": ref(() => CHECKS.CreateProjectRequest),
   "projects.update": ref(() => CHECKS.UpdateProjectRequest),
   "runs.start": ref(() => CHECKS.StartRunRequest),
+  "sessions.compact": ref(() => CHECKS.CompactSessionRequest),
   "runs.respond": ref(() => CHECKS.RespondRunRequest),
   "runs.cancel": ref(() => CHECKS.CancelRunRequest),
   "runs.steer": ref(() => CHECKS.SteerRunRequest),
@@ -5672,6 +5709,7 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "sessions.list": ref(() => CHECKS.PageOfSessionCard),
   "sessions.get": ref(() => CHECKS.SessionInfo),
   "sessions.snapshot": ref(() => CHECKS.SessionView),
+  "sessions.context": ref(() => CHECKS.SessionContext),
   "sessions.watch": ref(() => CHECKS.SessionView),
   "sessions.create": ref(() => CHECKS.SessionInfo),
   "sessions.update": ref(() => CHECKS.Session),
@@ -5691,6 +5729,7 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "projects.create": ref(() => CHECKS.Project),
   "projects.update": ref(() => CHECKS.Project),
   "runs.start": ref(() => CHECKS.Started),
+  "sessions.compact": ref(() => CHECKS.CompactionStarted),
   "runs.respond": ref(() => CHECKS.Responded),
   "runs.cancel": ref(() => CHECKS.Cancellation),
   "runs.steer": ref(() => CHECKS.Delivery),

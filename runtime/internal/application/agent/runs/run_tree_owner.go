@@ -21,8 +21,8 @@ type runTreeOwner struct {
 	activation    segmentActivation
 }
 
-// A stop accepted before activation leaves the Segment without an executor.
-// Readers wait on done before using either result.
+// A stop accepted before activation leaves the Segment without an executor, and
+// Runtime's own work never has one. Readers wait on done before using either result.
 type segmentActivation struct {
 	done     chan struct{}
 	executor *ExecutorRef

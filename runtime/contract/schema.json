@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.1cb1b493e1ead07f9b0c42eb71c335120bc9a07c9914a2b2345ad26f9e7a0131",
+  "protocolVersion": "flame.rpc.ce681dc6b926afec715da096c8f464e9398bec6dcc24b81d5ec203bbf680aca1",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -656,6 +656,9 @@
       "properties": {
         "activeMs": {
           "type": "string"
+        },
+        "compaction": {
+          "$ref": "#/$defs/RunCompaction"
         },
         "contextTokens": {
           "type": "string"
@@ -2059,6 +2062,66 @@
         "output"
       ]
     },
+    "CompactSessionRequest": {
+      "type": "object",
+      "properties": {
+        "condition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "direction": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "historyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "condition",
+        "historyId",
+        "sessionId"
+      ]
+    },
+    "CompactionStarted": {
+      "type": "object",
+      "properties": {
+        "historyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
+        },
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "historyId",
+        "runId",
+        "sessionId"
+      ]
+    },
     "Comparison": {
       "type": "object",
       "properties": {
@@ -2595,6 +2658,36 @@
         "file",
         "result",
         "contract"
+      ]
+    },
+    "ContextKind": {
+      "type": "string",
+      "enum": [
+        "instructions",
+        "tools",
+        "state",
+        "summary",
+        "references",
+        "messages",
+        "replies",
+        "toolResults"
+      ]
+    },
+    "ContextPart": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ContextKind"
+        },
+        "tokens": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "kind",
+        "tokens"
       ]
     },
     "ContractDoc": {
@@ -13647,6 +13740,9 @@
         "background": {
           "$ref": "#/$defs/TriggerRef"
         },
+        "compaction": {
+          "$ref": "#/$defs/RunCompaction"
+        },
         "contextTokens": {
           "type": "string"
         },
@@ -13748,6 +13844,15 @@
         "respond",
         "steer"
       ]
+    },
+    "RunCompaction": {
+      "type": "object",
+      "properties": {
+        "direction": {
+          "type": "string"
+        }
+      },
+      "unevaluatedProperties": false
     },
     "RunDetail": {
       "type": "object",
@@ -14433,6 +14538,47 @@
         "openRequests",
         "preferences",
         "session"
+      ]
+    },
+    "SessionContext": {
+      "type": "object",
+      "properties": {
+        "compactsAt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "historyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
+        },
+        "model": {
+          "$ref": "#/$defs/SessionModel"
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ContextPart"
+          }
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
+        },
+        "window": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "historyId",
+        "model",
+        "parts",
+        "sessionId"
       ]
     },
     "SessionDefaults": {

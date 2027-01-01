@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.1cb1b493e1ead07f9b0c42eb71c335120bc9a07c9914a2b2345ad26f9e7a0131";
+export const PROTOCOL_VERSION = "flame.rpc.ce681dc6b926afec715da096c8f464e9398bec6dcc24b81d5ec203bbf680aca1";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -226,6 +226,7 @@ export const PROBLEM_CODES = {
   "model_unavailable": -32010,
   "not_found": -32001,
   "not_resumable": -32010,
+  "nothing_to_compact": -32010,
   "offset_invalid": -32010,
   "operation_limited": -32006,
   "operation_unknown": -32010,
@@ -351,6 +352,7 @@ export const PROBLEM_RECOVERY = {
   "model_unavailable": "review",
   "not_found": "refresh",
   "not_resumable": "refresh",
+  "nothing_to_compact": "none",
   "offset_invalid": "fix",
   "operation_limited": "fix",
   "operation_unknown": "refresh",
@@ -550,7 +552,7 @@ export interface ArchiveResult {
   tool: ToolID;
 }
 
-export type ArchiveRun = { activeMs?: string; contextTokens?: string; endedAt: string; id: string; messageMark?: string; model: SessionModel; openingItemId?: string; options: RunSettings; outcome: Outcome; parentRunId?: string; requiredFeatures: string[]; rootRunId: string; spawnedByItemId?: string; startedAt: string; usage: UsageSummary } & ({ parentRunId?: never } | { messageMark?: never; openingItemId?: never });
+export type ArchiveRun = { activeMs?: string; compaction?: RunCompaction; contextTokens?: string; endedAt: string; id: string; messageMark?: string; model: SessionModel; openingItemId?: string; options: RunSettings; outcome: Outcome; parentRunId?: string; requiredFeatures: string[]; rootRunId: string; spawnedByItemId?: string; startedAt: string; usage: UsageSummary } & ({ parentRunId?: never } | { messageMark?: never; openingItemId?: never });
 
 export interface ArchiveSession {
   createdAt: string;
@@ -758,6 +760,19 @@ export interface CommandResult {
   page?: CommandOutputPage;
 }
 
+export interface CompactSessionRequest {
+  condition: string;
+  direction?: string;
+  historyId: string;
+  sessionId: string;
+}
+
+export interface CompactionStarted {
+  historyId: string;
+  runId: string;
+  sessionId: string;
+}
+
 export interface Comparison {
   after: ComparisonAfter;
   baseCommit?: string;
@@ -842,6 +857,13 @@ export interface ContentDecision {
 }
 
 export type ContentPurpose = "attachment" | "restore" | "package" | "archive" | "trajectory" | "module" | "file" | "result" | "contract";
+
+export type ContextKind = "instructions" | "tools" | "state" | "summary" | "references" | "messages" | "replies" | "toolResults";
+
+export interface ContextPart {
+  kind: ContextKind;
+  tokens: string;
+}
 
 export interface ContractDoc {
   content?: Content;
@@ -2758,6 +2780,7 @@ export interface Run {
   actions: RunActions;
   activeMs: string;
   background?: TriggerRef;
+  compaction?: RunCompaction;
   contextTokens?: string;
   createdAt: string;
   finishedAt?: string;
@@ -2784,6 +2807,10 @@ export interface RunActions {
   cancel: Action;
   respond: Action;
   steer: Action;
+}
+
+export interface RunCompaction {
+  direction?: string;
 }
 
 export interface RunDetail {
@@ -2959,6 +2986,15 @@ export interface SessionCard {
   openRequests: number;
   preferences: Preferences;
   session: Session;
+}
+
+export interface SessionContext {
+  compactsAt?: string;
+  historyId: string;
+  model: SessionModel;
+  parts: ContextPart[];
+  sessionId: string;
+  window?: string;
 }
 
 export interface SessionDefaults {
@@ -3595,6 +3631,7 @@ export const WIRE_ENUMS = {
   ComponentResource: ["files", "changes", "repositories", "tasks", "taskSessions"],
   ComponentScope: ["installation", "workspace", "session", "client", "file", "toolResult"],
   ContentPurpose: ["attachment", "restore", "package", "archive", "trajectory", "module", "file", "result", "contract"],
+  ContextKind: ["instructions", "tools", "state", "summary", "references", "messages", "replies", "toolResults"],
   DecisionState: ["done", "pending", "failed", "unconfirmed", "retired"],
   DeliveryOrigin: ["opening", "response", "steer"],
   DependencyState: ["satisfied", "optionalEmpty", "missing"],

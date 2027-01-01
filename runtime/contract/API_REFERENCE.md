@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.1cb1b493e1ead07f9b0c42eb71c335120bc9a07c9914a2b2345ad26f9e7a0131` · 131 methods
+Protocol `flame.rpc.ce681dc6b926afec715da096c8f464e9398bec6dcc24b81d5ec203bbf680aca1` · 133 methods
 
 ## Methods
 
@@ -25,6 +25,7 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `sessions.list` | query | unary | none | cursor | — | — | `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `sessions.get` | query | unary | none | none | — | — | `not_found` |
 | `sessions.snapshot` | query | unary | none | none | `items.list`, `runs.list`, `requests.list`, `goals.get` | `childRuns` | `not_found`, `capability_unavailable` |
+| `sessions.context` | query | unary | none | none | — | — | `not_found` |
 | `sessions.watch` | subscription | stream | none | none | — | `childRuns` | `not_found`, `capability_unavailable` |
 | `sessions.create` | command | unary | ownerRuntime | none | — | — | `workspace_unavailable`, `isolation_unavailable`, `binding_invalid`, `model_unavailable` |
 | `sessions.update` | command | unary | ownerRuntime | none | — | `relocate` | `not_found`, `binding_locked`, `binding_invalid`, `isolation_unavailable`, `capability_unavailable`, `version_conflict` |
@@ -44,9 +45,10 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `projects.create` | command | unary | ownerRuntime | none | — | — | — |
 | `projects.update` | command | unary | ownerRuntime | none | — | — | `not_found`, `version_conflict` |
 | `runs.start` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `condition_stale`, `capability_unavailable`, `session_busy`, `effect_unresolved`, `workspace_unavailable`, `isolation_unavailable`, `model_unavailable`, `input_invalid`, `binding_invalid`, `budget_exceeded`, `trigger_blocked`, `identity_conflict`, `hooks_invalid`, `plugin_refused` |
+| `sessions.compact` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `condition_stale`, `nothing_to_compact`, `session_busy`, `effect_unresolved`, `workspace_unavailable`, `isolation_unavailable`, `model_unavailable`, `binding_invalid`, `hooks_invalid`, `condition_stale` |
 | `runs.respond` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `preview_changed`, `preview_expired`, `run_finished`, `run_stopping`, `answers_incomplete`, `answer_invalid`, `request_closed`, `proposal_changed`, `rule_conflict`, `input_invalid`, `condition_stale` |
 | `runs.cancel` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `condition_stale` |
-| `runs.steer` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `run_waiting`, `run_finished`, `run_stopping`, `input_invalid`, `condition_stale` |
+| `runs.steer` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `run_waiting`, `run_finished`, `run_stopping`, `session_busy`, `input_invalid`, `condition_stale` |
 | `runs.get` | query | unary | none | none | — | — | `history_changed`, `not_found`, `capability_unavailable` |
 | `runs.list` | query | unary | none | cursor | — | `childRuns` | `history_changed`, `not_found`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `modelCalls.get` | query | unary | none | none | — | — | `not_found`, `history_changed` |
@@ -216,6 +218,7 @@ All RPC operations inherit `common` failures. Requests carrying `_command` also 
 | `model_unavailable` | -32010 | `review` | method |
 | `not_found` | -32001 | `refresh` | method |
 | `not_resumable` | -32010 | `refresh` | method |
+| `nothing_to_compact` | -32010 | `none` | method |
 | `offset_invalid` | -32010 | `fix` | method |
 | `operation_limited` | -32006 | `fix` | common |
 | `operation_unknown` | -32010 | `refresh` | method |
@@ -625,6 +628,9 @@ TypeScript validator from this single registry projection.
 | `GetSessionRequest` | `sessionId` | `nonEmpty` |
 | `GetSessionRequest` | `sessionId` | `identity` |
 | `GetSessionRequest` | `sessionId` | `maxLength(256)` |
+| `ContextPart` | `tokens` | `nonEmpty` |
+| `SessionContext` | `window` | `nonEmpty` |
+| `SessionContext` | `compactsAt` | `nonEmpty` |
 | `SetFavoriteRequest` | `sessionId` | `nonEmpty` |
 | `SetFavoriteRequest` | `sessionId` | `identity` |
 | `SetFavoriteRequest` | `sessionId` | `maxLength(256)` |
@@ -717,6 +723,11 @@ TypeScript validator from this single registry projection.
 | `Started` | `userItemId` | `identity` |
 | `Started` | `userItemId` | `maxLength(256)` |
 | `StartRunRequest` | `input` | `nonEmptyItems` |
+| `CompactSessionRequest` | `condition` | `nonEmpty` |
+| `CompactSessionRequest` | `direction` | `maxLength(4096)` |
+| `CompactionStarted` | `runId` | `nonEmpty` |
+| `CompactionStarted` | `runId` | `identity` |
+| `CompactionStarted` | `runId` | `maxLength(256)` |
 | `Restrictions` | `maxModelCalls` | `positive` |
 | `GenerationParams` | `temperature` | `nonNegative` |
 | `GenerationParams` | `temperature` | `maximum(2)` |
@@ -1371,7 +1382,9 @@ enforced by a validator — a frame-local check cannot see the whole system.
 - **`command_registration_and_delivery_are_distinct`** — A recorded refusal settles the key. An unrecorded refusal only describes this attempt. A processing timeout or lost acknowledgement leaves the original command unresolved.
   - maintained by: `content.stage`, `commands.get`, `commands.retire`
 - **`run_receipts_identify_the_admitted_history`** — Run command receipts retain the Session, History, Run and any admitted input Item even after removal. Restoring the same IDs in a new history cannot transfer an earlier admission.
-  - maintained by: `runs.start`, `runs.steer`, `runs.respond`, `runs.cancel`, `commands.get`, `history.restore`, `history.rollback`
+  - maintained by: `runs.start`, `sessions.compact`, `runs.steer`, `runs.respond`, `runs.cancel`, `commands.get`, `history.restore`, `history.rollback`
+- **`requested_compaction_is_a_run`** — A compaction that someone asks for opens a Run of its own. Its summary and its end commit together. When it is stopped or fails, the conversation stays as it was.
+  - maintained by: `sessions.compact`, `sessions.watch`, `runs.get`, `runs.cancel`
 - **`receipt_verification_is_independent_of_disclosure`** — The original provider alone can prove a dispatched command. A withdrawn installation or a host checking another component can attest the decision without obtaining its body or permission to dispatch.
   - maintained by: `commands.get`, `plugins.call`, `plugins.stream`
 - **`model_calls_are_never_imported`** — History keeps what its Runs used and how long they worked. The model calls counted by localCallsUsed remain with the store that made them.

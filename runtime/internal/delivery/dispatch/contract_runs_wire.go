@@ -4,6 +4,7 @@ import (
 	"reflect"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -40,6 +41,11 @@ func registerRunValues(s *Shapes) {
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.StartTarget](), Constraints: append(resourceIDs("sessionId", "historyId"), FieldConstraint{Field: "condition", Kind: ConstraintNonEmpty})})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Started](), Constraints: resourceIDs("runId", "userItemId")})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.StartRunRequest](), Constraints: []FieldConstraint{{Field: "input", Kind: ConstraintNonEmptyItems}}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.CompactSessionRequest](), Constraints: []FieldConstraint{
+		{Field: "condition", Kind: ConstraintNonEmpty},
+		{Field: "direction", Kind: ConstraintMaxLength, Limit: run.MaxCompactionDirectionCharacters},
+	}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.CompactionStarted](), Constraints: resourceIDs("runId")})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Restrictions](), Constraints: []FieldConstraint{{Field: "maxModelCalls", Kind: ConstraintPositive}}})
 
 	s.valueConstraint(FieldConstraintSpec{

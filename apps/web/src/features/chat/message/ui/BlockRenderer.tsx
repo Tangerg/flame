@@ -138,7 +138,7 @@ function renderBlock(
       return <SettledRequest key={block.itemId} body={block.body} />;
 
     case "compaction":
-      return <CompactionBlock key={key} summary={block.summary} />;
+      return <CompactionBlock key={key} block={block} />;
 
     default:
       return block satisfies never;
@@ -348,9 +348,9 @@ export function renderMessageBlocks(
     ? message.blocks.filter((block) => !isAttached(block))
     : narratedBlocks(message.blocks, facts.toolCalls, standingTool);
   const underWay = blocks.some((block) =>
-    block.kind === "text"
-      ? block.status === "running"
-      : block.kind === "tool" && facts.toolCalls[block.itemId]?.status === "running",
+    block.kind === "tool"
+      ? facts.toolCalls[block.itemId]?.status === "running"
+      : "status" in block && block.status === "running",
   );
   const goesOn = atWork && !user && message.phase !== "final" && !underWay;
   const since = message.finishedAt ?? (message.createdAt && Date.parse(message.createdAt));

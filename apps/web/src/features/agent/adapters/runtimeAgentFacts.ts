@@ -33,6 +33,7 @@ export function runtimeRun(run: Run): AgentRunView {
     parentRunId: run.parentRunId ?? null,
     rootRunId: run.rootRunId,
     spawnedByItemId: run.spawnedByItemId ?? null,
+    compaction: run.compaction ?? null,
     status: run.status,
     stopping: run.stopping,
     recovering: run.recovering,

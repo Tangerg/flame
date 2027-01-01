@@ -17,6 +17,7 @@ import (
 var (
 	runCapabilities = sqljson.New[run.Capabilities]("capabilities")
 	runGeneration   = sqljson.New[run.Generation]("generation")
+	runCompaction   = sqljson.New[run.CompactionRequest]("compaction").OrNull()
 	runEnding       = sqljson.New[runEndingRow]("ending").OrNull()
 	retiredEnding   = sqljson.New[runEndingRow]("retired_ending").OrNull()
 )
@@ -122,7 +123,7 @@ func scanRunRow(row scanRow, pendingPolicy pendingReadPolicy, extra ...any) (run
 		&r.ActiveSegmentID,
 		&r.Provider, &r.Model, &r.ReasoningEffort, &r.GoalIncarnationID, runEnding.Into(&r.Ending),
 		&r.ActiveDurationNS,
-		runCapabilities.Into(&r.Capabilities), &r.MaxModelCalls, runGeneration.Into(&r.Generation),
+		runCapabilities.Into(&r.Capabilities), &r.MaxModelCalls, runGeneration.Into(&r.Generation), runCompaction.Into(&r.Compaction),
 		&r.MessageMark, &r.CreatedAt, &r.UpdatedAt, &r.HasPending,
 	}
 	if err := row.Scan(append(columns, extra...)...); err != nil {
@@ -159,6 +160,7 @@ type runRow struct {
 	Capabilities      run.Capabilities
 	MaxModelCalls     int64
 	Generation        run.Generation
+	Compaction        *run.CompactionRequest `json:",omitzero"`
 	MessageMark       sql.NullInt64
 	CreatedAt         int64
 	UpdatedAt         int64
@@ -177,7 +179,7 @@ func newTerminalRunRow(value run.Run) (runRow, error) {
 		Provider: selection.Provider(), Model: selection.Model(), ReasoningEffort: selection.ReasoningEffort(),
 		GoalIncarnationID: value.GoalIncarnationID().String(), Ending: new(newRunEndingRow(ending)),
 		ActiveDurationNS: int64(value.ActiveDuration()), Capabilities: value.Capabilities(),
-		MaxModelCalls: value.MaxModelCalls(), Generation: value.Generation(),
+		MaxModelCalls: value.MaxModelCalls(), Generation: value.Generation(), Compaction: value.Compaction(),
 		MessageMark: messageMarkValue(value.MessageMark()),
 		CreatedAt:   value.CreatedAt().UnixNano(), UpdatedAt: value.UpdatedAt().UnixNano(),
 	}, nil
@@ -204,7 +206,7 @@ func (r runRow) snapshot() (run.Snapshot, error) {
 		SessionID: r.SessionID, ID: r.ID, Lineage: lineage, ModelSelection: selection,
 		GoalIncarnationID: goalIncarnationID, Lifecycle: lifecycle,
 		ActiveDuration: time.Duration(r.ActiveDurationNS), Capabilities: r.Capabilities,
-		MaxModelCalls: r.MaxModelCalls, Generation: r.Generation,
+		MaxModelCalls: r.MaxModelCalls, Generation: r.Generation, Compaction: r.Compaction,
 		CreatedAt: time.Unix(0, r.CreatedAt).UTC(), UpdatedAt: time.Unix(0, r.UpdatedAt).UTC(),
 	}, nil
 }

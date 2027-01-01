@@ -65,11 +65,15 @@ func (s *sessionState) cancelCondition() string {
 	return run.Actions.Cancel.Condition
 }
 
-// A new Run starts from the context that the last one left.
+// A new Run starts from the context that the last one left. No provider has
+// counted a summary that was just written.
 func (s *sessionState) contextTokens() string {
 	if !s.cleared {
 		for _, run := range slices.Backward(s.Items.Runs) {
-			if run.ParentRunID == "" && run.ContextTokens != "" {
+			if run.ParentRunID != "" {
+				continue
+			}
+			if run.ContextTokens != "" || run.Compaction != nil && conversation.OutcomeOf(run).Kind == runoutcome.Completed {
 				return run.ContextTokens
 			}
 		}

@@ -39,7 +39,7 @@ func (s *segmentPump) finish() {
 }
 
 func (s *segmentPump) releaseExecutorTree() {
-	if !s.routes.root.parked() {
+	if s.spec.Work == nil && !s.routes.root.parked() {
 		s.tearDownExecutor()
 	}
 }

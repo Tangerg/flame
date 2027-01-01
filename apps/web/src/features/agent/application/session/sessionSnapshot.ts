@@ -80,8 +80,12 @@ export function assistantTurn(
   return { id: `turn:${itemId}`, role: "assistant", runId, phase, blocks };
 }
 
+/** Its row is there before its summary, and stays without one if the Run fails. */
+const requestedCompactionId = (runId: string) => `compaction:${runId}`;
+
 export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): AgentSessionView {
   const messages: Message[] = [];
+  const runsById = new Map(snapshot.runs.map((run) => [run.id, run]));
   const toolCalls: Record<string, ToolCall> = {};
   const commands = new Map<string, string>();
   const openTurns = new Map<string, Message>();
@@ -147,7 +151,19 @@ export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): Age
       case "planReview":
         assistant(item, [{ kind: "question", itemId, body }]);
         break;
-      case "compaction":
+      case "compaction": {
+        const requested = runsById.get(runId)?.compaction ?? undefined;
+        messages.push({
+          id: requested ? requestedCompactionId(runId) : itemId,
+          runId,
+          role: "system",
+          createdAt: item.createdAt,
+          ...(item.finishedAt ? { finishedAt: Date.parse(item.finishedAt) } : {}),
+          blocks: [{ kind: "compaction", status: "complete", summary: body.summary, requested }],
+        });
+        openTurns.delete(runId);
+        break;
+      }
       case "restricted":
         messages.push({
           id: itemId,
@@ -155,17 +171,28 @@ export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): Age
           role: "system",
           createdAt: item.createdAt,
           ...(item.finishedAt ? { finishedAt: Date.parse(item.finishedAt) } : {}),
-          blocks: [
-            body.type === "compaction"
-              ? { kind: "compaction", summary: body.summary }
-              : { kind: "restricted", part: "tool", itemId },
-          ],
+          blocks: [{ kind: "restricted", part: "tool", itemId }],
         });
         openTurns.delete(runId);
         break;
       case "deferred":
         throw new Error("unresolved item body");
     }
+  }
+  const current = snapshot.currentRootId ? runsById.get(snapshot.currentRootId) : undefined;
+  if (current?.compaction && !messages.some(({ runId }) => runId === current.id)) {
+    const { id: runId, createdAt, compaction: requested, status } = current;
+    messages.push({
+      id: requestedCompactionId(runId),
+      runId,
+      role: "system",
+      createdAt,
+      blocks: [
+        status === "finished"
+          ? { kind: "compaction", status: "incomplete", requested }
+          : { kind: "compaction", status: "running", since: Date.parse(createdAt), requested },
+      ],
+    });
   }
   for (const { delivery, blocks } of snapshot.inputs) {
     const content = messageBlocks(blocks, snapshot.media, delivery.userItemId, "complete");
@@ -179,7 +206,7 @@ export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): Age
     messages,
     toolCalls,
     requests: snapshot.requests,
-    runsById: new Map(snapshot.runs.map((run) => [run.id, run])),
+    runsById,
     assistantTurnByRunId: Object.fromEntries(
       Array.from(openTurns, ([id, message]) => [id, message.id]),
     ),

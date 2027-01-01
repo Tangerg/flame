@@ -483,6 +483,27 @@ func (s StartRunRequest) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (c CompactSessionRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("condition", c.Condition),
+	)
+	if object.present("direction") {
+		violations.add(
+			maxLength("direction", c.Direction, 4096),
+		)
+	}
+	violations.add(
+		nonEmptyText("sessionId", c.SessionID),
+		identifier("sessionId", c.SessionID),
+		maxLength("sessionId", c.SessionID, 256),
+		nonEmptyText("historyId", c.HistoryID),
+		identifier("historyId", c.HistoryID),
+		maxLength("historyId", c.HistoryID, 256),
+	)
+	return violations
+}
+
 func (r RespondRunRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -3368,6 +3389,37 @@ func (s SessionDestination) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (c ContextPart) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("tokens", c.Tokens),
+	)
+	return violations
+}
+
+func (s SessionContext) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("window") {
+		violations.add(
+			nonEmptyText("window", s.Window),
+		)
+	}
+	if object.present("compactsAt") {
+		violations.add(
+			nonEmptyText("compactsAt", s.CompactsAt),
+		)
+	}
+	violations.add(
+		nonEmptyText("sessionId", s.SessionID),
+		identifier("sessionId", s.SessionID),
+		maxLength("sessionId", s.SessionID, 256),
+		nonEmptyText("historyId", s.HistoryID),
+		identifier("historyId", s.HistoryID),
+		maxLength("historyId", s.HistoryID, 256),
+	)
+	return violations
+}
+
 func (s SessionModel) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -3536,6 +3588,22 @@ func (s Started) validateWire(object wireObject) []FieldError {
 		nonEmptyText("historyId", s.HistoryID),
 		identifier("historyId", s.HistoryID),
 		maxLength("historyId", s.HistoryID, 256),
+	)
+	return violations
+}
+
+func (c CompactionStarted) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("runId", c.RunID),
+		identifier("runId", c.RunID),
+		maxLength("runId", c.RunID, 256),
+		nonEmptyText("sessionId", c.SessionID),
+		identifier("sessionId", c.SessionID),
+		maxLength("sessionId", c.SessionID, 256),
+		nonEmptyText("historyId", c.HistoryID),
+		identifier("historyId", c.HistoryID),
+		maxLength("historyId", c.HistoryID, 256),
 	)
 	return violations
 }

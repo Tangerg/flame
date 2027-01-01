@@ -146,6 +146,8 @@ type executionComposition struct {
 	workingContexts   *execution.WorkingContextComposer
 	transientSessions *execution.TransientSessionState
 	executor          *execution.InteractionExecutor
+	compactor         *execution.SessionCompactor
+	contexts          *execution.SessionContextReader
 	runMaintenance    *pluginservices.RunMaintenance
 }
 
@@ -233,6 +235,14 @@ func buildExecutionComposition(
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: build compactor: %w", err)
 	}
+	sessionCompactor, err := execution.NewSessionCompactor(compactor, workingContexts)
+	if err != nil {
+		return executionComposition{}, fmt.Errorf("runtime: build session compactor: %w", err)
+	}
+	sessionContexts, err := execution.NewSessionContextReader(cfg.stores.ModelCalls, cfg.stores.Conversations, modelServices.chatModels)
+	if err != nil {
+		return executionComposition{}, fmt.Errorf("runtime: build session context reader: %w", err)
+	}
 	interactionConfig := execution.InteractionExecutorConfig{
 		Lifetime:               lifetime.context,
 		ExecutionTrees:         cfg.stores.ExecutorCheckpoints,
@@ -263,6 +273,8 @@ func buildExecutionComposition(
 		workingContexts:   workingContexts,
 		transientSessions: transientSessions,
 		executor:          interactionExecutor,
+		compactor:         sessionCompactor,
+		contexts:          sessionContexts,
 		runMaintenance:    runMaintenance,
 	}, nil
 }

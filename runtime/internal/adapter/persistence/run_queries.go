@@ -21,7 +21,7 @@ const runColumns = `r.run_id, r.session_id, r.spawned_by_item_id, r.parent_run_i
 	r.active_segment_id,
 	r.provider, r.model, r.reasoning_effort, r.goal_incarnation_id, r.ending,
 	r.active_duration_ns,
-	r.capabilities, r.max_model_calls,r.generation,
+	r.capabilities, r.max_model_calls,r.generation,r.compaction,
 	r.message_mark, r.created_at, r.updated_at, i.root_run_id IS NOT NULL`
 const pendingRequestCount = `json_array_length(i.pending, '$.interrupts')`
 const runReadJoins = `LEFT JOIN interrupts AS i ON i.root_run_id = r.root_run_id`
