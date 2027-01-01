@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.2331cb4ae6b1143a8325fc05222bbbd2d6d8763a55b1aacb0152bcf5a59fa780",
+  "protocolVersion": "flame.rpc.363eb97eeecfab95c1f2ced33e7aab3a2b7ca8ba5090bd050381c71f529c0346",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -294,6 +294,20 @@
         {
           "properties": {
             "decision": {
+              "const": "decline"
+            },
+            "preview": false,
+            "reason": false,
+            "values": false
+          },
+          "required": [
+            "decision",
+            "requestId"
+          ]
+        },
+        {
+          "properties": {
+            "decision": {
               "const": "approvePlan"
             },
             "preview": false,
@@ -340,6 +354,7 @@
         "allow",
         "deny",
         "answer",
+        "decline",
         "approvePlan",
         "requestChanges",
         "rejectPlan"
@@ -800,6 +815,21 @@
         "isolated",
         "title",
         "updatedAt"
+      ]
+    },
+    "Asker": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "name"
       ]
     },
     "BackendState": {
@@ -3567,14 +3597,32 @@
             "$ref": "#/$defs/Choice"
           }
         },
+        "description": {
+          "type": "string"
+        },
+        "format": {
+          "$ref": "#/$defs/Format"
+        },
         "header": {
           "type": "string"
         },
         "kind": {
           "$ref": "#/$defs/FieldKind"
         },
+        "maximum": {
+          "type": "number"
+        },
+        "minimum": {
+          "type": "number"
+        },
         "prompt": {
           "type": "string"
+        },
+        "proposed": {
+          "$ref": "#/$defs/Value"
+        },
+        "required": {
+          "type": "boolean"
         }
       },
       "unevaluatedProperties": false,
@@ -3587,6 +3635,7 @@
       "type": "string",
       "enum": [
         "text",
+        "confirm",
         "single",
         "multi"
       ]
@@ -3963,6 +4012,17 @@
         "remap",
         "session",
         "source"
+      ]
+    },
+    "Format": {
+      "type": "string",
+      "enum": [
+        "number",
+        "integer",
+        "email",
+        "uri",
+        "date",
+        "dateTime"
       ]
     },
     "Gate": {
@@ -5733,6 +5793,9 @@
       "type": "object",
       "properties": {
         "arguments": {},
+        "asker": {
+          "$ref": "#/$defs/Asker"
+        },
         "blocks": {
           "type": "array",
           "items": {
@@ -5810,6 +5873,7 @@
         {
           "properties": {
             "arguments": false,
+            "asker": false,
             "childIds": false,
             "content": false,
             "editedArguments": false,
@@ -5837,6 +5901,7 @@
         },
         {
           "properties": {
+            "asker": false,
             "blocks": false,
             "content": false,
             "delivery": false,
@@ -5889,6 +5954,7 @@
         {
           "properties": {
             "arguments": false,
+            "asker": false,
             "blocks": false,
             "childIds": false,
             "content": false,
@@ -5918,6 +5984,7 @@
         {
           "properties": {
             "arguments": false,
+            "asker": false,
             "blocks": false,
             "childIds": false,
             "content": false,
@@ -5948,6 +6015,7 @@
         {
           "properties": {
             "arguments": false,
+            "asker": false,
             "blocks": false,
             "childIds": false,
             "delivery": false,
@@ -5978,6 +6046,7 @@
         {
           "properties": {
             "arguments": false,
+            "asker": false,
             "blocks": false,
             "childIds": false,
             "content": false,
@@ -12100,6 +12169,7 @@
             },
             "options": {
               "properties": {
+                "asker": false,
                 "fields": false,
                 "plan": false
               },
@@ -12162,6 +12232,7 @@
             },
             "options": {
               "properties": {
+                "asker": false,
                 "editablePaths": false,
                 "fields": false,
                 "proposal": false,
@@ -12220,6 +12291,9 @@
     "RequestOptions": {
       "type": "object",
       "properties": {
+        "asker": {
+          "$ref": "#/$defs/Asker"
+        },
         "editablePaths": {
           "type": "array",
           "items": {

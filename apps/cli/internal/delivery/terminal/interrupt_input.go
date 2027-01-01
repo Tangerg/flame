@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -109,6 +110,8 @@ func (p *interruptPrompts) act(action keymap.Action) {
 		choice.setScope((choice.scope + 1) % len(p.approval.Remember))
 	case restoreArguments:
 		p.reviewArguments(nil)
+	case cancelRun:
+		p.decline()
 	}
 }
 
@@ -139,12 +142,15 @@ func (p *interruptPrompts) questionKey(question *questionForm, key input.Key) bo
 	return false
 }
 
-func (p *interruptPrompts) questionHints(question *questionForm) []keyHint {
+func (p *interruptPrompts) questionHints(review *questionnaire, form *questionForm) []keyHint {
 	var hints []keyHint
-	if question.multiple != nil && question.choosing() {
+	if form.multiple != nil && form.choosing() {
 		hints = append(hints, keyHint{key: "space", label: "toggle"})
 	}
-	return append(append(hints, question.pane.hints()...), p.detailsHint())
+	if asked, ok := review.request.(conversation.Question); ok && !review.asksConsent() {
+		hints = append(hints, keyHint{key: firstKey(p.shell.prompt.keys, cancelRun), label: "decline", action: cancelRun, optional: asked.Asker == nil})
+	}
+	return append(append(hints, form.pane.hints()...), p.detailsHint())
 }
 
 // optionNumber is the option a digit names, counting from zero. Naming one only

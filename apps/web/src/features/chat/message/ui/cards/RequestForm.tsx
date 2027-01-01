@@ -1,5 +1,6 @@
 import type { Request } from "@flame/runtime-client/wire";
 import { ApprovalForm } from "./ApprovalForm";
+import { ConsentForm } from "./ConsentForm";
 import { PlanForm } from "./PlanForm";
 import { QuestionForm } from "./QuestionForm";
 import type { RequestFormProps } from "./requestFormProps";
@@ -13,7 +14,11 @@ export function RequestForm({
     case "approval":
       return <ApprovalForm request={request} {...props} />;
     case "question":
-      return <QuestionForm request={request} {...props} />;
+      return request.options.fields.length > 0 ? (
+        <QuestionForm request={request} {...props} />
+      ) : (
+        <ConsentForm request={request} {...props} />
+      );
     case "planReview":
       return <PlanForm request={request} {...props} />;
     case "unavailable":

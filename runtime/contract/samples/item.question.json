@@ -10,6 +10,7 @@
   "createdAt": "2026-07-07T10:00:00Z",
   "body": {
     "type": "question",
+    "asker": { "name": "release-desk", "message": "A few details before the release." },
     "fields": [
       {
         "header": "Scope",
@@ -21,6 +22,17 @@
         ],
         "allowCustom": true
       },
+      {
+        "prompt": "Replicas",
+        "description": "How many instances receive it first.",
+        "kind": "text",
+        "format": "integer",
+        "required": true,
+        "minimum": 1,
+        "maximum": 10,
+        "proposed": { "text": "2" }
+      },
+      { "prompt": "Tell the team?", "kind": "confirm" },
       { "prompt": "Any additional notes?", "kind": "text" }
     ]
   }

@@ -42,14 +42,18 @@ type ApprovalAnswer struct {
 	ArgumentOverride *ToolArgumentOverride      `json:"argumentOverride,omitzero"`
 }
 
-// Question asks its Fields together.
+// Question asks its Fields together. Without any, its Asker wants consent.
 type Question struct {
 	ReviewTarget
+	// Asker is absent when the model asks.
+	Asker  *question.Asker
 	Fields []question.Field
 }
 
+// QuestionAnswer has Values unless the user declined.
 type QuestionAnswer struct {
-	Values []question.Value `json:"values"`
+	Values   []question.Value `json:"values,omitzero"`
+	Declined bool             `json:"declined,omitzero"`
 }
 
 // PlanReview asks what becomes of a proposed plan.
@@ -155,10 +159,17 @@ func (a ApprovalAnswer) Validate() error {
 
 func (ApprovalAnswer) answers() {}
 
-func (q Question) Heading() string { return "Question" }
+func (q Question) Heading() string { return questionHeading(q.Asker) }
+
+func questionHeading(asker *question.Asker) string {
+	if asker != nil {
+		return "Question from " + asker.Name
+	}
+	return "Question"
+}
 
 func (q Question) Validate() error {
-	if err := errors.Join(q.ReviewTarget.validate(), question.Validate(q.Fields)); err != nil {
+	if err := errors.Join(q.ReviewTarget.validate(), question.Validate(q.Asker, q.Fields)); err != nil {
 		return fmt.Errorf("question: %w", err)
 	}
 	return nil
@@ -169,12 +180,15 @@ func (q Question) Accept(answer Answer) error {
 	if !ok {
 		return errors.New("question requires a question answer")
 	}
+	if given.Declined {
+		return nil
+	}
 	return question.Accept(q.Fields, given.Values)
 }
 
 func (q Question) Equal(interrupt Interrupt) bool {
 	other, ok := interrupt.(Question)
-	return ok && q.ReviewTarget == other.ReviewTarget && slices.EqualFunc(q.Fields, other.Fields, question.Field.Equal)
+	return ok && q.ReviewTarget == other.ReviewTarget && q.Asker.Equal(other.Asker) && slices.EqualFunc(q.Fields, other.Fields, question.Field.Equal)
 }
 
 func (QuestionAnswer) answers() {}

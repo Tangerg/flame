@@ -43,7 +43,9 @@ func (p *interruptPrompts) newQuestionForm(review *questionnaire) *questionForm 
 		form.worded = offeredQuestionChoice(string(protocol.DecisionRequestChanges))
 		form.remarked = offeredQuestionChoice(string(protocol.DecisionRejectPlan))
 	case response.field.Kind == question.Text:
-		line.Placeholder = "Leave empty to skip"
+		if !response.field.Required {
+			line.Placeholder = "Leave empty to skip"
+		}
 		answer := kit.NewEditor(kit.EditorConfig{Behavior: line, Scope: p.theme.Scope(), Prompt: kit.Glyphs.Prompt})
 		form.words, form.field = answer.Controller(), base.NewField(base.FieldConfig{Control: promptedAnswer{answer}})
 		return form

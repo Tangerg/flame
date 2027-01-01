@@ -40,6 +40,7 @@ export type WireTypeName =
   | "ArchiveResult"
   | "ArchiveRun"
   | "ArchiveSession"
+  | "Asker"
   | "BackendState"
   | "BackendStatus"
   | "Background"
@@ -142,6 +143,7 @@ export type WireTypeName =
   | "Files"
   | "ForkCheckout"
   | "Forked"
+  | "Format"
   | "Gate"
   | "GateOperation"
   | "GateVerdict"
@@ -651,6 +653,12 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         reason: absent(),
       }, ["decision", "requestId", "values"]),
       fields({
+        decision: literal("decline"),
+        preview: absent(),
+        reason: absent(),
+        values: absent(),
+      }, ["decision", "requestId"]),
+      fields({
         decision: literal("approvePlan"),
         preview: absent(),
         reason: absent(),
@@ -668,7 +676,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["decision", "requestId"]),
     ]),
   ]),
-  AnswerDecision: enumOf(["allow", "deny", "answer", "approvePlan", "requestChanges", "rejectPlan"]),
+  AnswerDecision: enumOf(["allow", "deny", "answer", "decline", "approvePlan", "requestChanges", "rejectPlan"]),
   AppliedChange: object({
     from: text(),
     hunks: integer(),
@@ -776,6 +784,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     updatedAt: text(),
     workspaceLabel: text(),
   }, ["createdAt", "favorite", "id", "isolated", "title", "updatedAt"]),
+  Asker: object({
+    message: text(),
+    name: text(),
+  }, ["name"]),
   BackendState: enumOf(["idle", "starting", "running", "failed"]),
   BackendStatus: object({
     installationId: allOf([text(), pattern("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"), pattern("[1-9a-f]")]),
@@ -1538,11 +1550,17 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   Field: object({
     allowCustom: flag(),
     choices: array(ref(() => CHECKS.Choice)),
+    description: text(),
+    format: ref(() => CHECKS.Format),
     header: text(),
     kind: ref(() => CHECKS.FieldKind),
+    maximum: numeric(),
+    minimum: numeric(),
     prompt: text(),
+    proposed: ref(() => CHECKS.Value),
+    required: flag(),
   }, ["kind", "prompt"]),
-  FieldKind: enumOf(["text", "single", "multi"]),
+  FieldKind: enumOf(["text", "confirm", "single", "multi"]),
   FileChange: allOf([
     object({
       addedLines: integer(),
@@ -1649,6 +1667,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     source: ref(() => CHECKS.SessionKey),
     throughRunId: text(),
   }, ["remap", "session", "source"]),
+  Format: enumOf(["number", "integer", "email", "uri", "date", "dateTime"]),
   Gate: object({
     cause: text(),
     operation: ref(() => CHECKS.GateOperation),
@@ -2183,6 +2202,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ItemBody: allOf([
     object({
       arguments: anything(),
+      asker: ref(() => CHECKS.Asker),
       blocks: array(ref(() => CHECKS.Block)),
       childIds: array(text()),
       content: ref(() => CHECKS.Content),
@@ -2207,6 +2227,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     oneOf([
       fields({
         arguments: absent(),
+        asker: absent(),
         childIds: absent(),
         content: absent(),
         editedArguments: absent(),
@@ -2226,6 +2247,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         type: literal("message"),
       }, ["blocks", "type"]),
       fields({
+        asker: absent(),
         blocks: absent(),
         content: absent(),
         delivery: absent(),
@@ -2259,6 +2281,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["fields", "type"]),
       fields({
         arguments: absent(),
+        asker: absent(),
         blocks: absent(),
         childIds: absent(),
         content: absent(),
@@ -2280,6 +2303,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["plan", "type"]),
       fields({
         arguments: absent(),
+        asker: absent(),
         blocks: absent(),
         childIds: absent(),
         content: absent(),
@@ -2301,6 +2325,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["summary", "throughItemId", "type"]),
       fields({
         arguments: absent(),
+        asker: absent(),
         blocks: absent(),
         childIds: absent(),
         delivery: absent(),
@@ -2323,6 +2348,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["content", "type"]),
       fields({
         arguments: absent(),
+        asker: absent(),
         blocks: absent(),
         childIds: absent(),
         content: absent(),
@@ -4088,6 +4114,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       fields({
         kind: literal("approval"),
         options: fields({
+          asker: absent(),
           fields: absent(),
           plan: absent(),
         }, ["editablePaths", "proposal", "remember"]),
@@ -4104,6 +4131,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       fields({
         kind: literal("planReview"),
         options: fields({
+          asker: absent(),
           editablePaths: absent(),
           fields: absent(),
           proposal: absent(),
@@ -4118,6 +4146,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ]),
   RequestKind: enumOf(["approval", "question", "planReview", "unavailable"]),
   RequestOptions: object({
+    asker: ref(() => CHECKS.Asker),
     editablePaths: array(text()),
     fields: array(ref(() => CHECKS.Field)),
     plan: ref(() => CHECKS.Plan),

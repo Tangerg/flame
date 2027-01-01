@@ -1,5 +1,4 @@
 import * as stylex from "@stylexjs/stylex";
-import { Fragment } from "react";
 import { runtimeFailure } from "@flame/runtime-client";
 import type { RememberChoice } from "@flame/runtime-client/wire";
 import {
@@ -36,6 +35,7 @@ import {
   type ProposalReading,
 } from "../../application/proposalReading";
 import { ApprovalArgsEditor } from "./ApprovalArgsEditor";
+import { requestLine } from "./RequestControls";
 import type { RequestFormProps } from "./requestFormProps";
 import { requestStyles } from "./requestStyles";
 
@@ -72,7 +72,6 @@ export function ApprovalForm({ request, asker, note, handle }: RequestFormProps<
   if (risk.length > 0) {
     said.push(<span {...stylex.props(isCritical && vocab.danger)}>{risk.join(" · ")}</span>);
   }
-  const parts = said.filter(Boolean);
   const failureCode = failure && runtimeFailure(failure.error)?.code;
   const failureText = failure && (rpcErrorText(t, failure.error) ?? t("approval.preview.failed"));
   const isWrongEdit =
@@ -90,15 +89,7 @@ export function ApprovalForm({ request, asker, note, handle }: RequestFormProps<
         rule ? t("approval.ask.action", { action: t(SCOPES[rule.scope].label) }) : reading.question
       }
       note={note}
-      description={
-        parts.length > 0 &&
-        parts.map((part, index) => (
-          <Fragment key={index}>
-            {index > 0 && " · "}
-            {part}
-          </Fragment>
-        ))
-      }
+      description={requestLine(said)}
       onEscape={form.pressEscape}
       pendingLabel={form.isPending ? t("common.loading") : undefined}
       leading={

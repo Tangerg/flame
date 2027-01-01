@@ -123,6 +123,8 @@ func (h *handler) answer(ctx context.Context, row sessions.RequestRow, action pr
 		response.Resolution, err = run.NewPlanReviewAnswer(plan.Decision{Verdict: plan.ReviewVerdict(answer.Decision), Reason: answer.Reason})
 	case answer.Decision == protocol.DecisionAnswer:
 		response.Resolution, err = run.NewQuestionAnswer(answer.Values)
+	case answer.Decision == protocol.DecisionDecline:
+		response.Resolution = run.NewQuestionRefusal()
 	default:
 		return response, protocol.ErrAnswerInvalid
 	}
@@ -201,5 +203,8 @@ func presentResolution(item transcript.Item) protocol.Resolution {
 		return resolution
 	}
 	resolution.Decision, resolution.Values = protocol.DecisionAnswer, prompt.Answers
+	if prompt.Declined {
+		resolution.Decision = protocol.DecisionDecline
+	}
 	return resolution
 }

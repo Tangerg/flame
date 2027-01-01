@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.2331cb4ae6b1143a8325fc05222bbbd2d6d8763a55b1aacb0152bcf5a59fa780` · 133 methods
+Protocol `flame.rpc.363eb97eeecfab95c1f2ced33e7aab3a2b7ca8ba5090bd050381c71f529c0346` · 133 methods
 
 ## Methods
 
@@ -366,7 +366,7 @@ The `type` field selects the variant. Fields outside that variant are rejected.
 | tag | required | optional |
 | --- | --- | --- |
 | `approval` | `id`, `sessionId`, `historyId`, `rootRunId`, `runId`, `itemId`, `createdAt`, `answer`, `requiredCount`, `options.proposal`, `options.editablePaths`, `options.remember` | — |
-| `question` | `id`, `sessionId`, `historyId`, `rootRunId`, `runId`, `itemId`, `createdAt`, `answer`, `requiredCount`, `options.fields` | — |
+| `question` | `id`, `sessionId`, `historyId`, `rootRunId`, `runId`, `itemId`, `createdAt`, `answer`, `requiredCount`, `options.fields` | `options.asker` |
 | `planReview` | `id`, `sessionId`, `historyId`, `rootRunId`, `runId`, `itemId`, `createdAt`, `answer`, `requiredCount`, `options.plan` | — |
 | `unavailable` | `id`, `sessionId`, `historyId`, `rootRunId`, `runId`, `itemId`, `createdAt`, `answer`, `requiredCount` | — |
 
@@ -377,6 +377,7 @@ The `type` field selects the variant. Fields outside that variant are rejected.
 | `allow` | `requestId` | `preview` |
 | `deny` | `requestId` | `preview`, `reason` |
 | `answer` | `requestId`, `values` | — |
+| `decline` | `requestId` | — |
 | `approvePlan` | `requestId` | — |
 | `requestChanges` | `requestId`, `reason` | — |
 | `rejectPlan` | `requestId` | `reason` |
@@ -406,7 +407,7 @@ The `type` field selects the variant. Fields outside that variant are rejected.
 | --- | --- | --- |
 | `message` | `blocks` | `phase`, `delivery` |
 | `tool` | `tool`, `target`, `childIds`, `effects` | `title`, `arguments`, `editedArguments`, `result`, `structured`, `resultRef`, `problem`, `resolution` |
-| `question` | `fields` | `resolution` |
+| `question` | `fields` | `asker`, `resolution` |
 | `planReview` | `plan` | `resolution` |
 | `compaction` | `throughItemId`, `summary` | — |
 | `deferred` | `content` | — |

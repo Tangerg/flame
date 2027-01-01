@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
 const (
@@ -177,4 +178,25 @@ func (i *interactionLifetime) wakeState() {
 	case i.stateWake <- struct{}{}:
 	default:
 	}
+}
+
+// callLifetime ends with the process whose calls it holds. A call that asks for
+// input outlives the step that dispatched it, but never its caller.
+type callLifetime struct {
+	context.Context
+	end context.CancelFunc
+}
+
+func (i *interactionSession) callLifetime(caller scoperun.ProcessID) context.Context {
+	i.state.mu.Lock()
+	defer i.state.mu.Unlock()
+	lifetime, called := i.state.callLifetimes[caller]
+	if !called {
+		lifetime.Context, lifetime.end = context.WithCancel(i.lifetime.execution)
+		if i.state.callLifetimes == nil {
+			i.state.callLifetimes = make(map[scoperun.ProcessID]callLifetime)
+		}
+		i.state.callLifetimes[caller] = lifetime
+	}
+	return lifetime.Context
 }

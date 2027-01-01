@@ -63,6 +63,12 @@ var planOptions = []questionOption{
 	{label: "Reject plan", value: offeredQuestionChoice(string(protocol.DecisionRejectPlan))},
 }
 
+// consentOptions answer a question that has no fields.
+var consentOptions = []questionOption{
+	{label: "Accept", value: offeredQuestionChoice(string(protocol.DecisionAnswer))},
+	{label: "Decline", value: offeredQuestionChoice(string(protocol.DecisionDecline))},
+}
+
 func newQuestionnaire(request conversation.Interrupt, previous conversation.Answer) *questionnaire {
 	review := &questionnaire{request: request}
 	asked, ok := request.(conversation.Question)
@@ -75,17 +81,39 @@ func newQuestionnaire(request conversation.Interrupt, previous conversation.Answ
 		return review
 	}
 	given, answered := previous.(conversation.QuestionAnswer)
+	if len(asked.Fields) == 0 {
+		choice := consentOptions[0].value
+		if given.Declined {
+			choice = consentOptions[1].value
+		}
+		review.responses = []questionResponse{{field: question.Field{Prompt: asked.Asker.Message, Kind: question.Single}, taken: []questionChoice{choice}}}
+		return review
+	}
 	review.responses = make([]questionResponse, len(asked.Fields))
 	for index, field := range asked.Fields {
 		response := &review.responses[index]
 		response.field = field
-		if answered {
+		switch {
+		case answered && !given.Declined:
 			response.restore(given.Values[index])
-		} else if field.Kind == question.Single {
-			response.taken = []questionChoice{offeredQuestionChoice(field.Choices[0].Label)}
+		case field.Proposed != nil:
+			response.restore(*field.Proposed)
+		case response.takesOne():
+			response.taken = []questionChoice{offeredQuestionChoice(response.choices()[0].Label)}
 		}
 	}
 	return review
+}
+
+func (q questionResponse) takesOne() bool {
+	return q.field.Kind == question.Single || q.field.Kind == question.Confirm
+}
+
+func (q questionResponse) choices() []question.Choice {
+	if q.field.Kind == question.Confirm {
+		return []question.Choice{{Label: question.Yes}, {Label: question.No}}
+	}
+	return q.field.Choices
 }
 
 func (q *questionResponse) restore(value question.Value) {
@@ -96,7 +124,7 @@ func (q *questionResponse) restore(value question.Value) {
 	if value.Text != "" && q.field.Kind != question.Text {
 		q.taken = append(q.taken, customQuestionChoice())
 	}
-	if len(q.taken) == 0 && q.field.Kind == question.Single {
+	if len(q.taken) == 0 && q.takesOne() {
 		q.taken = []questionChoice{skippedQuestionChoice()}
 	}
 }
@@ -164,10 +192,19 @@ func (q *questionnaire) collect() []questionResponse {
 	return responses
 }
 
+// asksConsent reports whether the only answers are to accept and to decline.
+func (q *questionnaire) asksConsent() bool {
+	asked, ok := q.request.(conversation.Question)
+	return ok && len(asked.Fields) == 0
+}
+
 func (q *questionnaire) check() error {
 	response := q.collect()[q.current]
 	if _, ok := q.request.(conversation.PlanReview); ok {
 		return response.planAnswer().Validate()
+	}
+	if q.asksConsent() {
+		return nil
 	}
 	value, err := response.value()
 	if err != nil {
@@ -179,6 +216,12 @@ func (q *questionnaire) check() error {
 func (q *questionnaire) answer() (conversation.Answer, error) {
 	if _, ok := q.request.(conversation.PlanReview); ok {
 		return q.responses[0].planAnswer(), nil
+	}
+	if q.asksConsent() {
+		if q.responses[0].taken[0] != consentOptions[0].value {
+			return conversation.QuestionAnswer{Declined: true}, nil
+		}
+		return conversation.QuestionAnswer{Values: []question.Value{}}, nil
 	}
 	answer := conversation.QuestionAnswer{Values: make([]question.Value, len(q.responses))}
 	for index, response := range q.responses {
@@ -258,7 +301,7 @@ func (p *interruptPrompts) prepareQuestionField() {
 		},
 		footer: form.pane.footer, hiddenAnswer: form.hiddenAnswer,
 		keys:  func(key input.Key) bool { return p.questionKey(form, key) },
-		hints: func() []keyHint { return p.questionHints(form) },
+		hints: func() []keyHint { return p.questionHints(review, form) },
 		write: func(event input.Event) bool { return p.write(review.sheet.Dialog, form.choices, event) },
 		leave: func() {
 			switch {
@@ -287,7 +330,19 @@ func (p *interruptPrompts) questionContent(review *questionnaire) kit.Stack {
 		theme.Glyphs.Free = theme.Glyphs.Bullet // The choices below use the open mark.
 		return append(content, planSteps(theme, request.Plan.Steps)...)
 	}
-	return append(content, kit.NewParagraph(review.Current().field.Prompt, p.theme.Strong))
+	field := review.Current().field
+	if asked, _ := review.request.(conversation.Question); asked.Asker != nil && asked.Asker.Message != "" && !review.asksConsent() {
+		content = append(content, kit.NewParagraph(asked.Asker.Message, p.theme.Muted), kit.Gap(1))
+	}
+	content = append(content, kit.NewParagraph(field.Prompt, p.theme.Strong))
+	expected := field.Requirement()
+	if expected != "" {
+		expected = strings.ToUpper(expected[:1]) + expected[1:]
+	}
+	if note := strings.Join(nonEmptyStrings([]string{field.Description, expected}), "\n"); note != "" {
+		content = append(content, kit.NewParagraph(note, p.theme.Muted))
+	}
+	return content
 }
 
 func (p *interruptPrompts) openQuestionField() {
@@ -329,15 +384,19 @@ func (q *questionnaire) options() []questionOption {
 	if _, ok := q.request.(conversation.PlanReview); ok {
 		return planOptions
 	}
-	field := q.Current().field
-	options := make([]questionOption, 0, len(field.Choices)+2)
-	for _, choice := range field.Choices {
+	if q.asksConsent() {
+		return consentOptions
+	}
+	response := q.Current()
+	choices := response.choices()
+	options := make([]questionOption, 0, len(choices)+2)
+	for _, choice := range choices {
 		options = append(options, questionOption{choice.Label, choice.Description, offeredQuestionChoice(choice.Label)})
 	}
-	if field.AllowCustom {
+	if response.field.AllowCustom {
 		options = append(options, questionOption{label: "Other", value: customQuestionChoice()})
 	}
-	if field.Kind == question.Single {
+	if response.takesOne() && !response.field.Required {
 		options = append(options, questionOption{label: "Skip", value: skippedQuestionChoice()})
 	}
 	return options

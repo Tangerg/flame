@@ -149,8 +149,12 @@ reads report `protocol.ErrContentGone` for an unavailable reference.
 - Match a Tool by its `ToolID`: `InstallationID` and `Name` for a Tool of a plugin,
   `Server` and `Name` for one of an MCP server. The name that the model calls it
   by can carry a suffix.
-  Treat unknown Tool output as opaque. For questions, preserve field order
-  and use an empty inner slice for an explicitly skipped field.
+  Treat unknown Tool output as opaque.
+- Answer a question with one `question.Value` for each field, in their order.
+  An empty one skips a field that is not required. `question.Accept` checks
+  the values as Runtime does. `DecisionDecline` answers none of it.
+  An `Asker` names the MCP server that asks. Without fields it asks for consent,
+  which `DecisionAnswer` gives with no values.
 - For a built-in `edit` or `apply_patch`, use `ItemBody.EditedArguments` when
   present in place of the submitted `Arguments`. Check the outcome and the
   Tool result before presenting an edit as applied.

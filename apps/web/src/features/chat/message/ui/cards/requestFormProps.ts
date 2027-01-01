@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from "react";
+import type { ReactNode, RefObject } from "react";
 import type { Request } from "@flame/runtime-client/wire";
 import type { RequestCardHandle } from "@flame/ui";
 
@@ -8,5 +8,5 @@ export interface RequestFormProps<Kind extends Request["kind"] = Request["kind"]
   asker?: ReactNode;
   /** Beside the question, such as how many more wait. */
   note?: string;
-  handle?: Ref<RequestCardHandle>;
+  handle: RefObject<RequestCardHandle | null>;
 }

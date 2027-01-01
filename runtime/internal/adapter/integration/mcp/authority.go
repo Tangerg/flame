@@ -31,6 +31,9 @@ func (t Tool) SourceTitle() string                 { return t.source.server.Name
 func (t Tool) SourceSummary() string               { return t.source.instructions }
 
 func (t Tool) Call(ctx context.Context, invocation toolcontract.Invocation) (toolcontract.Result, error) {
+	if continued, answered := invocation.Continuation(); answered {
+		return t.source.continueCall(ctx, invocation.IdempotencyKey(), continued)
+	}
 	release, err := t.pool.admit(t.source.server.Name, false)
 	if err != nil {
 		return toolcontract.Result{}, rejected("source is being removed")

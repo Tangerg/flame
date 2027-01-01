@@ -1,5 +1,6 @@
 import type { Request } from "@flame/runtime-client/wire";
 import { useLayoutEffect, useRef, useState } from "react";
+import { useUnanswered } from "@/features/agent/public/hitl";
 import type { ToolCall } from "@/features/agent/public/sessionView";
 import { useHeld } from "@/lib/useHeld";
 
@@ -10,7 +11,7 @@ const PAUSE_MS = 3000;
 
 /** What a line tells while the Run is at work on it. */
 export type LiveStep =
-  | { kind: "waiting"; tool: ToolCall }
+  | { kind: "waiting"; tool: ToolCall; request: Request }
   | { kind: "running"; tool: ToolCall }
   | { kind: "thinking"; since: number };
 
@@ -41,15 +42,16 @@ function useReadable(newest: string | undefined, atOnce: boolean): string | unde
  */
 export function useLiveStep(
   tools: readonly ToolCall[],
-  asked: Request | undefined,
+  awaiting: ReadonlyMap<string, Request>,
   restingSince: number | undefined,
 ): LiveStep | undefined {
-  const waiting = asked && tools.find(({ id }) => id === asked.itemId);
+  const request = useUnanswered(tools.flatMap(({ id }) => awaiting.get(id) ?? []));
+  const waiting = request && tools.find(({ id }) => awaiting.get(id) === request);
   const running = waiting ?? tools.findLast(({ status }) => status === "running");
   const newest = running ?? (restingSince === undefined ? undefined : tools.at(-1));
   const shownId = useReadable(newest?.id, waiting !== undefined);
   const thinking = useHeld(restingSince !== undefined && !running, PAUSE_MS);
-  if (waiting) return { kind: "waiting", tool: waiting };
+  if (waiting) return { kind: "waiting", tool: waiting, request };
   if (thinking && restingSince !== undefined) return { kind: "thinking", since: restingSince };
   const shown = newest && (tools.find(({ id }) => id === shownId) ?? newest);
   return shown && { kind: "running", tool: shown };

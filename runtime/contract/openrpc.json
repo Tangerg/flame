@@ -2,7 +2,7 @@
   "openrpc": "1.3.2",
   "info": {
     "title": "Flame Runtime Protocol",
-    "version": "flame.rpc.2331cb4ae6b1143a8325fc05222bbbd2d6d8763a55b1aacb0152bcf5a59fa780",
+    "version": "flame.rpc.363eb97eeecfab95c1f2ced33e7aab3a2b7ca8ba5090bd050381c71f529c0346",
     "description": "Generated from the Runtime registry. Shapes live in schema.json. All operations inherit common failures. Keyed operations also inherit command failures. Method failure codes cover RPC refusals and failures inside an accepted command decision."
   },
   "methods": [

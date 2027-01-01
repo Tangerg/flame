@@ -99,7 +99,7 @@ func TestRequestPagesFilterByOwnerAndOrderByNanosecondsThenItem(t *testing.T) {
 	}
 }
 
-func TestQuestionContractRejectsInvalidFieldsAndPersistsExplicitSkips(t *testing.T) {
+func TestQuestionContractRejectsInvalidFieldsAndKeepsSkipsAndRefusals(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	model := chat.ModelFunc(questionContractScript)
@@ -164,14 +164,11 @@ func TestQuestionContractRejectsInvalidFieldsAndPersistsExplicitSkips(t *testing
 		t.Fatalf("resolved answers: %+v", resolutions)
 	}
 	awaitBoundary(t, watch, "the second question")
-	declined := []question.Value{{}}
 	following, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: started.RunID})
 	if err != nil || len(following.Data) != 1 {
 		t.Fatalf("pending = %+v, %v", following, err)
 	}
-	decline := decision(following.Data[0], protocol.DecisionAnswer)
-	decline.Answers[0].Values = declined
-	_, events, err = api.respondObserved(ctx, decline)
+	_, events, err = api.respondObserved(ctx, decision(following.Data[0], protocol.DecisionDecline))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,13 +178,17 @@ func TestQuestionContractRejectsInvalidFieldsAndPersistsExplicitSkips(t *testing
 		if err != nil {
 			t.Fatal(err)
 		}
-		var recorded [][]question.Value
+		type answer struct {
+			decision protocol.AnswerDecision
+			values   []question.Value
+		}
+		var recorded []answer
 		for _, item := range items.Data {
 			if item.Kind == protocol.ItemQuestion && item.State == protocol.ItemSettled && item.Body.Resolution != nil {
-				recorded = append(recorded, item.Body.Resolution.Values)
+				recorded = append(recorded, answer{item.Body.Resolution.Decision, item.Body.Resolution.Values})
 			}
 		}
-		if want := [][]question.Value{accepted, declined}; !reflect.DeepEqual(recorded, want) {
+		if want := []answer{{protocol.DecisionAnswer, accepted}, {protocol.DecisionDecline, nil}}; !reflect.DeepEqual(recorded, want) {
 			t.Fatalf("recorded answers = %+v, want %+v", recorded, want)
 		}
 	}
@@ -218,13 +219,13 @@ func TestQuestionContractRejectsInvalidFieldsAndPersistsExplicitSkips(t *testing
 
 // questionContractScript asks one text, one single-choice and one multi-select
 // question, and then one alone. It finishes once the model has read the literal
-// custom value and every skip.
+// custom value, every skip and the refusal.
 func questionContractScript(_ context.Context, request *chat.Request) (*chat.Response, error) {
 	results := clonedToolResults(request.Messages)
 	for index, want := range []struct {
 		text  string
 		skips int
-	}{{"custom, one", 2}, {"skipped", 1}} {
+	}{{"custom, one", 2}, {"declined", 0}} {
 		if index == len(results) {
 			break
 		}

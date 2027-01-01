@@ -33,7 +33,11 @@ export function useLiveHeading(
   const { tool } = live;
   const icon = iconGlyph(toolCallIconFor(tool));
   if (live.kind === "waiting") {
-    return { icon, ...toolIntent(t, tool, root, true), status: <ToolStatusMarks isWaiting /> };
+    return {
+      icon,
+      ...toolIntent(t, tool, root, true),
+      status: <ToolStatusMarks awaits={live.request} />,
+    };
   }
   const { startedAt, durationMillis } = tool;
   return {

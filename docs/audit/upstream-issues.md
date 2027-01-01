@@ -24,6 +24,28 @@ whole batch with duplicate call IDs before delivering any member.
 Return to the released SDK when upstream supports these guarantees and
 the MCP integration checks pass.
 
+## MCP Go SDK questions of a server
+
+Two parts of `Tangerg/go-sdk` v1.9.1-scope.17 concern a server that asks the
+user while it works on a call.
+
+`ClientSession` retires a cancelled call first and sends
+`notifications/cancelled` afterwards, from another goroutine. Once the session
+closes, it answers no request of the server and sends a notification only while a
+call or a request is open. If a call is cancelled because its session closes, a
+server that asks the user then hears neither the cancellation nor an answer. Its
+Tool handler keeps waiting, and the server never lets go of the session.
+[The connector](../../runtime/internal/adapter/integration/mcp/open_call.go)
+keeps the question open until the notice has left, and lets the calls end before
+it closes the session. Remove `awaitCancelNotice`, `observeCancelNotice` and
+`awaitCalls` when `Close` announces the calls it ends. To check, close a session
+while a server of protocol 2025-11-25 asks, and see its handler return.
+
+`ElicitParams.RequestedSchema` has the type `any`, so a received form loses the
+order of its properties. Runtime asks for the required ones first, in the order
+in which the server lists them, and for the others by name. Remove
+`propertyOrder` when the client gets the schema as it was sent.
+
 ## Frame claims of a stored release
 
 `Store.Acquire` of Frame v0.32.2 reads and hashes every file of a release before

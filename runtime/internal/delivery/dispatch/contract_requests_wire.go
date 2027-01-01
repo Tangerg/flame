@@ -11,9 +11,11 @@ func registerRequestUnions(s *Shapes) {
 	variant := func(kind protocol.RequestKind, paths ...string) VariantSpec {
 		return VariantSpec{Tag: string(kind), Required: append(slices.Clone(header), paths...)}
 	}
+	question := variant(protocol.RequestQuestion, "options.fields")
+	question.Optional = []string{"options.asker"}
 	s.union(UnionSpec{Discriminator: "kind", GoType: typeOf[protocol.Request](), Variants: []VariantSpec{
 		variant(protocol.RequestApproval, "options.proposal", "options.editablePaths", "options.remember"),
-		variant(protocol.RequestQuestion, "options.fields"),
+		question,
 		variant(protocol.RequestPlanReview, "options.plan"),
 		variant(protocol.RequestUnavailable),
 	}})
@@ -21,6 +23,7 @@ func registerRequestUnions(s *Shapes) {
 		{Tag: string(protocol.DecisionAllow), Required: []string{"requestId"}, Optional: []string{"preview"}},
 		{Tag: string(protocol.DecisionDeny), Required: []string{"requestId"}, Optional: []string{"preview", "reason"}},
 		{Tag: string(protocol.DecisionAnswer), Required: []string{"requestId", "values"}},
+		{Tag: string(protocol.DecisionDecline), Required: []string{"requestId"}},
 		{Tag: string(protocol.DecisionApprovePlan), Required: []string{"requestId"}},
 		{Tag: string(protocol.DecisionRequestChanges), Required: []string{"requestId", "reason"}},
 		{Tag: string(protocol.DecisionRejectPlan), Required: []string{"requestId"}, Optional: []string{"reason"}},

@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.2331cb4ae6b1143a8325fc05222bbbd2d6d8763a55b1aacb0152bcf5a59fa780";
+export const PROTOCOL_VERSION = "flame.rpc.363eb97eeecfab95c1f2ced33e7aab3a2b7ca8ba5090bd050381c71f529c0346";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -471,9 +471,9 @@ export interface Annotation {
   target: Ref;
 }
 
-export type Answer = { decision: "allow"; preview?: Preview; reason?: never; requestId: string; values?: never } | { decision: "deny"; preview?: Preview; reason?: string; requestId: string; values?: never } | { decision: "answer"; preview?: never; reason?: never; requestId: string; values: Value[] } | { decision: "approvePlan"; preview?: never; reason?: never; requestId: string; values?: never } | { decision: "requestChanges"; preview?: never; reason: string; requestId: string; values?: never } | { decision: "rejectPlan"; preview?: never; reason?: string; requestId: string; values?: never };
+export type Answer = { decision: "allow"; preview?: Preview; reason?: never; requestId: string; values?: never } | { decision: "deny"; preview?: Preview; reason?: string; requestId: string; values?: never } | { decision: "answer"; preview?: never; reason?: never; requestId: string; values: Value[] } | { decision: "decline"; preview?: never; reason?: never; requestId: string; values?: never } | { decision: "approvePlan"; preview?: never; reason?: never; requestId: string; values?: never } | { decision: "requestChanges"; preview?: never; reason: string; requestId: string; values?: never } | { decision: "rejectPlan"; preview?: never; reason?: string; requestId: string; values?: never };
 
-export type AnswerDecision = "allow" | "deny" | "answer" | "approvePlan" | "requestChanges" | "rejectPlan";
+export type AnswerDecision = "allow" | "deny" | "answer" | "decline" | "approvePlan" | "requestChanges" | "rejectPlan";
 
 export interface AppliedChange {
   from?: string;
@@ -564,6 +564,11 @@ export interface ArchiveSession {
   title: string;
   updatedAt: string;
   workspaceLabel?: string;
+}
+
+export interface Asker {
+  message?: string;
+  name: string;
 }
 
 export type BackendState = "idle" | "starting" | "running" | "failed";
@@ -1067,12 +1072,18 @@ export interface FeedbackRequest {
 export interface Field {
   allowCustom?: boolean;
   choices?: Choice[];
+  description?: string;
+  format?: Format;
   header?: string;
   kind: FieldKind;
+  maximum?: number;
+  minimum?: number;
   prompt: string;
+  proposed?: Value;
+  required?: boolean;
 }
 
-export type FieldKind = "text" | "single" | "multi";
+export type FieldKind = "text" | "confirm" | "single" | "multi";
 
 export interface FileChange {
   addedLines?: number;
@@ -1134,6 +1145,8 @@ export interface Forked {
   source: SessionKey;
   throughRunId?: string;
 }
+
+export type Format = "number" | "integer" | "email" | "uri" | "date" | "dateTime";
 
 export interface Gate {
   cause: string;
@@ -1435,7 +1448,7 @@ export interface Item {
   state: ItemState;
 }
 
-export type ItemBody = ({ type: "message"; arguments?: never; blocks: Block[]; childIds?: never; content?: never; delivery?: Delivery; editedArguments?: never; effects?: never; fields?: never; phase?: MessagePhase; plan?: never; problem?: never; resolution?: never; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; throughItemId?: never; title?: never; tool?: never } | { type: "tool"; arguments?: unknown; blocks?: never; childIds: string[]; content?: never; delivery?: never; editedArguments?: unknown; effects: Effect[]; fields?: never; phase?: never; plan?: never; problem?: FailureData; resolution?: Resolution; result?: Block[]; resultRef?: Content; structured?: unknown; summary?: never; target: string; throughItemId?: never; title?: string; tool: ToolID } | { type: "question"; arguments?: never; blocks?: never; childIds?: never; content?: never; delivery?: never; editedArguments?: never; effects?: never; fields: Field[]; phase?: never; plan?: never; problem?: never; resolution?: Resolution; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; throughItemId?: never; title?: never; tool?: never } | { type: "planReview"; arguments?: never; blocks?: never; childIds?: never; content?: never; delivery?: never; editedArguments?: never; effects?: never; fields?: never; phase?: never; plan: Plan; problem?: never; resolution?: Resolution; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; throughItemId?: never; title?: never; tool?: never } | { type: "compaction"; arguments?: never; blocks?: never; childIds?: never; content?: never; delivery?: never; editedArguments?: never; effects?: never; fields?: never; phase?: never; plan?: never; problem?: never; resolution?: never; result?: never; resultRef?: never; structured?: never; summary: string; target?: never; throughItemId: string; title?: never; tool?: never } | { type: "deferred"; arguments?: never; blocks?: never; childIds?: never; content: Content; delivery?: never; editedArguments?: never; effects?: never; fields?: never; phase?: never; plan?: never; problem?: never; resolution?: never; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; throughItemId?: never; title?: never; tool?: never } | { type: "restricted"; arguments?: never; blocks?: never; childIds?: never; content?: never; delivery?: never; editedArguments?: never; effects?: never; fields?: never; phase?: never; plan?: never; problem?: never; resolution?: never; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; throughItemId?: never; title?: never; tool?: never }) & ({ resultRef?: never } | { structured?: never });
+export type ItemBody = ({ type: "message"; arguments?: never; asker?: never; blocks: Block[]; childIds?: never; content?: never; delivery?: Delivery; editedArguments?: never; effects?: never; fields?: never; phase?: MessagePhase; plan?: never; problem?: never; resolution?: never; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; throughItemId?: never; title?: never; tool?: never } | { type: "tool"; arguments?: unknown; asker?: never; blocks?: never; childIds: string[]; content?: never; delivery?: never; editedArguments?: unknown; effects: Effect[]; fields?: never; phase?: never; plan?: never; problem?: FailureData; resolution?: Resolution; result?: Block[]; resultRef?: Content; structured?: unknown; summary?: never; target: string; throughItemId?: never; title?: string; tool: ToolID } | { type: "question"; arguments?: never; asker?: Asker; blocks?: never; childIds?: never; content?: never; delivery?: never; editedArguments?: never; effects?: never; fields: Field[]; phase?: never; plan?: never; problem?: never; resolution?: Resolution; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; throughItemId?: never; title?: never; tool?: never } | { type: "planReview"; arguments?: never; asker?: never; blocks?: never; childIds?: never; content?: never; delivery?: never; editedArguments?: never; effects?: never; fields?: never; phase?: never; plan: Plan; problem?: never; resolution?: Resolution; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; throughItemId?: never; title?: never; tool?: never } | { type: "compaction"; arguments?: never; asker?: never; blocks?: never; childIds?: never; content?: never; delivery?: never; editedArguments?: never; effects?: never; fields?: never; phase?: never; plan?: never; problem?: never; resolution?: never; result?: never; resultRef?: never; structured?: never; summary: string; target?: never; throughItemId: string; title?: never; tool?: never } | { type: "deferred"; arguments?: never; asker?: never; blocks?: never; childIds?: never; content: Content; delivery?: never; editedArguments?: never; effects?: never; fields?: never; phase?: never; plan?: never; problem?: never; resolution?: never; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; throughItemId?: never; title?: never; tool?: never } | { type: "restricted"; arguments?: never; asker?: never; blocks?: never; childIds?: never; content?: never; delivery?: never; editedArguments?: never; effects?: never; fields?: never; phase?: never; plan?: never; problem?: never; resolution?: never; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; throughItemId?: never; title?: never; tool?: never }) & ({ resultRef?: never } | { structured?: never });
 
 export type ItemBodyType = "message" | "tool" | "question" | "planReview" | "compaction" | "deferred" | "restricted";
 
@@ -2532,11 +2545,12 @@ export interface Removed {
 
 export type RendererSelectorKind = "builtInTool" | "pluginTool" | "resultShape" | "fileExtension" | "markdownFence";
 
-export type Request = { kind: "approval"; answer: Action; createdAt: string; historyId: string; id: string; itemId: string; options: { editablePaths: string[]; fields?: never; plan?: never; proposal: Proposal; remember: RememberChoice[] }; requiredCount: number; rootRunId: string; runId: string; sessionId: string } | { kind: "question"; answer: Action; createdAt: string; historyId: string; id: string; itemId: string; options: { editablePaths?: never; fields: Field[]; plan?: never; proposal?: never; remember?: never }; requiredCount: number; rootRunId: string; runId: string; sessionId: string } | { kind: "planReview"; answer: Action; createdAt: string; historyId: string; id: string; itemId: string; options: { editablePaths?: never; fields?: never; plan: Plan; proposal?: never; remember?: never }; requiredCount: number; rootRunId: string; runId: string; sessionId: string } | { kind: "unavailable"; answer: Action; createdAt: string; historyId: string; id: string; itemId: string; options?: never; requiredCount: number; rootRunId: string; runId: string; sessionId: string };
+export type Request = { kind: "approval"; answer: Action; createdAt: string; historyId: string; id: string; itemId: string; options: { asker?: never; editablePaths: string[]; fields?: never; plan?: never; proposal: Proposal; remember: RememberChoice[] }; requiredCount: number; rootRunId: string; runId: string; sessionId: string } | { kind: "question"; answer: Action; createdAt: string; historyId: string; id: string; itemId: string; options: { asker?: Asker; editablePaths?: never; fields: Field[]; plan?: never; proposal?: never; remember?: never }; requiredCount: number; rootRunId: string; runId: string; sessionId: string } | { kind: "planReview"; answer: Action; createdAt: string; historyId: string; id: string; itemId: string; options: { asker?: never; editablePaths?: never; fields?: never; plan: Plan; proposal?: never; remember?: never }; requiredCount: number; rootRunId: string; runId: string; sessionId: string } | { kind: "unavailable"; answer: Action; createdAt: string; historyId: string; id: string; itemId: string; options?: never; requiredCount: number; rootRunId: string; runId: string; sessionId: string };
 
 export type RequestKind = "approval" | "question" | "planReview" | "unavailable";
 
 export interface RequestOptions {
+  asker?: Asker;
   editablePaths?: string[];
   fields?: Field[];
   plan?: Plan;
@@ -3607,7 +3621,7 @@ export interface WriteRef {
 export const WIRE_ENUMS = {
   AccessMode: ["hostOwner", "roots"],
   ActorKind: ["owner", "component", "backend"],
-  AnswerDecision: ["allow", "deny", "answer", "approvePlan", "requestChanges", "rejectPlan"],
+  AnswerDecision: ["allow", "deny", "answer", "decline", "approvePlan", "requestChanges", "rejectPlan"],
   ApprovalMode: ["safe", "balanced", "auto", "yolo"],
   ApprovalRuleDecision: ["allow", "deny"],
   ApprovalRuleScope: ["session", "workspace", "global"],
@@ -3641,8 +3655,9 @@ export const WIRE_ENUMS = {
   DraftUnavailable: ["expired", "removed", "noOpening"],
   ExportFormat: ["archive", "trajectory", "markdown"],
   FailurePolicy: ["advisory", "required"],
-  FieldKind: ["text", "single", "multi"],
+  FieldKind: ["text", "confirm", "single", "multi"],
   FileKind: ["file", "directory", "symlink"],
+  Format: ["number", "integer", "email", "uri", "date", "dateTime"],
   GateOperation: ["read", "edit", "shell", "network", "external"],
   GateVerdict: ["allow", "ask", "deny", "review"],
   GoalEndCause: ["fulfilled", "revised", "cleared"],

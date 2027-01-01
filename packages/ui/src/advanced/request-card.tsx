@@ -67,6 +67,7 @@ const styles = stylex.create({
   words: {
     flex: 1,
     minWidth: 0,
+    whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
     textWrap: "pretty",
   },
@@ -120,6 +121,7 @@ const styles = stylex.create({
     paddingInline: space.s4,
     lineHeight: leading.body,
     color: color.muted,
+    whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
   },
   scroller: { overscrollBehavior: "contain" },
@@ -274,6 +276,8 @@ export function RequestCard({
         );
       if (target) {
         target.focus();
+        // As the Tab key does, so that typing takes the place of what is proposed.
+        if (target instanceof HTMLInputElement) target.select();
       } else {
         focusElsewhere();
       }

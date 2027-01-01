@@ -22,6 +22,7 @@ func (AnswerDecision) wireEnumValues() []string {
 		string(DecisionAllow),
 		string(DecisionDeny),
 		string(DecisionAnswer),
+		string(DecisionDecline),
 		string(DecisionApprovePlan),
 		string(DecisionRequestChanges),
 		string(DecisionRejectPlan),

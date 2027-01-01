@@ -745,7 +745,7 @@ message positions or tool exchanges. Export rejects opaque reasoning state and
 messages with no remaining portable part. Import rejects private reasoning.
 Run `activeMs` and `contextTokens` carry execution measurements. A Run with
 `compaction` is a summary that the user asked for. An Item can carry its
-closed question `fields`, Plan `proposal`, block-indexed `citations` or a
+closed question `fields` and `asker`, Plan `proposal`, block-indexed `citations` or a
 `compaction`. A compaction names the number of original messages covered
 by its summary and carries any required `replay` messages. The archive retains
 the original messages at each Run boundary. A rollback or fork never applies
@@ -817,7 +817,15 @@ the tool, arguments, digest, risk and effects. Respect `allowed` and
 `requests.preview` with the Request condition, decision and any edited
 `arguments` or selected `rememberId`. Review the returned proposal and rule
 before including the exact `preview` in the answer. A denial can include
-a reason. Question answers use field IDs and typed `values`.
+a reason.
+
+A question is answered with `values`, one for each of its `fields` in their
+order, or as a whole with the decision `decline`. Each field says which
+`kind` of answer it takes, its `format` and bounds, whether it is `required` and
+what is `proposed`. Runtime refuses an answer that does not meet them, and the
+question stays open. A question with an `asker` comes from an MCP server. Its
+`message` goes with all of the fields. Without any field it asks for consent, and
+the decision `answer` with no values gives it.
 
 Commit the reviewed set through `runs.respond`. A Resolution identifies
 the decision and who settled it. Use that evidence for attribution. A
@@ -1022,9 +1030,16 @@ grants, Tool approval and execution evidence. See [portable packages](../plugins
 [Tool authority](../docs/decisions/tool-identity-and-policy-ownership.md) and
 [MCP configuration](../plugins/mcp/README.md).
 
-An external MCP call that asks for more input remains incomplete. Runtime
-does not advertise external form support, convert a remote form into a Run
-prompt or repeat the call on the server's request for load shedding.
+An MCP server can ask the user for input while it works on a call. Runtime
+turns its form into a question of the Run that made the call. The call stays
+open until the answer, also across the approval of other steps, and its server
+gets the accepted values, or that the user declined. A server of an earlier
+protocol does not say which call asks. Runtime refuses its request when calls of
+several Runs could have sent it, so a question never shows in the wrong session.
+An open call lives in the connection. When Runtime, the connection or the Run
+ends first, the call ends unfinished and may have taken effect in part. Runtime
+asks for no secrets and opens no address on behalf of a server, and it never
+repeats a call on the server's request for load shedding.
 
 Use separate command keys for `host.openRealm`, `host.acquire` and
 `host.seal`. Keep the issued realm credential private. Frame control calls

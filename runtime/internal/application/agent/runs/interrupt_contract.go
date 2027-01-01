@@ -30,6 +30,7 @@ type QuestionPrompt struct {
 	Review    *plan.Review
 	ToolName  string
 	Arguments tool.Arguments
+	Asker     *question.Asker
 	Fields    []question.Field
 }
 
@@ -62,7 +63,7 @@ func (a ApprovalPrompt) clone() Interrupt { return a }
 
 func (q QuestionPrompt) clone() Interrupt {
 	cloned := q.Question().Clone()
-	q.Fields, q.Review = cloned.Fields, cloned.Review
+	q.Asker, q.Fields, q.Review = cloned.Asker, cloned.Fields, cloned.Review
 	return q
 }
 
@@ -99,7 +100,7 @@ func (q QuestionPrompt) Validate() error {
 }
 
 func (q QuestionPrompt) Question() transcript.Question {
-	return transcript.Question{Fields: q.Fields, Review: q.Review}
+	return transcript.Question{Asker: q.Asker, Fields: q.Fields, Review: q.Review}
 }
 
 func (a ApprovalPrompt) EffectiveArguments(edited *tool.Arguments) (tool.Arguments, error) {

@@ -85,6 +85,12 @@ it by its address:
   replace only that word. Switch to approval, fold and reopen. The selected
   option should have focus. Repeat by clicking the heading in `question-multi`
   with a checked answer and a note. The composer draft should survive submission.
+- `/lab/fixture.html?fixture=agent&state=question-server&sidebar=open`
+  Answer all five with the keyboard. The focus should move between the
+  composer and the card, and typing should replace the proposed number. Enter a
+  date that does not exist, then pick three extras. Each refusal should name
+  what fits and keep the answer. Leave the first one open with the arrow. The
+  last step should lead back to it. In `consent`, decline and accept.
 - `/lab/fixture.html?fixture=agent&state=waiting-patch&sidebar=open`
   Tab into a long patch. Scroll to the last line with End. Select All and
   copy just the patch, including its last newline. Copy part of a line. Edit

@@ -244,6 +244,10 @@ func (p *interruptPrompts) decline() {
 		deny := approvalAction{decision: protocol.DecisionDeny}
 		p.acceptAnswer(deny.answer(p.approvalPane.reason.Text(), nil))
 	case p.questionnaire != nil:
+		if _, asked := p.questionnaire.request.(conversation.Question); asked {
+			p.acceptAnswer(conversation.QuestionAnswer{Declined: true})
+			return
+		}
 		p.cancelQuestionnaire()
 	case p.summary != nil:
 		p.abort(interruptReviewCancellationReason)

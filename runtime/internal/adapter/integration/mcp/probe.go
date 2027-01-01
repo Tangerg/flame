@@ -35,7 +35,7 @@ func probe(ctx context.Context, cfg mcpserver.Server, host []string, oauth auth.
 
 	status := mcpserver.ConnectionStatus{Server: cfg.Name, State: mcpserver.ConnectionConnected}
 	step := mcpserver.FailureConnection
-	session, cleanupSession, err := dial(connecting, ctx, newClient(nil), cfg, host, oauth)
+	session, cleanupSession, err := dial(connecting, ctx, newClient(nil, nil), cfg, host, oauth)
 	if err == nil {
 		defer func() {
 			if err := retireSession(session, cleanupSession); err != nil {

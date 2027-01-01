@@ -5,7 +5,7 @@ import { ActivityLine, Steps } from "@flame/ui";
 import { color, leading, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import type { QuestionBody } from "@/features/agent/public/contentBlock";
 import { answerWords } from "@/features/agent/public/messagePresentation";
-import { useT, type MessageKey } from "@/lib/i18n/index";
+import { useT, type MessageKey, type Translate } from "@/lib/i18n/index";
 import { iconGlyph } from "@/ui/icons/index";
 
 const styles = stylex.create({
@@ -36,30 +36,42 @@ export function SettledRequest({ body }: { body: QuestionBody }) {
   return body.type === "planReview" ? <SettledPlan {...body} /> : <SettledQuestion {...body} />;
 }
 
-function SettledQuestion({ fields, resolution }: Extract<QuestionBody, { type: "question" }>) {
+function SettledQuestion({
+  asker,
+  fields,
+  resolution,
+}: Extract<QuestionBody, { type: "question" }>) {
   const t = useT();
   const values = resolution?.values;
   return (
     <ActivityLine
       icon={iconGlyph("question")}
-      label={
-        values
-          ? t("question.settled.question", { count: fields.length })
-          : t("question.settled.dismissed")
-      }
+      label={settledLabel(t, fields.length, resolution?.decision)}
+      detail={asker?.name}
     >
       <div {...stylex.props(styles.content)}>
+        {asker?.message && (
+          <div {...stylex.props(styles.asked, typeStep.uiSm)}>{asker.message}</div>
+        )}
         {fields.map((field, index) => (
           <div key={index} {...stylex.props(styles.exchange)}>
             <div {...stylex.props(styles.asked, typeStep.uiSm)}>{field.prompt}</div>
             {values && (
-              <Answer>{answerWords(values[index]!) || t("question.settled.noAnswer")}</Answer>
+              <Answer>
+                {answerWords(t, field, values[index]!) || t("question.settled.noAnswer")}
+              </Answer>
             )}
           </div>
         ))}
       </div>
     </ActivityLine>
   );
+}
+
+function settledLabel(t: Translate, count: number, decision: AnswerDecision | undefined): string {
+  if (decision === "decline") return t("question.settled.declined");
+  if (decision !== "answer") return t("question.settled.dismissed");
+  return count > 0 ? t("question.settled.question", { count }) : t("question.settled.accepted");
 }
 
 function SettledPlan({ plan, resolution }: Extract<QuestionBody, { type: "planReview" }>) {

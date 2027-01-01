@@ -1,7 +1,6 @@
 import type { Request } from "@flame/runtime-client/wire";
 import { ActivityLine } from "@flame/ui";
 import { useLayoutEffect } from "react";
-import { useUnanswered } from "@/features/agent/public/hitl";
 import { activityStatus, summarizeActivity } from "@/features/agent/public/messagePresentation";
 import type { ToolCall } from "@/features/agent/public/sessionView";
 import { toolGroupIconFor } from "@/features/agent/public/toolIcon";
@@ -36,8 +35,7 @@ export function ToolGroup({
   const t = useT();
   // Out of reach, nobody can tell whether the model is at the next step.
   const restingSince = useRuntimeAway() ? undefined : restedSince;
-  const asked = useUnanswered(tools.flatMap(({ id }) => awaiting.get(id) ?? []));
-  const live = useLiveStep(tools, asked, restingSince);
+  const live = useLiveStep(tools, awaiting, restingSince);
   const liveHeading = useLiveHeading(live, awaiting);
   const [first] = tools;
   const isSingle = tools.length === 1;

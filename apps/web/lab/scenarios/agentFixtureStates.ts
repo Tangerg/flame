@@ -47,6 +47,8 @@ export const VISUAL_AGENT_SCENARIOS = [
   { id: "genui-report", title: { en: "Generated report", "zh-CN": "生成的报告" } },
   { id: "form-replies", title: { en: "Form replies", "zh-CN": "表单回复" } },
   { id: "question-multi", title: { en: "Question · multi", "zh-CN": "多项提问" } },
+  { id: "question-server", title: { en: "Question · MCP server", "zh-CN": "提问 · MCP 服务器" } },
+  { id: "consent", title: { en: "Consent · MCP server", "zh-CN": "请求同意 · MCP 服务器" } },
   { id: "waves", title: { en: "Waves", "zh-CN": "多轮工具调用" } },
 ] as const;
 
