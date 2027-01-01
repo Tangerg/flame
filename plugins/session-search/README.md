@@ -38,10 +38,11 @@ Runtime owns the messages. The [index](internal/history) in
 read from Runtime when it is shown, so a message that was deleted or rolled back
 never appears.
 
-The [follower](backend/follower.go) watches the sessions and asks Runtime for
-messages after the newest indexed ordinal in each history. It catches up after
-the plugin was off and reads every session once after installation. Results
-say they are incomplete until it finishes or if it cannot read a session.
+The [follower](backend/follower.go) watches sessions. When the subscription
+opens, it checks the catalog one page at a time. Only sessions with a finished
+root Run belong in the index. For each changed history it asks Runtime for
+messages after the newest indexed ordinal. Results say they are incomplete
+while the index catches up or if a session could not be read.
 
 The file can be deleted while the plugin is off. It is then built again. A
 release with another layout does the same.
