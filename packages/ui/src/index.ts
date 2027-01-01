@@ -22,6 +22,7 @@ export {
 export { DialogPresence } from "./dialog-presence";
 export { useFieldVisibility } from "./field-visibility";
 export { caretToEnd, handoffFocus, isConcealed } from "./focus";
+export { useInGlance } from "./glance-place";
 export { HeadingLevel } from "./heading-level";
 export type { ImageSource, ImageViewportLabels } from "./image-view";
 export { isFindKey, isImeKey } from "./keyboard";
@@ -498,7 +499,6 @@ export {
   Glance,
   GlanceRow,
   GlanceSection,
-  useInGlance,
   type GlanceProps,
   type GlanceRowProps,
 } from "./advanced/glance";
