@@ -137,7 +137,12 @@ export type { NavAction, NavToggle } from "./basic/nav-controls";
 export { NavGroup, type NavGroupProps } from "./basic/nav-group";
 export type { NavRowPreview } from "./basic/nav-preview";
 export { NavRow, type NavRowProps } from "./basic/nav-row";
-export { Notice, type NoticeAction, type NoticeProps } from "./basic/notice";
+export {
+  Notice,
+  type NoticeAction,
+  type NoticeCommand,
+  type NoticeProps,
+} from "./basic/notice";
 export { NumberField, type NumberFieldProps } from "./basic/number-field";
 export type { Placement as OverlayPlacement } from "./basic/overlay-placement";
 export { PaneSplit, type PaneSplitProps } from "./basic/pane-split";

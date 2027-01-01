@@ -11,7 +11,7 @@ export const es = {
   "state.applying": "Aplicando…",
   "state.watching": "En seguimiento",
   inactive:
-    "El proceso en segundo plano no está activo y los cambios pasan inadvertidos. Revisa el plugin en los ajustes.",
+    "El proceso en segundo plano no está activo y los cambios pasan inadvertidos.",
   failed: "El seguimiento se interrumpió",
   rearm: "Volver a seguir",
   waiting: "Hay cambios pendientes que se reintentarán automáticamente",

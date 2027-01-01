@@ -243,8 +243,7 @@ export const de = {
     "Das Embedding-Modell hat nicht geantwortet. Versuche es gleich noch einmal oder prüfe seinen Anbieter in den Einstellungen.",
   "refused.index":
     "Das Embedding-Modell wurde inzwischen gewechselt. Indexiere die Quellen neu.",
-  "refused.noModel":
-    "Es ist kein Embedding-Modell festgelegt. Wähle eines unter „Einstellungen“ → „Modellanbieter“.",
+  "refused.noModel": "Es ist kein Embedding-Modell festgelegt.",
   "refused.missing": "Das ist nicht mehr im Projekt.",
   "refused.pdf": "Dieses PDF gehört zu einem anderen Projekt.",
   "refused.pdfText": "Dieses PDF hat keinen lesbaren Text.",

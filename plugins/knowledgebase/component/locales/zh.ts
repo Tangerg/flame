@@ -212,7 +212,7 @@ export const zh = {
   "refused.embedding":
     "嵌入模型没有响应。请稍后重试，或在设置中检查它的提供方。",
   "refused.index": "嵌入模型在此期间换过。请为资料重建索引。",
-  "refused.noModel": "还没有设置嵌入模型。请在“设置”→“模型提供方”中选择。",
+  "refused.noModel": "还没有设置嵌入模型。",
   "refused.missing": "它已不在项目中。",
   "refused.pdf": "这份 PDF 属于其他项目。",
   "refused.pdfText": "这份 PDF 没有可读的文字。",

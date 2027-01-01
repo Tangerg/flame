@@ -8,7 +8,7 @@ export const ko: Record<string, string> = {
   "section.library": "개인 라이브러리",
   "read.failed": "스킬을 읽을 수 없습니다.",
   "off.title": "이 Runtime은 스킬을 제공하지 않습니다",
-  "off.sub": "‘설정 → 연결’에서 스킬을 지원하는 Runtime에 연결하세요.",
+  "off.sub": "스킬을 지원하는 Runtime에 연결하세요.",
   "folder.none": "폴더를 선택하면 해당 스킬이 표시됩니다",
   "empty.available": "사용 가능한 스킬이 없습니다",
   "empty.proposals": "대기 중인 제안이 없습니다",

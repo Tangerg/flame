@@ -121,8 +121,7 @@ export const zh = {
   "file.rewritten": "全文改写",
 
   "refused.agentFailed": "{{agent}} 报错：{{words}}",
-  "refused.agentUnavailable":
-    "没能启动 {{agent}}。请在 设置 › 插件 里检查它的程序路径。",
+  "refused.agentUnavailable": "没能启动 {{agent}}。请检查它的程序路径。",
   "refused.agentChanged":
     "{{agent}} 的程序和这个会话当初使用的不同了，无法继续。请新建会话。",
   "refused.signIn": "{{agent}} 需要先登录。{{words}}",

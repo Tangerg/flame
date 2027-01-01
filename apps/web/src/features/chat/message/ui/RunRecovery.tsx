@@ -10,7 +10,7 @@ import { useComposer } from "@/features/composer/public/composer";
 import { focusComposer } from "@/features/composer/public/focus";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useNotifications } from "@/features/notifications/public/notifier";
-import { useSettingsPaneForIntent } from "@/features/settings/public/intent";
+import { settingsPaneForIntent } from "@/features/settings/public/intent";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useLocale, useT } from "@/lib/i18n/index";
@@ -45,7 +45,6 @@ export function RunRecovery({
   const workspace = useWorkspace();
   const submit = useSubmitChatInput();
   const connected = useRuntimeCommandsAvailable();
-  const providersPane = useSettingsPaneForIntent("model-providers");
   const { messages } = useNotifications();
   const { allowed, reason } = useAgentInputAvailability();
   const [sending, setSending] = useState(false);
@@ -86,7 +85,11 @@ export function RunRecovery({
           variant="outline"
           size="sm"
           onClick={(event) =>
-            openWorkspaceSettingsPane(workspace, providersPane, event.currentTarget)
+            openWorkspaceSettingsPane(
+              workspace,
+              settingsPaneForIntent("model-providers"),
+              event.currentTarget,
+            )
           }
         >
           {t("agent.runOutcome.checkKey")}

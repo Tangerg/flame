@@ -1,7 +1,9 @@
 import {
   failureText,
   OperationFailure,
+  settingsAction,
   type Translate,
+  type WorkbenchContext,
 } from "@flame/component-sdk";
 
 const REFUSED: Readonly<Record<string, string>> = {
@@ -27,3 +29,10 @@ export function refusalText(error: unknown, t: Translate, agent: string) {
   if (!key || !(error instanceof Error)) return failureText(error, t);
   return t(key, { agent, words: error.message });
 }
+
+/** The paths of the agents' programs are the plugin's own settings. */
+export const refusalRemedy =
+  (context: WorkbenchContext, t: Translate) => (error: unknown) =>
+    refusalCode(error) === "agent_unavailable"
+      ? settingsAction(context, "configuration", t)
+      : undefined;

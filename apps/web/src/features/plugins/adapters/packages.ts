@@ -27,6 +27,10 @@ export function packageScopedId(installationId: string, localId: string): string
   return `${packageId(installationId)}:${localId}`;
 }
 
+/** A package in the list of plugins with its settings opened. */
+export const configurationId = (installationId: string) =>
+  packageScopedId(installationId, "configuration");
+
 /** The installation that a package's ID, or a name within the package, belongs to. */
 export function installationOf(id: string): string | undefined {
   if (!id.startsWith(PACKAGE_ID_PREFIX)) return undefined;

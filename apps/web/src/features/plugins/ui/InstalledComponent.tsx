@@ -46,7 +46,9 @@ import { useOptionalWorkspace, type WorkspaceAccess } from "@/features/workspace
 import { WorkspaceFolderContext } from "@/features/workspace/public/fileBrowser";
 import { rememberWorkspaceViewReload } from "@/features/workspace/public/viewReloadFocus";
 import { captureWorkspaceFiles } from "@/features/plugins/adapters/componentWorkspace";
-import { packageId, packageScopedId } from "@/features/plugins/adapters/packages";
+import { configurationId, packageId, packageScopedId } from "@/features/plugins/adapters/packages";
+import { settingsPaneForIntent } from "@/features/settings/public/intent";
+import { PLUGINS_PANE } from "@/features/settings/public/paneIDs";
 import {
   isWorkspaceResolving,
   resolvedWorkspaceCwd,
@@ -283,6 +285,7 @@ function capturedWorkspace(workspace: WorkspaceContext): WorkspaceContext {
 type ViewNavigation = Pick<
   WorkspaceAccess["navigation"],
   | "openView"
+  | "openSettings"
   | "replaceViewTarget"
   | "viewHref"
   | "viewReference"
@@ -347,6 +350,17 @@ function captureViews(
         }
         navigation.openView(matches[0]!.id, { origin, target });
       }),
+    openSettings(page: string, origin?: HTMLElement) {
+      signal.throwIfAborted();
+      const own = (target: string) => navigation.openSettings(PLUGINS_PANE, { origin, target });
+      if (page === "plugin") {
+        own(packageId(component.installationId));
+      } else if (page === "configuration") {
+        own(configurationId(component.installationId));
+      } else {
+        navigation.openSettings(settingsPaneForIntent(page), { origin });
+      }
+    },
     subscribeTarget(listener: (target: string) => void) {
       signal.throwIfAborted();
       const stop = navigation.subscribeViewTarget(view(component.componentId), (target) => {

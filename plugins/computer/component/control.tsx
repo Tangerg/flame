@@ -3,6 +3,7 @@ import {
   failureText,
   OperationFailure,
   ResultCheck,
+  settingsAction,
   type Translate,
 } from "@flame/component-sdk";
 import { Monitor } from "@flame/icons/react";
@@ -130,7 +131,7 @@ export function ControlState({
   onOpen,
   onClose,
   children,
-  view: { locale, t },
+  view: { context, locale, t },
 }: {
   snapshot: Snapshot;
   /** Whether the snapshot still holds is unknown for now. */
@@ -209,8 +210,16 @@ export function ControlState({
       ) : (
         <CommandNotice command={opening} failed={t("open.failed")} t={t} />
       )}
-      {stuck && <Notice status="danger">{t("stuck")}</Notice>}
-      {!configured && <Notice>{t("setup")}</Notice>}
+      {stuck && (
+        <Notice status="danger" action={settingsAction(context, "plugin", t)}>
+          {t("stuck")}
+        </Notice>
+      )}
+      {!configured && (
+        <Notice action={settingsAction(context, "configuration", t)}>
+          {t("setup")}
+        </Notice>
+      )}
       {available && <Metadata>{t("open.help")}</Metadata>}
     </PanelSection>
   );

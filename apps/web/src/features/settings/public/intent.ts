@@ -1,11 +1,18 @@
 import type { ComponentType } from "react";
+import { lookupExtensionPoint } from "@/extensions/selectors/extensions";
 import { PLUGINS_PANE } from "./paneIDs";
-import { useSettingsPanes, type SettingsPaneSpec } from "./panes";
+import { SETTINGS_PANE, useSettingsPanes, type SettingsPaneSpec } from "./panes";
 
-export function useSettingsPaneForIntent(intent: string): string {
-  const panes = useSettingsPanes().filter((pane) => pane.intent === intent);
-  return panes.length === 1 ? panes[0]!.id : PLUGINS_PANE;
+/** The one page for this intent, or the plugins while none or several offer it. */
+function paneWith(intent: string, panes: readonly SettingsPaneSpec[]): string {
+  const offered = panes.filter((pane) => pane.intent === intent);
+  return offered.length === 1 ? offered[0]!.id : PLUGINS_PANE;
 }
+
+export const settingsPaneForIntent = (intent: string) =>
+  paneWith(intent, lookupExtensionPoint(SETTINGS_PANE));
+
+export const useSettingsPaneForIntent = (intent: string) => paneWith(intent, useSettingsPanes());
 
 type SettingsPlace = Pick<SettingsPaneSpec, "group" | "icon" | "order">;
 

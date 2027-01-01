@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AsyncContent, SkeletonList, type NoticeAction } from "@flame/ui";
+import type { Remedy } from "./commandStatus";
 import { failureText } from "./errorText";
 import type { Translate } from "./translate";
 
@@ -10,6 +11,7 @@ export function SnapshotStatus({
   status,
   finalFocus,
   explain = failureText,
+  remedy,
   t,
   placeholder,
 }: {
@@ -27,6 +29,8 @@ export function SnapshotStatus({
   finalFocus?: NoticeAction["finalFocus"];
   /** Says why in the words of a provider whose refusals are known. */
   explain?(error: unknown, t: Translate): string;
+  /** It stands in for the retry. */
+  remedy?: Remedy;
   t: Translate;
 }) {
   const waiting =
@@ -47,7 +51,7 @@ export function SnapshotStatus({
               title: failed,
               staleTitle: t("common.outOfDate"),
               message: explain(error, t),
-              retry: {
+              retry: remedy?.(error) ?? {
                 label: t("common.retry"),
                 finalFocus,
                 onClick: reload,

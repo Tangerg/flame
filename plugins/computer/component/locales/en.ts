@@ -19,10 +19,9 @@ export const en = {
   "ended.canceled": "The operation was canceled, and control has ended",
   "ended.shutdown": "The plugin stopped, and control has ended",
   ends: "Ends {{time}}",
-  setup:
-    "No control engine has been chosen. Configure this plugin in Settings › Plugins and select an installed ChatGPT app.",
+  setup: "Choose an installed ChatGPT app as the control engine.",
   stuck:
-    "It may still be operating this computer. Check on that computer, then disable and enable this plugin again in Settings › Plugins.",
+    "It may still be operating this computer. Check on that computer, then disable and enable this plugin again.",
   "open.duration": "Duration",
   "open.action": "Allow control",
   "open.failed": "Control couldn’t start",

@@ -27,7 +27,7 @@ import { providerDisplayName } from "@flame/ui/provider-labels";
 import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
-import { useSettingsPaneForIntent } from "@/features/settings/public/intent";
+import { settingsPaneForIntent } from "@/features/settings/public/intent";
 import { useModelCatalog } from "@/features/providers/public/queries";
 import { reasoningEffortLabel } from "@/features/providers/public/reasoningEffort";
 import { useRecentModelsStore } from "@/features/composer/adapters/recentModels";
@@ -73,7 +73,6 @@ const styles = stylex.create({
 });
 
 export function ModelPicker() {
-  const providersPane = useSettingsPaneForIntent("model-providers");
   const t = useT();
   const locale = useLocale();
   const workspace = useWorkspace();
@@ -264,7 +263,7 @@ export function ModelPicker() {
             onClick={() =>
               openWorkspaceSettingsPane(
                 workspace,
-                providersPane,
+                settingsPaneForIntent("model-providers"),
                 popup.trigger.ref.current ?? undefined,
               )
             }

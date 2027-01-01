@@ -17,10 +17,9 @@ export const zhTW = {
   "ended.canceled": "操作已取消，控制已結束",
   "ended.shutdown": "外掛停止執行，控制已結束",
   ends: "{{time}}自動結束",
-  setup:
-    "尚未指定控制引擎。請在「設定 › 外掛」中設定此外掛，選擇已安裝的 ChatGPT 應用程式。",
+  setup: "請選擇已安裝的 ChatGPT 應用程式作為控制引擎。",
   stuck:
-    "它可能仍在操作這台電腦。請到那台電腦上檢查，然後在「設定 › 外掛」中停用並重新啟用此外掛。",
+    "它可能仍在操作這台電腦。請到那台電腦上檢查，然後停用並重新啟用此外掛。",
   "open.duration": "控制時長",
   "open.action": "允許控制",
   "open.failed": "無法開始控制",

@@ -31,7 +31,7 @@ import {
   type Address,
   type Reference,
 } from "./references";
-import { refusalCode, refusalText } from "./refusals";
+import { refusalCode, refusalRemedy, refusalText } from "./refusals";
 import type { Part } from "./reviewToolbar";
 import { useLinks } from "./useLinks";
 import { usePulls } from "./usePulls";
@@ -86,6 +86,7 @@ export function ProjectReviews({
     setAdding(true);
   }
 
+  const remedy = refusalRemedy(context, t);
   const unread = [...(listed.value?.values() ?? [])].find(
     ({ error }) => error !== undefined && refusalCode(error) !== "not_found",
   )?.error;
@@ -185,11 +186,13 @@ export function ProjectReviews({
         <Notice
           status="danger"
           title={t("pulls.failed")}
-          action={{
-            label: t("common.retry"),
-            onClick: listed.reload,
-            isPending: listed.loading,
-          }}
+          action={
+            remedy(unread) ?? {
+              label: t("common.retry"),
+              onClick: listed.reload,
+              isPending: listed.loading,
+            }
+          }
         >
           {refusalText(unread, t)}
         </Notice>
@@ -215,6 +218,7 @@ export function ProjectReviews({
           <AddDialog
             operations={operations}
             links={links}
+            remedy={remedy}
             finalFocus={finalFocus}
             onAdded={(reference) => {
               setAdding(false);

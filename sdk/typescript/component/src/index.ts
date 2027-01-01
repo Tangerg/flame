@@ -71,7 +71,9 @@ export {
   ResultCheck,
   confirmationIssue,
   isVersionConflict,
+  type Remedy,
 } from "./commandStatus";
+export { settingsAction } from "./settingsAction";
 export { CursorPager } from "./cursorPager";
 export { useKeptState, useKeptRecords, type KeptStateIssue } from "./keptState";
 export { KeptStateNotice } from "./keptStateNotice";
@@ -669,6 +671,11 @@ export interface ComponentViews {
     target?: string,
     origin?: HTMLElement,
   ): Promise<void>;
+  /**
+   * Opens this "plugin" among the others, its own "configuration", or the page with the
+   * named `settingsIntent`, such as "model-providers" or "connection".
+   */
+  openSettings(page: string, origin?: HTMLElement): void;
   // Each target this component's view is shown with, the current one first.
   subscribeTarget(listener: (target: string) => void): () => void;
 }

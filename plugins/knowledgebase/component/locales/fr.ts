@@ -249,8 +249,7 @@ export const fr = {
     "Le modèle d’embedding n’a pas répondu. Réessayez dans un instant ou vérifiez son fournisseur dans les Paramètres.",
   "refused.index":
     "Le modèle d’embedding a changé entre-temps. Réindexez les sources.",
-  "refused.noModel":
-    "Aucun modèle d’embedding n’est défini. Choisissez-en un dans « Paramètres » → « Fournisseurs de modèles ».",
+  "refused.noModel": "Aucun modèle d’embedding n’est défini.",
   "refused.missing": "Cet élément n’est plus dans le projet.",
   "refused.pdf": "Ce PDF appartient à un autre projet.",
   "refused.pdfText": "Ce PDF n’a pas de texte lisible.",

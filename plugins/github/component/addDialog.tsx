@@ -1,5 +1,9 @@
 import { useState } from "react";
-import { CommandStatus, type Translate } from "@flame/component-sdk";
+import {
+  CommandStatus,
+  type Remedy,
+  type Translate,
+} from "@flame/component-sdk";
 import {
   FormDialog,
   FormField,
@@ -17,6 +21,7 @@ import { MAX_LINKS, type LinksState } from "./useLinks";
 export function AddDialog({
   operations,
   links,
+  remedy,
   finalFocus,
   onAdded,
   onClose,
@@ -24,6 +29,7 @@ export function AddDialog({
 }: {
   operations: Operations;
   links: LinksState;
+  remedy: Remedy;
   finalFocus: FormDialogProps["finalFocus"];
   onAdded(reference: Reference): void;
   onClose(): void;
@@ -67,7 +73,9 @@ export function AddDialog({
         unread === undefined ? (
           <CommandStatus command={command} explain={refusalText} t={t} />
         ) : (
-          <Notice status="danger">{refusalText(unread, t)}</Notice>
+          <Notice status="danger" action={remedy(unread)}>
+            {refusalText(unread, t)}
+          </Notice>
         )
       }
       submitLabel={t("add.confirm")}

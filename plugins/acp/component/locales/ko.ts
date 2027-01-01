@@ -130,7 +130,7 @@ export const ko = {
 
   "refused.agentFailed": "{{agent}} 오류: {{words}}",
   "refused.agentUnavailable":
-    "{{agent}}을(를) 시작하지 못했습니다. 설정 › 플러그인에서 프로그램 경로를 확인하세요.",
+    "{{agent}}을(를) 시작하지 못했습니다. 프로그램 경로를 확인하세요.",
   "refused.agentChanged":
     "{{agent}} 프로그램이 이 세션을 열 때와 달라졌습니다. 새 세션을 시작하세요.",
   "refused.signIn": "먼저 {{agent}}에 로그인해야 합니다. {{words}}",
