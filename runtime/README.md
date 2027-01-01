@@ -507,10 +507,11 @@ Explicit null clears it. A per-Run choice stays with that execution tree.
 the selected model from current defaults or use a result as a start request.
 
 `sessions.context` estimates what the next message sends to the Session's model,
-one size for each kind of content. What surrounds the conversation comes from the
-last request of a root Run, and the input size that its provider reported corrects
-the estimate. A Session without an answer shows only its conversation. Runtime
-compacts on its own at `compactsAt` when a summary makes room.
+one size for each kind of content. The history ID, model and conversation come
+from the same snapshot. The most recent root interaction that received an answer
+supplies the instructions, tools and surrounding context. Its reported input size,
+if available, calibrates the estimate. Before the first answer only the conversation
+contributes. Runtime compacts on its own at `compactsAt` when a summary makes room.
 [Messages with reasoning](../docs/audit/upstream-issues.md#scope-context-of-a-model-that-thinks)
 stay during a Run. `window` is absent while it is unknown. The query returns sizes
 and never the content.

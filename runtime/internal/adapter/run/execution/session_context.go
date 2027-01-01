@@ -3,7 +3,6 @@ package execution
 import (
 	"context"
 	"errors"
-	"fmt"
 	"math"
 	"strings"
 
@@ -12,50 +11,28 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
-	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-type interactionReader interface {
-	LastInteraction(context.Context, identity.SessionID) (sessions.ModelCall, bool, error)
+type ContextEstimator struct {
+	models modeladapter.ChatModels
 }
 
-type conversationReader interface {
-	View(context.Context, identity.SessionID) (conversation.View, error)
-}
-
-// SessionContextReader estimates what the next message of a Session sends along.
-type SessionContextReader struct {
-	calls         interactionReader
-	conversations conversationReader
-	models        modeladapter.ChatModels
-}
-
-func NewSessionContextReader(calls interactionReader, conversations conversationReader, chatModels modeladapter.ChatModels) (*SessionContextReader, error) {
-	if err := dependency.Require("execution: session context", dependency.Set{
-		"model calls": calls, "conversations": conversations, "chat models": chatModels,
-	}); err != nil {
+func NewContextEstimator(chatModels modeladapter.ChatModels) (*ContextEstimator, error) {
+	if err := dependency.Require("execution: session context", dependency.Set{"chat models": chatModels}); err != nil {
 		return nil, err
 	}
-	return &SessionContextReader{calls: calls, conversations: conversations, models: chatModels}, nil
+	return &ContextEstimator{models: chatModels}, nil
 }
 
 // Measure takes the conversation as it is now and everything around it from the
 // last request. What the provider counted for that request corrects the estimate.
-func (s *SessionContextReader) Measure(ctx context.Context, id identity.SessionID, selection flamemodel.Selection) (sessions.ContextEstimate, error) {
-	view, err := s.conversations.View(ctx, id)
-	if err != nil {
-		return sessions.ContextEstimate{}, fmt.Errorf("execution: read conversation: %w", err)
-	}
-	last, found, err := s.calls.LastInteraction(ctx, id)
-	if err != nil {
-		return sessions.ContextEstimate{}, err
-	}
+func (s *ContextEstimator) Measure(ctx context.Context, selection flamemodel.Selection, view conversation.View, last *sessions.ModelCall) (sessions.ContextEstimate, error) {
 	next, scale := make(contextWeights), 1.0
 	var reserved *int64
-	if found {
+	if last != nil {
 		sent := make(contextWeights)
 		sent.addConversation(next.addSurroundings(last.Request))
 		if last.Usage != nil && last.Usage.InputTokens > 0 {

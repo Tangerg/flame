@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 )
@@ -34,6 +35,7 @@ type queryTranscriptReader interface {
 }
 
 type querySessionReader interface {
+	Get(context.Context, identity.SessionID) (session.Session, error)
 	HistoryID(context.Context, identity.SessionID) (string, error)
 	CheckHistory(context.Context, identity.SessionID, string) error
 	TrajectoryExportSize(context.Context, identity.SessionID) (records, bytes int64, err error)
@@ -60,6 +62,8 @@ type QueryCoordinator struct {
 	material          MaterialReader
 	readSnapshot      func(context.Context, func(context.Context) error) error
 	modelCalls        modelCallReader
+	conversations     conversationReader
+	contexts          contextEstimator
 	transcript        queryTranscriptReader
 	interrupts        QueryInterruptReader
 	runs              queryRunReader
@@ -71,6 +75,8 @@ type QueryDependencies struct {
 	Material          MaterialReader
 	ReadSnapshot      func(context.Context, func(context.Context) error) error
 	ModelCalls        modelCallReader
+	Conversations     conversationReader
+	Contexts          contextEstimator
 	Transcript        queryTranscriptReader
 	Interrupts        QueryInterruptReader
 	Runs              queryRunReader
@@ -79,14 +85,16 @@ type QueryDependencies struct {
 
 func NewQueryCoordinator(deps QueryDependencies) (*QueryCoordinator, error) {
 	if err := dependency.Require("sessions: query", dependency.Set{
-		"transcript reader":  deps.Transcript,
-		"interrupt reader":   deps.Interrupts,
-		"run reader":         deps.Runs,
-		"session reader":     deps.Sessions,
-		"model call reader":  deps.ModelCalls,
-		"snapshot read":      deps.ReadSnapshot,
-		"session settlement": deps.WaitForSettlement,
-		"session views":      deps.Material,
+		"transcript reader":   deps.Transcript,
+		"interrupt reader":    deps.Interrupts,
+		"run reader":          deps.Runs,
+		"session reader":      deps.Sessions,
+		"model call reader":   deps.ModelCalls,
+		"conversation reader": deps.Conversations,
+		"context estimator":   deps.Contexts,
+		"snapshot read":       deps.ReadSnapshot,
+		"session settlement":  deps.WaitForSettlement,
+		"session views":       deps.Material,
 	}); err != nil {
 		return nil, err
 	}
@@ -96,6 +104,8 @@ func NewQueryCoordinator(deps QueryDependencies) (*QueryCoordinator, error) {
 		material:          deps.Material,
 		transcript:        deps.Transcript,
 		modelCalls:        deps.ModelCalls,
+		conversations:     deps.Conversations,
+		contexts:          deps.Contexts,
 		interrupts:        deps.Interrupts,
 		runs:              deps.Runs,
 		sessions:          deps.Sessions,

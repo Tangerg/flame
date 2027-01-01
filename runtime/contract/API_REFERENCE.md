@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.6dab547ff0714b995ff5e0e6aaeac5b58abaa509bda9e0776c62e227eec1f1ee` · 136 methods
+Protocol `flame.rpc.ed0c0a6d173be110d20dcede37226aedc8a3ed6849d3be69a3183cea4fa51e6f` · 136 methods
 
 ## Methods
 
@@ -1386,6 +1386,8 @@ enforced by a validator — a frame-local check cannot see the whole system.
   - maintained by: `providers.list`, `providers.update`, `providers.test`, `models.list`, `models.setRole`, `commands.get`, `runtime.watch`
 - **`watched_history_only_grows`** — A change names every record that is new or was revised and never takes one away. A change may repeat, and an earlier page may join at any time. Replacing the history ends the watch.
   - maintained by: `sessions.watch`, `sessions.snapshot`, `items.list`
+- **`context_measures_one_history`** — The history ID, selected model, conversation and last answered root request come from one Session snapshot. Only the input count for that request can calibrate the estimate. Until the first answer only the conversation contributes.
+  - maintained by: `sessions.context`, `history.restore`, `history.rollback`
 - **`assistant_preview_is_first_block_prefix`** — An assistant text preview appends a contiguous UTF-8 prefix of the first visible answer block. Interleaved blocks arrive with the committed Item. No text preview is sent when that first block is media.
   - maintained by: `sessions.watch`, `items.list`
 - **`component_access_is_composed_by_the_host`** — An acquired Use identifies its effective capture. Nested scopes may only narrow their ancestors. Discovery and invocation apply the same resource and host reservations before checking individual targets.

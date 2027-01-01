@@ -54,6 +54,8 @@ func buildReadServices(
 		WaitForSettlement: admissions.WaitForSettlement,
 		ReadSnapshot:      cfg.stores.ReadSnapshot,
 		ModelCalls:        cfg.stores.ModelCalls,
+		Conversations:     cfg.stores.Conversations,
+		Contexts:          execution.contexts,
 		Transcript:        cfg.stores.Transcript,
 		Interrupts:        cfg.stores.Interrupts,
 		Runs:              cfg.stores.Runs,

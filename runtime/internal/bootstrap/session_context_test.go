@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -51,6 +52,82 @@ func (c *conversation) context() (sizes map[protocol.ContextKind]int, total int)
 		total += tokens
 	}
 	return sizes, total
+}
+
+func TestSessionContextKeepsTheHistoryItMeasured(t *testing.T) {
+	ctx := t.Context()
+	t.Setenv("FLAME_HOME", t.TempDir())
+	stores := openProtocolStores(t)
+	type afterRead struct{}
+	read := stores.ReadSnapshot
+	stores.ReadSnapshot = func(ctx context.Context, load func(context.Context) error) error {
+		if err := read(ctx, load); err != nil {
+			return err
+		}
+		if replace, ok := ctx.Value(afterRead{}).(func() error); ok {
+			return replace()
+		}
+		return nil
+	}
+	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, newReplyStub("answer")))
+	session, err := api.command[*protocol.SessionInfo](ctx, delivery.SessionsCreate, protocol.CreateSessionRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	empty, err := api.exportArchive(ctx, session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "first turn"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	awaitBoundary(t, events, "answered")
+	measure := func(ctx context.Context) *protocol.SessionContext {
+		t.Helper()
+		result, err := api.query[*protocol.SessionContext](ctx, delivery.SessionsContext, protocol.GetSessionRequest{SessionID: session.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	before := measure(ctx)
+	during := measure(context.WithValue(ctx, afterRead{}, func() error {
+		_, err := restoreArchive(ctx, host.Endpoint(), *empty)
+		return err
+	}))
+	after := measure(ctx)
+	if len(before.Parts) == 0 || len(after.Parts) != 0 || before.HistoryID == after.HistoryID {
+		t.Fatalf("context before and after restore = %+v, %+v", before, after)
+	}
+	if !reflect.DeepEqual(during, before) {
+		t.Fatalf("context during restore = %+v, want the snapshot %+v", during, before)
+	}
+}
+
+func TestSessionContextUsesTheLatestAnsweredRequest(t *testing.T) {
+	model := &conversationModel{}
+	firstOnly := chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+		response, err := model.Call(ctx, request)
+		if err != nil {
+			return nil, err
+		}
+		if !slices.ContainsFunc(request.Messages, func(m chat.Message) bool { return m.Role == chat.RoleAssistant }) {
+			response.Metadata = &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: reportedInput, OutputTokens: 2}}
+		}
+		return response, nil
+	})
+	c, _ := openConversation(t, model, scriptedProviders{model: firstOnly, facts: &catalog.Model{
+		ID: "claude-test", ToolCall: true, Limits: catalog.Limits{ContextWindow: 100_000},
+		Modalities: catalog.Modalities{Input: []catalog.Modality{catalog.ModalityText}, Output: []catalog.Modality{catalog.ModalityText}},
+	}})
+	c.say("Count this request.")
+	_, first := c.context()
+	c.say("The next answer has no count.")
+	parts, second := c.context()
+	if first < reportedInput || second >= reportedInput || parts[protocol.ContextInstructions] == 0 {
+		t.Fatalf("the first count followed a different request: %d, then %d (%v)", first, second, parts)
+	}
 }
 
 func TestSessionContextFollowsTheConversation(t *testing.T) {

@@ -41,7 +41,6 @@ type Config struct {
 	ManagedSecrets   secret.Registry
 	Sessions         *sessions.Coordinator
 	SessionShells    sessionShells
-	SessionContexts  sessionContexts
 	MCP              *mcpapp.Coordinator
 	Plugins          *plugins.Coordinator
 	PluginBindings   *plugins.Bindings
@@ -94,7 +93,6 @@ func (c Config) validate() error {
 		"sessions":                 c.Sessions,
 		"store":                    c.Store,
 		"session shells":           c.SessionShells,
-		"session contexts":         c.SessionContexts,
 		"MCP":                      c.MCP,
 		"plugins":                  c.Plugins,
 		"plugin bindings":          c.PluginBindings,

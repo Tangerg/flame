@@ -25,7 +25,8 @@ type ContextPart struct {
 }
 
 // SessionContext estimates what the next message of a Session sends to its
-// model. Before the first answer nothing is known but the conversation.
+// model. Only the latest answered root request in this history supplies
+// context beyond the conversation and a count to calibrate the estimate.
 type SessionContext struct {
 	SessionKey
 	Model SessionModel  `json:"model"`
