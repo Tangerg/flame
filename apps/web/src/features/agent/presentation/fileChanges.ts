@@ -7,6 +7,7 @@ import {
 } from "diff";
 import type { ToolCall } from "@/features/agent/public/sessionView";
 import { builtinToolName } from "@/features/agent/domain/toolCategory";
+import type { BuiltinToolName } from "@/foundation/protocolValues.generated";
 import { basename, workspaceFilePath } from "@/lib/path";
 
 type RecordedChange = NonNullable<ToolCall["changes"]>[number];
@@ -34,7 +35,7 @@ export function toolFileChanges(tool: ToolCall): readonly FileChange[] {
 
 /** What the arguments of an editing tool would change. */
 export function requestedFileChanges(
-  name: string | undefined,
+  name: BuiltinToolName | undefined,
   args: Record<string, unknown>,
 ): readonly FileChange[] {
   if (name === "apply_patch") {

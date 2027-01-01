@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { LiteralBlock, LiteralChange, vocab } from "@flame/ui";
 import { type as typeStep } from "@flame/ui/tokens.stylex";
 import { requestedReplacement } from "@/features/agent/public/messagePresentation";
+import type { BuiltinToolName } from "@/foundation/protocolValues.generated";
 import type { Translate } from "@/lib/i18n/index";
 
 export function changeLabels(t: Translate) {
@@ -13,7 +14,7 @@ export function changeLabels(t: Translate) {
 }
 
 export function originalFileProposal(
-  name: string | undefined,
+  name: BuiltinToolName | undefined,
   args: Record<string, unknown> | null | undefined,
   t: Translate,
 ) {
