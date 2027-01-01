@@ -49,6 +49,7 @@ export {
   scrollReaderWithForeignSelection,
   scrollReaderWithLocalArrow,
   selectAllInReader,
+  selectedRange,
 } from "./reader-selection";
 export { onResize, type Measure } from "./resize";
 export { useScrollReach } from "./scroll-reach";

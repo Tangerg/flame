@@ -209,7 +209,7 @@ export function scrollReaderWithForeignSelection(
   scrollReaderByArrow(event, scroller, axis);
 }
 
-function selectedRange(content: Element): Range | null {
+function rangeWithin(content: Element): Range | null {
   const selection = content.ownerDocument.getSelection();
   if (selection?.rangeCount !== 1) return null;
   const range = selection.getRangeAt(0);
@@ -305,7 +305,7 @@ export function selectedSourceRange(
   content: Element,
   text: string,
 ): readonly [start: number, end: number] | null {
-  const range = selectedRange(content);
+  const range = rangeWithin(content);
   if (!range || range.collapsed) return null;
   if (selectsWholeContent(range, content)) return [0, text.length];
   if (!content.matches(MARKED) && !content.querySelector(MARKED)) return null;
@@ -342,4 +342,28 @@ export function copyReaderSelection(
   event.preventDefault();
   event.clipboardData.setData("text/plain", copied);
   return copied;
+}
+
+function shadowRootOf(node: Node | undefined): ShadowRoot | null {
+  return node instanceof Element ? node.shadowRoot : null;
+}
+
+/**
+ * What is selected on the page, if anything. A range inside a shadow root is only
+ * given to a caller that names the root, so this enters each one it ends in.
+ */
+export function selectedRange(): StaticRange | undefined {
+  const selection = document.getSelection();
+  const shadowRoots: ShadowRoot[] = [];
+  for (;;) {
+    const range = selection?.getComposedRanges({ shadowRoots })[0];
+    if (!range) return undefined;
+    const { startContainer, startOffset, endContainer, endOffset } = range;
+    const entered = [
+      shadowRootOf(startContainer.childNodes[startOffset]),
+      shadowRootOf(endContainer.childNodes[endOffset - 1]),
+    ].filter((root) => root !== null && !shadowRoots.includes(root));
+    if (entered.length === 0) return range.collapsed ? undefined : range;
+    shadowRoots.push(...(entered as ShadowRoot[]));
+  }
 }

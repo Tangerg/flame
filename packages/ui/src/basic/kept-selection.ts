@@ -1,28 +1,8 @@
 import { useLayoutEffect } from "react";
+import { selectedRange } from "../reader-selection";
 
 const EDITABLE =
   "input, textarea, [contenteditable]:not([contenteditable='false'])";
-
-function shadowRootOf(node: Node | undefined): ShadowRoot | null {
-  return node instanceof Element ? node.shadowRoot : null;
-}
-
-// A range inside a shadow root is only given to a caller that names the root.
-function selectedRange(): StaticRange | undefined {
-  const selection = document.getSelection();
-  const shadowRoots: ShadowRoot[] = [];
-  for (;;) {
-    const range = selection?.getComposedRanges({ shadowRoots })[0];
-    if (!range) return undefined;
-    const { startContainer, startOffset, endContainer, endOffset } = range;
-    const entered = [
-      shadowRootOf(startContainer.childNodes[startOffset]),
-      shadowRootOf(endContainer.childNodes[endOffset - 1]),
-    ].filter((root) => root !== null && !shadowRoots.includes(root));
-    if (entered.length === 0) return range.collapsed ? undefined : range;
-    shadowRoots.push(...(entered as ShadowRoot[]));
-  }
-}
 
 /**
  * Keeps the text that was selected when the caller appeared. WebKit drops it each time

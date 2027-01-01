@@ -83,6 +83,7 @@ function importsOnly(filename, source) {
     if (id === undefined) return;
     checkControlDependency(filename, id);
     checkHostEntry(filename, id);
+    checkAdapter(filename, id);
     if (!id.endsWith("?raw")) imports.add(id);
   });
   return [...imports].map((id) => `import ${JSON.stringify(id)};`).join("\n");
@@ -94,6 +95,19 @@ function featurePath(id) {
   return id.startsWith(featureRoot)
     ? id.slice(featureRoot.length).split(sep, 2)
     : [];
+}
+
+// The folders of the app that stand between an outside library and everyone else.
+const adapters = [
+  [/^(?:@pierre\/|shiki(?:\/|$))/, "lib"],
+  [/^@wailsio\//, "platform"],
+  [/^(?:lexical$|@lexical\/)/, "features/composer"],
+];
+function checkAdapter(filename, id) {
+  if (!filename.startsWith(webSource)) return;
+  const folder = adapters.find(([library]) => library.test(id))?.[1];
+  if (!folder || filename.startsWith(resolve(webSource, folder) + sep)) return;
+  throw new Error(`${relative(root, filename)}: only ${folder} knows ${id}`);
 }
 
 // The folders of the app from the lowest up. Those of one level know nothing of each other.

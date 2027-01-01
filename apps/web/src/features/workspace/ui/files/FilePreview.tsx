@@ -48,7 +48,7 @@ import { useFileRead } from "./useFileRead";
 import { fileKind } from "@/lib/fileKind";
 import { fileRangeText } from "@/lib/format";
 import { useReaderArrival } from "@/lib/highlight/codeReader";
-import { PierreReader, type SourceReader } from "@/lib/highlight/PierreReader";
+import { SourceReader, type SourceReaderHandle } from "@/lib/highlight/SourceReader";
 import { useT } from "@/lib/i18n/index";
 import { fileExtension, workspaceFilePath } from "@/lib/path";
 import { iconGlyph, fileIconName } from "@/ui/icons/index";
@@ -175,10 +175,10 @@ export function FilePreview({
   const mode = viewer.mode ?? (viewer.intent.line > 0 ? "source" : "rendered");
   const rendered = whole && renderer !== undefined && mode === "rendered";
 
-  const reader = useRef<SourceReader>(null);
+  const reader = useRef<SourceReaderHandle>(null);
   const finding = useRef(false);
   // Finding shows the source first, which has to be drawn before it can be searched.
-  const attachReader = useCallback((next: SourceReader | null) => {
+  const attachReader = useCallback((next: SourceReaderHandle | null) => {
     reader.current = next;
     if (!next || !finding.current) return;
     finding.current = false;
@@ -193,7 +193,7 @@ export function FilePreview({
   const lines = file && { start: file.startLine, end: file.endLine };
   const quote = file && fileQuoteSourceProps(path, file.version, folder ? undefined : sessionId);
   const source = file && lines && quote && file.content !== "" && (
-    <PierreReader
+    <SourceReader
       key={path}
       ref={attachReader}
       path={path}

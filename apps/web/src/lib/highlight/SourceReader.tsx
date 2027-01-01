@@ -57,7 +57,7 @@ export interface LineRange {
   readonly end: number;
 }
 
-export interface SourceReader {
+export interface SourceReaderHandle {
   focus(): void;
   find(): void;
 }
@@ -81,7 +81,7 @@ function fileItem(
 }
 
 /** Reads one file. It draws only the lines near the view, so its length does not matter. */
-export function PierreReader({
+export function SourceReader({
   ref,
   path,
   source,
@@ -92,7 +92,7 @@ export function PierreReader({
   quote,
   takesFocus,
 }: {
-  ref?: Ref<SourceReader>;
+  ref?: Ref<SourceReaderHandle>;
   path: string;
   source: string;
   /** Tells one content of the file from another. */

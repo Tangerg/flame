@@ -31,6 +31,8 @@ top, with the files that put the feature together. Below it stand `adapters` and
 effect, it declares what it needs and the feature's own composition hands it in.
 A file in `public/` offers either what a feature knows or what it draws, so that
 code below the UI of another one can use the first without the second.
+An outside library with a model of its own is known to the folder that adapts
+it: Pierre and Shiki to `lib`, Wails to `platform`, Lexical to the composer.
 
 A mark on an element has one owner as well. The file that sets a `data-`
 attribute exports what to spread on the element and a function for each question
