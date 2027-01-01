@@ -17,6 +17,7 @@ import {
   FormDialog,
   type FormDialogProps,
   FormSection,
+  Notice,
   SavedValueField,
   SettingSwitch,
 } from "@flame/ui";
@@ -113,6 +114,7 @@ export function PluginSettingsDialog({
   name,
   runtime,
   enables,
+  closesPanels,
   command,
   finalFocus,
   onEdit,
@@ -125,6 +127,8 @@ export function PluginSettingsDialog({
   runtime?: string;
   /** Filled in because the plugin cannot be enabled without them. */
   enables: boolean;
+  /** Panels of the plugin are open. */
+  closesPanels: boolean;
   command: CommandState | undefined;
   finalFocus: FormDialogProps["finalFocus"];
   /** The last refusal is about something else now. */
@@ -251,6 +255,7 @@ export function PluginSettingsDialog({
           disabled={isHeld}
         />
       )}
+      {closesPanels && <Notice status="warning">{t("plugins.closesPanels")}</Notice>}
     </FormDialog>
   );
 }

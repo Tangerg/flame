@@ -80,6 +80,16 @@ const change = (
     }
   });
 
+/** The Runtime replaces, configures and removes a plugin only while nobody uses it. */
+const changeUnused = (
+  operations: PackageOperations,
+  installation: PluginInstallation,
+  task: (send: Send) => Promise<unknown>,
+) =>
+  change(operations, installation, (send) =>
+    operations.withdrawn(installation.id, () => task(send)),
+  );
+
 export const setPluginEnabled = (
   operations: PackageOperations,
   installation: PluginInstallation,
@@ -95,7 +105,7 @@ export const configurePlugin = (
   request: ConfigurePluginRequest,
   { enable }: { enable: boolean },
 ) =>
-  change(operations, installation, async (send) => {
+  changeUnused(operations, installation, async (send) => {
     const { plugins } = operations;
     const configured = await send(() => plugins.configure(request));
     if (enable) {
@@ -116,7 +126,7 @@ export const restartBackend = (
   });
 
 export const uninstallPlugin = (operations: PackageOperations, installation: PluginInstallation) =>
-  change(operations, installation, async (send) => {
+  changeUnused(operations, installation, async (send) => {
     const { plugins } = operations;
     const { id: installationId, version } = installation.enabled
       ? await send(() =>
@@ -144,7 +154,7 @@ export const acceptRelease = (
   release: string,
   { pause }: { pause: boolean },
 ) =>
-  change(operations, installation, async (send) => {
+  changeUnused(operations, installation, async (send) => {
     const { plugins } = operations;
     const current = pause
       ? await send(() =>
@@ -178,7 +188,9 @@ export async function takeRelease(
       outcome = "waits";
       return;
     }
-    await send(() => plugins.select({ ...installationTarget(staged), release }));
+    await operations.withdrawn(installationId, () =>
+      send(() => plugins.select({ ...installationTarget(staged), release })),
+    );
   });
   return isDone ? outcome : "refused";
 }

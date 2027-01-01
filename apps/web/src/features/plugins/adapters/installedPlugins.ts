@@ -24,8 +24,8 @@ export function createInstalledPlugins(
   saveFile: WorkbenchContext["saveFile"],
   wrap: (children: ReactNode) => ReactNode = (children) => children,
 ) {
-  const access = createInstalledPackageState(connection.useStoreNamespace);
   const modules = new ComponentModules(connection.openBrowserRealmClient, wrap);
+  const access = createInstalledPackageState(connection.useStoreNamespace, modules);
   let withdraw: (() => Promise<void>) | undefined;
   let disposal: Promise<void> | undefined;
   return {
@@ -33,7 +33,6 @@ export function createInstalledPlugins(
     prepareWindowExit: () => modules.close(),
     leave: () => modules.leave(),
     reload: () => modules.reload(),
-    reloadRequired: modules.reloadRequired,
     orphaned: modules.orphaned,
     subscribeReloadRequired: modules.subscribeReloadRequired,
     report: modules.report,

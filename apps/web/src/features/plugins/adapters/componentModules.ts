@@ -21,6 +21,7 @@ import {
 import type {
   RealmOpened,
   ComponentContext as WireContext,
+  ComponentPlacement,
   PluginClientComponent,
   PluginInstallation,
   Use as AdmittedUse,
@@ -80,6 +81,16 @@ type RuntimeLine = Pick<
 >;
 
 type DocumentPhase = "active" | "reloadRequired" | "retiring";
+
+interface HeldComponent {
+  readonly installationId: string;
+  readonly placement: ComponentPlacement;
+  /** Settles once its use is over, or came to nothing. */
+  readonly ended: Promise<void>;
+}
+
+/** Where a person works with a plugin, rather than merely sees it. */
+const PANELS = new Set<ComponentPlacement>(["workspaceView", "projectView"]);
 
 // A component unit exports exactly the published component contract and imports nothing.
 function assertComponentPlan(unit: PlannedUnit, contract: Service<SourceComponent>["ref"]): void {
@@ -163,6 +174,7 @@ export class ComponentModules {
   readonly #clientId = crypto.randomUUID();
   readonly #sealKey = crypto.randomUUID();
   readonly #executions = new WeakMap<PlannedUnit, { executionId: string; componentId: string }>();
+  readonly #held = new Set<HeldComponent>();
   #runtime?: RealmSession;
   #retiring?: Promise<void>;
   #left?: Promise<void>;
@@ -233,10 +245,49 @@ export class ComponentModules {
     this.#phase !== "retiring" &&
     (this.#ended || this.#runtime?.connection === "cleanupOnly" || this.#storeChanged());
 
+  /** Whether one of the plugin's panels is open in this window. */
+  readonly holdsPanel = (installationId: string): boolean =>
+    this.#heldOf(installationId).some(({ placement }) => PANELS.has(placement));
+
+  /** Settles once this window uses no part of the plugin, and the Host knows. */
+  async released(installationId: string): Promise<void> {
+    await Promise.all(this.#heldOf(installationId).map(({ ended }) => ended));
+    await this.#runtime?.flush();
+  }
+
+  #heldOf(installationId: string): HeldComponent[] {
+    return Array.from(this.#held).filter((held) => held.installationId === installationId);
+  }
+
+  #hold(
+    installationId: string,
+    placement: ComponentPlacement,
+    acquired: Promise<ComponentAcquisition>,
+  ): void {
+    const { promise: ended, resolve } = Promise.withResolvers<void>();
+    const held = { installationId, placement, ended };
+    this.#held.add(held);
+    void ended.then(() => this.#held.delete(held));
+    // The mount hears why nothing could be acquired.
+    acquired.then(({ use }) => {
+      use.lifetime.observeExit(({ status }) => {
+        if (status === "released") resolve();
+      });
+    }, resolve);
+  }
+
   #changePhase(phase: DocumentPhase): void {
     const previous = this.reloadRequired();
     this.#phase = phase;
     if (previous !== this.reloadRequired()) this.#announceReload();
+  }
+
+  #assertActive(): void {
+    if (this.#phase === "active") return;
+    throw new RealmError(
+      "reload_required",
+      "the previous browser authority requires a controlled Realm reload",
+    );
   }
 
   #announceReload(): void {
@@ -510,7 +561,12 @@ export class ComponentModules {
       release: installation.selected.digest,
       componentId: entry.id,
     });
-    const acquire = async (
+    const acquire = (context: HostContext, mountSignal: AbortSignal, parent?: Use) => {
+      const acquired = acquireFromHost(context, mountSignal, parent);
+      this.#hold(installation.id, entry.placement, acquired);
+      return acquired;
+    };
+    const acquireFromHost = async (
       context: HostContext,
       mountSignal: AbortSignal,
       parent?: Use,
@@ -528,12 +584,7 @@ export class ComponentModules {
         timing?.("connect");
         if (this.#host !== generation) continue;
         owners.throwIfAborted();
-        if (this.#phase !== "active") {
-          throw new RealmError(
-            "reload_required",
-            "the previous browser authority requires a controlled Realm reload",
-          );
-        }
+        this.#assertActive();
         try {
           return await acquireOver(generation, timing, context, mountSignal, parent);
         } catch (error) {
@@ -565,7 +616,9 @@ export class ComponentModules {
       const use = await this.#bootstrap
         .run((owner) =>
           runtime.acquireFrom(async (command, signal) => {
-            if (this.#phase !== "active" || this.#host !== generation) {
+            // One that waited for its turn can find the window in need of a reload.
+            this.#assertActive();
+            if (this.#host !== generation) {
               throw new RealmError(
                 "unavailable",
                 "component admission requires its original Host channel",

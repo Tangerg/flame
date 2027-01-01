@@ -85,7 +85,7 @@ export function PackageSourceField({
               label: [
                 !isVersion && labelIn(locale, row).name,
                 row.version,
-                row.catalogId !== DISTRIBUTION && row.catalogId,
+                row.catalogId === DISTRIBUTION ? isVersion && "Flame" : row.catalogId,
               ]
                 .filter(Boolean)
                 .join(" · "),

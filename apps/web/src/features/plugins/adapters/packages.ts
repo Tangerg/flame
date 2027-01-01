@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+import type { ComponentModules } from "./componentModules";
 import type { PendingPluginCommands } from "./pendingPluginCommands";
 import { createPresentationPreferences } from "./presentationPreferences";
 import type { TrackedCommands } from "./trackedCommands";
@@ -39,7 +41,13 @@ export function installationOf(id: string): string | undefined {
 
 export interface InstalledPackage extends PluginInstallation {
   readonly release: Release;
+  /** Out of this window while another release or other settings take effect. */
+  readonly isWithdrawn?: boolean;
 }
+
+/** Whether this window shows what the plugin brings along. */
+export const isPresented = ({ isWithdrawn, presentation }: InstalledPackage) =>
+  presentation === "admitted" && !isWithdrawn;
 
 export function releaseID(installation: PluginInstallation) {
   return { installationId: installation.id, release: installation.selected.digest };
@@ -122,6 +130,10 @@ export interface PackageOperations {
   pendingCommands: PendingPluginCommands;
   commands: TrackedCommands;
   track<P extends Promise<unknown>>(operation: (signal: AbortSignal) => P): P;
+  /** Whether one of the plugin's panels is open in this window. */
+  holdsPanel(installationId: string): boolean;
+  /** Takes the plugin out of this window for a change that the Runtime refuses while it is used. */
+  withdrawn<T>(installationId: string, change: () => Promise<T>): Promise<T>;
 }
 
 export interface PackageRealizationFailure {
@@ -139,7 +151,14 @@ export type PackageRealizationSettlement =
     }
   | { readonly installations?: undefined; readonly failure: PackageRealizationFailure };
 
-export function createInstalledPackageState(useStoreNamespace: () => string | null) {
+export function createInstalledPackageState(
+  useStoreNamespace: () => string | null,
+  modules: Pick<
+    ComponentModules,
+    "reload" | "reloadRequired" | "report" | "subscribeReloadRequired"
+  >,
+) {
+  const reload = () => void modules.reload().catch(modules.report);
   const useState = create<{
     operations: PackageOperations | null;
     settlement: PackageRealizationSettlement | null;
@@ -148,6 +167,11 @@ export function createInstalledPackageState(useStoreNamespace: () => string | nu
     presentationPreferences: createPresentationPreferences(useStoreNamespace),
     useOperations: () => useState((state) => state.operations),
     useSettlement: () => useState((state) => state.settlement),
+    /** Reloads the window, once its panels cannot go on without that. */
+    useReload: () =>
+      useSyncExternalStore(modules.subscribeReloadRequired, modules.reloadRequired)
+        ? reload
+        : undefined,
     captureOperations: () => useState.getState().operations,
     publishOperations(operations: PackageOperations) {
       useState.setState({ operations });

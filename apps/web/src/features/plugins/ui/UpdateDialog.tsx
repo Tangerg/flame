@@ -5,6 +5,7 @@ import type { PackageChoice } from "@/features/plugins/adapters/packageSource";
 import {
   acceptRelease,
   discardRelease,
+  DISTRIBUTION,
   settingsAfter,
   stageRelease,
 } from "@/features/plugins/adapters/pluginTasks";
@@ -20,6 +21,7 @@ export function UpdateDialog({
   plugin,
   offered,
   isChosenHere,
+  closesPanels,
   operations,
   command,
   finalFocus,
@@ -31,6 +33,8 @@ export function UpdateDialog({
   offered: string | undefined;
   /** The dialog asks which release it should be. */
   isChosenHere: boolean;
+  /** Panels of the plugin are open. */
+  closesPanels: boolean;
   operations: PackageOperations;
   command: CommandState | undefined;
   finalFocus: FormDialogProps["finalFocus"];
@@ -46,7 +50,7 @@ export function UpdateDialog({
   // What was agreed to stays in view until its answer is there.
   const [agreed, setAgreed] = useState<ListedPlugin>();
   const { installation, name } = agreed ?? plugin;
-  const { enabled, id, release, selected } = installation;
+  const { enabled, id, management, release, selected } = installation;
   const waiting = isStaged ? installation.staged : undefined;
   const next = usePluginRelease(waiting && { installationId: id, release: waiting.digest });
   const isRunning = command?.phase === "running";
@@ -56,6 +60,7 @@ export function UpdateDialog({
     ? settingsAfter(installation, next.data)
     : { needed: [], forgotten: [] };
   const needsSettings = enabled && needed.length > 0;
+  const isFlames = choice && !(choice instanceof File) && choice.catalogId === DISTRIBUTION;
   const refusal =
     choice &&
     !isStaged &&
@@ -150,6 +155,10 @@ export function UpdateDialog({
             ]}
           />
           {!changes.length && <Metadata>{t("plugins.update.same")}</Metadata>}
+          {isChosenHere && management === "distribution" && !isFlames && (
+            <Metadata>{t("plugins.replace.leavesFlame")}</Metadata>
+          )}
+          {closesPanels && <Notice status="warning">{t("plugins.closesPanels")}</Notice>}
           {(needsSettings || forgotten.length > 0) && (
             <Notice status="warning">
               {t(needsSettings ? "plugins.update.asksFirst" : "plugins.update.forgets", {

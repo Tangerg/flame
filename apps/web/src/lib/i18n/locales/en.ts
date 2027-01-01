@@ -346,6 +346,10 @@ export const en = {
   "plugins.catalog.choose": "Choose a plugin",
   "plugins.catalog.chooseVersion": "Choose a version",
   "plugins.catalog.unread": "Couldn’t read the plugin catalogs",
+  "plugins.closesPanels":
+    "It still has panels open. Going on closes them, and unfinished work in them is lost.",
+  "plugins.closesPanels.many":
+    "These plugins still have panels open: {{names}}. Updating closes them, and unfinished work in them is lost.",
   "plugins.commands.confirmed": "The operation was carried out.",
   "plugins.commands.details": "Operation details",
   "plugins.commands.disabled": "The plugin is disabled. Enable it to get the result.",
@@ -441,6 +445,7 @@ export const en = {
   "plugins.renderFailed": "<strong>{{plugin}}</strong> failed to render.",
   "plugins.renderFailed.details": "Details",
   "plugins.replace": "Use another version",
+  "plugins.replace.leavesFlame": "After that it is no longer updated with Flame.",
   "plugins.replace.submit": "Use this version",
   "plugins.replace.title": "Use another version of “{{name}}”",
   "plugins.requireIsolation": "Only install a plugin that runs isolated",
@@ -1124,7 +1129,7 @@ export const en = {
   "rpcError.revision_mismatch":
     "This Runtime speaks a different protocol version — update Flame or the Runtime.",
   "rpcError.plugin_in_use":
-    "This plugin is still in use. Check active sessions, components, and pending commands.",
+    "A task or another window is using this plugin. Try again once it’s done.",
   "rpcError.audience_forbidden": "Only the trusted host can invoke this operation.",
   "rpcError.contract_invalid": "The plugin contract is invalid.",
   "rpcError.release_unavailable": "This plugin release is unavailable.",

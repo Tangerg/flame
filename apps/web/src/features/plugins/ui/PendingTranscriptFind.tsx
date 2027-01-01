@@ -7,6 +7,7 @@ import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { SHORTCUT } from "@/features/command/public/commands";
 import { useEffectiveCommands } from "@/features/command/public/shortcutOverrides";
 import { clientCommandId } from "@/features/plugins/adapters/clientCommands";
+import { isPresented } from "@/features/plugins/adapters/packages";
 import { useInstalledPlugins } from "@/features/plugins/context";
 import { useActiveSessionId } from "@/features/agent/public/session";
 import { useSessionContent } from "@/features/agent/public/sessionMaterial";
@@ -33,7 +34,7 @@ function FindOnRegistration({ sessionId }: { sessionId: string }) {
   const candidates = useMemo(() => {
     const ids = new Set<string>();
     for (const installation of settlement?.installations ?? []) {
-      if (installation.presentation !== "admitted") continue;
+      if (!isPresented(installation)) continue;
       for (const entry of installation.release.components) {
         if (entry.placement === "transcriptSearch") {
           ids.add(clientCommandId(installation.id, entry.id, "find"));
