@@ -111,12 +111,15 @@ oldest whose program has ended.
 | `workspace_console_write_terminal` | Types text, then presses keys such as `enter`, `up` or `ctrl+c`.    |
 | `workspace_console_close_terminal` | Ends the program and closes the terminal.                           |
 
-The first three return the screen as plain text, with the position of the
-cursor and the exit code of a program that has ended. They return once the
-program has written the text that the agent waits for or, without one, once the
-screen stops changing. Every call follows the approval mode and the Tool rules
-of the Session, so a person can change what the agent types before it reaches
-the program.
+The first three return plain text, the cursor position and the exit code of a
+program that has ended. Scrollback includes link labels. A wait for text looks
+in recent output since the agent last typed, with a 64 KiB window. It can
+match a word across color changes. Window titles and link destinations do not
+count. Without a search string, opening or typing waits for the screen to
+settle. A read returns immediately unless asked to wait.
+
+Every call follows the approval mode and the Tool rules of the Session, so a
+person can change what the agent types before it reaches the program.
 
 The Dock shows the terminals of the agent as tabs beside your own. You see the
 screen that the agent works with and can type at any time, for instance a

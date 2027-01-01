@@ -97,6 +97,42 @@ func TestTheAgentAndAPersonShareTheAgentsTerminal(t *testing.T) {
 	}
 }
 
+func TestTerminalWaitIgnoresTheWindowTitle(t *testing.T) {
+	c := openConsole(t)
+	session := c.session("Terminal title")
+	opened := c.use(session, openTerminalTool, map[string]any{
+		"command": `printf '\033]0;看 ready\007\033[36m姓\033[0m名? '; read -r name`, "wait_for": "姓名?",
+	})
+	if opened.Screen != "姓名?" || opened.Status != "running" {
+		t.Fatalf("opened terminal = %+v", opened)
+	}
+	start := time.Now()
+	c.use(session, readTerminalTool, map[string]any{
+		"terminal": opened.Terminal, "wait_for": "ready", "wait_seconds": 1,
+	})
+	if elapsed := time.Since(start); elapsed < time.Second {
+		t.Fatalf("the window title satisfied a wait for program output in %s", elapsed)
+	}
+}
+
+func TestTerminalHistoryShowsTheLinkLabel(t *testing.T) {
+	c := openConsole(t)
+	session := c.session("Scrollback")
+	opened := c.use(session, openTerminalTool, map[string]any{
+		"command": `
+printf '\033]8;;https://example.invalid/看/hidden\007manual\033]8;;\007\n'
+i=0
+while [ "$i" -lt 40 ]; do echo "line $i"; i=$((i+1)); done
+printf 'ready'
+read -r name`,
+		"wait_for": "ready",
+	})
+	read := c.use(session, readTerminalTool, map[string]any{"terminal": opened.Terminal, "history_lines": 40})
+	if !strings.HasPrefix(read.History, "manual\nline 0\n") {
+		t.Fatalf("scrollback = %q", read.History)
+	}
+}
+
 func TestCanceledTerminalReadLeavesThePersonsInputUnread(t *testing.T) {
 	c := openConsole(t)
 	session := c.session("Interrupted answer")
@@ -299,6 +335,7 @@ type shownTerminal struct {
 	Status    string `json:"status"`
 	ExitCode  *int   `json:"exit_code"`
 	UserTyped bool   `json:"user_typed"`
+	History   string `json:"history"`
 	Screen    string `json:"screen"`
 }
 

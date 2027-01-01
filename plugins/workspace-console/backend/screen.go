@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"strconv"
 	"strings"
@@ -33,9 +34,11 @@ type screen struct {
 	left, era int
 	modes     map[ansi.Mode]bool
 
-	// written is the output since the model last typed, and known is the version
-	// of the screen that it last read or typed on.
-	written        []byte
+	// Only a wait needs plain output since the model last typed.
+	pending bytes.Buffer
+	written *plainText
+
+	// known is the version of the screen the model last read or typed on.
 	known, version uint64
 	changedAt      time.Time
 	// changed is closed by the next change.
@@ -101,9 +104,10 @@ func (s *screen) write(output []byte) []byte {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	_, _ = s.emulator.Write(output)
-	s.written = append(s.written, output...)
-	if over := len(s.written) - writtenLimit; over > 0 {
-		s.written = append(s.written[:0], s.written[over:]...)
+	s.pending.Write(output)
+	if over := s.pending.Len() - writtenLimit; over > 0 {
+		s.pending.Next(over)
+		s.written = nil
 	}
 	s.notify()
 	return s.sent()
@@ -147,6 +151,7 @@ func (s *screen) encode(text string, keys []string) ([][]byte, error) {
 		}
 		input = append(input, sent)
 	}
+	s.pending.Reset()
 	s.written, s.known = nil, s.version
 	return input, nil
 }
@@ -177,12 +182,53 @@ func (s *screen) read(historyLines int) reading {
 		r.cursor = &position{Row: at.Y + 1, Column: at.X + 1}
 	}
 	lines := s.history[len(s.history)-min(historyLines, r.above):]
-	plain := make([]string, len(lines))
-	for i, line := range lines {
-		plain[i] = strings.TrimRight(ansi.Strip(line), " ")
+	if len(lines) > 0 {
+		text := newPlainText()
+		for i, line := range lines {
+			if i > 0 {
+				text.buf.WriteByte('\n')
+			}
+			text.append([]byte(line))
+			text.buf.Truncate(len(bytes.TrimRight(text.buf.Bytes(), " ")))
+		}
+		r.history = text.buf.String()
 	}
-	r.history = strings.Join(plain, "\n")
 	return r
+}
+
+// The parser keeps a rune or an escape sequence together across writes.
+// A UTF-8 byte in a title or a link can look like its terminator on its own.
+type plainText struct {
+	parser ansi.Parser
+	buf    bytes.Buffer
+}
+
+func newPlainText() *plainText {
+	text := new(plainText)
+	text.parser.SetHandler(ansi.Handler{
+		Print:   func(r rune) { text.buf.WriteRune(r) },
+		Execute: func(b byte) { text.buf.WriteByte(b) },
+	})
+	return text
+}
+
+func (t *plainText) append(output []byte) {
+	for _, b := range output {
+		t.parser.Advance(b)
+	}
+}
+
+func (s *screen) contains(prompt string) bool {
+	if s.written == nil {
+		s.written = newPlainText()
+	}
+	s.written.append(s.pending.Bytes())
+	s.pending.Reset()
+	text := &s.written.buf
+	if over := text.Len() - writtenLimit; over > 0 {
+		text.Next(over)
+	}
+	return bytes.Contains(text.Bytes(), []byte(prompt))
 }
 
 // pause is how long the model waits for a program.
@@ -207,7 +253,7 @@ func (s *screen) wait(ctx context.Context, ended <-chan struct{}, p pause) {
 		if s.modes[ansi.ModeSynchronizedOutput] {
 			rest = s.changedAt.Add(cvt.SyncTimeout)
 		}
-		if p.until != "" && !found && strings.Contains(ansi.Strip(string(s.written)), p.until) {
+		if p.until != "" && !found && s.contains(p.until) {
 			found = true
 			// A program that keeps writing never comes to rest.
 			limit = earlier(limit, time.Now().Add(time.Second))
