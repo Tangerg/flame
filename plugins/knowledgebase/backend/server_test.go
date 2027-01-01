@@ -190,6 +190,12 @@ func TestTypedToolAndContextEntriesRetrieveThroughTheSameHostEmbedding(t *testin
 		if _, err := contracts.Search.Query(owner, knowledgebase, projectQuery); err == nil {
 			t.Fatal("damaged visible index returned search results")
 		}
+		if _, err := db.ExecContext(ctx, `UPDATE documents SET vectors=zeroblob(8) WHERE id='private'`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := contracts.Search.Query(owner, knowledgebase, projectQuery); !refusedAs(err, "invalid_index") {
+			t.Fatalf("a zero vector with the expected dimension must require reindexing: %v", err)
+		}
 		if _, err := contracts.Reindex.Command(owner, knowledgebase, "repair-private", wire.DocumentInput{ID: "private", ExpectedRevision: 1}); err != nil {
 			t.Fatal(err)
 		}

@@ -101,8 +101,13 @@ revision from its stored content. Source reads remain available.
 Every message that starts a Run retrieves up to four chunks from the shared
 library and the Session's Project with its last 4,096 code points. The
 [context contribution](backend/context.go) places them beside the message as
-reference data. A library without documents needs no embedding. A failed lookup
-is logged and the Run starts without passages. Disable the package to stop
+reference data. An empty selection needs no embedding. After the query
+embedding returns, one snapshot determines which documents are visible,
+ranks the chunks and supplies the text of the best matches. A document
+moved out of the Project during the call cannot enter the reply.
+
+An embedding refusal or invalid index is logged and the Run starts without
+passages. A storage failure stops the read. Disable the package to stop
 automatic retrieval.
 
 Import and reindex check the revision before embedding, and the index and its

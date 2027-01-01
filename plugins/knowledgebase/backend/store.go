@@ -29,6 +29,8 @@ func openStore(ctx context.Context, setup backend.Setup, path string) (*store, e
 	db, err := pluginstorage.Open(ctx, setup, path,
 		`CREATE TABLE IF NOT EXISTS documents (
 			`+source+`,
+			space TEXT GENERATED ALWAYS AS (source ->> '$.space') STORED NOT NULL,
+			chunks INTEGER GENERATED ALWAYS AS (json_array_length(source, '$.chunkEnds')) STORED NOT NULL,
 			vectors BLOB NOT NULL CHECK(length(vectors) > 0 AND length(vectors) % 4 = 0),
 			UNIQUE(id)
 		)`,
@@ -60,10 +62,9 @@ func (s *store) read(ctx context.Context, id string) (document knowledge.Documen
 	return document, err
 }
 
-// scanDocument reads a source and the columns that a query names after it.
-func scanDocument(scan func(...any) error, following ...any) (knowledge.Document, error) {
+func scanDocument(scan func(...any) error) (knowledge.Document, error) {
 	var snapshot knowledge.SourceSnapshot
-	if err := scan(append([]any{storedSource.Into(&snapshot)}, following...)...); err != nil {
+	if err := scan(storedSource.Into(&snapshot)); err != nil {
 		return knowledge.Document{}, err
 	}
 	document, err := knowledge.RestoreSource(snapshot)
@@ -74,54 +75,86 @@ func scanDocument(scan func(...any) error, following ...any) (knowledge.Document
 	return document, nil
 }
 
-func readVisible[T any](ctx context.Context, s *store, project, columns string, scan func(*sql.Rows) (T, error)) ([]T, error) {
+func (s *store) hasDocuments(ctx context.Context, project string) (bool, error) {
 	if _, err := identity.ParseOptionalProject(project); err != nil {
-		return nil, errInvalidProject
+		return false, errInvalidProject
 	}
-	documents := make([]T, 0)
+	var found bool
 	err := s.db.Read(ctx, func(reader framesqlite.Reader) error {
-		rows, err := reader.QueryContext(ctx, `SELECT `+columns+` FROM documents WHERE `+visibleProject+` ORDER BY id LIMIT ?`, project, knowledge.MaxDocuments+1)
-		if err != nil {
+		return reader.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM documents WHERE `+visibleProject+`)`, project).Scan(&found)
+	})
+	return found, err
+}
+
+func readVisible(ctx context.Context, reader framesqlite.Reader, project, columns string, visit func(*sql.Rows) error) error {
+	rows, err := reader.QueryContext(ctx, `SELECT `+columns+` FROM documents WHERE `+visibleProject+` ORDER BY id LIMIT ?`, project, knowledge.MaxDocuments+1)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for count := 0; rows.Next(); count++ {
+		if count == knowledge.MaxDocuments {
+			return errors.New("knowledge base: stored document capacity exceeded")
+		}
+		if err := visit(rows); err != nil {
 			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			document, err := scan(rows)
-			if err != nil {
-				return err
-			}
-			documents = append(documents, document)
-		}
-		return rows.Err()
-	})
-	if err != nil {
-		return nil, err
 	}
-	if len(documents) > knowledge.MaxDocuments {
-		return nil, errors.New("knowledge base: stored document capacity exceeded")
-	}
-	return documents, nil
+	return rows.Err()
 }
 
 func (s *store) summaries(ctx context.Context, project string) ([]knowledge.Summary, error) {
-	return readVisible(ctx, s, project, "source", func(rows *sql.Rows) (knowledge.Summary, error) {
-		document, err := scanDocument(rows.Scan)
-		if err != nil {
-			return knowledge.Summary{}, err
-		}
-		return document.Summary(), nil
+	if _, err := identity.ParseOptionalProject(project); err != nil {
+		return nil, errInvalidProject
+	}
+	summaries := []knowledge.Summary{}
+	err := s.db.Read(ctx, func(reader framesqlite.Reader) error {
+		return readVisible(ctx, reader, project, "source", func(rows *sql.Rows) error {
+			document, err := scanDocument(rows.Scan)
+			if err != nil {
+				return err
+			}
+			summaries = append(summaries, document.Summary())
+			return nil
+		})
 	})
+	return summaries, err
 }
 
-func (s *store) indexedDocuments(ctx context.Context, project string) ([]knowledge.IndexedDocument, error) {
-	return readVisible(ctx, s, project, "source,vectors", func(rows *sql.Rows) (knowledge.IndexedDocument, error) {
-		var vectors pluginstorage.Vector
-		document, err := scanDocument(rows.Scan, &vectors)
+func (s *store) matches(ctx context.Context, project string, ranking *knowledge.Ranking) ([]knowledge.Match, error) {
+	matches := []knowledge.Match{}
+	err := s.db.Read(ctx, func(reader framesqlite.Reader) error {
+		err := readVisible(ctx, reader, project, "id,space,chunks,vectors", func(rows *sql.Rows) error {
+			var id, space string
+			var chunks int
+			var vectors pluginstorage.Vector
+			if err := rows.Scan(&id, &space, &chunks, &vectors); err != nil {
+				return err
+			}
+			return ranking.Add(id, space, chunks, vectors)
+		})
 		if err != nil {
-			return knowledge.IndexedDocument{}, err
+			return err
 		}
-		return document.WithVectors(vectors), nil
+		sources := make(map[string]knowledge.Document)
+		for hit := range ranking.Hits() {
+			document, ok := sources[hit.ID]
+			if !ok {
+				document, err = scanDocument(reader.QueryRowContext(ctx, `SELECT source FROM documents WHERE id=?`, hit.ID).Scan)
+				if err != nil {
+					return err
+				}
+				sources[hit.ID] = document
+			}
+			match, err := document.Match(hit)
+			if err != nil {
+				return err
+			}
+			matches = append(matches, match)
+		}
+		return nil
 	})
+	return matches, err
 }
 
 func (s *store) indexTarget(ctx context.Context, id string, expected int64) (knowledge.Document, error) {

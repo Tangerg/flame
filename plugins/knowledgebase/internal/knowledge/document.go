@@ -1,9 +1,7 @@
 package knowledge
 
 import (
-	"cmp"
 	"errors"
-	"math"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -114,14 +112,28 @@ func validateContent(content Content) error {
 }
 
 func (d Draft) Texts() []string {
-	text := []rune(d.content.Text)
-	chunks := make([]string, 0, len(d.chunkEnds))
-	start := 0
-	for _, end := range d.chunkEnds {
-		chunks = append(chunks, string(text[start:end]))
-		start = end
+	texts := make([]string, 0, len(d.chunkEnds))
+	for _, text := range d.chunks {
+		texts = append(texts, text)
 	}
-	return chunks
+	return texts
+}
+
+// Chunk ends count Unicode code points. Slice the original text at their UTF-8 boundaries.
+func (d Draft) chunks(yield func(int, string) bool) {
+	text := d.content.Text
+	offset, position := 0, 0
+	for index, end := range d.chunkEnds {
+		start := offset
+		for position < end {
+			_, width := utf8.DecodeRuneInString(text[offset:])
+			offset += width
+			position++
+		}
+		if !yield(index, text[start:offset]) {
+			return
+		}
+	}
 }
 
 func (d Draft) Content() Content { return d.content }
@@ -291,73 +303,4 @@ func (d Document) Summary() Summary {
 
 func (d Document) SourceSnapshot() SourceSnapshot {
 	return SourceSnapshot{Content: d.draft.content, Revision: d.revision, Space: d.space, ChunkEnds: slices.Clone(d.draft.chunkEnds), PDF: d.draft.pdf.clone()}
-}
-
-type Match struct {
-	Document Header         `json:"document"`
-	Chunk    int            `json:"chunk"`
-	Start    SourcePosition `json:"start"`
-	Text     string         `json:"text"`
-	Score    float64        `json:"score"`
-}
-
-type IndexedDocument struct {
-	document Document
-	vectors  []float32
-}
-
-// WithVectors takes the vectors that were stored for this exact revision.
-func (d Document) WithVectors(vectors []float32) IndexedDocument {
-	return IndexedDocument{document: d, vectors: vectors}
-}
-
-func (d IndexedDocument) Search(space string, query []float32) ([]Match, error) {
-	if space != d.document.space {
-		return nil, ErrEmbeddingSpace
-	}
-	texts := d.document.draft.Texts()
-	queryNorm := vectorNorm(query)
-	if queryNorm == 0 || len(query)*len(texts) != len(d.vectors) {
-		return nil, ErrInvalidIndex
-	}
-	matches := make([]Match, 0, len(texts))
-	header := d.document.Header()
-	position := SourcePosition{PageLine: PageLine{Page: 1, Line: 1}, Column: 1}
-	for i, text := range texts {
-		vector := d.vectors[i*len(query) : (i+1)*len(query)]
-		var dot float64
-		for j, value := range vector {
-			dot += float64(value) * float64(query[j])
-		}
-		score := dot / (queryNorm * vectorNorm(vector))
-		if score > 0 {
-			matches = append(matches, Match{Document: header, Chunk: i + 1, Start: position, Text: text, Score: min(1, score)})
-		}
-		position.advance(text)
-	}
-	return matches, nil
-}
-
-func Rank(matches []Match, limit int) []Match {
-	slices.SortFunc(matches, func(a, b Match) int {
-		if order := cmp.Compare(b.Score, a.Score); order != 0 {
-			return order
-		}
-		if order := cmp.Compare(a.Document.ID, b.Document.ID); order != 0 {
-			return order
-		}
-		return cmp.Compare(a.Chunk, b.Chunk)
-	})
-	return matches[:min(limit, len(matches))]
-}
-
-func vectorNorm(vector []float32) float64 {
-	var sum float64
-	for _, value := range vector {
-		if math.IsNaN(float64(value)) || math.IsInf(float64(value), 0) {
-			return 0
-		}
-		sum += float64(value) * float64(value)
-	}
-	return math.Sqrt(sum)
 }
