@@ -41,21 +41,22 @@ export class TrackedCommands {
     return () => this.#listeners.delete(listener);
   };
 
-  /** Whether the whole task was carried out. */
-  async run(subject: string, task: (send: Send) => Promise<void>): Promise<boolean> {
-    if (this.owner.signal.aborted || isHeld(this.#states.get(subject))) return false;
+  /** Only the task that completed for this owner can continue from its answer. */
+  async run<T>(subject: string, task: (send: Send) => Promise<T>): Promise<T | undefined> {
+    if (this.owner.signal.aborted || isHeld(this.#states.get(subject))) return;
     this.#publish(subject, { phase: "running" });
+    let result: T;
     try {
-      await task((command, request) => {
+      result = await task((command, request) => {
         const original = this.owner.track((signal) => command(request, signal));
         return this.#settle(subject, original);
       });
     } catch (error) {
       this.#publish(subject, { phase: "refused", error });
-      return false;
+      return;
     }
     this.#publish(subject, undefined);
-    return !this.owner.signal.aborted;
+    if (!this.owner.signal.aborted) return result;
   }
 
   /** Forgets a refusal that no longer describes what the person is about to do. */

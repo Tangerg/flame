@@ -6,7 +6,7 @@ import { ComponentModules } from "@/features/plugins/adapters/componentModules";
 import { componentFailureScope } from "@/features/plugins/ui/InstalledComponent";
 import { isCancellationReason, type ChildLifetime } from "dougong";
 import { type FlameClient, RpcConnectionError } from "@flame/runtime-client";
-import type { ReleaseID, Source } from "@flame/runtime-client/wire";
+import type { PluginInstallation, ReleaseID, Source } from "@flame/runtime-client/wire";
 import type { ContributionScope } from "@/extensions/definePlugin";
 import { DATA_PROVIDER, requiredParams } from "@/extensions/dataProvider";
 import { ComponentCompositions } from "@/features/plugins/ui/ComponentCompositions";
@@ -105,7 +105,10 @@ function createPackageReconciler({
     }
     contributeThemes(themeAccess, lifetime, installation);
   };
-  return async (installations: InstalledPackage[], failures: Map<string, unknown>) => {
+  return async (
+    installations: InstalledPackage[],
+    failed: (installation: InstalledPackage, error: unknown) => void,
+  ) => {
     const admitted = installations.filter((item) => item.presentation === "admitted");
     // Withholding an enabled package leaves its language eligible for the
     // dictionary the window already has.
@@ -147,7 +150,7 @@ function createPackageReconciler({
         resources.set(installation.id, { signature, lifetime });
       } catch (error) {
         await lifetime.dispose();
-        failures.set(installation.id, error);
+        failed(installation, error);
       }
     }
   };
@@ -180,7 +183,11 @@ export function registerPackageContributions(
     track,
   );
   let pending = Promise.withResolvers<void>();
-  const requestRefresh = () => pending.resolve();
+  const requestPresentation = () => {
+    if (signal.aborted) return;
+    pending.resolve();
+    void replaceCachedRead({ queryKey: [PACKAGES_KEY] });
+  };
   const withdrawn = new Set<string>();
   signal.addEventListener(
     "abort",
@@ -196,14 +203,14 @@ export function registerPackageContributions(
       holdsPanel: modules.holdsPanel,
       withdrawn: async (id, change) => {
         withdrawn.add(id);
-        requestRefresh();
+        requestPresentation();
         try {
           const closing = AbortSignal.any([signal, AbortSignal.timeout(CLOSING_MS)]);
           await settleBeforeAbort(modules.released(id), closing);
           return await change();
         } finally {
           withdrawn.delete(id);
-          requestRefresh();
+          requestPresentation();
         }
       },
     }),
@@ -221,8 +228,14 @@ export function registerPackageContributions(
     });
     return release;
   };
-  const readPackages = (caller?: AbortSignal) =>
-    track(async (owned) => {
+  const unavailable = (row: PluginInstallation, error: unknown): PackageRealizationFailure => ({
+    label: row.selected,
+    reason: failureMessage(error),
+    retry: requestRefresh,
+  });
+  const readCatalog = () => {
+    const controller = new AbortController();
+    const result = track(async (owned) => {
       const rows = await client.plugins.list({}, owned).autoPagingToArray();
       const keep = new Set(rows.map((item) => JSON.stringify(releaseID(item))));
       for (const id of releases.keys()) {
@@ -233,27 +246,36 @@ export function registerPackageContributions(
       );
       owned.throwIfAborted();
       const installations: InstalledPackage[] = [];
-      const failures = new Map<string, unknown>();
+      const failures = new Map<string, PackageRealizationFailure>();
       results.forEach((result, index) => {
         if (result.status === "fulfilled") {
-          const installation = result.value;
-          installations.push({ ...installation, isWithdrawn: withdrawn.has(installation.id) });
+          installations.push(result.value);
         } else {
-          failures.set(rows[index]!.id, result.reason);
+          const row = rows[index]!;
+          failures.set(row.id, unavailable(row, result.reason));
+          reportPluginError(packageScopedId(row.id, "release"), "setup", result.reason);
         }
       });
-      const labels = new Map(rows.map(({ id, selected }) => [id, selected]));
-      return { installations, failures, labels };
-    }, caller);
+      return { installations, failures };
+    }, controller.signal);
+    return { controller, result };
+  };
+
+  // Settings and contributions share the read for one catalog announcement.
+  // Withdrawing a package changes only its presentation in this window.
+  let catalog: ReturnType<typeof readCatalog> | undefined;
+  const currentCatalog = () => (catalog ??= readCatalog());
+  const requestRefresh = () => {
+    catalog?.controller.abort();
+    catalog = undefined;
+    requestPresentation();
+  };
+  const presented = (rows: InstalledPackage[]) =>
+    rows.map((row) => (withdrawn.has(row.id) ? { ...row, isWithdrawn: true } : row));
+
   scope.add(DATA_PROVIDER, {
     key: PACKAGES_KEY,
-    fetcher: async (_params?: unknown, caller?: AbortSignal) => {
-      const { installations, failures } = await readPackages(caller);
-      for (const [id, error] of failures) {
-        reportPluginError(packageScopedId(id, "release"), "setup", error);
-      }
-      return installations;
-    },
+    fetcher: async () => presented((await currentCatalog().result).installations),
   });
   scope.add(DATA_PROVIDER, {
     key: BACKENDS_KEY,
@@ -327,28 +349,26 @@ export function registerPackageContributions(
           if (signal.aborted) return;
           // Capture changes during the read before yielding to the transport.
           pending = Promise.withResolvers<void>();
-          void replaceCachedRead({ queryKey: [PACKAGES_KEY] });
           const connection = runtime.connectionGeneration();
-          const read = await readPackages().catch((error: unknown) => {
-            if (!(error instanceof RpcConnectionError)) throw error;
+          const observed = currentCatalog();
+          const [read] = await Promise.allSettled([observed.result]);
+          if (signal.aborted) return;
+          if (observed !== catalog) continue;
+          if (read.status === "rejected") {
+            if (!(read.reason instanceof RpcConnectionError)) throw read.reason;
             // The next connection announces every catalog, which asks for this read again.
             if (connection) runtime.reportConnectionLoss(connection);
+            continue;
+          }
+          const installations = presented(read.value.installations);
+          const failures = new Map(read.value.failures);
+          withdrawSettlement();
+          await reconcile(installations, (row, error) => {
+            failures.set(row.id, unavailable(row, error));
           });
           if (signal.aborted) return;
-          if (!read) continue;
-          const { installations, failures, labels } = read;
-          withdrawSettlement();
-          await reconcile(installations, failures);
-          if (signal.aborted) return;
-          const issues = new Map<string, PackageRealizationFailure>();
-          for (const [id, error] of failures) {
-            issues.set(id, {
-              label: labels.get(id),
-              reason: failureMessage(error),
-              retry: requestRefresh,
-            });
-          }
-          publishSettlement({ installations, failures: issues, failure: null });
+          if (observed !== catalog) continue;
+          publishSettlement({ installations, failures, failure: null });
         }
       } catch (error) {
         const reasons = [error];

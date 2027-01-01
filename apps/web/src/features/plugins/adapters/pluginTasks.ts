@@ -5,16 +5,8 @@ import type {
   Role,
   Source,
 } from "@flame/runtime-client/wire";
-import { replaceCachedRead } from "@/lib/queryClient";
 import { type PackageChoice, preparePackageSource } from "./packageSource";
-import {
-  BACKENDS_KEY,
-  installationTarget,
-  PACKAGES_KEY,
-  PROVIDERS_KEY,
-  type InstalledPackage,
-  type PackageOperations,
-} from "./packages";
+import { installationTarget, type InstalledPackage, type PackageOperations } from "./packages";
 import type { Send } from "./trackedCommands";
 
 /** The catalog of the releases that come with Flame. */
@@ -52,148 +44,123 @@ export function settingsAfter(installation: InstalledPackage, next: Release) {
 /** The subject of an installation's commands until the plugin has an ID. */
 export const INSTALLING = "install";
 
-export async function installPlugin(
+export const installPlugin = (
   operations: PackageOperations,
   choice: PackageChoice,
   isolated: boolean,
-): Promise<PluginInstallation | undefined> {
-  let installed: PluginInstallation | undefined;
-  await operations.commands.run(INSTALLING, async (send) => {
-    const source = await preparePackageSource(operations, choice);
-    installed = await send(operations.plugins.install, { source, isolated });
-    await replaceCachedRead({ queryKey: [PACKAGES_KEY] });
-  });
-  return installed;
-}
-
-const change = (
-  { commands }: PackageOperations,
-  { id }: PluginInstallation,
-  task: (send: Send) => Promise<unknown>,
 ) =>
-  commands.run(id, async (send) => {
-    try {
-      await task(send);
-    } finally {
-      // A step that was refused leaves the ones before it in place.
-      await replaceCachedRead({ queryKey: [PACKAGES_KEY] });
-    }
+  operations.commands.run(INSTALLING, async (send) => {
+    const source = await preparePackageSource(operations, choice);
+    return send(operations.plugins.install, { source, isolated });
   });
 
 /** The Runtime replaces, configures and removes a plugin only while nobody uses it. */
-const changeUnused = (
+const changeUnused = <T>(
   operations: PackageOperations,
-  installation: PluginInstallation,
-  task: (send: Send) => Promise<unknown>,
-) =>
-  change(operations, installation, (send) =>
-    operations.withdrawn(installation.id, () => task(send)),
-  );
+  id: string,
+  task: (send: Send) => Promise<T>,
+) => operations.commands.run(id, (send) => operations.withdrawn(id, () => task(send)));
 
 export const setPluginEnabled = (
   operations: PackageOperations,
   installation: PluginInstallation,
   enabled: boolean,
 ) =>
-  change(operations, installation, (send) =>
+  operations.commands.run(installation.id, (send) =>
     send(operations.plugins.setEnabled, { ...installationTarget(installation), enabled }),
   );
 
 export const configurePlugin = (
   operations: PackageOperations,
-  installation: PluginInstallation,
   request: ConfigurePluginRequest,
   { enable }: { enable: boolean },
 ) =>
-  changeUnused(operations, installation, async (send) => {
+  changeUnused(operations, request.installationId, async (send) => {
     const { plugins } = operations;
     const configured = await send(plugins.configure, request);
-    if (enable) {
-      await send(plugins.setEnabled, { ...installationTarget(configured), enabled: true });
-    }
+    return enable
+      ? send(plugins.setEnabled, { ...installationTarget(configured), enabled: true })
+      : configured;
   });
 
 export const restartBackend = (
   { backends, commands }: PackageOperations,
   { id }: PluginInstallation,
-) =>
-  commands.run(id, async (send) => {
-    try {
-      await send(backends.restart, { installationId: id });
-    } finally {
-      await replaceCachedRead({ queryKey: [BACKENDS_KEY] });
-    }
-  });
+) => commands.run(id, (send) => send(backends.restart, { installationId: id }));
 
 export const uninstallPlugin = (operations: PackageOperations, installation: PluginInstallation) =>
-  changeUnused(operations, installation, async (send) => {
+  changeUnused(operations, installation.id, async (send) => {
     const { plugins } = operations;
     const { id: installationId, version } = installation.enabled
       ? await send(plugins.setEnabled, { ...installationTarget(installation), enabled: false })
       : installation;
-    await send(plugins.uninstall, { installationId, version });
+    return send(plugins.uninstall, { installationId, version });
   });
+
+async function stage(
+  operations: PackageOperations,
+  send: Send,
+  installation: InstalledPackage,
+  choice: PackageChoice,
+): Promise<InstalledPackage> {
+  const source = await preparePackageSource(operations, choice);
+  const { id: installationId, version, release } = installation;
+  const staged = await send(operations.plugins.stage, { installationId, version, source });
+  return { ...staged, release };
+}
 
 /** Puts a release beside the one in use, where the two can be compared. */
 export const stageRelease = (
   operations: PackageOperations,
-  installation: PluginInstallation,
+  installation: InstalledPackage,
   choice: PackageChoice,
 ) =>
-  change(operations, installation, async (send) => {
-    const source = await preparePackageSource(operations, choice);
-    const { id: installationId, version } = installation;
-    await send(operations.plugins.stage, { installationId, version, source });
-  });
+  operations.commands.run(installation.id, (send) => stage(operations, send, installation, choice));
 
 export const acceptRelease = (
   operations: PackageOperations,
   installation: PluginInstallation,
-  release: string,
+  next: Release,
   { pause }: { pause: boolean },
 ) =>
-  changeUnused(operations, installation, async (send) => {
+  changeUnused(operations, installation.id, async (send) => {
     const { plugins } = operations;
     const current = pause
       ? await send(plugins.setEnabled, { ...installationTarget(installation), enabled: false })
       : installation;
-    await send(plugins.select, { ...installationTarget(current), release });
+    const selected = await send(plugins.select, {
+      ...installationTarget(current),
+      release: next.release,
+    });
+    return { ...selected, release: next };
   });
 
 /**
  * Puts a release that comes with Flame in use. One that asks for settings again waits
  * beside the release in use, where the two can be compared.
  */
-export async function takeRelease(
+export const takeRelease = (
   operations: PackageOperations,
   installation: InstalledPackage,
   choice: PackageChoice,
-): Promise<"used" | "waits" | "refused"> {
-  let outcome: "used" | "waits" = "used";
-  const isDone = await change(operations, installation, async (send) => {
-    const { plugins } = operations;
-    const source = await preparePackageSource(operations, choice);
-    const { id: installationId, version } = installation;
-    const staged = await send(plugins.stage, { installationId, version, source });
+) =>
+  operations.commands.run(installation.id, async (send) => {
+    const staged = await stage(operations, send, installation, choice);
     const release = staged.staged!.digest;
     const next = await operations.track((signal) =>
-      plugins.release({ installationId, release }, signal),
+      operations.plugins.release({ installationId: staged.id, release }, signal),
     );
-    const { needed, forgotten } = settingsAfter(installation, next);
-    if (needed.length + forgotten.length > 0) {
-      outcome = "waits";
-      return;
-    }
-    await operations.withdrawn(installationId, () =>
-      send(plugins.select, { ...installationTarget(staged), release }),
+    const { needed, forgotten } = settingsAfter(staged, next);
+    if (needed.length + forgotten.length > 0) return staged;
+    const selected = await operations.withdrawn(staged.id, () =>
+      send(operations.plugins.select, { ...installationTarget(staged), release }),
     );
+    return { ...selected, release: next };
   });
-  return isDone ? outcome : "refused";
-}
 
 /** The staged release goes when the one in use is selected again. */
 export const discardRelease = (operations: PackageOperations, installation: PluginInstallation) =>
-  change(operations, installation, (send) =>
+  operations.commands.run(installation.id, (send) =>
     send(operations.plugins.select, installationTarget(installation)),
   );
 
@@ -202,7 +169,7 @@ export const followUpdates = (
   installation: PluginInstallation,
   catalogId: string | null,
 ) =>
-  change(operations, installation, async (send) => {
+  operations.commands.run(installation.id, async (send) => {
     const { plugins } = operations;
     let current = installation;
     if (current.management === "distribution") {
@@ -212,17 +179,16 @@ export const followUpdates = (
       });
     }
     if (catalogId !== DISTRIBUTION) {
-      if ((current.followCatalogId ?? null) !== catalogId) {
-        await send(plugins.track, { ...installationTarget(current), catalogId });
-      }
-      return;
+      return (current.followCatalogId ?? null) === catalogId
+        ? current
+        : send(plugins.track, { ...installationTarget(current), catalogId });
     }
     // Flame's own releases follow neither a catalog nor a release that waits.
     if (current.followCatalogId) {
       current = await send(plugins.track, { ...installationTarget(current), catalogId: null });
     }
     if (current.staged) current = await send(plugins.select, installationTarget(current));
-    await send(plugins.setManagement, {
+    return send(plugins.setManagement, {
       ...installationTarget(current),
       management: "distribution",
     });
@@ -234,11 +200,4 @@ export const chooseProvider = (
   { bindings, commands }: PackageOperations,
   { role, version }: Role,
   selected: Source | null,
-) =>
-  commands.run(roleSubject(role), async (send) => {
-    try {
-      await send(bindings.choose, { role, version, selected });
-    } finally {
-      await replaceCachedRead({ queryKey: [PROVIDERS_KEY] });
-    }
-  });
+) => commands.run(roleSubject(role), (send) => send(bindings.choose, { role, version, selected }));

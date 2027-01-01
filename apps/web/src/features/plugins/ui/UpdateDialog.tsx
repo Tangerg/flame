@@ -14,12 +14,11 @@ import { useLocale, useT } from "@/lib/i18n/index";
 import { failureText } from "@/lib/rpcErrors";
 import { CommandNotice } from "./CommandNotice";
 import { PackageSourceField } from "./PackageSourceField";
-import { labelIn, releaseChanges, type ListedPlugin } from "./pluginPresentation";
+import { labelIn, listedPlugin, releaseChanges, type ListedPlugin } from "./pluginPresentation";
 
 /** Compares the release that waits with the one in use, and puts it in its place. */
 export function UpdateDialog({
   plugin,
-  offered,
   isChosenHere,
   closesPanels,
   operations,
@@ -29,8 +28,6 @@ export function UpdateDialog({
   onClose,
 }: {
   plugin: ListedPlugin;
-  /** The digest of the release that waited before the dialog was opened. */
-  offered: string | undefined;
   /** The dialog asks which release it should be. */
   isChosenHere: boolean;
   /** Panels of the plugin are open. */
@@ -39,7 +36,7 @@ export function UpdateDialog({
   command: CommandState | undefined;
   finalFocus: FormDialogProps["finalFocus"];
   /** With settings to enter, the plugin is off until they are there. */
-  onDone(outcome: { needsSettings: boolean }): void;
+  onDone(enable?: ListedPlugin): void;
   onClose(): void;
 }) {
   const t = useT();
@@ -47,9 +44,8 @@ export function UpdateDialog({
   const list = new Intl.ListFormat(locale);
   const [choice, setChoice] = useState<PackageChoice>();
   const [isStaged, setStaged] = useState(!isChosenHere);
-  // What was agreed to stays in view until its answer is there.
-  const [agreed, setAgreed] = useState<ListedPlugin>();
-  const { installation, name } = agreed ?? plugin;
+  const [installation, setInstallation] = useState(plugin.installation);
+  const { name } = plugin;
   const { enabled, id, management, release, selected } = installation;
   const waiting = isStaged ? installation.staged : undefined;
   const next = usePluginRelease(waiting && { installationId: id, release: waiting.digest });
@@ -71,23 +67,27 @@ export function UpdateDialog({
     setChoice(next);
     setStaged(false);
     operations.commands.forget(id);
-    if (next) setStaged(await stageRelease(operations, installation, next));
-  }
-
-  async function accept() {
-    setAgreed(plugin);
-    if (await acceptRelease(operations, installation, waiting!.digest, { pause: needsSettings })) {
-      onDone({ needsSettings });
-    } else {
-      setAgreed(undefined);
+    if (!next) return;
+    const staged = await stageRelease(operations, installation, next);
+    if (staged) {
+      setInstallation(staged);
+      setStaged(true);
     }
   }
 
+  async function accept() {
+    const selected = await acceptRelease(operations, installation, next.data!, {
+      pause: needsSettings,
+    });
+    if (selected) onDone(needsSettings ? listedPlugin(selected, locale) : undefined);
+  }
+
   function close() {
-    const { distributionDigest, staged } = plugin.installation;
+    const { distributionDigest, staged } = installation;
+    const offered = plugin.installation.staged?.digest;
     // Flame's own release is there to be staged again. A catalog's waits for the next time.
     if (staged && (staged.digest !== offered || staged.digest === distributionDigest)) {
-      void discardRelease(operations, plugin.installation);
+      void discardRelease(operations, installation);
     }
     onClose();
   }

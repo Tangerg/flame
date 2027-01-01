@@ -206,11 +206,9 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
 
   const installing = states.get(INSTALLING);
   const concerned = task && "plugin" in task ? task : undefined;
-  const latest =
-    concerned &&
-    (plugins?.find(({ installation }) => installation.id === concerned.plugin.installation.id) ??
-      concerned.plugin);
-  const command = latest && states.get(latest.installation.id);
+  // A dialog acts on the version the person reviewed, even if the catalog has moved on.
+  const command = concerned && states.get(concerned.plugin.installation.id);
+  const dialogKey = concerned && `${concerned.kind}:${concerned.plugin.installation.id}`;
 
   const begin = (kind: PluginTask | "update", plugin: ListedPlugin, opener: HTMLElement) => {
     const { id } = plugin.installation;
@@ -269,9 +267,10 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
       if (update?.kind !== "supplied") continue;
       const outcome = await takeRelease(operations, installation, update.choice);
       setUpdating((ids) => ids.difference(new Set([installation.id])));
-      if (outcome === "used") updated.push(name);
-      if (outcome === "waits" && supplied.length === 1) {
-        begin("update", plugin, triggers.current.get(installation.id)!);
+      if (!outcome) continue;
+      if (!outcome.staged) updated.push(name);
+      else if (supplied.length === 1) {
+        begin("update", listedPlugin(outcome, locale), triggers.current.get(installation.id)!);
       }
     }
     if (updated.length) setSaid(t("plugins.said.updated", { name: list.format(updated) }));
@@ -435,7 +434,7 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
                     command={states.get(id)}
                     errors={errorsOf.get(id) ?? []}
                     isExpanded={expanded.has(id)}
-                    isInDialog={latest?.installation.id === id}
+                    isInDialog={concerned?.plugin.installation.id === id}
                     isNew={newest === id}
                     isUpdating={updating.has(id)}
                     triggerRef={(trigger) => {
@@ -511,24 +510,24 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
             onClose={close}
           />
         )}
-        {concerned && latest && (concerned.kind === "configure" || concerned.kind === "enable") && (
+        {(concerned?.kind === "configure" || concerned?.kind === "enable") && (
           <PluginSettingsDialog
-            key={concerned.kind}
-            installation={latest.installation}
-            name={latest.name}
+            key={dialogKey}
+            installation={concerned.plugin.installation}
+            name={concerned.plugin.name}
             runtime={onThisComputer ? undefined : location}
             enables={concerned.kind === "enable"}
             closesPanels={concerned.closesPanels}
             command={command}
             finalFocus={finalFocus}
-            onEdit={() => commands.forget(latest.installation.id)}
+            onEdit={() => commands.forget(concerned.plugin.installation.id)}
             onSave={async (request) => {
               const enable = concerned.kind === "enable";
-              if (await configurePlugin(operations, latest.installation, request, { enable })) {
+              if (await configurePlugin(operations, request, { enable })) {
                 finish(
                   concerned,
                   enable
-                    ? t("plugins.said.enabled", { name: latest.name })
+                    ? t("plugins.said.enabled", { name: concerned.plugin.name })
                     : t("plugins.said.saved"),
                 );
               }
@@ -536,20 +535,20 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
             onClose={close}
           />
         )}
-        {concerned && latest && (concerned.kind === "update" || concerned.kind === "replace") && (
+        {(concerned?.kind === "update" || concerned?.kind === "replace") && (
           <UpdateDialog
-            plugin={latest}
-            offered={concerned.plugin.installation.staged?.digest}
+            key={dialogKey}
+            plugin={concerned.plugin}
             isChosenHere={concerned.kind === "replace"}
             closesPanels={concerned.closesPanels}
             operations={operations}
             command={command}
             finalFocus={finalFocus}
-            onDone={({ needsSettings }) =>
+            onDone={(enable) =>
               finish(
                 concerned,
-                t("plugins.said.updated", { name: latest.name }),
-                needsSettings ? { kind: "enable", plugin: latest, closesPanels: false } : undefined,
+                t("plugins.said.updated", { name: concerned.plugin.name }),
+                enable ? { kind: "enable", plugin: enable, closesPanels: false } : undefined,
               )
             }
             onClose={close}
@@ -580,10 +579,10 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
             onCancel={close}
           />
         )}
-        {concerned?.kind === "uninstall" && latest && (
+        {concerned?.kind === "uninstall" && (
           <ConfirmDialog
             open
-            title={t("plugins.uninstall.title", { name: latest.name })}
+            title={t("plugins.uninstall.title", { name: concerned.plugin.name })}
             description={t("plugins.uninstall.body")}
             confirmLabel={t("plugins.uninstall")}
             cancelLabel={t("common.cancel")}
@@ -592,8 +591,8 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
             disabled={isHeld(command)}
             finalFocus={finalFocus}
             onConfirm={async () => {
-              if (await uninstallPlugin(operations, latest.installation)) {
-                finish(concerned, t("plugins.said.uninstalled", { name: latest.name }));
+              if (await uninstallPlugin(operations, concerned.plugin.installation)) {
+                finish(concerned, t("plugins.said.uninstalled", { name: concerned.plugin.name }));
               }
             }}
             onCancel={close}
