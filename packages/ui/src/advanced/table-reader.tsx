@@ -210,7 +210,9 @@ export function TableReader({
   const pendingPreview = useRef<TablePosition | null>(null);
 
   function handlePreviewOpenChange(open: boolean) {
-    pendingPreview.current = open ? tablePosition(tableRef.current) : null;
+    pendingPreview.current = open
+      ? tablePosition(viewportRef.current!, tableRef.current!)
+      : null;
     setPreview(open ? "open" : "closed");
   }
 
