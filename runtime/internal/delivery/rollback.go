@@ -94,11 +94,11 @@ func encodeRollback(ctx context.Context, content operation.ContentStore, owner s
 		scope := operation.ContentScope{Principal: owner, SessionID: out.Maintenance.SessionID, HistoryID: out.Maintenance.HistoryID}
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		files := stagedFiles{expires: now.Add(operation.StagingLifetime)}
-		project := itemProjection{reference: func(_ context.Context, _ protocol.SessionKey, _ string, _ int, meta protocol.Content, data []byte) (*protocol.Content, error) {
+		project := itemProjection{reference: func(_ context.Context, _ itemSource, meta protocol.Content, data []byte) (*protocol.Content, error) {
 			ref := files.add(meta.Purpose, meta.Name, meta.MediaType, data)
 			return &ref, nil
 		}}
-		blocks, err := project.blocks(ctx, protocol.SessionKey{}, opening.ItemID.String(), opening.Body.Content)
+		blocks, err := project.blocks(ctx, itemSource{}, opening.Body.Content)
 		if err != nil {
 			return nil, err
 		}

@@ -18,7 +18,7 @@ func (b *archiveBlobs) exchange(_ context.Context, _ exchangeSource, data []byte
 	return new(b.add(protocol.Content{Purpose: protocol.ContentResult, MediaType: exchangeMediaType}, data)), nil
 }
 
-func archiveReference(_ context.Context, _ protocol.SessionKey, _ string, _ int, meta protocol.Content, data []byte) (*protocol.Content, error) {
+func archiveReference(_ context.Context, _ itemSource, meta protocol.Content, data []byte) (*protocol.Content, error) {
 	return new(archiveContent(meta, data)), nil
 }
 
@@ -28,7 +28,7 @@ func archiveContent(meta protocol.Content, data []byte) protocol.Content {
 	return meta
 }
 
-func (b *archiveBlobs) reference(_ context.Context, _ protocol.SessionKey, _ string, _ int, meta protocol.Content, data []byte) (*protocol.Content, error) {
+func (b *archiveBlobs) reference(_ context.Context, _ itemSource, meta protocol.Content, data []byte) (*protocol.Content, error) {
 	return new(b.add(meta, data)), nil
 }
 

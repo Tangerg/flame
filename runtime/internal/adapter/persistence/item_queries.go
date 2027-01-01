@@ -95,6 +95,10 @@ func (t *TranscriptStore) walkItems(ctx context.Context, columns string, f sessi
 		query += " AND h.session_id=? AND s.history_id=?"
 		args = append(args, f.SessionID, f.HistoryID)
 	}
+	if !f.ItemID.IsZero() {
+		query += " AND h.item_id=?"
+		args = append(args, f.ItemID)
+	}
 	if f.Beyond > 0 {
 		query += " AND h.seq>?"
 		args = append(args, f.Beyond)

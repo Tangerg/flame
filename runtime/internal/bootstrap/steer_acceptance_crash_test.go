@@ -131,6 +131,10 @@ func TestSteerAcceptanceCrashHelper(t *testing.T) {
 	if err != nil || snapshot.Info.ActiveRootID != "" || snapshot.Info.LastRootID() != request.RootRunID || len(snapshot.Items.Inputs) != 1 || snapshot.Items.Inputs[0].Delivery.UserItemID != receipt.UserItemID || snapshot.Items.Inputs[0].Delivery.Disposition != protocol.InputNotApplied {
 		t.Fatalf("unapplied input left its original Run live: %+v, %v", snapshot, err)
 	}
+	ref := saved.Blocks[1].Content.Ref
+	if image, err := endpoint.ReadContent(t.Context(), ref); err != nil || protocol.ContentDigest(image.Data) != request.Input[1].SHA256 {
+		t.Fatalf("read the unapplied attachment: %v", err)
+	}
 	if slices.ContainsFunc(snapshot.Items.Data, func(item protocol.Item) bool { return item.ID == receipt.UserItemID }) {
 		t.Fatal("input pending at the crash acquired a committed Item")
 	}
@@ -177,11 +181,18 @@ func TestSteerAcceptanceCrashHelper(t *testing.T) {
 	if rows, err := changed.RowsAffected(); err != nil || rows != 1 {
 		t.Fatalf("damaged input rows=%d, %v", rows, err)
 	}
+	item := protocol.GetItemRequest{SessionKey: request.SessionKey, ItemID: receipt.UserItemID}
+	if _, err := api.query[*protocol.Item](t.Context(), "items.get", item); !errors.Is(err, protocol.ErrItemNotCommitted) {
+		t.Fatalf("a damaged attachment changed whether its item was published: %v", err)
+	}
 	if received, err := api.query[*protocol.InputRecord](t.Context(), "inputs.get", query); err == nil {
 		t.Fatalf("corrupt original input was reported as readable: %+v", received)
 	}
 	if _, err := api.command[*protocol.Removed](t.Context(), "sessions.delete", deletionRequest(t, api, request.SessionID)); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := endpoint.ReadContent(t.Context(), ref); !errors.Is(err, protocol.ErrContentGone) {
+		t.Fatalf("deleted input attachment: %v", err)
 	}
 	lookup, err := endpoint.Call[protocol.GetCommandRequest, *protocol.CommandLookup](t.Context(), delivery.CommandsGet, protocol.GetCommandRequest{Key: steerCrashKey}, protocol.CommandOptions{})
 	if err != nil || lookup.State != protocol.LookupAccepted || lookup.Receipt == nil || lookup.Body == nil || lookup.Body.State != protocol.BodyExpired || lookup.Decision != nil {

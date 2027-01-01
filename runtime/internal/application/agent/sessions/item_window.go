@@ -26,6 +26,7 @@ type ItemFilter struct {
 	SessionID       identity.SessionID
 	HistoryID       string
 	RunID           identity.RunID
+	ItemID          identity.ItemID
 	IncludeChildren bool
 	Kinds           []string
 	Order           transcript.SequenceOrder
@@ -107,11 +108,8 @@ func (c *QueryCoordinator) Item(ctx context.Context, id identity.SessionID, hist
 		if history == "" {
 			return ErrHistoryChanged
 		}
-		if err := c.sessions.CheckHistory(ctx, id, history); err != nil {
-			return err
-		}
 		filter := ItemFilter{
-			SessionID: id, HistoryID: history, AfterRevision: ItemRevisions{itemID: 0},
+			SessionID: id, HistoryID: history, ItemID: itemID,
 			IncludeChildren: true, Order: transcript.NewestFirst,
 		}
 		_, err := c.transcript.WalkItems(ctx, filter, ItemPosition{}, 1, func(row ItemRecord) (ItemStep, error) {
@@ -121,14 +119,16 @@ func (c *QueryCoordinator) Item(ctx context.Context, id identity.SessionID, hist
 		if err != nil || found {
 			return err
 		}
-		input, err := c.material.ReadInput(ctx, id, history, itemID)
-		if errors.Is(err, ErrInputUnavailable) {
-			return nil
+		// A hit already matched the history in the query. Distinguish a
+		// replaced history from an input awaiting publication on a miss.
+		if err := c.sessions.CheckHistory(ctx, id, history); err != nil {
+			return err
 		}
+		admitted, err := c.transcript.HasInput(ctx, id, itemID)
 		if err != nil {
 			return err
 		}
-		if input.AppliedAt.IsZero() {
+		if admitted {
 			return ErrItemNotCommitted
 		}
 		return nil

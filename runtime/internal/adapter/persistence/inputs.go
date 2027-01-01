@@ -58,6 +58,13 @@ const inputEvidence = `coalesce(i.archived_observation,
     (SELECT CASE WHEN m.response IS NULL THEN '` + string(sessions.InputDispatched) + `' ELSE '` + string(sessions.InputIncluded) + `' END
      FROM model_calls m WHERE m.id=i.applied_call_id AND m.run_id=i.run_id), '')`
 
+func (t *TranscriptStore) HasInput(ctx context.Context, id identity.SessionID, itemID identity.ItemID) (bool, error) {
+	var present bool
+	err := t.db.connection(ctx).QueryRowContext(ctx,
+		`SELECT EXISTS(SELECT 1 FROM session_inputs WHERE session_id=? AND item_id=?)`, id, itemID).Scan(&present)
+	return present, err
+}
+
 // RecordInputDispatch names the model call that carries inputs of a Run.
 func (t *TranscriptStore) RecordInputDispatch(ctx context.Context, runID identity.RunID, dispatch runs.InputDispatch) error {
 	return t.db.write(ctx, func(ctx context.Context) error {

@@ -118,11 +118,8 @@ func (t *TranscriptStore) TraceItems(ctx context.Context, f sessions.TrajectoryF
 		return err
 	}
 	filter := sessions.ItemFilter{
-		SessionID: f.SessionID, HistoryID: f.HistoryID, RunID: f.RunID,
+		SessionID: f.SessionID, HistoryID: f.HistoryID, RunID: f.RunID, ItemID: f.ItemID,
 		IncludeChildren: f.IncludeChildren, Order: transcript.OldestFirst,
-	}
-	if !f.ItemID.IsZero() {
-		filter.AfterRevision = sessions.ItemRevisions{f.ItemID: 0}
 	}
 	_, err := t.WalkItems(ctx, filter, sessions.ItemPosition{}, sessions.UnlimitedItems, func(item sessions.ItemRecord) (sessions.ItemStep, error) {
 		return sessions.TakeItem, dst.TraceItem(ctx, item, notes[item.ID()])

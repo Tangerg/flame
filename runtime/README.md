@@ -376,7 +376,9 @@ independent identities. Never reinterpret an old artifact as a new format.
   separately for model inclusion. Each admission stores the original input
   once for the lifetime of its Run. At dispatch the model request identifies
   those inputs in mailbox order, including after a restart. The transcript
-  records when each input applied.
+  records when each input applied. An attachment reference reads from the
+  original input before and after publication. Until the Item appears,
+  `items.get` reports `item_not_committed` without reading the input body.
   Removing the Run retires that input while the command key still identifies
   the original decision.
 - The `requests` of a Session view are everything that its waiting root needs,

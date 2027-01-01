@@ -29,7 +29,7 @@ func makeArchive(ctx context.Context, snapshot sessions.ExportSnapshot, includeC
 	projection := itemProjection{reference: blobs.reference, children: includeChildren}
 	for _, input := range snapshot.UnappliedInputs {
 		delivery := presentDelivery(input)
-		blocks, err := projection.blocks(ctx, protocol.SessionKey{}, delivery.UserItemID, input.Body.Content)
+		blocks, err := projection.blocks(ctx, itemSource{}, input.Body.Content)
 		if err != nil {
 			return nil, err
 		}

@@ -38,7 +38,7 @@ func (h *handler) GetInput(ctx context.Context, in protocol.GetInputRequest) (*p
 }
 
 func (h *handler) presentInput(ctx context.Context, key protocol.SessionKey, input sessions.InputRecord) (*protocol.InputRecord, error) {
-	blocks, err := h.items().blocks(ctx, key, input.ItemID.String(), input.Body.Content)
+	blocks, err := h.items().blocks(ctx, itemSource{SessionKey: key, ItemID: input.ItemID.String(), Field: inputAttachment}, input.Body.Content)
 	if err != nil {
 		return nil, err
 	}
