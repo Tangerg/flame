@@ -63,7 +63,7 @@ export const es: Record<string, string> = {
   "mcp.form.executable": "Programa",
   "mcp.form.executable.choose": "Elegir programa",
   "mcp.form.executable.none":
-    "No hay programas habilitados en la configuración de Runtime.",
+    "Aún no hay programas permitidos. Añade sus rutas completas a mcp.executables en el archivo config.yaml del directorio de datos de Runtime y reinicia Runtime.",
   "mcp.form.executable.missing": "Elige un programa.",
   "mcp.form.workspace": "Carpeta",
   "mcp.form.workspace.default": "Ninguna",
@@ -80,7 +80,7 @@ export const es: Record<string, string> = {
   "mcp.form.handshakeMs": "Límite de conexión (segundos)",
   "mcp.form.handshakeMs.missing": "Escribe el número de segundos.",
   "mcp.form.handshakeMs.invalid":
-    "Introduce un tiempo positivo de hasta {{max}} segundos con un máximo de 3 decimales.",
+    "Introduce un número de segundos mayor que 0.",
   "mcp.form.handshakeMs.decrease": "Acortar el límite",
   "mcp.form.handshakeMs.increase": "Ampliar el límite",
   "mcp.test": "Probar conexión",

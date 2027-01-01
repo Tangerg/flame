@@ -58,7 +58,8 @@ export const ko: Record<string, string> = {
   "mcp.form.launch.keep": "기존 설정 유지",
   "mcp.form.executable": "프로그램",
   "mcp.form.executable.choose": "프로그램 선택",
-  "mcp.form.executable.none": "Runtime 설정에서 활성화된 프로그램이 없습니다.",
+  "mcp.form.executable.none":
+    "아직 허용된 프로그램이 없습니다. Runtime 데이터 디렉터리에 있는 config.yaml의 mcp.executables에 프로그램의 전체 경로를 추가한 다음 Runtime을 다시 시작하세요.",
   "mcp.form.executable.missing": "프로그램을 선택하세요.",
   "mcp.form.workspace": "폴더",
   "mcp.form.workspace.default": "지정 안 함",
@@ -74,8 +75,7 @@ export const ko: Record<string, string> = {
   "mcp.form.description": "설명",
   "mcp.form.handshakeMs": "연결 제한 시간(초)",
   "mcp.form.handshakeMs.missing": "초를 입력하세요.",
-  "mcp.form.handshakeMs.invalid":
-    "0초보다 크고 {{max}}초 이하인 값을 소수점 아래 3자리까지 입력하세요.",
+  "mcp.form.handshakeMs.invalid": "0보다 큰 초를 입력하세요.",
   "mcp.form.handshakeMs.decrease": "제한 시간 줄이기",
   "mcp.form.handshakeMs.increase": "제한 시간 늘리기",
   "mcp.test": "연결 테스트",

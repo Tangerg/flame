@@ -60,7 +60,7 @@ export const ja: Record<string, string> = {
   "mcp.form.executable": "プログラム",
   "mcp.form.executable.choose": "プログラムを選択",
   "mcp.form.executable.none":
-    "Runtime の設定で有効になっているプログラムがありません。",
+    "許可されたプログラムがまだありません。Runtime のデータディレクトリにある config.yaml の mcp.executables にプログラムのフルパスを追加し、Runtime を再起動してください。",
   "mcp.form.executable.missing": "プログラムを選択してください。",
   "mcp.form.workspace": "フォルダー",
   "mcp.form.workspace.default": "指定しない",
@@ -77,8 +77,7 @@ export const ja: Record<string, string> = {
   "mcp.form.description": "説明",
   "mcp.form.handshakeMs": "接続タイムアウト（秒）",
   "mcp.form.handshakeMs.missing": "秒数を入力してください。",
-  "mcp.form.handshakeMs.invalid":
-    "秒数は 0 より大きく {{max}} 以下で、小数点以下 3 桁まで入力できます。",
+  "mcp.form.handshakeMs.invalid": "0 より大きい秒数を入力してください。",
   "mcp.form.handshakeMs.decrease": "タイムアウトを短く",
   "mcp.form.handshakeMs.increase": "タイムアウトを長く",
   "mcp.test": "接続をテスト",

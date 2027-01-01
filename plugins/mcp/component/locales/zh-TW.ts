@@ -55,7 +55,8 @@ export const zhTW: Record<string, string> = {
   "mcp.form.launch.keep": "保留原設定",
   "mcp.form.executable": "程式",
   "mcp.form.executable.choose": "選擇程式",
-  "mcp.form.executable.none": "Runtime 設定中沒有已啟用的程式。",
+  "mcp.form.executable.none":
+    "還沒有允許執行的程式。請在 Runtime 資料目錄的 config.yaml 中，將程式的完整路徑加到 mcp.executables，然後重新啟動 Runtime。",
   "mcp.form.executable.missing": "請選擇程式。",
   "mcp.form.workspace": "資料夾",
   "mcp.form.workspace.default": "不指定",
@@ -71,8 +72,7 @@ export const zhTW: Record<string, string> = {
   "mcp.form.description": "說明",
   "mcp.form.handshakeMs": "連線逾時（秒）",
   "mcp.form.handshakeMs.missing": "請填寫秒數。",
-  "mcp.form.handshakeMs.invalid":
-    "請輸入大於 0 且不超過 {{max}} 的秒數，最多 3 位小數。",
+  "mcp.form.handshakeMs.invalid": "請輸入大於 0 的秒數。",
   "mcp.form.handshakeMs.decrease": "縮短逾時",
   "mcp.form.handshakeMs.increase": "延長逾時",
   "mcp.test": "測試連線",

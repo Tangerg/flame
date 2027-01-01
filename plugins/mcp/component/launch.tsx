@@ -51,7 +51,7 @@ export function LaunchPicker({
       <FormRow>
         <FormField
           label={t("mcp.form.executable")}
-          error={error}
+          error={error && (none || error)}
           hint={none || undefined}
         >
           <Select

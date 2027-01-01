@@ -55,7 +55,8 @@ export const zh: Record<string, string> = {
   "mcp.form.launch.keep": "保留原设置",
   "mcp.form.executable": "程序",
   "mcp.form.executable.choose": "选择程序",
-  "mcp.form.executable.none": "Runtime 配置中没有已启用的程序。",
+  "mcp.form.executable.none":
+    "还没有允许运行的程序。请在 Runtime 数据目录的 config.yaml 中，把程序的完整路径加到 mcp.executables，然后重启 Runtime。",
   "mcp.form.executable.missing": "请选择程序。",
   "mcp.form.workspace": "文件夹",
   "mcp.form.workspace.default": "不指定",
@@ -71,8 +72,7 @@ export const zh: Record<string, string> = {
   "mcp.form.description": "描述",
   "mcp.form.handshakeMs": "连接超时（秒）",
   "mcp.form.handshakeMs.missing": "请填写秒数。",
-  "mcp.form.handshakeMs.invalid":
-    "请输入大于 0 且不超过 {{max}} 的秒数，最多 3 位小数。",
+  "mcp.form.handshakeMs.invalid": "请输入大于 0 的秒数。",
   "mcp.form.handshakeMs.decrease": "缩短超时",
   "mcp.form.handshakeMs.increase": "延长超时",
   "mcp.test": "测试连接",

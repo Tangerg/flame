@@ -193,9 +193,7 @@ export function ServerDialog({
           {...field.messageOf("handshakeMs")}
           locale={locale}
           decimalPlaces={3}
-          invalidMessage={t("mcp.form.handshakeMs.invalid", {
-            max: MAXIMUM_MCP_HANDSHAKE_MS / SECOND,
-          })}
+          invalidMessage={t("mcp.form.handshakeMs.invalid")}
           value={
             fields.handshakeMs === null ? null : fields.handshakeMs / SECOND
           }
