@@ -14,7 +14,9 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/builtin"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/codemode"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -121,6 +123,27 @@ func recordedScriptResult(t *testing.T, ctx context.Context, api *protocolFixtur
 		t.Fatal(err)
 	}
 	return result
+}
+
+func TestRunScriptPreservesExactNumbersFromAnInstalledTool(t *testing.T) {
+	r := openCallingRuntime(t, approval.ModeYolo)
+	activateWorkflow(r.poMCPRuntime, filepath.Join(firstPartyPackages, "code-mode"), "script-engine", codemode.Reference, "code-mode")
+	r.installTool(testsupport.Must(pluginsdk.NewQueryTool(fixtureTool, func(context.Context, valueInput) (toolcontract.Output, error) {
+		return toolcontract.NewJSONOutput([]byte(`{"ids":[9007199254740992,9007199254740993],"amounts":[0.10,0.10000000000000001,25e-1,1e-400]}`))
+	})), nil)
+	name := r.calls[0].Name
+	r.calls[0] = chat.ToolCall{Name: string(builtin.RunScript), Arguments: generatedJSON(t, builtin.ScriptArguments{
+		Summary: "Read IDs and amounts",
+		Tools:   []string{name},
+		Script:  fmt.Sprintf(`const row = await tools[%q]({value: "events"}); return [row.ids, row.amounts];`, name),
+	}).String()}
+	run := r.start()
+	run.end()
+	result := recordedScriptResult(t, t.Context(), r.api, run.id)
+	const want = `[[9007199254740992,"9007199254740993"],[0.1,"0.10000000000000001",2.5,"1e-400"]]`
+	if result.Status != builtin.ScriptCompleted || result.Output != want {
+		t.Fatalf("script result = %+v, want %s", result, want)
+	}
 }
 
 // An installed package's read-only Tools reach a script through the installed
