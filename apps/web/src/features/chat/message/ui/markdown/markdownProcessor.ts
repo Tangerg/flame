@@ -16,6 +16,7 @@ import type { Translate } from "@/lib/i18n/index";
 import { isInlineImage } from "@/lib/inlineImage";
 import { rehypeFileRefs } from "./rehypeFileRefs";
 import { remarkDataTables } from "./remarkDataTables";
+import { remarkListIndent } from "./remarkListIndent";
 import { remarkSyntax } from "./remarkSyntax";
 import { remarkTableColumns } from "./remarkTableColumns";
 
@@ -88,6 +89,7 @@ export function markdownProcessor({ prefix, dataTables, t }: MarkdownSetting) {
   const syntax = unified()
     .use(remarkParse)
     .use(remarkTableColumns)
+    .use(remarkListIndent)
     .use(remarkSyntax)
     .use(dataTables ? [remarkDataTables] : [])
     .use(remarkCallouts)
