@@ -264,7 +264,7 @@ positional arguments, validation and inline children.
 
 ## React Compiler results
 
-`babel-plugin-react-compiler` 1.0.0 writes three forms wrong, and nothing
+`babel-plugin-react-compiler` 1.0.0 writes four forms wrong, and nothing
 reports it.
 
 - In a function inside a component, `const id = next.current++` takes the new
@@ -279,14 +279,21 @@ reports it.
   hooks. A list and JSX do the same. No report is known in the React repository. The
   Rust port in Oxc had the same fault
   ([oxc-project/oxc#27422](https://github.com/oxc-project/oxc/issues/27422)).
+- An event handler that reads `waiting!.digest` makes every render read it, and
+  the first one without `waiting` fails
+  ([react/react#34194](https://github.com/react/react/issues/34194)). A fix is
+  proposed in [react/react#38191](https://github.com/react/react/pull/38191).
 
-In Flame the second tab of the terminal was named "Terminal 3".
+In Flame the second tab of the terminal was named "Terminal 3", and the plugin
+settings failed on opening the dialog that takes another release.
 [`compileReact`](../../sdk/typescript/build/react.mjs) puts the operand or the
-name of the hook in parentheses in these places. The compiler does not take that
-form, so it leaves the function as written, and the build warns with the place.
+name of the hook in parentheses in the first three places. The compiler does not
+take that form, so it leaves the function as written, and the build warns with the
+place. It writes the asserted value as `(0, waiting)`. The compiler does not look
+into that form, compares the whole `waiting`, and keeps the function.
 
-Remove `losesStep`, `losesRef` and the build test when a release gives the examples
-their written result.
+Remove `losesStep`, `losesRef`, `readsEarly` and their build tests when a release
+gives the examples their written result.
 
 Two rarer faults stay open. A kept block that depends on a local and changes it
 compares the next first value with the last final one. `[x, (x = y)]` can refer to a

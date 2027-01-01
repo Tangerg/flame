@@ -148,8 +148,9 @@ function createReactComponents<
   const implementations: ReactCatalogComponent[] = [];
   for (const name in components) {
     const Render = renderers[name];
-    const { pending } = components[name];
-    const entry = createComponentImplementation(components[name], (options) => {
+    const component = components[name]!;
+    const { pending } = component;
+    const entry = createComponentImplementation(component, (options) => {
       const { props, context } = options;
       const { bindings, readOnly, t } = useDisplay();
       const { properties } = context.componentModel;

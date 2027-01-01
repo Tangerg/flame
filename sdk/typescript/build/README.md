@@ -30,6 +30,10 @@ export const Archive = defineComponent((source) => {
 });
 ```
 
+Turn on `noUncheckedIndexedAccess` in `tsconfig.json`. A compiled component
+compares what a handler reads, such as `rows[0].id`, in every render. Without
+a first row the render would fail, not the handler.
+
 The compiler leaves a function that it cannot follow as it was written, and
 the build warns with the place. That changes nothing but its speed. It passes
 over a function that

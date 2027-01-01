@@ -27,15 +27,36 @@ function losesRef({ node, parentPath }) {
   );
 }
 
+// `waiting!.digest` in a small function says that the value is there once the
+// function runs. It takes one that it gives to JSX or a hook for a function that
+// may run at any time, and reads `waiting.digest` in every render.
+function readsEarly(path) {
+  const { node, parent } = path;
+  const isRead =
+    (parent.type === "MemberExpression" && parent.object === node) ||
+    (parent.type === "VariableDeclarator" && parent.id.type !== "Identifier");
+  const around = path.findParent(
+    (at) => at.isFunction() || at.isTryStatement(),
+  );
+  return (
+    isRead &&
+    /^(?:Identifier|MemberExpression)$/.test(node.expression.type) &&
+    around?.isFunction() &&
+    around.getFunctionParent()
+  );
+}
+
 // Babel 8 no longer counts a default value among the targets of an assignment.
 // The compiler still asks for it that way and would leave out every component
 // that gives a prop a default.
 function reactCompiler(api, options, directory) {
   const { visitor, ...plugin } = compiler(api, options, directory);
   const { enter, exit } = visitor.Program;
-  const { parenthesizedExpression } = api.types;
-  // The compiler passes over a function with parentheses in these places.
-  const passOver = {
+  const { numericLiteral, parenthesizedExpression, sequenceExpression } =
+    api.types;
+  // The compiler passes over a function with parentheses in the first two
+  // places. It does not look into `(0, waiting)` and compares the whole object.
+  const prepare = {
     UpdateExpression(path) {
       if (losesStep(path)) {
         path.node.argument = parenthesizedExpression(path.node.argument);
@@ -46,13 +67,20 @@ function reactCompiler(api, options, directory) {
         path.node.callee = parenthesizedExpression(path.node.callee);
       }
     },
+    TSNonNullExpression(path) {
+      if (readsEarly(path)) {
+        path.replaceWith(
+          sequenceExpression([numericLiteral(0), path.node.expression]),
+        );
+      }
+    },
   };
   return {
     ...plugin,
     visitor: {
       Program: {
         enter(program, state) {
-          program.traverse(passOver);
+          program.traverse(prepare);
           const paths = Object.getPrototypeOf(program);
           const { isLVal } = paths;
           paths.isLVal = function (match) {
