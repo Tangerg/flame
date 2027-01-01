@@ -295,8 +295,11 @@ argument. `queryStream(method, input, consume, signal)` and
 `stream(intent, method, input, consume, signal)` await each consumer before
 returning the final output. Honor the signal passed to the consumer.
 
-Keep the command handle and its key until confirmed. After remount, project
-`commands(method)` and subscribe with `subscribeCommands`. Only recoverable entries
+Keep the command handle and its key until confirmed. In a view,
+`useCommands(context, operations, methods)` returns those that nothing has
+settled yet, also after a remount, and `useOriginalCommand(context, author)`
+the one of an `authoring(name)` intent. Elsewhere project `commands(method)`
+and subscribe with `subscribeCommands`. Only recoverable entries
 allow `recover()` and `retire()`. Recovery reads the original route and
 receipt, including a stream's final result without chunk replay. Retirement
 requires Runtime confirmation that dispatch never occurred. Missing evidence
@@ -307,7 +310,8 @@ for a stable editing intent. Branch on `isErrorType` or `OperationFailure`
 and show any other reason with `failureText(error, t)`.
 
 `CommandStatus` shows the command's refusal or offers to check its result
-while `unanswered`. Pass `explain` for a plugin's refusal codes. Use
+while `unanswered`. Pass `explain` for a plugin's refusal codes, and `remedy`
+for a failure that something else than a retry settles. Use
 `ResultCheck` alone when refusals are already shown on fields. Give it the
 original error and a `check` that looks up the original command. Omit `check`
 when the form already offers that same action in its footer. A missing
@@ -332,6 +336,11 @@ refusal can invalidate the confirmation before the updated list arrives.
   `useSessionOpener(context, t)` opens one from a control and keeps the
   words for a deleted Session or a failure. Use `captureFocusReturn` when
   opening a temporary surface.
+- `views.openSettings(page)` opens this plugin among the others for `"plugin"`,
+  its own settings for `"configuration"`, or else the page with that
+  `settingsIntent`. Where a failure is settled there, offer
+  `settingsAction(context, page, t)` as the action of a `Notice` or as the
+  `remedy` of a `CommandStatus` or `SnapshotStatus`.
 - `registerMessageSearch` answers the workbench search with messages, from one
   client effect at a time. Return at most one message per Session, the best
   first, with the passage on one line and its words as spans in UTF-16 units.
@@ -378,7 +387,8 @@ refusal can invalidate the confirmation before the updated list arrives.
   or folder that the message is for. Without `run`, choosing it writes the
   command and the text goes to the model. With `run`, sending it calls the
   component instead. A command without `run` never takes the name of one that
-  has it. The draft stays until `accept()`, so a refused command loses nothing.
+  has it and stands below it in the list. The description is one short line.
+  The draft stays until `accept()`, so a refused command loses nothing.
   A thrown error is shown as a notification.
 - Client effects register commands, slash commands, text-selection actions
   and Session reviews through the context. Return the unregister functions
