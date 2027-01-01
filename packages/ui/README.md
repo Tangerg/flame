@@ -484,7 +484,8 @@ away. Use a function if the target can change, as when filtering out the
 row that held it. This only moves focus if it is still on the action.
 
 Put a `NoticeTray` above an editor for updates that can wait while the user
-types. Keep each `Item` to one message and at most one action. Use `pending`
+types. Keep each `Item` to one message and at most one action. Give it a
+`dismiss` if it can be closed with its cause still there. Use `pending`
 while reconnecting. All messages are polite and describe their own action. For
 several recoveries, give `List` stable IDs and mark only the active action
 pending. A `Row` can hold related controls with their own semantics. Let

@@ -10,9 +10,7 @@ import { useComposer } from "@/features/composer/public/composer";
 import { focusComposer } from "@/features/composer/public/focus";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useNotifications } from "@/features/notifications/public/notifier";
-import { settingsPaneForIntent } from "@/features/settings/public/intent";
-import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
-import { useWorkspace } from "@/features/workspace/public/workspace";
+import { useSettingsRemedy } from "@/features/settings/public/remedy";
 import { useLocale, useT } from "@/lib/i18n/index";
 
 const SECOND = 1_000;
@@ -42,13 +40,13 @@ export function RunRecovery({
   const locale = useLocale();
   const agent = useAgent();
   const composer = useComposer();
-  const workspace = useWorkspace();
   const submit = useSubmitChatInput();
   const connected = useRuntimeCommandsAvailable();
   const { messages } = useNotifications();
   const { allowed, reason } = useAgentInputAvailability();
   const [sending, setSending] = useState(false);
   const problem = outcome?.type === "failed" ? outcome.error : undefined;
+  const remedy = useSettingsRemedy(problem?.code);
   const left = useTimeLeft(
     problem?.retryAfterMs && finishedAt ? Date.parse(finishedAt) + problem.retryAfterMs : 0,
   );
@@ -80,19 +78,9 @@ export function RunRecovery({
 
   return (
     <>
-      {problem?.code === "invalid_credentials" && (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={(event) =>
-            openWorkspaceSettingsPane(
-              workspace,
-              settingsPaneForIntent("model-providers"),
-              event.currentTarget,
-            )
-          }
-        >
-          {t("agent.runOutcome.checkKey")}
+      {remedy && (
+        <Button variant="outline" size="sm" onClick={remedy.onClick}>
+          {remedy.label}
         </Button>
       )}
       <Button

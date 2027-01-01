@@ -1,3 +1,4 @@
+import { runtimeFailure } from "@flame/runtime-client";
 import type { ComposerAccess, ComposerDraftRecovery } from "@/features/composer/public/composer";
 import type { MessageDraft } from "@/features/composer/public/draftEditor";
 import type { AgentAccess } from "@/features/agent/public/agent";
@@ -87,12 +88,10 @@ export async function resendRun(
     });
     switch (result.status) {
       case "handedBack":
-        notifications.notify(
-          result.refusal ? "error" : "info",
-          (result.refusal && rpcErrorText(t, result.refusal.error)) ??
-            t("session.regenerate.notReady"),
-          { source: "session" },
-        );
+        // The conversation itself shows what the Runtime refused.
+        if (!runtimeFailure(result.refusal?.error)) {
+          notifications.notify("info", t("session.regenerate.notReady"), { source: "session" });
+        }
         return true;
       case "noInput":
         notifications.notify("info", t("session.regenerate.noInput"), { source: "session" });
