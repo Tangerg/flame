@@ -905,13 +905,13 @@ const components: readonly Omit<ComponentStory, "kind">[] = [
     id: "suggestion-popup",
     title: { en: "SuggestionPopup", "zh-CN": "输入建议" },
     summary: {
-      en: "Type a filename, move through matches and insert one without leaving the field.",
-      "zh-CN": "输入文件名，用方向键选择并插入匹配项，焦点留在输入框中。",
+      en: "Type a filename or a command and insert a match without leaving the field.",
+      "zh-CN": "输入文件名或命令，用方向键选择并插入匹配项，焦点留在输入框中。",
     },
     group: groups.overlays,
     source: "packages/ui/src/advanced/suggestion-popup.tsx",
     fit: "column",
-    variants: [views.list, views.noMatches, views.retry],
+    variants: [views.list, views.commands, views.noMatches, views.retry],
     load: () =>
       import("./foundationFiles").then((module) => ({ default: module.SuggestionPopupExample })),
   },

@@ -39,7 +39,11 @@ function offered(
   entries: readonly SlashCommandEntry[],
   wanted: (command: SlashCommandSpec) => boolean,
 ): readonly SlashCommandSuggestion[] {
-  return Array.from(oneForEachName(entries).values()).flatMap(({ value }) => {
+  // What acts comes before text for the model. The names order both, whoever registers first.
+  const commands = Array.from(oneForEachName(entries).values(), ({ value }) => value).sort(
+    (a, b) => Number(!a.run) - Number(!b.run) || a.command.localeCompare(b.command),
+  );
+  return commands.flatMap((value) => {
     const { command, description } = value;
     return description && wanted(value) ? [{ command, description }] : [];
   });

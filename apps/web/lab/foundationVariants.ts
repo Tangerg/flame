@@ -210,6 +210,7 @@ export const foundationViews = {
   launch: { id: "launch", title: { en: "Open a page", "zh-CN": "打开网页" } },
   ready: { id: "ready", title: { en: "Loaded", "zh-CN": "已加载" } },
   filtered: { id: "filtered", title: { en: "Filtered", "zh-CN": "已筛选" } },
+  commands: { id: "commands", title: { en: "Commands", "zh-CN": "命令" } },
   noMatches: { id: "no-matches", title: { en: "No matches", "zh-CN": "无匹配项" } },
   mixed: { id: "mixed", title: { en: "Mixed attachments", "zh-CN": "混合附件" } },
   sent: { id: "sent", title: { en: "Sent", "zh-CN": "已发送" } },

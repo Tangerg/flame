@@ -707,8 +707,8 @@ Pass the focused element as `owner`, and provide a unique DOM id for each
 option. Keep `selectedIndex` in sync with `onHighlight`. The popup keeps
 the active result visible and exposes it to assistive technology.
 Pass an existing `listbox` only when the editor already creates one.
-For rich text, `tokenLength` aligns the popup to the start of the match.
-In a `DraftBox` the popup stays outside the box. Use `wide` for paths.
+The popup is as wide as the field, or as the `DraftBox` around it, and
+stands outside of it. Descriptions share one column.
 
 Use `InlineAutocomplete` to open a result with the arrow keys and Enter
 while keeping the query in focus. Provide the field's `search` as in

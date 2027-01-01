@@ -155,7 +155,6 @@ export function DraftSuggestions({ commands }: { commands: readonly SlashCommand
   const renderMenu: MenuRenderFn<Candidate> = (
     anchor,
     { selectedIndex, setHighlightedIndex, selectOptionAndCleanUp, options: items },
-    matchingString,
   ) => {
     const owner = editor.getRootElement();
     if (!anchor.current || !owner) return null;
@@ -164,8 +163,6 @@ export function DraftSuggestions({ commands }: { commands: readonly SlashCommand
         owner={owner}
         listbox={anchor.current}
         label={t(kind === "file" ? "composer.mention.heading" : "composer.slash.heading")}
-        tokenLength={1 + matchingString.length}
-        wide={kind === "file"}
         selectedIndex={selectedIndex}
         onHighlight={setHighlightedIndex}
         options={items.map((option, index) => ({
