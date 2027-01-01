@@ -178,8 +178,8 @@ const styles = stylex.create({
   },
   lightAtRest: { "::after": { animationPlayState: "paused" } },
   phrase: { display: "flex", minWidth: 0, maxWidth: "100%" },
-  // A share of the line. The words themselves are as wide as what they say.
-  verb: { flexShrink: 0, maxWidth: "60cqi" },
+  // A line that is too narrow loses its end first, as a sentence does.
+  verb: { flexShrink: 0 },
   detail: { color: "var(--activity-detail)", lineHeight: leading.snug },
   full: { width: "100%" },
   status: {
@@ -414,7 +414,7 @@ function LineWords({
       >
         <span
           data-slot="activity-label"
-          {...stylex.props(styles.phrase, !!detail && styles.verb)}
+          {...stylex.props(styles.phrase, styles.verb)}
         >
           <ActivityText value={label} styles={styles.full} wrap={wrap} />
         </span>
