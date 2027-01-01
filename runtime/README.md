@@ -366,8 +366,9 @@ independent identities. Never reinterpret an old artifact as a new format.
   It takes the condition of a start and an optional `direction` that says what
   the summary keeps or leaves out. The answer names the Run that writes it. That
   Run carries `compaction`, takes no input and no steer, and ends with its
-  summary. Stop it like any other. Unless it completes, the conversation stays as
-  it was. `nothing_to_compact` means that nothing was said since the last summary.
+  summary. Stop it like any other. The next Run starts from the summary alone.
+  Unless the summary completes, the conversation stays as it was.
+  `nothing_to_compact` means that nothing was said since the last summary.
 - `runs.steer` takes the active root, its steer condition and the input.
   Retain the returned `userItemId`. The `inputs` of a Session view are what
   was accepted and is not in the history. `inputs.get` reads one input at any
@@ -505,8 +506,10 @@ the selected model from current defaults or use a result as a start request.
 one size for each kind of content. What surrounds the conversation comes from the
 last request of a root Run, and the input size that its provider reported corrects
 the estimate. A Session without an answer shows only its conversation. Runtime
-compacts on its own at `compactsAt`. `window` is absent while it is unknown. The
-query returns sizes and never the content.
+compacts on its own at `compactsAt` when a summary makes room.
+[Messages with reasoning](../docs/audit/upstream-issues.md#scope-context-of-a-model-that-thinks)
+stay during a Run. `window` is absent while it is unknown. The query returns sizes
+and never the content.
 
 Read `current.start` and the active root's `actions` with their conditions.
 A Goal may wait for an existing manual root. Both Goal activation and root

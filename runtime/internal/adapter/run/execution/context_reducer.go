@@ -203,10 +203,7 @@ func (i *interactionModel) review(
 			History: history, Protected: protected,
 			NativeDiscovery: request.Discovery != nil,
 			Authorize:       func() error { return i.composer.authorizeCompaction(ctx, s.start.SessionID, s.start.Workspace) },
-			NeedsCompaction: func(recent []chat.Message) (bool, error) {
-				n, err := measure(recent)
-				return budget.NeedsCompaction(n), err
-			},
+			Measure:         measure, Tokens: count, Budget: budget.InputBudget,
 		}
 		if process.IsRoot() {
 			proposal.RootSession = &s.start.SessionID

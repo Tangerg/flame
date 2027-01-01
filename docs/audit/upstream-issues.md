@@ -134,6 +134,30 @@ The cost grows with the log for every Delegate, not for every round.
 Remove the history read when Scope can render the answer from the ended child.
 Check a Delegate that completes, fails, is canceled and cannot start.
 
+## Scope context of a model that thinks
+
+`chat.ValidateContextReplacement` of Scope v0.88.0 refuses a replacement that
+leaves out a message with provider state, or a result of its tool calls. Signed
+reasoning is such state, and so is the reasoning text of DeepSeek. In a long Run
+of a model that thinks, this covers nearly every message. No summary can shorten
+the Run, and it ends with `model_input_too_large` when the window is full.
+
+[The compactor](../../runtime/internal/adapter/run/compaction/compactor.go)
+therefore writes no summary that makes no room. `sessions.compact` is not
+affected. It works between two Runs, and the next one starts a new process from
+the summary alone.
+
+A provider needs such an exchange back whole or not at all. In a trial, a copy of
+Scope let a replacement drop a whole exchange unless it disclosed tools that the
+provider holds. The same Run then compacted once, from 75,000 to 7,000 tokens, and
+went on. Two tests of Scope,
+`TestReplayCannotSkipPartiallyMatchedNativeExchange` and
+`TestContextReplacementPreservesOpaqueReplayWithItsMessage`, ask for the stricter
+rule.
+
+Remove this entry when Scope accepts the replacement. Change
+`TestLongRunWritesNoSummaryThatMakesNoRoom` so that it expects one summary.
+
 ## LibreOfficeKit workbook import on macOS
 
 The macOS x64 worker in `@deepseek-ai/libreoffice-kit-darwin-x64` 0.2.4

@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -28,6 +29,8 @@ func (m meteredModel) Call(ctx context.Context, request *chat.Request) (*chat.Re
 	if !isCompactionRequest(request) && toolResultNamed(request, string(builtin.Read)) == nil && strings.Contains(m.read, "Read the log.") {
 		response = toolCallResponse(chat.ToolCall{ID: "read_log", Name: string(builtin.Read), Arguments: `{"path":"server.log"}`})
 	}
+	// A provider that signs the reasoning wants the whole message back.
+	response.Message.Parts = slices.Insert(response.Message.Parts, 0, chat.NewReasoningPart("The log will tell.", []byte("signature")))
 	response.Metadata = &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: reportedInput, OutputTokens: 3}}
 	return response, nil
 }
