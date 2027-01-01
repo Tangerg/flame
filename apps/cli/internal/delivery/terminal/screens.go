@@ -69,7 +69,7 @@ func (a *app) buildScreens(cfg appConfig) {
 	a.screens.usage = &usageScreens{screenHost: host, service: a.runtime}
 	a.screens.context = &contextScreens{screenHost: host, service: a.runtime}
 	a.screens.mcp = &mcpScreens{screenHost: host, service: a.runtime}
-	a.screens.skills = &skillScreens{screenHost: host, service: a.runtime}
+	a.screens.skills = &skillScreens{screenHost: host, service: a.runtime, offeredChanged: a.registerCommands}
 	a.screens.hooks = &hookScreens{screenHost: host, service: a.runtime}
 	a.screens.tools = &toolScreens{screenHost: host, service: a.runtime, setApprovalRule: a.screens.approvals.setApprovalRule}
 	a.screens.plugins = &pluginScreens{screenHost: host, service: a.runtime, commands: &a.commands, views: cfg.pluginViews.Views, viewsChanged: func() {

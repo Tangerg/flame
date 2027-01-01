@@ -21,6 +21,8 @@ export type SlashCommandHandler = (context: SlashCommandContext) => void | Promi
 export type SlashCommandSpec = (
   { description: Label; run?: never } | { description?: Label; run: SlashCommandHandler }
 ) & {
+  /** The name with its slash. */
+  command: string;
   // Usable with no prior conversation; an empty Session may offer it as a start.
   starter?: boolean;
   // Starting work takes a Session, so a draft becomes one before the command runs.

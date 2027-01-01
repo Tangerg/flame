@@ -35,6 +35,13 @@ const styles = stylex.create({
     padding: layout.menuInset,
     overscrollBehavior: "contain",
   },
+  name: {
+    flexShrink: 0,
+    maxWidth: "70%",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
   description: {
     minWidth: 0,
     overflow: "hidden",
@@ -221,11 +228,15 @@ export function SuggestionPopup({
                   optionItem({ highlighted: selectedIndex === index }),
                 )}
               >
-                {option.label}
-                {option.description && (
-                  <span {...stylex.props(styles.description)}>
-                    {option.description}
-                  </span>
+                {option.description ? (
+                  <>
+                    <span {...stylex.props(styles.name)}>{option.label}</span>
+                    <span {...stylex.props(styles.description)}>
+                      {option.description}
+                    </span>
+                  </>
+                ) : (
+                  option.label
                 )}
               </ButtonPrimitive>
             ))}

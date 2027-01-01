@@ -3,9 +3,8 @@ import type { SubmitChatInput } from "@/features/agent/public/input";
 import type { SessionFolder } from "@/features/agent/public/session";
 import type { ComposerSubmission } from "./state";
 import type { ComposerAccess } from "@/features/composer/public/composer";
-import { lookupSlashCommandOwner, SLASH_COMMAND } from "@/features/composer/public/extensionPoints";
+import { lookupSlashCommand } from "@/features/composer/public/extensionPoints";
 import type { SlashCommandHandler } from "@/features/composer/public/types";
-import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { reportPluginError } from "@/extensions/errors";
 import type { WorkingDirectoryAccess } from "@/features/navigation/public/workingDirectory";
 import { t } from "@/lib/i18n/index";
@@ -35,7 +34,7 @@ interface CapturedCommand {
 function capturedCommand({ draft }: ComposerSubmission): CapturedCommand | undefined {
   if (!draft.slashCommand) return undefined;
   const { command: name, args } = draft.slashCommand;
-  const spec = lookupExtensionByKey(SLASH_COMMAND, name);
+  const spec = lookupSlashCommand(name)?.value;
   if (!spec?.run) return undefined;
   return { name, args, run: spec.run, startsWork: spec.startsWork?.(args) ?? false };
 }
@@ -52,7 +51,7 @@ function runCommand(
     if (submission.consume()) restoreFocus();
   };
   const report = (error: unknown) => {
-    const owner = lookupSlashCommandOwner(name) ?? "unknown";
+    const owner = lookupSlashCommand(name)?.installation ?? "unknown";
     reportPluginError(owner, "command", error, `command: ${name}`);
   };
   try {

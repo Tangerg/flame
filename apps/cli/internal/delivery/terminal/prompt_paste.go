@@ -98,7 +98,7 @@ func (p *promptView) foldPaste(before uint64) {
 		p.composer.notices.warn(err.Error())
 		return
 	}
-	if _, _, command := parseSlashCommand(message.Text); command || !message.HasTextInput() {
+	if _, _, command := p.completion.commands.parse(message.Text); command || !message.HasTextInput() {
 		return
 	}
 	p.paste = &pastePreview{target: editor.Target(), label: "Pasted " + label}

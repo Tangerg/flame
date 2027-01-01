@@ -142,7 +142,8 @@ func skillDirectory(summaries []skillspec.Summary) string {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("Available skills (descriptions only). For a matching task, call load_skill by name first.")
+	b.WriteString("Available skills (descriptions only). For a matching task, call load_skill by name first. " +
+		"When a user message names a skill as /name, load that skill and follow it.")
 	omitted := 0
 	for _, summary := range summaries {
 		description := strings.ReplaceAll(fmt.Sprintf("%q", summary.Description), "<", "\\u003c")

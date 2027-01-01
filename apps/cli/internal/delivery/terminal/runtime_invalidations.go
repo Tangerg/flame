@@ -32,6 +32,9 @@ func (a *app) applyRuntimeInvalidation(event protocol.CatalogEvent) {
 	if event.Affects(protocol.TopicPlugins) && a.runtime.SupportsFeature(protocol.FeaturePlugins) {
 		a.screens.plugins.loadPluginViews()
 	}
+	if event.Affects(protocol.TopicSkills) {
+		a.screens.skills.follow()
+	}
 	if event.Affects(protocol.TopicModels) {
 		a.refreshModels()
 	}

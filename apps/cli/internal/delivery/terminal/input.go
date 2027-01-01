@@ -563,7 +563,7 @@ func (a *app) steerDraft() {
 		a.status.warn(err.Error())
 		return
 	}
-	if _, _, command := parseSlashCommand(message.Text); command || !message.HasTextInput() {
+	if _, _, command := a.commands.parse(message.Text); command || !message.HasTextInput() {
 		a.status.warn("write an instruction to steer the running turn")
 		return
 	}

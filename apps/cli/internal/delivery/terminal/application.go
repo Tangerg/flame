@@ -459,7 +459,7 @@ func (a *app) submit() {
 		a.sendNextQueued()
 		return
 	}
-	if name, arg, command := parseSlashCommand(message.Text); command {
+	if name, arg, command := a.commands.parse(message.Text); command {
 		editor := a.composer.Controller()
 		target := editor.Target()
 		a.runCommand(name, arg, func() {

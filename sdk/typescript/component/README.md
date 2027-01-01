@@ -121,7 +121,7 @@ Use `locale` with `useTranslator` and formatters for mounted content.
 | An action on captured changes               | `workspaceChangesAction` targeting a workspace view in this release                                                 |
 | An action on a selected Session             | `sessionAction` with `context.sessionTarget` and `SessionActionInput`                                               |
 | Session context                             | `sessionSummary`, `composerStatus`, `transcriptRail`, `transcriptSearch` or `goalEditor` with its declared workflow |
-| A small control next to the model picker    | `composerToolbar`, such as a gauge. Draw nothing while there is nothing to say                                      |
+| A small control next to the model picker    | `composerToolbar`, with `client` scope also in a new Session. Draw nothing while there is nothing to say            |
 | An appearance editor                        | `customThemeEditor` for the selected installation                                                                   |
 | An interactive block in an assistant answer | `assistantBlockRenderer` with `session` scope and an exact `markdownFence` selector                                 |
 | A file or recorded Tool result              | `fileExtension`, `builtInTool`, `resultShape` or `pluginTool` with the name of one of the plugin's own Tools        |
@@ -374,11 +374,12 @@ refusal can invalidate the confirmation before the updated list arrives.
   pending handle to recover an unknown receipt. A retired mount cannot
   submit or recover. Never submit a second input for an unknown receipt.
 - `registerComposerSlashCommand` offers a command to the Composer, from a
-  client effect for every Session or from a `composerToolbar` for its own.
-  Without `run`, choosing it writes the command and the text goes to the
-  model. With `run`, sending it calls the component instead. The draft stays
-  until `accept()`, so a refused command loses nothing. A thrown error is shown
-  as a notification.
+  client effect for every Session or from a `composerToolbar` for the Session
+  or folder that the message is for. Without `run`, choosing it writes the
+  command and the text goes to the model. With `run`, sending it calls the
+  component instead. A command without `run` never takes the name of one that
+  has it. The draft stays until `accept()`, so a refused command loses nothing.
+  A thrown error is shown as a notification.
 - Client effects register commands, slash commands, text-selection actions
   and Session reviews through the context. Return the unregister functions
   on cleanup. Commands receive the Session ID at dispatch or, on the new

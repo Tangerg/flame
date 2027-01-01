@@ -326,10 +326,16 @@ func (c *promptCompletion) commandSelection(token base.Token) (selected base.Can
 	if !ok || token.Trigger.Prefix != commandPrefix || editor.Cursor().Compare(draftEnd(editor.Text())) != 0 {
 		return selected, "complete", false
 	}
-	if c.commands.arguments(selected.Text).Required() {
+	switch {
+	case c.commands.arguments(selected.Text).Required():
 		return selected, "add arguments", false
+	case !c.commands.forAgent(selected.Text):
+		return selected, "run", true
+	case selected.Text == token.Query:
+		return selected, "send", true
+	default:
+		return selected, "complete", false
 	}
-	return selected, "run", true
 }
 
 func (c *promptCompletion) area(available image.Rectangle) image.Rectangle {
