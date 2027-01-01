@@ -25,6 +25,7 @@
   color: var(--muted);
   font-weight: var(--fw-semibold);
   overflow-wrap: normal;
+  text-wrap-style: balance;
 }
 /* Short tables have no stripes to connect the columns across a wide page. */
 :where([data-slot="prose-table"]):not(:has(> tbody > tr:nth-child(3)))
@@ -44,6 +45,11 @@
 }
 :where([data-slot="prose-table"]) td {
   overflow-wrap: break-word;
+  /* Sentences fill their lines, and a phrase leaves no lone word on its last one. */
+  text-wrap-style: auto;
+  &[data-phrase] {
+    text-wrap-style: balance;
+  }
 }
 :where([data-slot="prose-table"]) [data-numeric] {
   min-width: calc(3ch + var(--spacing) * 6);

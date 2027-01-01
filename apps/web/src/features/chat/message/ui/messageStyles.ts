@@ -27,7 +27,7 @@ export const messageStyles = stylex.create({
     color: color.muted,
   },
 
-  body: { minWidth: 0, textWrap: "pretty", lineHeight: leading.prose, color: color.foreground },
+  body: { minWidth: 0, lineHeight: leading.prose, color: color.foreground },
   changes: { paddingBlockStart: space.s2 },
   // Where the reply would have started.
   unanswered: { marginTop: space.s4 },

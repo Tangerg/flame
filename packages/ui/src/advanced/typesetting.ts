@@ -26,7 +26,9 @@ type TextNode = {
   position?: { start: Point; end: Point };
 };
 type Parent = { tagName?: string; children: unknown[] };
+type Code = { properties: Record<string, unknown>; children: [TextNode?] };
 const BLOCK = /^(?:p|li|t[dh]|h[1-6])$/;
+const SHORT_CODE = 24;
 
 function part({ position }: TextNode, value: string, index: number): TextNode {
   const offset = position?.start.offset;
@@ -43,13 +45,22 @@ function part({ position }: TextNode, value: string, index: number): TextNode {
   };
 }
 
-/** Closes the gap between neighbouring full-width marks and keeps a quantity with its unit. */
+/**
+ * Closes the gap between neighbouring full-width marks, keeps a quantity with its unit and a
+ * short command on one line of its cell.
+ */
 export function rehypeTypesetting() {
   // WebKit has no text-spacing-trim. Where it exists, a second trim would overlap the marks.
   const trims = !CSS.supports("text-spacing-trim", "trim-start");
   return (tree: Parameters<typeof visit>[0]): void => {
     visit(tree, (node, index, parent) => {
       const { tagName } = node as { tagName?: string };
+      if (tagName === "code" && (parent as Parent).tagName === "td") {
+        const { properties, children } = node as unknown as Code;
+        if ((children[0]?.value.length ?? 0) <= SHORT_CODE) {
+          properties.dataKeep = "";
+        }
+      }
       if (tagName === "pre" || tagName === "code" || tagName === "math") {
         return "skip";
       }

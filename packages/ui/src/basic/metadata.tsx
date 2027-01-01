@@ -9,7 +9,6 @@ const styles = stylex.create({
     color: color.muted,
     minWidth: 0,
     overflowWrap: "anywhere",
-    textWrap: "pretty",
   },
 });
 

@@ -39,7 +39,7 @@
   }
 
   :where(p, li, dd, figcaption, blockquote, summary) {
-    text-wrap: pretty;
+    text-wrap: var(--sentence-wrap);
   }
 
   :where(ul, ol, menu) {

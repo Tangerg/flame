@@ -35,6 +35,7 @@ import {
   type,
   weight,
 } from "../tokens.stylex";
+import { vocab } from "../vocabulary";
 
 const styles = stylex.create({
   card: {
@@ -68,7 +69,6 @@ const styles = stylex.create({
     flex: 1,
     minWidth: 0,
     overflowWrap: "anywhere",
-    textWrap: "pretty",
   },
   note: { flexShrink: 0, color: color.muted, fontWeight: weight.regular },
   toggle: {
@@ -294,7 +294,7 @@ export function RequestCard({
   const escape = isFoldable ? (isOpen ? fold : undefined) : onEscape;
   const headline = (
     <>
-      <span id={title} {...stylex.props(styles.words)}>
+      <span id={title} {...stylex.props(styles.words, vocab.sentence)}>
         {question}
       </span>
       {note && <span {...stylex.props(styles.note, type.uiSm)}>{note}</span>}

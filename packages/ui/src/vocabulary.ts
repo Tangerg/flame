@@ -65,7 +65,7 @@ export const vocab = stylex.create({
     whiteSpace: "nowrap",
   },
   wrapText: { whiteSpace: "pre-wrap", overflowWrap: "break-word" },
-  pretty: { textWrap: "pretty" },
+  sentence: { textWrap: "var(--sentence-wrap)" },
   figures: { fontVariantNumeric: "tabular-nums" },
   mono: {
     fontFamily: font.mono,

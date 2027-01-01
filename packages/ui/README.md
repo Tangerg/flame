@@ -1961,6 +1961,8 @@ context menu with its own interaction model.
 - What comes into place by itself fades in with `vocab.appear`. Words and marks
   about a wait take `vocab.appearLate`, because most waits end before they could
   be read.
+- A paragraph breaks its lines the way its language needs. A sentence in any
+  other element takes `vocab.sentence` for that, and sets no `textWrap`.
 - Respect reduced motion even for hover and selection highlights.
 
 ## Add a component

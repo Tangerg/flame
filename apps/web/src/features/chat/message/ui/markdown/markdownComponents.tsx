@@ -348,8 +348,8 @@ function MarkdownPre({ children, node }: ComponentProps<"pre"> & ExtraProps) {
   return code ? <MarkdownFence code={code} stream={stream} /> : <>{children}</>;
 }
 
-function MarkdownCode({ children }: ComponentProps<"code">) {
-  return <InlineCode>{children}</InlineCode>;
+function MarkdownCode({ node: _node, ...props }: ComponentProps<"code"> & ExtraProps) {
+  return <InlineCode {...props} />;
 }
 
 function MarkdownCell({ node: _node, ...props }: ComponentProps<"td"> & ExtraProps) {

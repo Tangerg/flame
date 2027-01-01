@@ -31,7 +31,6 @@ export const pageStyles = stylex.create({
     color: color.muted,
     fontSize: 15,
     lineHeight: 1.6,
-    textWrap: "pretty",
   },
   heading: { fontSize: 18, fontWeight: 600, lineHeight: 1.45, letterSpacing: "-0.01em" },
 });
