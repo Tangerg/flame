@@ -1,6 +1,6 @@
 import { FileSearch } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { FileIcon } from "../basic/file-icon";
 import { Icon } from "../basic/font-scale";
 import { InlineAutocomplete } from "./inline-autocomplete";
@@ -48,24 +48,16 @@ export function ReviewJump({
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const jumped = useRef(false);
-  const results = useMemo(
-    () =>
-      matchingFiles(files, query).map((file) => ({
-        id: file.path,
-        label: (
-          <>
-            <FileIcon
-              path={file.path}
-              size="md"
-              {...stylex.props(styles.icon)}
-            />
-            <ReviewPath {...file} />
-            <ReviewCounts {...file} />
-          </>
-        ),
-      })),
-    [files, query],
-  );
+  const results = matchingFiles(files, query).map((file) => ({
+    id: file.path,
+    label: (
+      <>
+        <FileIcon path={file.path} size="md" {...stylex.props(styles.icon)} />
+        <ReviewPath {...file} />
+        <ReviewCounts {...file} />
+      </>
+    ),
+  }));
   return (
     <Popover
       open={open}

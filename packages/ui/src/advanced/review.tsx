@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useCallback, useMemo, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { actionVisibility } from "../action-visibility";
 import { approach } from "../approach.stylex";
 import { controlStyles } from "../control.styles";
@@ -377,22 +377,19 @@ export function ReviewBody({
     () => new Map(files.map((file) => [file.path, file])),
     [files],
   );
-  const renderHeader = useCallback(
-    (path: string) => {
-      const file = byPath.get(path);
-      return (
-        file && (
-          <ReviewFileHeader
-            file={file}
-            actions={actions?.(file)}
-            mark={mark?.(file)}
-            onCollapsedChange={fold}
-          />
-        )
-      );
-    },
-    [byPath, actions, mark, fold],
-  );
+  const renderHeader = (path: string) => {
+    const file = byPath.get(path);
+    return (
+      file && (
+        <ReviewFileHeader
+          file={file}
+          actions={actions?.(file)}
+          mark={mark?.(file)}
+          onCollapsedChange={fold}
+        />
+      )
+    );
+  };
   return (
     <div ref={measure} {...stylex.props(styles.viewport)}>
       <Source

@@ -1,14 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import type { StyleXArray, StyleXStyles } from "@stylexjs/stylex";
 import { motion as anim } from "motion/react";
-import {
-  createContext,
-  use,
-  useId,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, use, useId, useState, type ReactNode } from "react";
 import { themeTransition } from "../theme-motion";
 import { radius, surface } from "../tokens.stylex";
 
@@ -31,10 +24,7 @@ export function HoverTrack({
 }) {
   const layoutId = useId();
   const [hovered, setHovered] = useState<string | null>(null);
-  const track = useMemo<HoverTrack>(
-    () => ({ layoutId, hovered, enter: setHovered }),
-    [layoutId, hovered],
-  );
+  const track: HoverTrack = { layoutId, hovered, enter: setHovered };
   return (
     <Ctx value={track}>
       <div

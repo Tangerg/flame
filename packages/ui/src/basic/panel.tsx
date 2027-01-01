@@ -376,7 +376,7 @@ export function Panel({
   const attachBody = useSharedRef(body, bodyViewportRef);
   const outlet = useRef<HTMLDivElement>(null);
   const previous = useRef<HTMLElement>(null);
-  const feedback = useMemo(() => ({ outlet, previous, body }), [body]);
+  const feedback = { outlet, previous, body };
   return (
     <section
       {...props}

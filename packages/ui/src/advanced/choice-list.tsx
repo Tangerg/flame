@@ -1,7 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import {
   useImperativeHandle,
-  useMemo,
   useRef,
   type ComponentProps,
   type KeyboardEvent,
@@ -476,10 +475,7 @@ export function RevisionChoice({
   const sides = { mine, theirs };
   const values = ["mine", "theirs"] as const;
   const locale = document.documentElement.lang || undefined;
-  const parts = useMemo(
-    () => wordDiff(theirs.text, mine.text, locale),
-    [theirs.text, mine.text, locale],
-  );
+  const parts = wordDiff(theirs.text, mine.text, locale);
   function revision(side: RevisionSide) {
     if (!parts || parts.length === 1) return;
     return (

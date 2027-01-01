@@ -651,10 +651,10 @@ export function ReadingList<T>({
     keepsPlace,
   });
   // What the reader does in the list leaves them where they are.
-  const stop = useCallback(() => {
+  const stop = () => {
     stay();
     currentList.current?.cancelScroll();
-  }, [stay]);
+  };
   const following = riding || (allowFollow && followsEnd);
   const [composing, setComposing] = useState<string | null>(null);
   const focusOwner = useRef<{ key: string; target: Element } | null>(null);

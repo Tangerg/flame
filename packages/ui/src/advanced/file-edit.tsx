@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { formatPatch, structuredPatch } from "diff";
-import { useMemo, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { CodeBody, CodeFrame, DiffBody } from "./code-block";
 import { DiffFileTooltip } from "./diff-files";
@@ -146,10 +146,7 @@ export interface FileEditProps {
 
 /** What an edit would do to a file. */
 export function FileEdit({ path, before, after, labels }: FileEditProps) {
-  const change = useMemo(
-    () => linesChanged(path, before ?? "", after),
-    [path, before, after],
-  );
+  const change = linesChanged(path, before ?? "", after);
   const file: PatchFile = {
     path,
     status:

@@ -7,7 +7,6 @@ import {
   memo,
   use,
   useId,
-  useMemo,
   type ComponentProps,
   type MouseEvent,
   type ReactElement,
@@ -294,30 +293,27 @@ export const MarkdownDocument = memo(function MarkdownDocument({
 }: DocumentOptions) {
   const labels = useMarkdownLabels();
   const prefix = `${useId()}-`;
-  const options = useMemo(
-    (): Options => ({
-      remarkPlugins: [
-        remarkGfm,
-        remarkCjkFriendly,
-        remarkCallouts,
-        remarkFenceNotes,
-        ...(breaks ? [remarkBreaks] : []),
-        ...(html ? [] : [remarkLiteralHtml]),
-      ],
-      remarkRehypeOptions: {
-        clobberPrefix: "",
-        footnoteLabel: labels.footnotes,
-        footnoteBackLabel: (index, reuse) =>
-          labels.backReference(`${index + 1}${reuse > 1 ? `-${reuse}` : ""}`),
-      },
-      rehypePlugins: [
-        ...(html ? asLayout : []),
-        [rehypePlaces, prefix],
-        rehypeTypesetting,
-      ],
-    }),
-    [labels, prefix, breaks, html],
-  );
+  const options: Options = {
+    remarkPlugins: [
+      remarkGfm,
+      remarkCjkFriendly,
+      remarkCallouts,
+      remarkFenceNotes,
+      ...(breaks ? [remarkBreaks] : []),
+      ...(html ? [] : [remarkLiteralHtml]),
+    ],
+    remarkRehypeOptions: {
+      clobberPrefix: "",
+      footnoteLabel: labels.footnotes,
+      footnoteBackLabel: (index, reuse) =>
+        labels.backReference(`${index + 1}${reuse > 1 ? `-${reuse}` : ""}`),
+    },
+    rehypePlugins: [
+      ...(html ? asLayout : []),
+      [rehypePlaces, prefix],
+      rehypeTypesetting,
+    ],
+  };
   return (
     <ReactMarkdown {...options} components={document} urlTransform={asWritten}>
       {children}
