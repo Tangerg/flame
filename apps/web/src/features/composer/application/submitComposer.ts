@@ -67,10 +67,11 @@ async function deliver(
   { composer, sendInput }: Pick<SubmitDeps, "composer" | "sendInput">,
   submission: ComposerSubmission,
   restoreFocus: () => void,
+  rowKey?: string,
 ): Promise<void> {
   const restore = composer.captureDraftRecovery(submission.sessionId);
   try {
-    const pending = sendInput(submission.sessionId, submission.draft.toInput());
+    const pending = sendInput(submission.sessionId, submission.draft.toInput(), rowKey);
     if (!pending) {
       submission.settle("restore");
       return;
@@ -114,14 +115,15 @@ export function submitComposer(deps: SubmitDeps): void {
   const open = (destination: SessionFolder) => {
     if (!command && !submission.beginDelivery()) return;
     if (!folder) agent.startDraft({ place: { folder: destination, projectId } });
+    const input = command ? undefined : draft.toInput();
     void agent
-      .openDraft({ workspaceId: destination.workspaceId, projectId, model }, (opened) => {
+      .openDraft({ workspaceId: destination.workspaceId, projectId, model, input }, (opened) => {
         if (!submission.openIn(opened.sessionId)) return false;
         const shown = opened.show();
         const restoreFocus = shown ? composer.captureFocus() : () => undefined;
         // A command acts on the conversation on the page. Out of sight, its text waits in the Session.
         if (!command) {
-          void deliver(deps, submission, restoreFocus);
+          void deliver(deps, submission, restoreFocus, opened.rowKey);
         } else if (shown) {
           runCommand(command, submission, restoreFocus);
         }

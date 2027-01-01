@@ -77,10 +77,11 @@ archives receive fresh ordinals.
    Start, Respond and Steer may retain sensitive input, images and approvals.
    Check unresolved commands on reconnect. Retry only the original request
    within its scope and deadline. A new conversation is a [draft](src/features/agent/adapters/sessionDraft.ts)
-   and exists only in the client. Its first message [creates the Session](src/features/agent/application/session/openDraft.ts),
-   observes it behind the draft and moves the input into it, so the message
-   goes the way of every other one. A Session left over by a lost reply has
-   no work and appears in no list.
+   and exists only in the client. Its first message stands on the page at once.
+   Behind the draft it [creates the Session](src/features/agent/application/session/openDraft.ts),
+   observes it and moves the input into it, so the message goes the way of
+   every other one and keeps its row when the page turns to the Session. A
+   Session left over by a lost reply has no work and appears in no list.
 3. A Session change can arrive before the admission. The
    [Session binding](src/features/agent/adapters/agentSessionBinding.ts) holds
    the one view of a mounted Session. `sessions.watch` and earlier history

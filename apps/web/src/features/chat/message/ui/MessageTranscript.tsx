@@ -251,7 +251,7 @@ export function MessageTranscript({
 }: Props) {
   const t = useT();
   const standaloneToolResult = useStandaloneToolResult();
-  const { data: session } = useAgentSessionSummary(sessionId);
+  const { data: session } = useAgentSessionSummary(sessionId || undefined);
   const workspacePath = session?.workspace.path;
   const changes = useMemo(
     () => (ctx.childRunId === undefined ? changesByMessage(rows, workspacePath) : undefined),

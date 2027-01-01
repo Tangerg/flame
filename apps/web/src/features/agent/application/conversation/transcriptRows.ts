@@ -113,6 +113,11 @@ export function buildTranscriptRows(view: AgentSessionView): readonly Transcript
   );
 }
 
+/** A message whose Session is still being opened. */
+export function openingTranscriptRow(message: Message): TranscriptRow {
+  return transcriptRow(message, { kind: "unassigned" }, NO_FACTS, {});
+}
+
 /** The messages a Run came to its answer with, and how long it worked for it. */
 function answeredSteps(
   messages: readonly Message[],

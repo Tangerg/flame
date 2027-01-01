@@ -9,13 +9,8 @@ import {
 } from "@flame/ui";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { useActiveTranscript, useEarlierHistoryCursor } from "@/features/agent/public/conversation";
-import {
-  useActiveSessionId,
-  useDraftOpening,
-  useMarkRunOutcomeRead,
-} from "@/features/agent/public/session";
+import { useActiveSessionId, useMarkRunOutcomeRead } from "@/features/agent/public/session";
 import { messageRowKey } from "@/features/agent/public/sessionView";
-import { tupleKey } from "@/lib/tupleKey";
 import { useSessionContent } from "@/features/agent/public/sessionMaterial";
 import { useCurrentRootMaterial } from "@/features/agent/public/run";
 import { useActiveGoalMaterial } from "@/features/goal/public/goals";
@@ -80,8 +75,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   // A goal starts working without a message.
   const hasTranscript = rows.length > 0 || hasEarlier || root.status === "running";
   const blank = !hasTranscript && !goal;
-  const opening = useDraftOpening();
-  const welcome = blank && (sessionId ? content === "empty" : !opening);
+  const welcome = blank && (!sessionId || content === "empty");
 
   const frameRef = useRef<HTMLDivElement>(null);
   const transcriptRef = useRef<HTMLDivElement>(null);
@@ -252,10 +246,10 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
         {...stylex.props(sh.paneAnchored)}
       >
         <ChatErrorBoundary resetKey={sessionId} label={`session:${sessionId}`}>
-          {hasTranscript && historyId && readingId && !preparingText && (
+          {hasTranscript && readingId && !preparingText && (
             <>
               <MessageStream
-                key={tupleKey(sessionId, readingId)}
+                key={readingId}
                 historyId={historyId}
                 rows={rows}
                 ctx={ctx}

@@ -40,8 +40,10 @@ export interface AgentSessionStatePort {
   setDraftPlace(place: SessionPlace): void;
   startDraft(place?: SessionPlace): void;
   /** Null while an earlier message is still opening its Session. */
-  beginDraftOpening(): AgentDraftOpening | null;
+  beginDraftOpening(message?: Message): AgentDraftOpening | null;
   useDraftOpening(): boolean;
+  /** The message that opens a Session, while the draft it was written in is on the page. */
+  useOpeningMessage(): Message | undefined;
   /** Runs before the page turns, so owners can hand the draft's state to its Session. */
   subscribeDraftOpened(listener: (sessionId: string) => void): () => void;
   /** Identifies what is on the page. A draft and the Session it becomes share one key. */
