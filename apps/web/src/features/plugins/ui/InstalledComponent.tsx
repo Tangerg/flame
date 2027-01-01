@@ -91,6 +91,7 @@ import {
 import {
   createClientCommandRegistration,
   createComposerSlashHintRegistration,
+  createMessageSearchRegistration,
   createTextSelectionActionRegistration,
 } from "@/features/plugins/adapters/clientCommands";
 import { useSayReload } from "@/features/plugins/public/reloadMessage";
@@ -511,6 +512,7 @@ class ComponentInstance {
     HostContext,
     | "registerCommand"
     | "registerComposerSlashHint"
+    | "registerMessageSearch"
     | "registerTextSelectionAction"
     | "subscribeRootRunSettlements"
   > {
@@ -536,6 +538,9 @@ class ComponentInstance {
         registerComposerSlashHint: () => {
           throw new Error("Composer hint registration requires clientEffect placement.");
         },
+        registerMessageSearch: () => {
+          throw new Error("Message search registration requires clientEffect placement.");
+        },
         registerTextSelectionAction: () => {
           throw new Error("Text selection action registration requires clientEffect placement.");
         },
@@ -547,6 +552,7 @@ class ComponentInstance {
     return {
       registerCommand: commandRegistration(),
       registerComposerSlashHint: createComposerSlashHintRegistration(this.sources.lifetime, signal),
+      registerMessageSearch: createMessageSearchRegistration(this.sources.lifetime, signal),
       registerTextSelectionAction: captureAddReference
         ? createTextSelectionActionRegistration(
             this.sources.lifetime,

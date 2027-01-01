@@ -55,7 +55,6 @@ require (
 	golang.org/x/crypto v0.62.0 // indirect
 	golang.org/x/mod v0.44.0 // indirect
 	golang.org/x/net v0.65.0 // indirect
-	golang.org/x/text v0.45.0 // indirect
 	google.golang.org/api v0.319.0 // indirect
 	google.golang.org/genai v1.85.0 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261221170044-6871568f69e5 // indirect
@@ -65,7 +64,6 @@ require (
 	modernc.org/libquickjs v0.16.0 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.13.2 // indirect
-	modernc.org/sqlite v1.64.0 // indirect
 )
 
 require (
@@ -110,10 +108,13 @@ require (
 	github.com/robfig/cron/v3 v3.0.1
 	github.com/samber/lo v1.53.0
 	github.com/sourcegraph/jsonrpc2 v0.2.5
+	github.com/yuin/goldmark v1.8.8
 	golang.org/x/oauth2 v0.38.0
 	golang.org/x/sync v0.25.0
 	golang.org/x/sys v0.51.0
+	golang.org/x/text v0.45.0
 	modernc.org/quickjs v0.28.0
+	modernc.org/sqlite v1.64.0
 )
 
 replace github.com/Tangerg/flame/sdk/go => ../sdk/go

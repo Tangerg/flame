@@ -1,16 +1,18 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId, useMemo } from "react";
-import { FileResult, SessionResult } from "@flame/ui";
+import { FileResult, MessageResult, SessionResult } from "@flame/ui";
 import { color, space, type } from "@flame/ui/tokens.stylex";
 import { useAgent } from "@/features/agent/public/agent";
 import {
   isBlankSession,
   isSessionHidden,
+  sessionDisplayTitle,
   useActivePlace,
   useActiveSessionId,
   useAgentSessions,
   useHiddenSessions,
 } from "@/features/agent/public/session";
+import { useMessageSearch } from "@/features/command/menu/application/messageSearch";
 import { workbenchSessionCatalog } from "@/features/command/menu/application/sessionMatches";
 import { useRuntime, useRuntimeProcess } from "@/features/connection/public/runtime";
 import {
@@ -21,6 +23,7 @@ import { useNotifications } from "@/features/notifications/public/notifier";
 import { useProjects } from "@/features/projects/public/projects";
 import { openWorkspaceFile } from "@/features/workspace/public/navigation";
 import { useWorkspaceFileSearch } from "@/features/workspace/public/queries";
+import { useOpenReferenceSource } from "@/features/workspace/public/useOpenReferenceSource";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { failureMessage } from "@/lib/diagnostics";
@@ -72,13 +75,15 @@ export function useWorkbenchSearch(open: boolean, query: string) {
     open && available && workspaceId && term ? term : undefined,
     FILE_MATCHES,
   );
-  const pending = (open && available && sessions.isPending) || files.isPending;
+  const found = useMessageSearch(open && available && term ? term : undefined);
+  const openSource = useOpenReferenceSource();
+  const pending = (open && available && sessions.isPending) || files.isPending || found.isPending;
 
   const currentRuntime = () =>
     connection.process() === process && runtimeCommandsAvailable(runtime);
   const warn = (message: string, description?: string) =>
     messages.notify("warn", message, { source: "search", description });
-  const selectSession = (id: string) => {
+  const whileConnected = (go: (signal: AbortSignal) => Promise<void>) => {
     if (!currentRuntime()) {
       warn(t("workbenchSearch.scopeChanged"));
       return;
@@ -87,18 +92,17 @@ export function useWorkbenchSearch(open: boolean, query: string) {
     const unsubscribe = connection.subscribeConnection(() => {
       if (!currentRuntime()) request.abort();
     });
-    void agent
-      .openExistingAgentSession(id, request.signal)
-      .then((outcome) => {
-        if (outcome === "missing") warn(t("workbenchSearch.sessionUnavailable"));
-      })
-      .catch((error: unknown) => {
-        if (!request.signal.aborted) {
-          warn(t("workbenchSearch.sessionUnavailable"), failureMessage(error));
-        }
-      })
-      .finally(unsubscribe);
+    void go(request.signal).finally(unsubscribe);
   };
+  const selectSession = (id: string) =>
+    whileConnected(async (signal) => {
+      try {
+        if ((await agent.openExistingAgentSession(id, signal)) === "missing")
+          warn(t("workbenchSearch.sessionUnavailable"));
+      } catch (error) {
+        if (!signal.aborted) warn(t("workbenchSearch.sessionUnavailable"), failureMessage(error));
+      }
+    });
   const currentFolder = async () => {
     if (!workspaceId || !currentRuntime()) return false;
     return (await agent.isActiveFolder(activeSessionId, workspaceId)) && currentRuntime();
@@ -135,19 +139,51 @@ export function useWorkbenchSearch(open: boolean, query: string) {
         };
       })
     : [];
-  const found = files.entries?.filter(({ kind }) => kind !== "directory").slice(0, FILE_ROWS);
-  const fileItems = (found ?? []).map(({ path }) => ({
+  const matchingFiles = files.entries
+    ?.filter(({ kind }) => kind !== "directory")
+    .slice(0, FILE_ROWS);
+  const fileItems = (matchingFiles ?? []).map(({ path }) => ({
     id: `file:${path}`,
     onSelect: (origin?: HTMLElement) => void openFile(path, origin),
     children: <FileResult path={path} />,
   }));
+  const titles = new Map(sessions.data?.map(({ id, title }) => [id, title]));
+  const messageItems = (found.messages ?? []).flatMap((message) => {
+    const { sessionId, itemId, sentAt, excerpt } = message;
+    const title = titles.get(sessionId);
+    if (title === undefined) return [];
+    const [first] = message.found;
+    return [
+      {
+        id: `message:${itemId}`,
+        onSelect: (origin?: HTMLElement) =>
+          whileConnected((signal) =>
+            openSource({ kind: "message", sessionId, itemId }, origin, {
+              quote: first && excerpt.slice(first.start, first.end),
+              signal,
+            }),
+          ),
+        children: (
+          <MessageResult
+            session={sessionDisplayTitle(t, title)}
+            time={sentAt}
+            locale={locale}
+            excerpt={excerpt}
+            found={message.found}
+          />
+        ),
+      },
+    ];
+  });
   const outcomes = !available
     ? t("runtime.connection.unavailable")
     : sessions.isError
       ? t("workbenchSearch.sessionsFailed")
       : files.error
         ? t("workbenchSearch.filesFailed")
-        : undefined;
+        : found.error
+          ? t("workbenchSearch.messagesFailed")
+          : undefined;
 
   return {
     descriptionId,
@@ -159,10 +195,18 @@ export function useWorkbenchSearch(open: boolean, query: string) {
       items: sessionItems,
     },
     files: { id: "files", label: t("workbenchSearch.files"), items: fileItems },
+    messages: { id: "messages", label: t("workbenchSearch.messages"), items: messageItems },
     notice: (
       <div {...stylex.props(styles.notice, type.uiXs)}>
         {!workspaceId && term && <div id={descriptionId}>{t("workbenchSearch.noWorkspace")}</div>}
-        <div role="status">{outcomes ?? (pending ? t("common.loading") : null)}</div>
+        <div role="status">
+          {outcomes ??
+            (pending
+              ? t("common.loading")
+              : found.incomplete
+                ? t("workbenchSearch.messagesIncomplete")
+                : null)}
+        </div>
       </div>
     ),
   };

@@ -1,27 +1,37 @@
 # Session search
 
-`flame.session-search` searches the Runtime Session catalog and opens the
-selected Session through the workbench. Enable the package to add the separate
-Search sessions action to the command palette. The host owns the default Mod+K
-binding for Search workbench.
+`flame.session-search` finds sessions by what was said in them. In the
+workbench, matching messages follow the other results of Search workbench
+(`Mod+K`), and choosing one opens its session at that message. In the terminal,
+`/session-search <words>` lists them. The agent has `sessions_search` and
+`sessions_read`.
 
-The package presents a Session-only query from Runtime's catalog. The workbench
-owns navigation and composer focus. Disabling it withdraws its action and any
-assigned shortcut.
+## What a search finds
 
-Search can combine words from a title and its complete workspace path. Results
-that match every word in the title come first. Each result shows its workspace
-beneath the title and its last activity on the title line. Sessions with the
-same title in one workspace show the time of the activity to the second.
-Workspace labels use the shortest distinct path suffix across the loaded
-catalog. A task folder shows its worktree code, extended when two codes
-would match. Both the label and the full path are searchable. The full path
-is available on the label.
+A message matches when it contains every word. A word also stands for longer
+ones that begin with it. Case and Latin accents do not count. In Chinese and
+Japanese, which put no space between words, any run of characters matches.
+Each session appears once with its newest match, newest first, at most twenty of
+them. The agent can also list every match within one session.
 
-The catalog is followed only while the search is open. A search opened again
-shows the last complete list until it has been read anew. If that fails, the
-list stays, says so, and can be read again without losing the query. A chosen
-Session that cannot be opened brings the search back with its name and the
-reason. Keep the query and page, leaving out a session known to be missing.
-Each page holds up to twenty matches. Changing pages returns focus to the
-query. A new query starts on the first page.
+The search covers what people and the agent wrote in finished Runs. Thinking,
+tool calls and their results, attached files and subagents are left out. So is a
+message longer than one response can carry.
+
+The agent searches the sessions of its project, or of its folder when it has no
+project. It can widen a search to all of them. People always search all.
+
+## The index
+
+Runtime owns the messages. The [index](internal/history) in
+`PLUGIN_DATA/index-*.db` only knows which words stand where. Every excerpt is
+read from Runtime when it is shown, so a message that was deleted or rolled back
+never appears.
+
+The [follower](backend/follower.go) watches the sessions and reads what is new.
+It catches up after the plugin was off and reads every session once after the
+installation. Until it is done, or when it could not read a session, results say
+that they are incomplete.
+
+The file can be deleted while the plugin is off. It is then built again. A
+release with another layout does the same.

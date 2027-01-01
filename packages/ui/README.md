@@ -204,6 +204,7 @@ promise settles.
 | Browse matching filenames and lines                  | `FileMatches`                                                                                         | Hits, optional literal highlights and where to open a file                              |
 | Summarize a set of changed files                     | `FileChanges`                                                                                         | Counts, available file destinations and review action                                   |
 | Name a file in search results                        | `FileResult`                                                                                          | Path and kind                                                                           |
+| Show a message in search results                     | `MessageResult`                                                                                       | Session title, time, excerpt and where its words are                                    |
 | Browse folders and reopen a file                     | `FileTree` from `@flame/ui/file-tree`                                                                 | Directory pages, expanded folders, current path, file marks and open actions            |
 | Find a file by its name                              | `FileFilter` around the files it looks through                                                        | Query, results and what stands in for them                                              |
 | Open a page and navigate                             | `AddressBar` with an optional second opening action                                                   | Address policy, active page, history and page tools                                     |
@@ -776,6 +777,10 @@ in prose or a review.
 Use `SessionResult` in search and session pickers. Pass the short workspace
 name and the full path together. When two titles in one folder match, set
 `precise` to tell their activity times apart to the second.
+
+Use `MessageResult` for a message found by its words. Pass the excerpt on
+one line and the found words as spans in UTF-16 units, in the order of the
+text and without overlaps.
 
 For folders, `workspaceLabels` in `@flame/ui/workspace-labels` gives the
 shortest distinct suffix of each path. Use `distinctIdPrefixes` for task

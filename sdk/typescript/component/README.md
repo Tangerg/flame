@@ -331,6 +331,12 @@ refusal can invalidate the confirmation before the updated list arrives.
   `useSessionOpener(context, t)` opens one from a control and keeps the
   words for a deleted Session or a failure. Use `captureFocusReturn` when
   opening a temporary surface.
+- `registerMessageSearch` answers the workbench search with messages, from one
+  client effect at a time. Return at most one message per Session, the best
+  first, with the passage on one line and its words as spans in UTF-16 units.
+  The Host shows them under the current Session titles and opens the message
+  at its first found word. Set `incomplete` while some Sessions are still
+  missing.
 - For a session picker, `createSessionSearchCatalog` in
   `@flame/component-sdk/session-search` takes the entries and a function
   that names a worktree from its short code. Set `worktree` from the

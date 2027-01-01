@@ -143,12 +143,13 @@ it by its address:
   Fold all three groups. The headings should line up one navigation row
   apart. Click just inside the top and bottom edges to toggle each group.
   Check that no scrollbar appears beside the headings or in the empty list.
-- `/lab/fixture.html?fixture=shell&overlay=finder&finder=pages` to search
-  for `freight`. Go to the second page and open zone 21. Its session
-  disappears. The search returns to the same query and page with zone 22
-  selected. Use `&finder=unread` to fail the first read or `&finder=outdated`
-  to fail the next read. With `&fork=labels`, compare worktree codes in
-  the session picker and in Search workbench.
+- `/lab/fixture.html?fixture=shell&overlay=search` to find `replay` in titles
+  and messages. Each message names its session and marks the words. Type
+  another word, then a Chinese one, and check that the rows stay in place
+  until the next answer. Use `&messages=incomplete` while some sessions
+  cannot be searched or `&messages=failed` for a failed search. With
+  `&fork=labels`, compare worktree codes in the session picker and in
+  Search workbench.
 - `/lab/fixture.html?fixture=shell&overlay=import` to compare the current title
   with the archive. Check the earlier import to keep the current title, or
   replace the session to load the archived one. Use `&state=empty` for a new
@@ -1103,7 +1104,7 @@ release. Stop its workers and remove the disposable profile and app afterward.
 | Read events in order or visit their source         | `event-history`, `record-time`                              | [Document activity](../../../plugins/deliverables/component/activity.tsx), [Reviews](../../../plugins/deliverables/component/evidence.tsx)                     |
 | Copy displayed values and their units              | `readout`                                                   | [Live readings](../../../plugins/genui/component/readings.tsx)                                                                                                 |
 | Compare details, counts and missing readings       | `facts`, `stats`                                            | [Model details](../src/features/composer/ui/ModelPickerDetails.tsx), [Readings](../../../plugins/genui/component/readings.tsx)                                 |
-| Move through a list one page at a time             | `result-pager`                                              | [Session search](../../../plugins/session-search/component/component.tsx), [Inspected items](../../../plugins/deliverables/component/inspector.tsx)            |
+| Move through a list one page at a time             | `result-pager`                                              | [Inspected items](../../../plugins/deliverables/component/inspector.tsx)                                                                                       |
 | Mark pages and jump to the next one                | `page-checklist`, `page-stepper`, `page-overview`           | [Rendered pages](../../../plugins/deliverables/component/renderedPages.tsx)                                                                                    |
 | Keep a damaged picture identifiable                | `image`, `async-image`                                      | [Execution history](../../../plugins/trajectory/component/content.tsx), [Computer use](../../../plugins/computer/component/result.tsx)                         |
 | Load and retry an image                            | `async-image`                                               | [Page previews](../../../plugins/deliverables/component/renderedPages.tsx), [Recorded images](../../../plugins/genui/component/recordedImage.tsx)              |

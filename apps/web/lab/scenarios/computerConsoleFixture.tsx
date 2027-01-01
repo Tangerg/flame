@@ -755,6 +755,9 @@ export async function createComputerConsoleFixture(requestedState: string | null
     registerComposerSlashHint() {
       throw new Error("This fixture must not register composer hints");
     },
+    registerMessageSearch() {
+      throw new Error("This fixture must not register a message search");
+    },
     registerTextSelectionAction() {
       throw new Error("This fixture must not register text selection actions");
     },

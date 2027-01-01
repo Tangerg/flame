@@ -28,7 +28,12 @@ import {
   type WorkspaceRuntime,
   type CatalogEvent,
 } from "@flame/runtime-client";
-import { type IconGlyph, type QuoteSource, useContentVisible } from "@flame/ui";
+import {
+  type IconGlyph,
+  type QuoteSource,
+  type TextSpan,
+  useContentVisible,
+} from "@flame/ui";
 import type {
   AppliedChange,
   CommandOutputPage,
@@ -381,6 +386,22 @@ export interface ComposerSlashHint {
   readonly starter?: boolean;
 }
 
+/** A message that contains the words of a search. */
+export interface FoundMessage {
+  readonly sessionId: string;
+  readonly itemId: string;
+  readonly sentAt: string;
+  /** The passage with the words, on one line. */
+  readonly excerpt: string;
+  readonly found: readonly TextSpan[];
+}
+
+export interface FoundMessages {
+  readonly messages: readonly FoundMessage[];
+  /** Some Sessions could not be searched yet. */
+  readonly incomplete?: boolean;
+}
+
 export interface TextSelectionInvocation {
   readonly text: string;
   readonly source:
@@ -549,6 +570,11 @@ export type WorkbenchContext = Presentation & {
   // Session or draft folder before asynchronous work; withdrawal refuses new dispatches.
   registerCommand(command: ClientCommand): () => void;
   registerComposerSlashHint(hint: ComposerSlashHint): () => void;
+  // One client effect finds the messages of the workbench search. The Host names
+  // their Sessions and opens them.
+  registerMessageSearch(
+    search: (query: string, signal: AbortSignal) => Promise<FoundMessages>,
+  ): () => void;
   registerTextSelectionAction(action: TextSelectionAction): () => void;
   // Client effects observe the Host's settled root-run facts. The captured
   // lifetime joins callbacks and refuses new observations after withdrawal.

@@ -282,6 +282,7 @@ export {
 } from "./basic/tool-strip";
 export { Toolbar } from "./basic/toolbar";
 export { useClampedText } from "./basic/text-clipping";
+export type { TextSpan } from "./basic/text-match";
 export {
   Tooltip,
   type TooltipProps,
@@ -568,6 +569,7 @@ export {
 } from "./advanced/message-actions";
 export { MessageField, type MessageFieldProps } from "./advanced/message-field";
 export { MessageFrame } from "./advanced/message-frame";
+export { MessageResult } from "./advanced/message-result";
 export { MetricTrend, type MetricTrendProps } from "./advanced/metric-trend";
 export {
   ModeMenu,

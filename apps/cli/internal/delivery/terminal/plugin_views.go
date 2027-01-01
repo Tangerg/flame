@@ -183,6 +183,10 @@ func (p *pluginScreens) runPluginView(view pluginview.View, argument string, acc
 	if err != nil {
 		return err
 	}
+	// A text field at the end takes the rest of the line.
+	if last := len(fields) - 1; last >= 0 && len(words) > len(fields) && fields[last].Kind == extension.TerminalFormText {
+		words = append(words[:last], strings.Join(words[last:], " "))
+	}
 	if len(words) > len(fields) {
 		return extensions.Optional(pluginViewUsage(view)).UsageError(p.commandName(view))
 	}

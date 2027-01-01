@@ -11,14 +11,25 @@
     "de": "Sitzungssuche"
   },
   "localizedDescriptions": {
-    "zh": "按标题或文件夹查找会话。",
-    "zh-TW": "依標題或資料夾尋找工作階段。",
-    "ja": "タイトルやフォルダーからセッションを探します。",
-    "ko": "제목이나 폴더로 세션을 찾습니다.",
-    "es": "Busca sesiones por título o carpeta.",
-    "fr": "Recherche des sessions par titre ou par dossier.",
-    "de": "Findet Sitzungen nach Titel oder Ordner."
+    "zh": "按说过的内容查找会话，你和智能体都能用。",
+    "zh-TW": "依說過的內容尋找工作階段，你和代理都能用。",
+    "ja": "話した内容からセッションを探します。エージェントも使えます。",
+    "ko": "나눈 대화 내용으로 세션을 찾습니다. 에이전트도 사용할 수 있습니다.",
+    "es": "Encuentra sesiones por lo que se dijo en ellas, para ti y para el agente.",
+    "fr": "Retrouve les sessions par ce qui y a été dit, pour vous comme pour l’agent.",
+    "de": "Findet Sitzungen nach dem, was darin gesagt wurde, für dich und den Agenten."
   },
+  "backend": {
+    "runtime": "native",
+    "entry": "bin/session-search"
+  },
+  "contributions": [
+    {
+      "id": "session-search",
+      "background": true,
+      "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
+    }
+  ],
   "components": [
     {
       "id": "search",
@@ -35,7 +46,47 @@
       "scope": "client",
       "placement": "clientEffect",
       "entry": "io.github.tangerg.flame/components/component.js",
-      "export": "SessionSearch"
+      "export": "SessionSearch",
+      "contribution": "session-search"
+    }
+  ],
+  "terminalViews": [
+    {
+      "id": "session-search",
+      "title": "Session search",
+      "contribution": "session-search",
+      "list": {
+        "method": "flame.session-search/find.v1",
+        "rows": "/matches",
+        "key": "/sessionId",
+        "input": {
+          "/query": {
+            "form": {
+              "title": "Words"
+            }
+          }
+        },
+        "summary": [
+          {
+            "title": "Incomplete",
+            "field": "/incomplete"
+          }
+        ],
+        "columns": [
+          {
+            "title": "Session",
+            "field": "/title"
+          },
+          {
+            "title": "Said",
+            "field": "/sentAt"
+          },
+          {
+            "title": "Excerpt",
+            "field": "/excerpt"
+          }
+        ]
+      }
     }
   ]
 }
