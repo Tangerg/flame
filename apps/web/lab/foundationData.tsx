@@ -215,8 +215,9 @@ export function ValueTableExample({ variant, locale, observe }: LabExampleProps)
                 compare(left, right, { column, descending }) {
                   const a = left.cells[column],
                     b = right.cells[column];
-                  if (a === undefined || b === undefined)
+                  if (a === undefined || b === undefined) {
                     return Number(a === undefined) - Number(b === undefined);
+                  }
                   const delta =
                     typeof a === "number" && typeof b === "number"
                       ? a - b

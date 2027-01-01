@@ -35,8 +35,9 @@ export function createTextSelectionActionRegistration(
   const source = packageId(component.installationId);
   return (action) => {
     signal.throwIfAborted();
-    if (!action.id.trim() || !action.label.trim())
+    if (!action.id.trim() || !action.label.trim()) {
       throw new Error("Text selection actions need an ID and label.");
+    }
     const id = JSON.stringify([
       "package",
       component.installationId,
@@ -44,8 +45,9 @@ export function createTextSelectionActionRegistration(
       "selection",
       action.id,
     ]);
-    if (lookupExtensionByKey(TEXT_SELECTION_ACTION, id))
+    if (lookupExtensionByKey(TEXT_SELECTION_ACTION, id)) {
       throw new Error(`Text selection action "${action.id}" is already registered.`);
+    }
 
     const available = () =>
       !signal.aborted && lookupExtensionByKey(TEXT_SELECTION_ACTION, id) === entry;
@@ -98,8 +100,9 @@ export function createComposerSlashCommandRegistration(
   const source = packageId(component.installationId);
   return ({ command, description, starter, run }) => {
     signal.throwIfAborted();
-    if (!/^\/[a-z][a-z0-9-]*$/.test(command) || !description.trim())
+    if (!/^\/[a-z][a-z0-9-]*$/.test(command) || !description.trim()) {
       throw new Error("A composer command requires a slash name and a description.");
+    }
     const suggestion = { description: { text: description }, starter: starter === true };
     const contribution = lifetime.add(
       SLASH_COMMAND,
@@ -132,8 +135,9 @@ export function createMessageSearchRegistration(
 ): WorkbenchContext["registerMessageSearch"] {
   return (search) => {
     signal.throwIfAborted();
-    if (lookupExtensionByKey(DATA_PROVIDER, FOUND_MESSAGES_KEY))
+    if (lookupExtensionByKey(DATA_PROVIDER, FOUND_MESSAGES_KEY)) {
       throw new Error("Another component already searches the messages.");
+    }
     const contribution = lifetime.add(DATA_PROVIDER, {
       key: FOUND_MESSAGES_KEY,
       fetcher: (query, caller) =>
@@ -167,16 +171,19 @@ export function createClientCommandRegistration(
   return (command: ClientCommand) => {
     signal.throwIfAborted();
     const { id: localId, label, combo, run } = command;
-    if (!localId.trim() || !label.trim() || (combo !== undefined && !combo.trim()))
+    if (!localId.trim() || !label.trim() || (combo !== undefined && !combo.trim())) {
       throw new Error("Client command IDs, labels and declared shortcuts must not be empty.");
-    if (registered.has(localId))
+    }
+    if (registered.has(localId)) {
       throw new Error(`Client command "${localId}" is already registered.`);
+    }
     const registration = Symbol(localId);
     registered.set(localId, registration);
     const execute = async (initialInput?: ClientCommandInput) => {
       signal.throwIfAborted();
-      if (registered.get(localId) !== registration)
+      if (registered.get(localId) !== registration) {
         throw new Error("The client command has been withdrawn.");
+      }
       const sessionId = agent.getActiveSessionId() || undefined;
       const draftWorkspaceId = sessionId ? undefined : agent.getDraftPlace()?.folder?.workspaceId;
       const message = await lifetime.lifetime.track(async () =>

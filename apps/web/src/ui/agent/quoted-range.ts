@@ -24,7 +24,9 @@ function wordsOf(message: HTMLElement, selected?: Range) {
 function* offsets(text: string, wanted: string) {
   if (!wanted) return;
   // Repeated words can overlap. Advance one UTF-16 unit, as DOM offsets do.
-  for (let at = text.indexOf(wanted); at !== -1; at = text.indexOf(wanted, at + 1)) yield at;
+  for (let at = text.indexOf(wanted); at !== -1; at = text.indexOf(wanted, at + 1)) {
+    yield at;
+  }
 }
 
 /** Tells which one of the same words in a message a selection holds. */

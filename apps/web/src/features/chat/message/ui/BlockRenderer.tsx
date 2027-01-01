@@ -83,10 +83,11 @@ function renderToolBlock(
 ) {
   if (!tool) return null;
   const subagents = facts.delegatedRuns[tool.id];
-  if (subagents)
+  if (subagents) {
     return subagents.map((narrative) => (
       <SubagentRow key={narrative.run.id} subagent={{ ...narrative, call: tool, facts }} />
     ));
+  }
   return (
     <ToolCard
       key={tool.id}
@@ -175,8 +176,9 @@ const standingTool = (name: string) =>
   lookupExtensionByKey(TOOL_STANDING_SURFACE, name) !== undefined;
 
 function attachedUnit(unit: MessageRenderUnit): AttachedItem | undefined {
-  if (unit.kind === "block" && isAttached(unit.block))
+  if (unit.kind === "block" && isAttached(unit.block)) {
     return { id: String(unit.index), block: unit.block };
+  }
 }
 
 /** Attachments that follow one another share their rows. */
@@ -184,8 +186,11 @@ function unitGroups(units: readonly MessageRenderUnit[]): MessageRenderUnit[][] 
   const groups: MessageRenderUnit[][] = [];
   for (const unit of units) {
     const last = groups.at(-1);
-    if (last && attachedUnit(unit) && attachedUnit(last[0]!)) last.push(unit);
-    else groups.push([unit]);
+    if (last && attachedUnit(unit) && attachedUnit(last[0]!)) {
+      last.push(unit);
+    } else {
+      groups.push([unit]);
+    }
   }
   return groups;
 }
@@ -307,8 +312,11 @@ function TranscriptPrompt({
       {...body}
       defaultExpanded={prompts?.has(rowKey) ?? false}
       onExpandedChange={(expanded) => {
-        if (expanded) prompts?.add(rowKey);
-        else prompts?.delete(rowKey);
+        if (expanded) {
+          prompts?.add(rowKey);
+        } else {
+          prompts?.delete(rowKey);
+        }
       }}
     />
   );

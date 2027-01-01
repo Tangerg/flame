@@ -189,8 +189,9 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       const read = snapshot.items.find(
         (item) => item.body.type === "tool" && item.body.tool.name === "read",
       );
-      if (!read || read.body.type !== "tool")
+      if (!read || read.body.type !== "tool") {
         throw new Error("The fixture needs a read call to show a long result");
+      }
       read.body.structured = {
         content: Array.from(
           { length: 82 },
@@ -376,8 +377,9 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
           name: "flame.visual.runtime-client",
           setup(ctx) {
             const notifyDirectoryChange = () => transport.notifyDirectoryChange();
-            if (fixture === "workspace" && directoryState === "refresh-error")
+            if (fixture === "workspace" && directoryState === "refresh-error") {
               window.addEventListener(VISUAL_DIRECTORY_CHANGED_EVENT, notifyDirectoryChange);
+            }
             ctx.lifetime.defer(() => {
               window.removeEventListener(VISUAL_DIRECTORY_CHANGED_EVENT, notifyDirectoryChange);
               return client.close();
@@ -508,14 +510,17 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
               : `build output line ${index}`,
           ).join("\n")
         : undefined;
-      if (query.has("resume-ready") && state !== "delegated")
+      if (query.has("resume-ready") && state !== "delegated") {
         throw new Error("Only the delegated fixture has a parked approval tree");
+      }
       const questionArrival = query.has("question-arrival");
-      if (questionArrival && state !== "question")
+      if (questionArrival && state !== "question") {
         throw new Error("Question arrival requires the two-question fixture");
+      }
       const approvalArrival = query.has("approval-arrival");
-      if (approvalArrival && state !== "waiting")
+      if (approvalArrival && state !== "waiting") {
         throw new Error("Approval arrival requires the waiting fixture");
+      }
       const snapshot = query.has("resume-ready")
         ? delegatedApprovalSnapshot()
         : approvalArrival
@@ -526,10 +531,11 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         evidenceArrival !== null &&
         (state !== "answer-opening" ||
           (evidenceArrival !== "reply" && evidenceArrival !== "search"))
-      )
+      ) {
         throw new Error(
           "Evidence arrival requires the answer-opening fixture and a reply or search",
         );
+      }
       const streamArrival = query.has("stream-arrival");
       if (
         streamArrival &&
@@ -539,14 +545,17 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         state !== "numeric-tables" &&
         state !== "delegated" &&
         state !== "genui-report"
-      )
+      ) {
         throw new Error(
           "Stream arrival requires the long-content, long-conversation, table-reading, numeric-tables, delegated or genui-report fixture",
         );
+      }
       const withoutPlugins = new Set(query.get("without")?.split(",") ?? []);
-      for (const plugin of withoutPlugins)
-        if (!["coding-prompts", "goals", "genui", "selection-quote"].includes(plugin))
+      for (const plugin of withoutPlugins) {
+        if (!["coding-prompts", "goals", "genui", "selection-quote"].includes(plugin)) {
           throw new Error(`The Agent fixture cannot withdraw "${plugin}"`);
+        }
+      }
       extendRecordedSource(snapshot);
       const sessions = new VisualShellSessions("empty", null);
       const runtimeClient = await installVisualRuntimeClient(
@@ -615,10 +624,13 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
             return;
           }
           const pending = rootElement.querySelector("[data-surface-pending]");
-          if (container!.firstElementChild && !pending) resolve();
-          else if (performance.now() > expiry)
+          if (container!.firstElementChild && !pending) {
+            resolve();
+          } else if (performance.now() > expiry) {
             reject(new Error("fixture surfaces did not settle before the readiness deadline"));
-          else requestAnimationFrame(check);
+          } else {
+            requestAnimationFrame(check);
+          }
         };
         check();
       });
@@ -648,8 +660,9 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       });
   }
   const ready = initialize().catch((error: unknown) => {
-    if (!retired)
+    if (!retired) {
       render(<pre role="alert">{error instanceof Error ? error.message : String(error)}</pre>);
+    }
   });
   return () => {
     retired = true;

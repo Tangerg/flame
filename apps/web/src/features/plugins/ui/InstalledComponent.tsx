@@ -333,16 +333,18 @@ function captureViews(
         const provider = requirements.requirements
           .find((entry) => entry.id === dependency)
           ?.bindings.find((binding) => binding.installationId === installationId);
-        if (!requirements.ready || !provider)
+        if (!requirements.ready || !provider) {
           throw new Error("A related view requires a currently admitted plugin dependency.");
+        }
         const matches = lookupExtensionPoint(WORKSPACE_VIEW).filter(
           (entry) =>
             entry.material === material &&
             entry.release?.installationId === installationId &&
             entry.release.release === provider.release,
         );
-        if (matches.length !== 1)
+        if (matches.length !== 1) {
           throw new Error("The selected provider must offer exactly one matching workspace view.");
+        }
         navigation.openView(matches[0]!.id, { origin, target });
       }),
     subscribeTarget(listener: (target: string) => void) {
@@ -472,12 +474,14 @@ class ComponentInstance {
                   void context
                     .openSession?.(review.sessionId)
                     .then((outcome) => {
-                      if (!signal.aborted && outcome === "opened")
+                      if (!signal.aborted && outcome === "opened") {
                         context.views?.open(review.componentId, review.target, origin);
+                      }
                     })
                     .catch((error: unknown) => {
-                      if (!signal.aborted)
+                      if (!signal.aborted) {
                         reportPluginError(packageId(component.installationId), "events", error);
+                      }
                     });
                 },
               )
@@ -532,7 +536,7 @@ class ComponentInstance {
         component,
         this.sources.notificationAccess.messages,
       );
-    if (placement !== "clientEffect" && placement !== "sharedClientEffect")
+    if (placement !== "clientEffect" && placement !== "sharedClientEffect") {
       return {
         registerCommand:
           placement === "transcriptSearch"
@@ -560,6 +564,7 @@ class ComponentInstance {
           throw new Error("Root run observation requires clientEffect placement.");
         },
       };
+    }
     const captureAddReference = this.sources.captureAddReference;
     return {
       registerCommand: commandRegistration(),

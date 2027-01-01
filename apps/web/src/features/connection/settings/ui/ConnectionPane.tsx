@@ -244,8 +244,11 @@ export function ConnectionPane() {
     urlRef.current?.focus();
   };
   const startOver = (result: RuntimeEndpointChange, remoteName: string) => {
-    if (result.kind === "rejected") setFailure({ reason: result.reason });
-    else fill("direct", result.endpoint, remoteName);
+    if (result.kind === "rejected") {
+      setFailure({ reason: result.reason });
+    } else {
+      fill("direct", result.endpoint, remoteName);
+    }
   };
 
   const updateTokenDraft = (value: string | null) => {

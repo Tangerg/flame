@@ -127,8 +127,11 @@ export function readExcerpt(root: Node, range?: Range): Piece[] {
   let isCell = false;
 
   function setApart(by: string) {
-    if (isCell) gap ||= by && " ";
-    else if (gap === " " || by.length > gap.length) gap = by || gap;
+    if (isCell) {
+      gap ||= by && " ";
+    } else if (gap === " " || by.length > gap.length) {
+      gap = by || gap;
+    }
   }
 
   function write(piece: Piece) {

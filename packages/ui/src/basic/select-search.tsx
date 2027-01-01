@@ -47,8 +47,11 @@ export function SearchedSelect<Value extends string | number>({
   const list = useRef<HTMLDivElement>(null);
   function seek(next: string) {
     // Above its trigger, the list would move the search as matches leave.
-    if (!next) setHeight(undefined);
-    else if (!query) setHeight(popup.current?.offsetHeight);
+    if (!next) {
+      setHeight(undefined);
+    } else if (!query) {
+      setHeight(popup.current?.offsetHeight);
+    }
     setQuery(next);
   }
   const chosen = options.find((option) => option.value === value);

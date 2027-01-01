@@ -53,8 +53,9 @@ export function captureTextSelection(
     reader.host !== quotedReaderOf(range.endContainer)?.host ||
     (trigger && reader.host !== quotedReaderOf(trigger)?.host) ||
     isConcealed(reader.host)
-  )
+  ) {
     return null;
+  }
   const addReference = captureAddReference();
   const composer = { addReference };
   if (reader.source.kind !== "file") {

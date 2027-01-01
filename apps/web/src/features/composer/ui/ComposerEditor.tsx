@@ -91,8 +91,9 @@ function ComposerBinding({ draftKey }: { draftKey: string }) {
               ? readRange(editor)
               : (blurredSelection ?? readRange(editor));
           return () => {
-            if (!editor.isEditable() || editor.isComposing() || capturedRevision !== revision)
+            if (!editor.isEditable() || editor.isComposing() || capturedRevision !== revision) {
               return false;
+            }
             root.focus({ preventScroll: true });
             if (root.ownerDocument.activeElement !== root) return false;
             editor.update(

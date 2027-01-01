@@ -279,13 +279,14 @@ function MessageBlockInner({
         isAttached(block) ? [{ id: String(index), block }] : [],
       )
     : [];
-  if (content.length === 0 && attached.length === 0 && !edited)
+  if (content.length === 0 && attached.length === 0 && !edited) {
     return (
       <>
         {changed}
         {outcome}
       </>
     );
+  }
 
   const body = content.length > 0 && (
     <MessageContentBody itemId={isUser && msg.runId ? msg.id : undefined}>

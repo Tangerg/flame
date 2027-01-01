@@ -231,7 +231,7 @@ export function ToolInspector({
         {attachments && <AttachedRows items={attachments} />}
       </ToolResultLayout>
     ));
-  if (unconfirmed)
+  if (unconfirmed) {
     return (
       <>
         <UnconfirmedTool tool={tool}>{args}</UnconfirmedTool>
@@ -239,6 +239,7 @@ export function ToolInspector({
         {resultPanel}
       </>
     );
+  }
   if (!resultPanel && !args && !approved) return null;
 
   return (

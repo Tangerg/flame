@@ -133,6 +133,9 @@ export function submitComposer(deps: SubmitDeps): void {
         if (outcome === "interrupted") submission.hold();
       });
   };
-  if (folder) open(folder);
-  else directory.choose({ confirmLabel: t("composer.action.send"), chosen: open });
+  if (folder) {
+    open(folder);
+  } else {
+    directory.choose({ confirmLabel: t("composer.action.send"), chosen: open });
+  }
 }

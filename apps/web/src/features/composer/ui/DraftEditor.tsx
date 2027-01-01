@@ -226,8 +226,9 @@ function Input({ ref, currentDraft, onChange, onKey, onAddImages, acceptsImages 
             root.contains(root.ownerDocument.activeElement) ||
             event.isComposing ||
             editor.isComposing()
-          )
+          ) {
             return false;
+          }
           event.preventDefault();
           return true;
         },
@@ -237,8 +238,9 @@ function Input({ ref, currentDraft, onChange, onKey, onAddImages, acceptsImages 
   );
   const takeKey = useEffectEvent(
     (event: KeyboardEvent | null, commandKey: "Enter" | "Escape" | null) => {
-      if (!event || !visible || event.defaultPrevented || editor.isComposing() || isImeKey(event))
+      if (!event || !visible || event.defaultPrevented || editor.isComposing() || isImeKey(event)) {
         return false;
+      }
 
       const key = composerKeyBindingKey(event);
       if ((key === "Enter" || key === "Escape" ? key : null) !== commandKey) return false;

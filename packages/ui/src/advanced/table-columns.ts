@@ -8,8 +8,9 @@ function numericColumnWidth(cells: HTMLTableCellElement[]) {
     !cells.every(
       (cell) => cell.hasAttribute("data-numeric") && cell.colSpan === 1,
     )
-  )
+  ) {
     return 0;
+  }
   const widths = cells.map((cell) => {
     const style = getComputedStyle(cell);
     return (
@@ -54,8 +55,9 @@ export function columnFit(
     label > Math.round(width / 3) ||
     // Don't leave links or a whole column behind the row labels.
     table.querySelector("a, button, input, [tabindex]")
-  )
+  ) {
     return FREE;
+  }
   const available = width - label;
   const unit = numericColumnWidth(values);
   if (unit > 0) {
@@ -76,8 +78,11 @@ export function columnFit(
 }
 
 export function setValueWidth(port: HTMLElement, value: number | undefined) {
-  if (value === undefined) port.style.removeProperty("--table-value-width");
-  else port.style.setProperty("--table-value-width", `${value}px`);
+  if (value === undefined) {
+    port.style.removeProperty("--table-value-width");
+  } else {
+    port.style.setProperty("--table-value-width", `${value}px`);
+  }
 }
 
 /** Keeps the columns of a table that is shown in full in line with its dialog. */

@@ -99,8 +99,9 @@ export function useWorkbenchSearch(open: boolean, query: string) {
   const selectSession = (id: string) =>
     whileConnected(async (signal) => {
       try {
-        if ((await agent.openExistingAgentSession(id, signal)) === "missing")
+        if ((await agent.openExistingAgentSession(id, signal)) === "missing") {
           warn(t("workbenchSearch.sessionUnavailable"));
+        }
       } catch (error) {
         if (!signal.aborted) warn(t("workbenchSearch.sessionUnavailable"), failureMessage(error));
       }

@@ -196,8 +196,9 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
     // Only the composer reads these, and an inherited property set on the pane would
     // restyle every transcript row whenever it changes.
     overlay.style.setProperty("--composer-frame-height", `${frameRect.height}px`);
-    if (footerHeight !== undefined)
+    if (footerHeight !== undefined) {
       overlay.style.setProperty("--composer-footer-height", `${footerHeight}px`);
+    }
     if (viewport) {
       const covered =
         jumpRect && viewportBottom !== undefined ? Math.max(0, viewportBottom - jumpRect.top) : 0;
@@ -229,8 +230,9 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
         publishInsets();
       });
     });
-    for (const ref of [frameRef, transcriptRef, composerOverlayRef, jumpRef])
+    for (const ref of [frameRef, transcriptRef, composerOverlayRef, jumpRef]) {
       if (ref.current) observer.observe(ref.current);
+    }
     if (composerFooter) observer.observe(composerFooter, { box: "border-box" });
     return () => {
       observer.disconnect();

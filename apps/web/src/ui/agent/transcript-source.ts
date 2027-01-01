@@ -54,8 +54,9 @@ export function transcriptSourceAt(
     !end ||
     end.getAttribute(attribute) !== itemId ||
     end.closest(`[${TRANSCRIPT_SESSION}]`) !== scope
-  )
+  ) {
     return;
+  }
   const source = {
     kind,
     sessionId,
@@ -92,8 +93,9 @@ export function readTranscriptSource(link: URL): TranscriptSource | undefined {
     link.password ||
     link.hash ||
     (link.pathname !== "/message" && link.pathname !== "/tool")
-  )
+  ) {
     return;
+  }
   const sessionId = link.searchParams.get("session");
   const itemId = link.searchParams.get("item");
   const childRunId = link.searchParams.get("child") ?? undefined;
@@ -103,13 +105,15 @@ export function readTranscriptSource(link: URL): TranscriptSource | undefined {
   if (
     occurrence !== undefined &&
     (!Number.isSafeInteger(occurrence) || occurrence < 2 || String(occurrence) !== value)
-  )
+  ) {
     return;
+  }
   if (
     !sessionId ||
     !itemId ||
     link.searchParams.size !== (childRunId ? 3 : 2) + (occurrence ? 1 : 0)
-  )
+  ) {
     return;
+  }
   return { kind, sessionId, itemId, childRunId, occurrence };
 }

@@ -87,12 +87,14 @@ function anchorRect(owner: HTMLElement, frame: Element, tokenLength?: number) {
     !selection.rangeCount ||
     !node ||
     !owner.contains(node)
-  )
+  ) {
     return bounds;
+  }
   const range = selection.getRangeAt(0).cloneRange();
   const start = selection.anchorOffset - tokenLength;
-  if (node.nodeType === Node.TEXT_NODE && start >= 0)
+  if (node.nodeType === Node.TEXT_NODE && start >= 0) {
     range.setStart(node, start);
+  }
   const token = range.getClientRects()[0] ?? range.getBoundingClientRect();
   return DOMRect.fromRect({
     x: token.left,
@@ -142,16 +144,21 @@ export function SuggestionPopup({
     const attribute = listbox ? "aria-labelledby" : "aria-controls";
     target.setAttribute(attribute, id);
     return () => {
-      if (target.getAttribute(attribute) === id)
+      if (target.getAttribute(attribute) === id) {
         target.removeAttribute(attribute);
+      }
     };
   }, [owner, listbox, id]);
   useLayoutEffect(() => {
-    if (active) owner.setAttribute("aria-activedescendant", active);
-    else owner.removeAttribute("aria-activedescendant");
+    if (active) {
+      owner.setAttribute("aria-activedescendant", active);
+    } else {
+      owner.removeAttribute("aria-activedescendant");
+    }
     return () => {
-      if (owner.getAttribute("aria-activedescendant") === active)
+      if (owner.getAttribute("aria-activedescendant") === active) {
         owner.removeAttribute("aria-activedescendant");
+      }
     };
   }, [owner, active]);
   useLayoutEffect(() => {
@@ -173,8 +180,9 @@ export function SuggestionPopup({
         event.key !== "Tab" ||
         event.shiftKey ||
         isImeKey(event)
-      )
+      ) {
         return;
+      }
       event.preventDefault();
       button.focus({ preventScroll: true });
     };
@@ -213,8 +221,12 @@ export function SuggestionPopup({
                 aria-selected={selectedIndex === index}
                 tabIndex={-1}
                 onPointerMove={(event) => {
-                  if (event.pointerType !== "touch" && selectedIndex !== index)
+                  if (
+                    event.pointerType !== "touch" &&
+                    selectedIndex !== index
+                  ) {
                     onHighlight(index);
+                  }
                 }}
                 onClick={option.select}
                 {...stylex.props(

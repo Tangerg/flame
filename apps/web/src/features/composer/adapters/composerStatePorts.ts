@@ -64,14 +64,18 @@ export function createComposer(
     const focusOriginalTarget = () => {
       if (focusTarget === target) deliver();
     };
-    if (focusPresentation) focusPresentation.present(focusOriginalTarget, source);
-    else focusOriginalTarget();
+    if (focusPresentation) {
+      focusPresentation.present(focusOriginalTarget, source);
+    } else {
+      focusOriginalTarget();
+    }
   };
   // Draft transitions run once in the domain; a mounted editor then shows their result.
   const presentDraft = (reason?: "submitted") => {
     const { activeSessionId, draft } = useComposerStore.getState().composer;
-    if (editor?.draftKey === draftKey(activeSessionId))
+    if (editor?.draftKey === draftKey(activeSessionId)) {
       editor.restore(draft, reason === "submitted");
+    }
   };
   const access: ComposerStatePort = {
     messageDrafts,
@@ -96,8 +100,9 @@ export function createComposer(
           inputScope === source &&
           document.activeElement === origin &&
           focusTarget === target
-        )
+        ) {
           focus();
+        }
       };
     },
     captureEditorFocusReturn: (target) => {
@@ -114,8 +119,9 @@ export function createComposer(
           !selection ||
           !element.contains(selection.anchorNode) ||
           !element.contains(selection.focusNode)
-        )
+        ) {
           return null;
+        }
       }
       return () =>
         !disposed &&
@@ -155,8 +161,11 @@ export function createComposer(
       return () => {
         // Restore focus before projecting the starter so Lexical can commit the new caret.
         if (!current() || !target.restoreFocusWithSelection() || !current()) return false;
-        if (insertion.kind === "command") state.startSlashCommand(insertion.command);
-        else state.startFileReference(insertion.prefix);
+        if (insertion.kind === "command") {
+          state.startSlashCommand(insertion.command);
+        } else {
+          state.startFileReference(insertion.prefix);
+        }
         presentDraft();
         return true;
       };
@@ -195,8 +204,11 @@ export function createComposer(
         const restore = editor && access.captureEditorFocusReturn(editor.element);
         presentFocus(() => {
           if (editor && editor.element === editor.element.ownerDocument.activeElement) return;
-          if (restore) restore();
-          else focus();
+          if (restore) {
+            restore();
+          } else {
+            focus();
+          }
         }, "reference");
         return true;
       };

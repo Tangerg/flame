@@ -5,8 +5,9 @@ const CLIPPING_OVERFLOW = new Set(["auto", "scroll", "hidden", "clip"]);
 export const readingRangeRevealed = "flame-reading-range-revealed";
 
 function composedParent(node: Node): Element | null {
-  if ((node instanceof Element || node instanceof Text) && node.assignedSlot)
+  if ((node instanceof Element || node instanceof Text) && node.assignedSlot) {
     return node.assignedSlot;
+  }
   const parent = node.parentNode;
   return parent instanceof ShadowRoot ? parent.host : node.parentElement;
 }
@@ -127,16 +128,17 @@ export function readingRangeLayout(range: Range, scrollport: HTMLElement) {
     // The matched cell can have a smaller inset than the pinned label.
     // Losing a visible match here would stop following it during resize.
     const inset = getComputedStyle(cell);
-    if (style.left !== "auto")
+    if (style.left !== "auto") {
       clip.left = Math.max(
         clip.left,
         bounds.right + parseFloat(inset.paddingLeft),
       );
-    else if (style.right !== "auto")
+    } else if (style.right !== "auto") {
       clip.right = Math.min(
         clip.right,
         bounds.left - parseFloat(inset.paddingRight),
       );
+    }
     return clip;
   };
   // A match in the first cell may be a line shorter than the rest of the row.
@@ -165,8 +167,9 @@ export function readingRangeLayout(range: Range, scrollport: HTMLElement) {
           word.right > clip.right + 0.5 ||
           (element !== pinned && word.top < clip.top - 0.5) ||
           word.bottom > clip.bottom + 0.5
-        )
+        ) {
           return;
+        }
       }
       const centerY = (word.top + word.bottom) / 2;
       const innerOffset = inner
@@ -175,8 +178,9 @@ export function readingRangeLayout(range: Range, scrollport: HTMLElement) {
       if (previous) {
         // Recapturing native scroll rounding on each split accumulates drift.
         const delta = centerY - previous.centerY;
-        if (Math.abs(delta) <= 1)
+        if (Math.abs(delta) <= 1) {
           return { centerY: previous.centerY, innerOffset };
+        }
         // A shorter conversation can run out of room in the direction
         // needed to restore the hit. Keep its height until the split returns.
         if (innerOffset === previous.innerOffset) {
@@ -216,15 +220,17 @@ export function readingRangeLayout(range: Range, scrollport: HTMLElement) {
     ) {
       for (const element of clips) {
         if (element === scrollport) break;
-        if (element instanceof HTMLElement && expandFold(element, range))
+        if (element instanceof HTMLElement && expandFold(element, range)) {
           continue;
+        }
         const clip = readingClip(element);
         const word = passage(clip);
         if (!word) return null;
         const left = edgeDelta(word.left, word.right, clip.left, clip.right);
         let top = edgeDelta(word.top, word.bottom, clip.top, clip.bottom);
-        if (element === pinned) top = 0;
-        else if (
+        if (element === pinned) {
+          top = 0;
+        } else if (
           element === inner &&
           block !== "nearest" &&
           element.scrollHeight > element.clientHeight &&

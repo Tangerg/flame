@@ -104,8 +104,9 @@ function Search({
         label: t("find"),
         combo: "Mod+F",
         run(invocation) {
-          if (invocation.sessionId === sessionId)
+          if (invocation.sessionId === sessionId) {
             requestOpen(invocation.initialInput);
+          }
         },
       }),
     [registerCommand, sessionId, t],
@@ -131,8 +132,9 @@ function Search({
       : -1;
     // The same live range keeps its clipping observers through a fold's
     // layout. Replacing them during row measurement starts a second resize.
-    if (current && rendered >= 0)
+    if (current && rendered >= 0) {
       matches[rendered] = { ...matches[rendered]!, range: current.range };
+    }
     // Replaced text retires its live boundaries; retain the message occurrence only as a fallback.
     const retained =
       rendered >= 0
@@ -194,23 +196,26 @@ function Search({
       // hit through layout, but only hold the transcript while Find owns focus.
       const { position } = readingWitness.current;
       if (position) {
-        if (bar.contains(document.activeElement))
+        if (bar.contains(document.activeElement)) {
           reader.hold(currentRange.startContainer);
+        }
         revealMatch(reader, currentRange, position, false);
       }
       readingWitness.current.frame = layout.frame();
     };
     const onScroll = () => {
       // A resize can clamp the scroll position before ResizeObserver runs.
-      if (live && sameFrame(readingWitness.current.frame, layout.frame()))
+      if (live && sameFrame(readingWitness.current.frame, layout.frame())) {
         readingWitness.current.position = layout.visiblePosition(
           readingWitness.current.position,
         );
+      }
     };
     const observer = new ResizeObserver(onResize);
     if (layout.table) observer.observe(layout.table);
-    if (scroller.firstElementChild)
+    if (scroller.firstElementChild) {
       observer.observe(scroller.firstElementChild);
+    }
     for (const element of layout.clips) {
       observer.observe(element);
       // An inner reader's scroll event does not cross its shadow boundary.
@@ -219,8 +224,9 @@ function Search({
     return () => {
       live = false;
       observer.disconnect();
-      for (const element of layout.clips)
+      for (const element of layout.clips) {
         element.removeEventListener("scroll", onScroll);
+      }
     };
   }, [open, currentRange, reader, scrollport]);
 
@@ -232,8 +238,9 @@ function Search({
   };
 
   const present = (range: Range | undefined) => {
-    if (range)
+    if (range) {
       revealMatch(reader, range, "explicit", reader.prefersAnimatedReveal());
+    }
     const layout = range && readingRangeLayout(range, scrollport);
     readingWitness.current = {
       position: layout?.visiblePosition(),

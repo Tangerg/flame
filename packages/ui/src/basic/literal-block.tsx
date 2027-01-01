@@ -147,15 +147,23 @@ function DiffText({ text: patch }: { text: string }) {
   for (const line of patch.split(/(?<=\n)/)) {
     const header = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/.exec(line);
     const kind = lineTone(line, remaining > 0);
-    if (header) remaining = Number(header[1] ?? 1) + Number(header[2] ?? 1);
-    else if (remaining > 0) {
-      if (kind === "added" || kind === "removed") remaining--;
-      else if (line.startsWith(" ")) remaining -= 2;
-      else if (!line.startsWith("\\")) remaining = 0;
+    if (header) {
+      remaining = Number(header[1] ?? 1) + Number(header[2] ?? 1);
+    } else if (remaining > 0) {
+      if (kind === "added" || kind === "removed") {
+        remaining--;
+      } else if (line.startsWith(" ")) {
+        remaining -= 2;
+      } else if (!line.startsWith("\\")) {
+        remaining = 0;
+      }
     }
     const last = runs.at(-1);
-    if (last?.tone === kind) last.text += line;
-    else runs.push({ tone: kind, text: line });
+    if (last?.tone === kind) {
+      last.text += line;
+    } else {
+      runs.push({ tone: kind, text: line });
+    }
   }
   return runs.map(({ tone, text }, index) => {
     const newline = text.endsWith("\n");

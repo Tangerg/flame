@@ -36,8 +36,9 @@ function visibleBodyRows(table: HTMLTableElement | null) {
     !table ||
     !viewport ||
     !hasScrollRange(viewport.scrollHeight, viewport.offsetHeight)
-  )
+  ) {
     return null;
+  }
 
   const { top, bottom } = bodyViewport(table, viewport);
   if (top >= bottom) return null;
@@ -53,8 +54,11 @@ function visibleBodyRows(table: HTMLTableElement | null) {
     let high = end - 1;
     while (low < high) {
       const mid = Math.floor((low + high) / 2);
-      if (rows[mid]!.getBoundingClientRect().bottom <= y) low = mid + 1;
-      else high = mid;
+      if (rows[mid]!.getBoundingClientRect().bottom <= y) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
     }
     return low;
   };
@@ -159,8 +163,9 @@ export function handleTableKeyDown(
       action.tabIndex < 0 ||
       !fitsBodyViewport(action, area) ||
       !handoffFocus(viewport, action)
-    )
+    ) {
       continue;
+    }
     event.preventDefault();
     return;
   }
@@ -229,9 +234,13 @@ export function trackRows(
   ) => {
     if (!hasScrollRange(scrollWidth, clientWidth)) return;
     const offset = direction() * left;
-    if (offset <= 1) edge = "start";
-    else if (offset >= scrollWidth - clientWidth - 1) edge = "end";
-    else edge = undefined;
+    if (offset <= 1) {
+      edge = "start";
+    } else if (offset >= scrollWidth - clientWidth - 1) {
+      edge = "end";
+    } else {
+      edge = undefined;
+    }
   };
   const isWidth = (now: NonNullable<typeof sizes>) =>
     now.clientWidth === sizes?.clientWidth &&
@@ -280,8 +289,9 @@ export function trackRows(
 
   // A width change keeps the first visible body row where it was.
   const anchoredTop = (currentTop: number) => {
-    if (anchor && table.contains(anchor.row))
+    if (anchor && table.contains(anchor.row)) {
       return anchoredScrollTop(viewport, table, anchor) ?? currentTop;
+    }
     anchor = visibleBodyRows(table)?.anchor ?? null;
     return currentTop;
   };
@@ -290,8 +300,9 @@ export function trackRows(
     if (
       table.contains(focused) &&
       focused === viewport.ownerDocument.activeElement
-    )
+    ) {
       return revealedFocusTop(viewport, table, focused, plannedTop);
+    }
     focused = null;
     return plannedTop;
   };
@@ -320,8 +331,9 @@ export function trackRows(
         !heightChanged &&
         from.left === currentLeft &&
         from.top === currentTop
-      )
+      ) {
         return showing(visibleBodyRows(table));
+      }
       // A new horizontal thumb takes space from the last row. Keep that
       // edge in view without following new rows as a reply streams.
       const keepBottom =
@@ -338,8 +350,11 @@ export function trackRows(
             ? 0
             : direction() * Math.max(0, next.scrollWidth - next.clientWidth);
       }
-      if (keepBottom) top = Math.max(0, next.scrollHeight - next.clientHeight);
-      else if (widthChanged) top = anchoredTop(top);
+      if (keepBottom) {
+        top = Math.max(0, next.scrollHeight - next.clientHeight);
+      } else if (widthChanged) {
+        top = anchoredTop(top);
+      }
       top = focusRevealingTop(top);
 
       const settle = () => {
@@ -354,8 +369,9 @@ export function trackRows(
       if (
         left === currentLeft &&
         Math.abs(top - currentTop) <= SCROLL_EDGE_TOLERANCE
-      )
+      ) {
         return settle();
+      }
       return () => {
         viewport.scrollTo({ left, top, behavior: "instant" });
         return settle;

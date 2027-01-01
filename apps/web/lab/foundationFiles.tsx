@@ -308,13 +308,17 @@ export function SuggestionPopupExample({ locale, variant, observe }: LabExampleP
         }}
         onKeyDown={(event) => {
           if (isImeKey(event.nativeEvent)) return;
-          if (event.key === "Escape" && open) setOpen(false);
-          else if (event.key === "Enter" && open) options[selected]?.select();
-          else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+          if (event.key === "Escape" && open) {
+            setOpen(false);
+          } else if (event.key === "Enter" && open) {
+            options[selected]?.select();
+          } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
             const n = options.length;
             setOpen(true);
             if (open && n) setSelected((selected + (event.key === "ArrowDown" ? 1 : -1) + n) % n);
-          } else return;
+          } else {
+            return;
+          }
           event.preventDefault();
         }}
       />

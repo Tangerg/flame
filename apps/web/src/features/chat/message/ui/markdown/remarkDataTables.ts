@@ -39,8 +39,9 @@ function tableRows(table: DOM.Element) {
   if (!sections) return;
   const rows: DOM.Element[] = [];
   for (const section of sections) {
-    if (section.attrs.length || (section.tagName !== "thead" && section.tagName !== "tbody"))
+    if (section.attrs.length || (section.tagName !== "thead" && section.tagName !== "tbody")) {
       return;
+    }
     const lines = elements(section);
     if (!lines || (section.tagName === "thead" && (rows.length || lines.length !== 1))) return;
     for (const line of lines) {

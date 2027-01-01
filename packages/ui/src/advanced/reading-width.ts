@@ -21,7 +21,9 @@ function follow(viewport: HTMLElement): Readers {
       return () => {
         if (width === readers.width) return;
         readers.width = width;
-        for (const part of readers.parts) tell(part, width);
+        for (const part of readers.parts) {
+          tell(part, width);
+        }
       };
     }),
   };

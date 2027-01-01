@@ -390,8 +390,9 @@ function MarkdownLink({
   "data-file-line": line,
   ...props
 }: ComponentProps<"a"> & ExtraProps & { "data-file-ref"?: string; "data-file-line"?: string }) {
-  if (path)
+  if (path) {
     return <FileRefLink path={path} line={Number(line) || 0} label={visibleText(children)} />;
+  }
   const ref = href && parseWorkspaceFileHref(href);
   const label = imagesDeferToTheLink(children);
   if (ref) {

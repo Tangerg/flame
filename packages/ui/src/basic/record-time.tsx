@@ -49,8 +49,9 @@ export function RecordTime({
 }: RecordTimeProps) {
   const now = useNow(variant === "relative" ? "minute" : "day");
   const date = new Date(at);
-  if (!/^\d{4}-\d\d-\d\dT/.test(at) || !Number.isFinite(date.getTime()))
+  if (!/^\d{4}-\d\d-\d\dT/.test(at) || !Number.isFinite(date.getTime())) {
     return <bdi>{at}</bdi>;
+  }
   const short = shortTime(variant, locale, date, now, precision);
   const full = formatFullMoment(locale, date, precision);
   return (

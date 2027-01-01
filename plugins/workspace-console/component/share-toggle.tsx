@@ -30,8 +30,11 @@ export function ShareToggle({
         aria-haspopup={isShared ? undefined : "dialog"}
         pressed={isShared}
         onPressedChange={(share) => {
-          if (share) ask(document);
-          else onShare(false);
+          if (share) {
+            ask(document);
+          } else {
+            onShare(false);
+          }
         }}
       />
       <DialogPresence>

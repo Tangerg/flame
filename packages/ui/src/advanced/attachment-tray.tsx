@@ -190,8 +190,11 @@ export function AttachmentTray({ items, labels, draft, align }: TrayProps) {
     if ("image" in item) {
       pictures.push(item);
       if (item.image) ready.push({ ...item.image, id: item.id });
-    } else if (item.picture) pictures.push(item);
-    else files.push(item);
+    } else if (item.picture) {
+      pictures.push(item);
+    } else {
+      files.push(item);
+    }
   }
   const { show, gallery } = useImageSelection(ready, labels);
   const scroller = useRef<HTMLDivElement>(null);

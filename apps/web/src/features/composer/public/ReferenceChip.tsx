@@ -16,8 +16,9 @@ import { readTranscriptSource, type TranscriptSource } from "@/ui/agent/transcri
 type ReferenceSource = InstalledViewTarget | TranscriptSource | FileReference;
 
 function sourceIcon(source: ReferenceSource, views: WorkspaceViewSpec[]): IconName {
-  if (!("kind" in source))
+  if (!("kind" in source)) {
     return views.find(({ id }) => id === source.view)?.dock?.icon ?? "panel-r";
+  }
   switch (source.kind) {
     case "file":
       return fileIconName(source.path);
@@ -53,11 +54,12 @@ function readQuote(text: string, fromView: boolean): Quote {
   if (fenced) return { origin: fenced[1], text: fenced[3]!, code: true };
   const end = fromView ? text.indexOf("\n\n") : -1;
   const lines = (end === -1 ? text : text.slice(0, end)).split("\n");
-  if (lines.every((line) => line.startsWith(">")))
+  if (lines.every((line) => line.startsWith(">"))) {
     return {
       text: lines.map((line) => line.replace(/^> ?/u, "")).join("\n"),
       details: end === -1 ? undefined : text.slice(end + 2),
     };
+  }
   return { text };
 }
 
@@ -130,12 +132,13 @@ export function ReferenceChip({
   const t = useT();
   const remove = onRemove && { onClick: onRemove, label: t("composer.reference.remove") };
   const page = webAddress(text);
-  if (page)
+  if (page) {
     return (
       <AttachmentChip icon={iconGlyph("globe")} href={page.href} hint={page.href} remove={remove}>
         {label === text ? page.host + page.pathname.replace(/\/$/u, "") : label}
       </AttachmentChip>
     );
+  }
   const { source, body } = readReference(text);
   const chip = { label, quote: readQuote(body, !!source && !("kind" in source)), remove };
   return source ? (

@@ -104,7 +104,7 @@ function RecordedValue({
   value: unknown;
   t: Translate;
 }) {
-  if (!isJSONObject(value))
+  if (!isJSONObject(value)) {
     return (
       <PanelSection title={title}>
         <Reader label={title} json t={t}>
@@ -112,6 +112,7 @@ function RecordedValue({
         </Reader>
       </PanelSection>
     );
+  }
   const fields = Object.entries(value);
   if (!fields.length) return null;
   const facts: Fact[] = [];
@@ -119,8 +120,9 @@ function RecordedValue({
   for (const [name, field] of fields) {
     const text =
       typeof field === "string" ? ansiText(field) : prettyJSON(field);
-    if (isLine(text)) facts.push([name, text]);
-    else
+    if (isLine(text)) {
+      facts.push([name, text]);
+    } else {
       readers.push(
         <Reader
           key={name}
@@ -132,6 +134,7 @@ function RecordedValue({
           {text}
         </Reader>,
       );
+    }
   }
   return (
     <PanelSection title={title}>
@@ -158,7 +161,7 @@ function RecordedBlocks({
   fmt: Formatters;
 }) {
   return blocks.map((block, index) => {
-    if (block.kind === "image")
+    if (block.kind === "image") {
       return (
         <RecordedImage
           key={index}
@@ -167,6 +170,7 @@ function RecordedBlocks({
           t={t}
         />
       );
+    }
     const text = ansiText(blockText(block));
     if (!text) return null;
     return (
@@ -235,12 +239,13 @@ export function RecordedContent({
   t: Translate;
   fmt: Formatters;
 }) {
-  if (row.kind === "modelCall")
+  if (row.kind === "modelCall") {
     return (
       row.call.response && (
         <RecordedAnswer content={row.call.response} context={context} t={t} />
       )
     );
+  }
   if (row.kind !== "item") return null;
   const { body, kind } = row.item;
   const label = t(`item.${kind}`);
@@ -250,8 +255,9 @@ export function RecordedContent({
       return <RecordedBlocks blocks={body.blocks} label={label} {...shared} />;
     case "question": {
       const values = body.resolution?.values;
-      if (!values)
+      if (!values) {
         return <ReadingBlock label={label}>{itemText(body)}</ReadingBlock>;
+      }
       return (
         <Facts
           layout="rows"

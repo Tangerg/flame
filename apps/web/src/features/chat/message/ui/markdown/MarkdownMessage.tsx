@@ -58,8 +58,11 @@ export function MarkdownMessage({
   });
   useLayoutEffect(() => {
     if (!streamId || !streams) return;
-    if (streaming) streams.set(streamId, pacer);
-    else streams.delete(streamId);
+    if (streaming) {
+      streams.set(streamId, pacer);
+    } else {
+      streams.delete(streamId);
+    }
   }, [streamId, streams, streaming, pacer]);
   const view = useStreamReveal(text, reads, pacer);
   const blocks = useRenderFences(assistant ? view.text : "", streamId);

@@ -105,13 +105,14 @@ function MarkdownLink({
   const label = <Linked value>{children}</Linked>;
   const words = visibleText(children);
   const isShown = [words, `mailto:${words}`, `http://${words}`].includes(href);
-  if (isMarkdownFragment(href))
+  if (isMarkdownFragment(href)) {
     return (
       <a {...props} href={href} title={title} onClick={goToPlace}>
         {label}
       </a>
     );
-  if (WEB.test(href) || /^mailto:/i.test(href))
+  }
+  if (WEB.test(href) || /^mailto:/i.test(href)) {
     return (
       <a
         {...props}
@@ -122,6 +123,7 @@ function MarkdownLink({
         {label}
       </a>
     );
+  }
   return (
     <span id={props.id} title={title}>
       {children}
@@ -136,7 +138,7 @@ function MarkdownImage({ src, alt, title }: ComponentProps<"img">) {
   const { image } = useMarkdownLabels();
   const linked = use(Linked);
   const address = typeof src === "string" ? src : "";
-  if (WEB.test(address))
+  if (WEB.test(address)) {
     return (
       <ImageNotice
         label={alt || title || address}
@@ -144,6 +146,7 @@ function MarkdownImage({ src, alt, title }: ComponentProps<"img">) {
         href={linked ? undefined : address}
       />
     );
+  }
   return (
     <ImageNotice
       label={alt || undefined}
@@ -170,8 +173,9 @@ function MarkdownCode({ node, children }: ComponentProps<"pre"> & ExtraProps) {
       caption={fenceCaption(language, fenced?.["data-note"]) || undefined}
       labels={labels.code}
       sourceBodyRef={(body) => {
-        if (body && lines)
+        if (body && lines) {
           markQuoteLine(body, lines.start.line, lines.end.line);
+        }
       }}
     >
       {visibleText(children).replace(/\n$/, "")}

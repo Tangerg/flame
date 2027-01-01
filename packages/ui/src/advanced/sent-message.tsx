@@ -170,10 +170,11 @@ function MessageBody({
   function toggleMessage() {
     const element = frame.current;
     if (!element) return;
-    if (!expanded)
+    if (!expanded) {
       element
         .closest<HTMLElement>("[tabindex]")
         ?.focus({ preventScroll: true });
+    }
     if (!hasPreview) {
       transition.current = resizeFold(element, expanded, transition.current);
     }
@@ -215,8 +216,9 @@ function MessageBody({
       return;
     }
     const focused = element.ownerDocument.activeElement;
-    if (focused && element.contains(focused))
+    if (focused && element.contains(focused)) {
       focused.scrollIntoView({ block: "nearest" });
+    }
   }, [expanded]);
 
   useLayoutEffect(() => {

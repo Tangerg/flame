@@ -86,8 +86,9 @@ export function TurnChanges({
   function describe(change: TurnChange): ChangedFile {
     const { path, status, added, removed, patches } = change;
     const file = { ...reviewFileName(t, change), added, removed };
-    if (change.revised && patches.length < 2)
+    if (change.revised && patches.length < 2) {
       file.status = [file.status, t("approval.settled.edited")].filter(Boolean).join(" · ");
+    }
     const diff = diffView && !path.startsWith("/") ? diffView : undefined;
     const open = diff
       ? (origin: HTMLElement) => openWorkspaceViewAtPath(workspace, diff.id, path, origin)

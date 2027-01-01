@@ -95,8 +95,9 @@ export function RoleRow({
     if (!source?.enabled || !source.configured) {
       return { error: t("providers.role.off") };
     }
-    if (source.profile?.interactiveOnly)
+    if (source.profile?.interactiveOnly) {
       return { error: t("providers.interactiveOnly") };
+    }
     if (role === "embedding") {
       return canEmbed(source)
         ? {}
