@@ -249,8 +249,10 @@ command subscription. Rendering and replay never invoke actions.
   method declaration and schemas. The backend's own eligibility and budget
   do not describe the person activating a button.
   The [resolver](component/recordedOperations.ts)
-  reads the earlier Tool record from this installation in the same Run.
-  The record pins the source release, contract digest, operation and target.
+  reads the earlier Tool record from this GenUI installation and release
+  in the same Run. Historical Markdown stays readable after an update.
+  An action requires its original GenUI release as well as the target
+  release, contract digest, operation and destination pinned by the record.
   Missing or ambiguous records leave the actions unavailable.
   Their event context contains method input only. Supplying `userMessage`
   on an operation is an error.

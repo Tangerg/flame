@@ -155,7 +155,6 @@ function contributeFileRenderer({
 }
 
 function contributeToolResultRenderer({
-  installation,
   lifetime,
   entry,
   id,
@@ -180,7 +179,7 @@ function contributeToolResultRenderer({
       title: { text: entry.title },
       localizedTitles: entry.localizedTitles,
       inlineResult: entry.inlineResult,
-      installationId: installation.id,
+      release: rendering.component,
       selector: entry.selector,
       component: (props) => (
         <ComponentBoundary

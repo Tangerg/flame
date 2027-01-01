@@ -1,5 +1,5 @@
 import type { SessionComponentContext } from "@flame/component-sdk";
-import { readToolResult } from "@flame/runtime-client";
+import { matchesPluginTool, readToolResult } from "@flame/runtime-client";
 import { earlierItems } from "./recordedItems";
 import { isJSONObject } from "@frame/sdk/json";
 import {
@@ -9,8 +9,8 @@ import {
 } from "../contracts/operations";
 
 /**
- * An event name is only a reference. Its route comes from this installation's
- * committed Tool output before the originating message, never the model.
+ * An event name is only a reference. Its route must come from this release's
+ * committed Tool output before the originating message.
  */
 export async function recordedOperations(
   context: SessionComponentContext,
@@ -22,9 +22,7 @@ export async function recordedOperations(
     if (
       body.type !== "tool" ||
       body.problem ||
-      body.tool.origin !== "plugin" ||
-      body.tool.installationId !== context.component.installationId ||
-      body.tool.name !== OPERATIONS_TOOL
+      !matchesPluginTool(body.tool, context.component, OPERATIONS_TOOL)
     ) {
       continue;
     }

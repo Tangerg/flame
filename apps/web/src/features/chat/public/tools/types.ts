@@ -1,3 +1,4 @@
+import type { ReleaseID } from "@flame/runtime-client/wire";
 import type { Label } from "@/lib/i18n/index";
 import type { ComponentType, ReactNode } from "react";
 import type { ToolCall } from "@/features/agent/public/sessionView";
@@ -13,7 +14,7 @@ export interface ToolResultRendererSpec {
   id: string;
   title: Label;
   localizedTitles?: Readonly<Record<string, string>>;
-  installationId: string;
+  release: ReleaseID;
   selector: Exclude<PluginRendererSelector, { kind: "fileExtension" | "markdownFence" }>;
   inlineResult?: boolean;
   component: ComponentType<ToolPreviewProps & { fallback: ReactNode }>;

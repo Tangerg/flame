@@ -137,10 +137,13 @@ Use `locale` with `useTranslator` and formatters for mounted content.
 Choose the props for the capture. `SessionComponentProps` exposes the
 captured history, session reads and authorized commands. A
 `ToolResultComponentProps` renderer receives the original result and can
-read only that Item. A declared contribution can additionally supply bound
-operations. `PluginComponentProps` defaults to the workbench context for
-client and installation components. A component never receives the host's
-transport or permission to manage its installation.
+read only that Item. A `pluginTool` renderer matches the installation,
+release and declared name recorded with the Tool. The generic inspector
+keeps earlier results readable after a release change. A declared
+contribution can additionally supply bound operations.
+`PluginComponentProps` defaults to the workbench context for client and
+installation components. A component never receives the host's transport
+or permission to manage its installation.
 
 Read `toolResult.editedArgs` when present to display what the owner approved
 in place of the proposal in `toolResult.args`. The result and the status tell

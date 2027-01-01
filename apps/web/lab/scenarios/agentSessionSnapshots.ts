@@ -23,6 +23,7 @@ import type { GoalReadModel } from "@/features/goal/application/goalReadModel";
 import {
   VISUAL_COMPONENT_INSTALLATION,
   VISUAL_MEMORY_INSTALLATION,
+  VISUAL_PLUGIN_DIGEST,
   VISUAL_WORKSPACE_ID,
 } from "./agentFixtureFacts";
 import { interactionText } from "@/features/agent/public/interactionInput";
@@ -38,7 +39,7 @@ const pluginTool = (
   origin: "plugin",
   installationId,
   name,
-  fingerprint: "1".repeat(64),
+  fingerprint: VISUAL_PLUGIN_DIGEST,
 });
 
 type FixtureTool = BuiltinToolName | ToolID;

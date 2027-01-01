@@ -5,8 +5,10 @@ import type {
   Content,
   ItemBody,
   PatchResult,
+  ReleaseID,
   ResultRecord,
   SearchResult,
+  ToolID,
 } from "./generated/wire.generated";
 import { projectWire, validateWire } from "./generated/wire.validate.generated";
 import type { FlameClient } from "./sdk";
@@ -37,6 +39,16 @@ export async function readItemBody(
     );
   }
   return resolved;
+}
+
+/** A plugin Tool belongs to the release that offered it, even after an update. */
+export function matchesPluginTool(tool: ToolID, source: ReleaseID, name: string): boolean {
+  return (
+    tool.origin === "plugin" &&
+    tool.installationId === source.installationId &&
+    tool.fingerprint === source.release &&
+    tool.name === name
+  );
 }
 
 /** Read the tool's structured result from its inline value or retained content. */

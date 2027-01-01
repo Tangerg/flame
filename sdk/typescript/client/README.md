@@ -165,6 +165,8 @@ When a plugin has recorded the invocation IDs supplied by Runtime,
 `origins` keyed by ID. Each entry identifies the original Session, history,
 Item and Tool. Only successful calls still present in the requested scope
 appear. A fork does not acquire the source Session's results.
+Use `matchesPluginTool(tool, source, name)` to check a recorded result
+against the installation, release and declared Tool name of its reader.
 
 Use `client.content.stage(upload, signal)` and
 `client.content.read(ref, signal)` after discovery. The SDK reserves an upload key

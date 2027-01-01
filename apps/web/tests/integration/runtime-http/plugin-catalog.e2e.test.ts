@@ -31,12 +31,14 @@ import { createAppearanceProjection } from "@/lib/appearance";
 import { createMemoryNavigator } from "@/test/memoryNavigator";
 import { queryClient } from "@/lib/queryClient";
 import { rpcCommandKey, useRuntimeFixture } from "./fixture";
-import { within } from "./observation";
+import { awaitRun, within } from "./observation";
+import { TOOL_RESULT_RENDERER } from "@/features/chat/public/tools/types";
+import { toolRenderers } from "@/features/chat/tools/application/toolResultRenderer";
 import { openWebSession } from "./webSessionFixture";
 
 describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
   const fixture = useRuntimeFixture({
-    packages: ["memory", "project-background", "trajectory"],
+    packages: ["memory", "project-background", "trajectory", "providers", "deliverables"],
   });
 
   beforeEach(() => localStorage.clear());
@@ -74,6 +76,32 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       },
     );
     return { installed, workspace };
+  }
+
+  async function startCatalog(client: FlameClient, sessionId = "") {
+    const web = openWebSession(client, sessionId);
+    const sidecar = createSidecarClient({ baseUrl: fixture.baseUrl });
+    web.connection.start(runtimeServiceInspector({ endpoint: fixture.baseUrl, client, sidecar }));
+    const { installed, workspace } = createCatalog(() => client);
+    const host = await startKernel([
+      definePlugin({
+        name: "flame.test.runtime-stream",
+        provides: { stream: RUNTIME_STREAM, scope: RUNTIME_SERVER_SCOPE },
+        setup: () => ({ stream: web.connection.stream, scope: web.connection.scope }),
+      }),
+      createWorkspaceEventsPlugin(web.agent.access, web.connection.capabilities, () => client),
+      createInstalledPluginLoader(installed),
+    ]);
+    return {
+      web,
+      async closeCatalog() {
+        await stopKernel(host);
+        queryClient.removeQueries({ queryKey: [PACKAGES_KEY] });
+        await installed.dispose();
+        workspace.dispose();
+        web.dispose();
+      },
+    };
   }
 
   it("installs the background panel separately from the Project policy", async () => {
@@ -363,10 +391,6 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       }
       return fetch(url, init);
     });
-    const web = openWebSession(client, "");
-    const sidecar = createSidecarClient({ baseUrl: fixture.baseUrl });
-    web.connection.start(runtimeServiceInspector({ endpoint: fixture.baseUrl, client, sidecar }));
-    const { installed, workspace } = createCatalog(() => client);
     const views = contributionsTo(WORKSPACE_VIEW);
     const view = (id: string) => views.get().find((row) => row.value.id === id);
     const admitted = Promise.withResolvers<void>();
@@ -376,15 +400,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       if (view(failedID)) recovered.resolve();
     };
     const stop = views.subscribe(observe);
-    const host = await startKernel([
-      definePlugin({
-        name: "flame.test.isolated-catalog",
-        provides: { stream: RUNTIME_STREAM, scope: RUNTIME_SERVER_SCOPE },
-        setup: () => ({ stream: web.connection.stream, scope: web.connection.scope }),
-      }),
-      createWorkspaceEventsPlugin(web.agent.access, web.connection.capabilities, () => client),
-      createInstalledPluginLoader(installed),
-    ]);
+    const { closeCatalog } = await startCatalog(client);
     try {
       observe();
       await within(admitted.promise, "the unaffected view being installed");
@@ -415,11 +431,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       }
     } finally {
       stop();
-      await stopKernel(host);
-      queryClient.removeQueries({ queryKey: [PACKAGES_KEY] });
-      await installed.dispose();
-      workspace.dispose();
-      web.dispose();
+      await closeCatalog();
       await client.close();
     }
   }, 30_000);
@@ -440,19 +452,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       }
       return response;
     });
-    const web = openWebSession(client, "");
-    const sidecar = createSidecarClient({ baseUrl: fixture.baseUrl });
-    web.connection.start(runtimeServiceInspector({ endpoint: fixture.baseUrl, client, sidecar }));
-    const { installed, workspace } = createCatalog(() => client);
-    const host = await startKernel([
-      definePlugin({
-        name: "flame.test.runtime-stream",
-        provides: { stream: RUNTIME_STREAM, scope: RUNTIME_SERVER_SCOPE },
-        setup: () => ({ stream: web.connection.stream, scope: web.connection.scope }),
-      }),
-      createWorkspaceEventsPlugin(web.agent.access, web.connection.capabilities, () => client),
-      createInstalledPluginLoader(installed),
-    ]);
+    const { web, closeCatalog } = await startCatalog(client);
     const queryKey = [PACKAGES_KEY];
     try {
       await within(oldRead.promise, "the original realization catalog read");
@@ -511,12 +511,59 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       expect(rows.find(({ id }) => id === initial.id)?.enabled).toBe(false);
     } finally {
       release.resolve();
-      await stopKernel(host);
-      queryClient.removeQueries({ queryKey });
-      await installed.dispose();
-      workspace.dispose();
-      web.dispose();
+      await closeCatalog();
       await client.close();
     }
+  }, 30_000);
+
+  it("offers the document renderer only for results from its own release", async () => {
+    const original = await fixture.packageNamed("flame.deliverables");
+    const { identity: tool } = await fixture.awaitTool(
+      { installationId: original.id },
+      "deliverables_create",
+    );
+    await fixture.client.rules.put({
+      spec: { tool, scope: "global", subject: { kind: "all" }, decision: "allow" },
+    });
+    const started = await fixture.client.runs.start({
+      target: { kind: "new", opening: { workspaceId: fixture.workspaceId } },
+      input: [{ kind: "text", text: "E2E_PUBLISH_DOCUMENT" }],
+    });
+    await awaitRun(fixture.client, started);
+    const id = packageScopedId(original.id, "result-create");
+    const candidates = async () => {
+      const renderers = contributionsTo(TOOL_RESULT_RENDERER);
+      const ready = Promise.withResolvers<void>();
+      const observe = () => {
+        if (renderers.get().some(({ value }) => value.id === id)) ready.resolve();
+      };
+      const stop = renderers.subscribe(observe);
+      const { web, closeCatalog } = await startCatalog(fixture.client, started.sessionId);
+      try {
+        observe();
+        await within(ready.promise, "the document renderer to be registered");
+        await web.agent.access.synchronizeRewrittenSessionView(started.sessionId);
+        const { toolCalls } = web.agent.dependencies.view.getCurrentView();
+        const call = Object.values(toolCalls).find((item) => item.name === tool.name);
+        if (!call) throw new Error("Missing document result");
+        expect(call.source).toEqual(tool);
+        return toolRenderers(
+          renderers.get().map(({ value }) => value),
+          call,
+        )?.candidates.map(({ id }) => id);
+      } finally {
+        stop();
+        await closeCatalog();
+      }
+    };
+
+    expect(await candidates()).toEqual([id]);
+    await fixture.stopRuntimeProcess();
+    await fixture.rebuildPackage("deliverables");
+    await fixture.startRuntimeProcess();
+    const updated = await fixture.packageNamed("flame.deliverables");
+    expect(updated.id).toBe(original.id);
+    expect(updated.selected.digest).not.toBe(original.selected.digest);
+    expect(await candidates()).toEqual([]);
   }, 30_000);
 });

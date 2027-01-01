@@ -1,3 +1,4 @@
+import { matchesPluginTool } from "@flame/runtime-client";
 import { useEffect } from "react";
 import {
   type WorkbenchContext,
@@ -48,10 +49,12 @@ async function readReviews(
       if (!headCall) continue;
       const origin = origins[headCall.invocationId];
       if (
-        origin?.tool.origin !== "plugin" ||
-        origin.tool.installationId !== context.component.installationId ||
-        origin.tool.fingerprint !== context.component.release ||
-        origin.tool.name !== `deliverables_${headCall.operation}`
+        !origin ||
+        !matchesPluginTool(
+          origin.tool,
+          context.component,
+          `deliverables_${headCall.operation}`,
+        )
       ) {
         continue;
       }
