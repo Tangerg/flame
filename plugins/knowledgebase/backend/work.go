@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/researchartifact"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/sqljson"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
@@ -132,26 +133,37 @@ func (s *store) prepareWork(ctx context.Context, input wire.WorkAccept, document
 }
 
 func (l *library) readWork(ctx context.Context, input wire.WorkRead) (wire.WorkView, error) {
-	view := wire.WorkView{State: "current", Claims: []wire.ClaimRead{}}
 	if err := requireProject(input.Project); err != nil {
-		return view, err
+		return wire.WorkView{}, err
 	}
-	view.ID = input.ID
-	var method wire.ResearchMethod
+	// Select the immutable work revision first. The artifact call may outlive
+	// a material's Project grant, so resolve all citations after it returns.
 	var saved workVersion
-	var hidden bool
-	err := l.store.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
-		err := l.store.db.Executor(ctx).QueryRowContext(ctx, `SELECT w.revision,w.title,w.method_version,w.work,m.method
-			FROM research_work w JOIN research_methods m USING(project)
-			WHERE w.method_version=m.version AND w.project=? AND w.id=? AND (?=0 OR w.revision=?)
+	var title string
+	var method wire.ResearchMethod
+	view := wire.WorkView{State: "current"}
+	view.ID = input.ID
+	err := l.store.db.Read(ctx, func(reader framesqlite.Reader) error {
+		return reader.QueryRowContext(ctx, `SELECT w.revision,w.title,w.method_version,w.work,m.method
+			FROM research_work w JOIN research_methods m ON m.project=w.project AND m.version=w.method_version
+			WHERE w.project=? AND w.id=? AND (?=0 OR w.revision=?)
 			ORDER BY w.revision DESC LIMIT 1`, input.Project, input.ID, input.Revision, input.Revision).
-			Scan(&view.Revision, &view.Title, &view.MethodVersion, storedWork.Into(&saved), storedMethod.Into(&method))
-		if errors.Is(err, sql.ErrNoRows) {
-			return knowledge.ErrNotFound
-		}
-		if err != nil {
-			return err
-		}
+			Scan(&view.Revision, &title, &view.MethodVersion, storedWork.Into(&saved), storedMethod.Into(&method))
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return wire.WorkView{}, knowledge.ErrNotFound
+	}
+	if err != nil {
+		return wire.WorkView{}, err
+	}
+	evidence, err := l.readArtifact(ctx, input.Project, saved.Artifact)
+	if err != nil {
+		return wire.WorkView{}, err
+	}
+
+	view.Claims = make([]wire.ClaimRead, 0, len(saved.Claims))
+	var hidden bool
+	err = l.store.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
 		for _, ref := range saved.Claims {
 			exact, err := l.store.readClaim(ctx, wire.ClaimReadInput{Project: input.Project, ID: ref.ID, Revision: ref.Revision})
 			if err != nil {
@@ -170,17 +182,12 @@ func (l *library) readWork(ctx context.Context, input wire.WorkRead) (wire.WorkV
 		return nil
 	})
 	if err != nil {
-		return view, err
+		return wire.WorkView{}, err
 	}
 	if hidden {
-		view.Title = ""
 		return view, nil
 	}
-	view.Method = &method
-	evidence, err := l.readArtifact(ctx, input.Project, saved.Artifact)
-	if err != nil {
-		return view, err
-	}
+	view.Title, view.Method = title, &method
 	if !evidence.Available || evidence.AcceptedSHA256 != saved.SHA256 {
 		view.State = "recheck"
 		return view, nil

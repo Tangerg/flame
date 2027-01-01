@@ -65,8 +65,9 @@ for typed requests. A shared text import can use the following input.
    withdraws affected text and links from that Project.
 4. Accept a deliverable against current claim revisions and the exact native
    document revision. Revalidate after a change to either. A new head needs
-   a new acceptance. Use the `review-research-evidence` Skill to reuse a
-   reviewed method and inspect competing evidence.
+   a new acceptance. Work reads check the visibility of every cited material
+   after the deliverable provider answers. Use the `review-research-evidence`
+   Skill to reuse a reviewed method and inspect competing evidence.
 
 **Work inbox** shows open requests and the latest failed, timed-out or lost
 root Run of each idle Session. Copying a Session keeps its history without
