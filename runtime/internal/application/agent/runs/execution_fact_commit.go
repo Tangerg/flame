@@ -52,6 +52,8 @@ func (a CallAdmission) AwaitDispatch(ctx context.Context) error {
 	return ErrStopping
 }
 
+// NewExecutionFactEvent snapshots model and tool output for the observer.
+// The producer may reuse its buffers before the receipt arrives.
 func NewExecutionFactEvent(memberID string, fact ExecutionFact) (ExecutorEvent, *ExecutionFactReceipt, error) {
 	if lo.IsNil(fact) {
 		return ExecutorEvent{}, nil, errors.New("runs: execution fact commit requires a fact")

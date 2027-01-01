@@ -171,7 +171,7 @@ func (i *interactionSession) toolResult(call settledCall) (string, runs.ToolResu
 	return member.String(), runs.ToolResultCommitted{
 		Start:        start,
 		Presentation: published,
-		Publication:  runs.ResultPublication{Digest: scoperun.ComputeDigest(encoded), ModelResult: entry.Result.Clone()},
+		Publication:  runs.ResultPublication{Digest: scoperun.ComputeDigest(encoded), ModelResult: entry.Result},
 	}, nil
 }
 
