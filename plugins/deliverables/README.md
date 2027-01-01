@@ -197,7 +197,9 @@ Activation never downloads or repairs tools.
 
 ## Export and recovery
 
-Uploads check offsets, total bytes and SHA-256. Export the native file, an Office
+Uploads check offsets, total bytes and SHA-256. An import that was interrupted
+goes on where it stopped once the same file is chosen again, and an upload that
+nobody finished makes room for the next ones. Export the native file, an Office
 preview as PDF, a worksheet as CSV or a ZIP with the source, preview and evidence
 manifest. The export dialog uses the preview being viewed. For Office PDF and
 ZIP exports, `renderId` must belong to the selected revision and identify a render.
@@ -211,8 +213,8 @@ The [archive](backend/archive.ts) in `PLUGIN_DATA/deliverables.db` commits a
 change together with the receipt of its command. A command that failed, was
 canceled or was interrupted changed nothing, and repeating one returns its
 original answer. Files are stored and downloaded in parts. A
-[full archive](contracts/limits.ts) refuses changes until documents or uploads
-are removed. A release with another format refuses the archive at start, and
+[full archive](contracts/limits.ts) refuses changes until documents are
+removed. A release with another format refuses the archive at start, and
 `plugins.log` names the file. Keep it with its release and start with a new one,
 as the [data policy](../../DEVELOPMENT.md#pre-release-data-policy) says.
 

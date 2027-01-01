@@ -86,8 +86,6 @@ function Workspace({ context, locale }: PluginComponentProps) {
     | { action: "export"; revision: string }
     | { action: "copy" | "remove" | "restore"; revision: string }
   >();
-  const menu = useRef<HTMLButtonElement>(null);
-  const exportButton = useRef<HTMLButtonElement>(null);
   if (state.archiveOpen && !dialog && origin) setOrigin(undefined);
   function startDocument(action: "new" | "import", trigger: HTMLElement) {
     openedFrom(trigger);
@@ -120,8 +118,13 @@ function Workspace({ context, locale }: PluginComponentProps) {
   ) {
     setDialog(undefined);
   }
-  function ask(action: "export" | "copy" | "remove" | "restore") {
-    if (selection) setDialog({ action, revision: selection.revision });
+  function ask(
+    action: "export" | "copy" | "remove" | "restore",
+    opener: HTMLElement,
+  ) {
+    if (!selection) return;
+    openedFrom(opener, origin);
+    setDialog({ action, revision: selection.revision });
   }
   const focus = switching ? undefined : selection;
   const { installationId } = context.component;
@@ -205,12 +208,11 @@ function Workspace({ context, locale }: PluginComponentProps) {
             </Button>
           )}
           <Button
-            ref={exportButton}
             size="sm"
             variant="ghost"
             disabled={!!state.transfer}
             focusableWhenDisabled
-            onClick={() => ask("export")}
+            onClick={(event) => ask("export", event.currentTarget)}
           >
             <Icon glyph={Download} />
             {t("export.action")}
@@ -224,12 +226,12 @@ function Workspace({ context, locale }: PluginComponentProps) {
             document={document}
             t={t}
           />
-          <MoreMenu ref={menu} label={t("more")}>
+          <MoreMenu label={t("more")}>
             <MoreMenu.Item
               icon={Copy}
               label={t("copy.action")}
               disabled={state.blocked}
-              onAfterClose={() => ask("copy")}
+              onAfterClose={(opener) => ask("copy", opener)}
             />
             {linksTo(
               state,
@@ -249,7 +251,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
                 icon={History}
                 label={t("history.restore")}
                 disabled={state.blocked}
-                onAfterClose={() => ask("restore")}
+                onAfterClose={(opener) => ask("restore", opener)}
               />
             ) : (
               <MoreMenu.Item
@@ -257,7 +259,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
                 label={t("remove.action")}
                 disabled={state.blocked}
                 variant="danger"
-                onAfterClose={() => ask("remove")}
+                onAfterClose={(opener) => ask("remove", opener)}
               />
             )}
           </MoreMenu>
@@ -349,7 +351,6 @@ function Workspace({ context, locale }: PluginComponentProps) {
       )}
       {document && (
         <Inspector
-          key={document.revision.id}
           state={state}
           document={document}
           inspection={inspection}
@@ -499,7 +500,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
             sheetId={sheet?.id}
             view={view}
             dateTime={dateTime}
-            finalFocus={exportButton}
+            finalFocus={finalFocus}
             onClose={closeDialog}
             t={t}
           />
@@ -514,7 +515,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
               version={version}
               state={state}
               document={document}
-              menu={menu}
+              finalFocus={finalFocus}
               onClose={closeDialog}
               t={t}
             />

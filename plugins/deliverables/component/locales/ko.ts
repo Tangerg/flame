@@ -43,30 +43,18 @@ export const ko = {
   "import.open": "가져오기",
   "import.help": "DOCX, XLSX, PPTX, PDF",
   "import.file": "파일",
-  "import.hashing": "로컬 파일 확인 중…",
-  "import.limit": "비어 있지 않은 {{maximum}} MiB 이하 파일을 선택하세요.",
-  "import.readRequired": "계속하기 전에 현재 업로드 상태를 확인하세요.",
-  "import.missing": "이 임시 업로드를 더 이상 사용할 수 없습니다.",
-  "import.mismatch":
-    "원본 파일을 다시 선택하세요. 크기와 SHA-256이 업로드와 일치해야 합니다.",
-  "import.resuming":
-    "업로드 {{id}}을(를) 이어서 진행합니다. {{received}}를 이미 받았습니다.",
+  "import.limit": "파일은 {{maximum}}를 넘을 수 없습니다.",
+  "import.empty": "빈 파일입니다.",
+  "import.missing":
+    "이 파일을 읽을 수 없습니다. 이동되었을 수 있습니다. 다시 선택하세요.",
+  "import.unreadable":
+    "이 파일을 가져올 수 없습니다. 손상되었거나 암호로 보호되어 있거나, 매크로나 외부 데이터가 들어 있을 수 있습니다.",
   "import.actions": "파일 가져오기",
-  "import.new": "별도 업로드 시작",
-  "import.resume": "재개 후 가져오기",
   "import.submit": "가져오기",
-  "import.staged": "임시 업로드",
-  "import.stagedHelp":
-    "일치하는 로컬 파일로 재개하거나 임시 데이터를 삭제하세요. 결과가 불명인 명령은 원래 식별자로 복구해야 합니다.",
-  "import.stagedId": "업로드 식별자",
-  "import.stagedActions": "임시 업로드 작업",
-  "import.select": "이 업로드 재개",
-  "import.discard": "업로드 삭제",
   "file.size": "크기",
   "file.hash": "SHA-256",
   "revision.processing": "처리 근거",
   "transfer.title": "파일 전송",
-  "transfer.bytes": "받은 크기",
   "transfer.progress": "{{received}} / {{total}}",
   "transfer.cancel": "다운로드 중지",
   "edit.title": "이 버전 편집",
@@ -142,13 +130,13 @@ export const ko = {
   "preview.render": "미리보기 생성",
   "preview.recalculate": "수식 다시 계산",
   "preview.setupOffice":
-    "Office 파일을 미리 보려면 ‘도구 및 플러그인’의 ‘문서’에서 {{tools}} 경로를 절대 경로로 지정하세요.",
+    "Office 파일을 미리 보려면 설정에서 {{tools}}의 전체 경로를 입력하세요.",
   "preview.setupPdf":
-    "PDF를 미리 보려면 ‘도구 및 플러그인’의 ‘문서’에서 {{tools}} 경로를 절대 경로로 지정하세요.",
+    "PDF를 미리 보려면 설정에서 {{tools}}의 전체 경로를 입력하세요.",
   "preview.setupCalculation":
-    "통합 문서를 다시 계산하려면 ‘도구 및 플러그인’의 ‘문서’에 LibreOffice의 전체 경로를 입력하세요.",
+    "통합 문서를 다시 계산하려면 설정에서 LibreOffice의 전체 경로를 입력하세요.",
   "preview.checkPaths":
-    "‘도구 및 플러그인’의 ‘문서’에서 프로그램 경로와 설치 폴더를 확인하세요.",
+    "문서 처리 도구를 시작할 수 없습니다. 설정에서 경로와 설치 폴더를 확인하세요.",
   "preview.unavailable":
     "이 시스템에서는 격리된 환경에서 문서 처리 도구를 실행할 수 없습니다.",
   "preview.busy": "다른 작업을 처리 중입니다. 완료 후 다시 시도하세요.",
@@ -208,6 +196,7 @@ export const ko = {
     "복원하면 새 버전이 생성되고 이전 버전은 모두 유지됩니다.",
   "history.changed":
     "문서가 변경되었습니다. 복원하기 전에 현재 버전을 확인하세요.",
+  "history.same": "현재 버전의 내용과 같아 복원할 필요가 없습니다.",
   "changes.previous": "이전 버전",
   "history.paging": "버전 기록 페이지",
   "history.restore": "이 버전 복원",
@@ -240,7 +229,6 @@ export const ko = {
   "result.restore": "새 버전으로 복원했습니다.",
   "preview.ready": "미리보기가 준비되었습니다.",
   "remove.deleted": "문서를 삭제했습니다.",
-  "import.discarded": "미완료 업로드를 삭제했습니다.",
   "export.ready": "파일을 저장할 수 있습니다.",
   "export.action": "내보내기",
   "export.title": "{{title}} 내보내기",
@@ -268,6 +256,9 @@ export const ko = {
   "command.details": "작업 세부 정보",
   "command.running": "처리 중…",
   "command.unknown": "결과 미확인",
+  "command.full":
+    "문서를 보관할 공간이 없습니다. 필요 없는 문서를 먼저 삭제하세요.",
+  "command.outdated": "문서에 새 버전이 있습니다. 확인한 후 다시 시도하세요.",
   "command.help":
     "복구하면 원래 작업이 완료될 수 있습니다. 전송되지 않은 것이 확인된 경우에만 취소할 수 있습니다.",
   "command.openRevision": "이 버전 열기",

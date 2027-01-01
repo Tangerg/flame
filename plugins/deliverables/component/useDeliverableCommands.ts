@@ -21,9 +21,8 @@ interface CommandEffect {
     | "revision"
     | "preview.ready"
     | "review.recorded"
-    | "remove.deleted"
-    | "import.discarded";
-  reload: "views" | "uploads" | "none";
+    | "remove.deleted";
+  reload: "views" | "none";
   // Commands that author a document carry the current project scope.
   scoped?: true;
 }
@@ -61,8 +60,7 @@ export const COMMAND_EFFECTS: Record<CommandMethod, CommandEffect> = {
   [METHODS.render]: { notice: "preview.ready", reload: "views" },
   [METHODS.review]: { notice: "review.recorded", reload: "views" },
   [METHODS.remove]: { notice: "remove.deleted", reload: "views" },
-  [METHODS.discard]: { notice: "import.discarded", reload: "uploads" },
-  [METHODS.upload]: { reload: "uploads" },
+  [METHODS.upload]: { reload: "none" },
   [METHODS.append]: { reload: "none" },
 };
 
@@ -139,10 +137,7 @@ export function useDeliverableCommands({
     onConfirmed?: (value: MethodOutputs[K]) => void,
     onSubmitted?: (id: string) => void,
   ): Promise<MethodOutputs[K] | undefined> {
-    if (signal.aborted) return;
-    // One at a time; an upload may be discarded beside another command.
-    const rivals = method === METHODS.discard ? [method] : commandMethods;
-    if (operations.commands(...rivals).length) return;
+    if (signal.aborted || operations.commands(...commandMethods).length) return;
     const scopedInput = COMMAND_EFFECTS[method].scoped
       ? { ...input, ...scoped }
       : input;

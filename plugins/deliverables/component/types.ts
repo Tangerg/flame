@@ -19,7 +19,6 @@ export type Thread = MethodOutputs[typeof METHODS.threads]["entries"][number];
 export type Suggestion =
   MethodOutputs[typeof METHODS.suggestions]["entries"][number];
 export type Asset = Revision["native"];
-export type Upload = MethodOutputs[typeof METHODS.upload];
 export type Provenance = MethodInputs[typeof METHODS.create]["provenance"];
 
 export type CommandMethod = {

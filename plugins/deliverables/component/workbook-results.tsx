@@ -186,7 +186,6 @@ export function WorkbookResults({
     const controller = new AbortController();
     const lifetime = AbortSignal.any([signal, controller.signal]);
     setError(undefined);
-    setSource(undefined);
     async function read() {
       const options: Header[] = [];
       let before: string | undefined;
@@ -291,7 +290,6 @@ export function WorkbookResults({
                 setRepeatRevision(pressed ? document.revision.id : undefined);
                 if (pressed) {
                   setSelected(old.id);
-                  setSource(undefined);
                   reload();
                 }
               }}

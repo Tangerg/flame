@@ -50,7 +50,7 @@ import { slideSuggestion, savedElement } from "./slides-revisions";
 import { DraftReview } from "./draft-review";
 import { Suggestions } from "./suggestions";
 import { RevisionChanges, SlideChanges } from "./changes";
-import { SlideAdditions, useInsertion } from "./slides-additions";
+import { SlideActions, useInsertion } from "./slides-actions";
 import type { Focus } from "./targets";
 import {
   ElementInspector,
@@ -165,16 +165,6 @@ export function SlideStudio({
     select({ slide, element: added });
   });
   const isCurrent = live.viewed === live.head;
-  const additions = savedSlide && savedLayout && (
-    <SlideAdditions
-      layout={savedLayout}
-      slide={savedSlide}
-      disabled={!editable}
-      isUnsaved={dirty}
-      onInsert={insert}
-      t={t}
-    />
-  );
   const move = (offset: number) => {
     if (!layout || !slide) return;
     const ids = layout.slides.map((entry) => entry.id);
@@ -328,19 +318,9 @@ export function SlideStudio({
                     t={t}
                     slide={slide}
                     saved={savedSlide}
-                    slideCount={layout.slides.length}
-                    revision={live.document.revision.id}
-                    isCurrent={isCurrent}
                     editable={editable}
-                    dirty={dirty}
                     reference={reference}
-                    additions={additions}
                     onText={setText}
-                    onMove={move}
-                    onDuplicate={() =>
-                      insert([{ type: "duplicateSlide", id: slide.id }])
-                    }
-                    onDelete={deleteSlide}
                   />
                 )}
                 {handoff.status}
@@ -376,6 +356,19 @@ export function SlideStudio({
               onFrameChange={editable ? setFrame : undefined}
               onDelete={editable && element ? () => remove(element) : undefined}
             />
+            {isCurrent && savedLayout && savedSlide && (
+              <SlideActions
+                layout={savedLayout}
+                slide={savedSlide}
+                revision={live.document.revision.id}
+                disabled={!editable}
+                isUnsaved={dirty}
+                onInsert={insert}
+                onMove={move}
+                onDelete={deleteSlide}
+                t={t}
+              />
+            )}
           </EditorSurface>
         )}
       </PanelSection>

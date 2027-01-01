@@ -152,7 +152,7 @@ export class RevisionPreparation {
       bytes,
     });
     return () => {
-      uploads.discard(value.uploadId);
+      uploads.remove(value.uploadId);
       return publish();
     };
   }

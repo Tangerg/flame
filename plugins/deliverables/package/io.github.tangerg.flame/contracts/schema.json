@@ -1232,22 +1232,6 @@
       ],
       "type": "object"
     },
-    "DiscardV1Input": {
-      "additionalProperties": false,
-      "properties": {
-        "uploadId": {
-          "pattern": "^[a-f0-9]{64}$",
-          "type": "string"
-        }
-      },
-      "required": [
-        "uploadId"
-      ],
-      "type": "object"
-    },
-    "DiscardV1Output": {
-      "type": "boolean"
-    },
     "DownloadV1Input": {
       "additionalProperties": false,
       "properties": {

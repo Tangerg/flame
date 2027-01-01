@@ -1,6 +1,13 @@
-import { useState, type RefObject } from "react";
+import { useState } from "react";
 import type { Translate } from "@flame/component-sdk";
-import { ConfirmDialog, FormDialog, FormField, Input, Notice } from "@flame/ui";
+import {
+  ConfirmDialog,
+  FormDialog,
+  type FormDialogProps,
+  FormField,
+  Input,
+  Notice,
+} from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import { DialogNotice } from "./notices";
 import type { DocumentRead } from "./types";
@@ -11,7 +18,7 @@ export function DocumentDialog({
   document: { document, revision },
   version,
   action,
-  menu,
+  finalFocus,
   onClose,
   t,
 }: {
@@ -19,7 +26,7 @@ export function DocumentDialog({
   document: DocumentRead;
   version: string;
   action: "copy" | "remove" | "restore";
-  menu: RefObject<HTMLButtonElement | null>;
+  finalFocus: FormDialogProps["finalFocus"];
   onClose(): void;
   t: Translate;
 }) {
@@ -31,7 +38,7 @@ export function DocumentDialog({
   const options = {
     open: true,
     cancelLabel: t("common.cancel"),
-    finalFocus: menu,
+    finalFocus,
     disabled: state.blocked,
     isPending: state.commands.some(
       (command) =>

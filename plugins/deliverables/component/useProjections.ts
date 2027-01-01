@@ -9,8 +9,7 @@ export type ViewMethod =
   | typeof METHODS.catalog
   | typeof METHODS.read
   | typeof METHODS.threads
-  | typeof METHODS.suggestions
-  | typeof METHODS.uploads;
+  | typeof METHODS.suggestions;
 type Projection<K extends ViewMethod> = {
   input: MethodInputs[K];
   value?: MethodOutputs[K];
@@ -45,7 +44,7 @@ async function readWhole<K extends ViewMethod>(
         { ...input, before: value.next },
         signal,
       );
-      if (Array.isArray(page) || !("entries" in page)) {
+      if (!("entries" in page)) {
         throw new Error("deliverables: expected an annotation page");
       }
       value = { ...page, entries: [...value.entries, ...page.entries] };
@@ -65,10 +64,7 @@ export function useProjections(
   const [projections, setProjections] = useContextState<Projections>(context);
 
   const query = useCallback(
-    async <K extends ViewMethod>(
-      method: K,
-      input: MethodInputs[K],
-    ): Promise<MethodOutputs[K] | undefined> => {
+    async <K extends ViewMethod>(method: K, input: MethodInputs[K]) => {
       if (signal.aborted) return;
       requests.get(method)?.abort();
       const request = new AbortController();
@@ -79,7 +75,6 @@ export function useProjections(
         const prior = existing[method] as Projection<K> | undefined;
         const retain =
           method === METHODS.catalog ||
-          method === METHODS.uploads ||
           (PER_DOCUMENT.has(method) &&
             prior &&
             "id" in prior.input &&
@@ -104,7 +99,7 @@ export function useProjections(
           ...previous,
           [method]: { input, value, loading: false },
         }));
-        return value;
+        return;
       }
       const { error, partial } = answer;
       setProjections((previous) => ({

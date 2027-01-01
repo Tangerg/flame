@@ -46,29 +46,18 @@ export const es = {
   "import.open": "Importar",
   "import.help": "DOCX, XLSX, PPTX, PDF",
   "import.file": "Archivo",
-  "import.hashing": "Verificando el archivo local…",
-  "import.limit": "Elige un archivo no vacío de hasta {{maximum}} MiB.",
-  "import.readRequired": "Lee el estado actual antes de continuar.",
-  "import.missing": "La carga temporal ya no está disponible.",
-  "import.mismatch":
-    "Selecciona el archivo original: el tamaño y SHA-256 deben coincidir.",
-  "import.resuming": "Continúa la carga {{id}}, que ya tiene {{received}}.",
+  "import.limit": "El archivo no puede superar los {{maximum}}.",
+  "import.empty": "Este archivo está vacío.",
+  "import.missing":
+    "No se puede leer este archivo. Puede que se haya movido. Vuelve a elegirlo.",
+  "import.unreadable":
+    "No se puede importar este archivo. Puede estar dañado, protegido con contraseña o contener macros o datos externos.",
   "import.actions": "Importar archivo",
-  "import.new": "Iniciar otra carga",
-  "import.resume": "Reanudar e importar",
   "import.submit": "Importar",
-  "import.staged": "Cargas temporales",
-  "import.stagedHelp":
-    "Reanuda con los mismos bytes o descarta la carga. Recupera los comandos de resultado incierto con su identidad original.",
-  "import.stagedId": "Identificador de carga",
-  "import.stagedActions": "Acciones de carga temporal",
-  "import.select": "Reanudar esta carga",
-  "import.discard": "Descartar carga",
   "file.size": "Tamaño",
   "file.hash": "SHA-256",
   "revision.processing": "Evidencias del procesamiento",
   "transfer.title": "Transferencia de archivo",
-  "transfer.bytes": "Recibido",
   "transfer.progress": "{{received}} de {{total}}",
   "transfer.cancel": "Detener descarga",
   "edit.title": "Editar esta revisión",
@@ -148,13 +137,13 @@ export const es = {
   "preview.render": "Generar vista previa",
   "preview.recalculate": "Recalcular fórmulas",
   "preview.setupOffice":
-    "Para previsualizar archivos de Office, indica la ruta completa de {{tools}} en «Documentos», dentro de «Herramientas y plugins».",
+    "Para previsualizar archivos de Office, indica en los ajustes la ruta completa de {{tools}}.",
   "preview.setupPdf":
-    "Para previsualizar PDF, indica la ruta completa de {{tools}} en «Documentos», dentro de «Herramientas y plugins».",
+    "Para previsualizar PDF, indica en los ajustes la ruta completa de {{tools}}.",
   "preview.setupCalculation":
-    "Para recalcular el libro, abre «Documentos» en «Herramientas y plugins» e indica la ruta completa de LibreOffice.",
+    "Para recalcular el libro, indica en los ajustes la ruta completa de LibreOffice.",
   "preview.checkPaths":
-    "Revisa las rutas y carpetas de instalación de los programas de «Documentos» en «Herramientas y plugins».",
+    "No se pueden iniciar las herramientas de documentos. Revisa sus rutas y carpetas de instalación en los ajustes.",
   "preview.unavailable":
     "Este sistema no puede ejecutar las herramientas de documentos en un entorno aislado.",
   "preview.busy":
@@ -216,6 +205,7 @@ export const es = {
     "Se creará una nueva versión y se conservará todo el historial.",
   "history.changed":
     "El documento ha cambiado. Comprueba la versión actual antes de restaurar.",
+  "history.same": "La versión actual ya tiene este contenido.",
   "changes.previous": "Versión anterior",
   "history.paging": "Páginas del historial",
   "history.restore": "Restaurar esta versión",
@@ -249,7 +239,6 @@ export const es = {
   "result.restore": "Se ha restaurado como una nueva versión.",
   "preview.ready": "La vista previa está lista.",
   "remove.deleted": "Se ha eliminado el documento.",
-  "import.discarded": "Se ha descartado la carga incompleta.",
   "export.ready": "El archivo está listo para guardar.",
   "export.action": "Exportar",
   "export.title": "Exportar «{{title}}»",
@@ -279,6 +268,10 @@ export const es = {
   "command.details": "Detalles de la operación",
   "command.running": "Procesando…",
   "command.unknown": "Resultado sin confirmar",
+  "command.full":
+    "No queda espacio para más documentos. Elimina los que ya no necesites.",
+  "command.outdated":
+    "El documento tiene una versión más reciente. Compruébala e inténtalo de nuevo.",
   "command.help":
     "La recuperación puede completar la operación original. Solo se puede cancelar si se confirma que nunca se envió.",
   "command.openRevision": "Abrir esta versión",

@@ -362,10 +362,6 @@ export class Application {
         return () =>
           this.#archive.uploads.append(value.uploadId, value.offset, bytes);
       }
-      case "discard": {
-        const { uploadId } = schemas.uploadId.parse(input);
-        return () => this.#archive.uploads.discard(uploadId);
-      }
       case "copy":
         return this.#preparation.prepareCopy(
           command,

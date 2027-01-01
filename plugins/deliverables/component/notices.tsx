@@ -3,6 +3,7 @@ import {
   codeLabels,
   failureText,
   OperationFailure,
+  settingsAction,
   type Translate,
 } from "@flame/component-sdk";
 import {
@@ -40,14 +41,29 @@ function commandError(error: unknown, t: Translate) {
       return t("comments.changed");
     case "thread_not_found":
       return t("comments.missing");
+    case "archive_capacity":
+      return t("command.full");
+    case "revision_conflict":
+      return t("command.outdated");
+    case "invalid_restore":
+      return t("history.same");
     default:
       return failureText(error, t);
   }
 }
 
-type ErrorContext = Pick<DeliverablesState, "catalog" | "locale" | "selection">;
+type ErrorContext = Pick<
+  DeliverablesState,
+  "catalog" | "context" | "locale" | "selection"
+>;
 
-function engineHelp(
+// The programs that work on documents are among the plugin's own settings.
+function missesTool(error: unknown) {
+  const code = refusalCode(error);
+  return code === "engine_not_configured" || code === "engine_configuration";
+}
+
+function commandHelp(
   { error, method, subject }: CommandFailure,
   state: ErrorContext,
   t: Translate,
@@ -64,11 +80,16 @@ function engineHelp(
     case "engine_configuration":
       return t("preview.checkPaths");
     case "engine_unavailable":
+    case "format_platform":
       return t("preview.unavailable");
     case "engine_busy":
+    case "formats_busy":
       return t("preview.busy");
     case "engine_timeout":
+    case "format_timeout":
       return t("preview.timeout");
+    case "invalid_native":
+      return method === METHODS.import ? t("import.unreadable") : undefined;
     default:
       return undefined;
   }
@@ -84,7 +105,7 @@ function CommandError({
   t: Translate;
 }) {
   const { error, subject } = notice;
-  const help = engineHelp(notice, state, t);
+  const help = commandHelp(notice, state, t);
   return (
     <>
       <Notice
@@ -92,6 +113,11 @@ function CommandError({
         title={
           subject?.id &&
           subject.id !== state.selection?.id && <bdi>{subject.title}</bdi>
+        }
+        action={
+          missesTool(error)
+            ? settingsAction(state.context, "configuration", t)
+            : undefined
         }
       >
         {help ?? commandError(error, t)}
@@ -114,7 +140,6 @@ const COMMAND_LABELS: Record<CommandMethod, string> = {
   [METHODS.upload]: "import.submit",
   [METHODS.append]: "import.submit",
   [METHODS.import]: "import.submit",
-  [METHODS.discard]: "import.discard",
   [METHODS.render]: "preview.render",
   [METHODS.recalculate]: "preview.recalculate",
   [METHODS.restore]: "history.restore",
