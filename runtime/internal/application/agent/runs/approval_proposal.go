@@ -1,13 +1,12 @@
 package runs
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/json/jsontext"
 	"errors"
-	"slices"
-	"strconv"
-	"strings"
+	"io"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
@@ -17,73 +16,77 @@ import (
 
 var ErrEditForbidden = errors.New("runs: approval edit outside the proposed arguments")
 
-// An edit can replace an advertised scalar. It cannot smuggle new members or
-// change array shape, the selected tools of a script, or a reviewed file target.
-func (a ApprovalPrompt) EditablePaths() []string {
-	paths := []string{}
-	for path, node := range argumentNodes(a.Arguments) {
-		if node.editable(a.Tool.Ref, path) {
-			paths = append(paths, path)
+// EditableFields names the top-level arguments containing a scalar the user
+// can replace. An edit preserves object members, array positions, the declared
+// tools of a script and the target of a file operation.
+func (a ApprovalPrompt) EditableFields() []string {
+	fields := a.editFields(a.Arguments)
+	names := []string{}
+	for _, more := fields.next(); more; _, more = fields.next() {
+		if len(names) == 0 || names[len(names)-1] != fields.name {
+			names = append(names, fields.name)
 		}
 	}
-	slices.Sort(paths)
-	return paths
-}
-
-type argumentNode struct {
-	kind  byte
-	value any
-}
-
-func (n argumentNode) editable(ref tool.Ref, path string) bool {
-	if n.kind != 'v' {
-		return false
-	}
-	switch ref.MatchField() {
-	case tool.MatchPath:
-		return path != "/path"
-	case tool.MatchTools:
-		return path != "/tools" && !strings.HasPrefix(path, "/tools/")
-	default:
-		return true
-	}
-}
-
-func argumentNodes(args tool.Arguments) map[string]argumentNode {
-	nodes := map[string]argumentNode{}
-	var visit func(jsontext.Pointer, any)
-	visit = func(path jsontext.Pointer, value any) {
-		switch current := value.(type) {
-		case map[string]any:
-			nodes[string(path)] = argumentNode{kind: '{'}
-			for name, child := range current {
-				visit(path.AppendToken(name), child)
-			}
-		case []any:
-			nodes[string(path)] = argumentNode{kind: '['}
-			for index, child := range current {
-				visit(path.AppendToken(strconv.Itoa(index)), child)
-			}
-		default:
-			nodes[string(path)] = argumentNode{kind: 'v', value: value}
-		}
-	}
-	visit("", args.Map())
-	return nodes
+	return names
 }
 
 func (a ApprovalPrompt) validateEdits(changed tool.Arguments) error {
-	before, after := argumentNodes(a.Arguments), argumentNodes(changed)
-	if len(before) != len(after) {
-		return ErrEditForbidden
-	}
-	for path, node := range before {
-		next, ok := after[path]
-		if !ok || node.kind != next.kind || (node.value != next.value && !node.editable(a.Tool.Ref, path)) {
+	before, after := a.editFields(a.Arguments), a.editFields(changed)
+	for {
+		original, more := before.next()
+		if replacement, ok := after.next(); more != ok || original != replacement {
 			return ErrEditForbidden
 		}
+		if !more {
+			return nil
+		}
 	}
-	return nil
+}
+
+type editFields struct {
+	*jsontext.Decoder
+	raw    string
+	target tool.MatchField
+	name   string
+}
+
+func (a ApprovalPrompt) editFields(args tool.Arguments) *editFields {
+	raw := args.Canonical()
+	return &editFields{Decoder: jsontext.NewDecoder(bytes.NewBufferString(raw)), raw: raw, target: a.Tool.Ref.MatchField()}
+}
+
+// Canonical arguments are valid JSON with ordered keys. Compare the text
+// between successive editable scalars, including all protected values.
+func (f *editFields) next() (fixed string, more bool) {
+	start := f.InputOffset()
+	for {
+		end := f.InputOffset()
+		token, err := f.ReadToken()
+		if err == io.EOF {
+			return f.raw[start:], false
+		}
+		if err != nil {
+			panic(err)
+		}
+		switch token.Kind() {
+		case '{', '}', '[', ']':
+			continue
+		}
+		// Each object member occupies two positions, name first.
+		depth := f.StackDepth()
+		parent, index := f.StackIndex(depth)
+		if parent != '{' || index%2 == 0 {
+			return f.raw[start:end], true
+		}
+		if depth == 1 {
+			f.name = token.String()
+			if (f.target == tool.MatchPath || f.target == tool.MatchTools) && f.name == string(f.target) {
+				if err := f.SkipValue(); err != nil {
+					panic(err)
+				}
+			}
+		}
+	}
 }
 
 func (a ApprovalPrompt) Risk(target tool.ApprovalTarget) approval.PromptCause {

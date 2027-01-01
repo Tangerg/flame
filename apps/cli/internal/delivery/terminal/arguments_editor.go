@@ -26,7 +26,7 @@ type argumentsEditor struct {
 }
 
 func (p *interruptPrompts) openApprovalArgumentEditor() {
-	if p.approval == nil || len(p.approval.EditablePaths) == 0 {
+	if p.approval == nil || len(p.approval.EditableFields) == 0 {
 		return
 	}
 	p.dismissApprovalEditor()

@@ -4176,12 +4176,12 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
           asker: absent(),
           fields: absent(),
           plan: absent(),
-        }, ["editablePaths", "proposal", "remember"]),
+        }, ["editableFields", "proposal", "remember"]),
       }, ["answer", "createdAt", "historyId", "id", "itemId", "kind", "options", "requiredCount", "rootRunId", "runId", "sessionId"]),
       fields({
         kind: literal("question"),
         options: fields({
-          editablePaths: absent(),
+          editableFields: absent(),
           plan: absent(),
           proposal: absent(),
           remember: absent(),
@@ -4191,7 +4191,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         kind: literal("planReview"),
         options: fields({
           asker: absent(),
-          editablePaths: absent(),
+          editableFields: absent(),
           fields: absent(),
           proposal: absent(),
           remember: absent(),
@@ -4206,7 +4206,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   RequestKind: enumOf(["approval", "question", "planReview", "unavailable"]),
   RequestOptions: object({
     asker: ref(() => CHECKS.Asker),
-    editablePaths: array(text()),
+    editableFields: array(text()),
     fields: array(ref(() => CHECKS.Field)),
     plan: ref(() => CHECKS.Plan),
     proposal: ref(() => CHECKS.Proposal),

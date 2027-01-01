@@ -24,7 +24,7 @@ func approvalOptions(approval *conversation.Approval, scope int) []approvalActio
 			options = append(options, approvalAction{decision, approval.Remember[scope].Scope})
 		}
 	}
-	if len(approval.EditablePaths) > 0 {
+	if len(approval.EditableFields) > 0 {
 		options = append(options, approvalAction{})
 	}
 	return options

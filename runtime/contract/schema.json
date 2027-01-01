@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.8adc8804675f270fa6ce425c721da96dfe9ecf04fc7d2d1505b61c3f35dce594",
+  "protocolVersion": "flame.rpc.c36394bd80ddca917b71c7b77c4a6fad82b2795c188f8fefb461f35298edb2ba",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -12357,7 +12357,7 @@
                 "plan": false
               },
               "required": [
-                "editablePaths",
+                "editableFields",
                 "proposal",
                 "remember"
               ]
@@ -12384,7 +12384,7 @@
             },
             "options": {
               "properties": {
-                "editablePaths": false,
+                "editableFields": false,
                 "plan": false,
                 "proposal": false,
                 "remember": false
@@ -12416,7 +12416,7 @@
             "options": {
               "properties": {
                 "asker": false,
-                "editablePaths": false,
+                "editableFields": false,
                 "fields": false,
                 "proposal": false,
                 "remember": false
@@ -12477,7 +12477,7 @@
         "asker": {
           "$ref": "#/$defs/Asker"
         },
-        "editablePaths": {
+        "editableFields": {
           "type": "array",
           "items": {
             "type": "string"

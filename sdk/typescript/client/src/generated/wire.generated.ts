@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.8adc8804675f270fa6ce425c721da96dfe9ecf04fc7d2d1505b61c3f35dce594";
+export const PROTOCOL_VERSION = "flame.rpc.c36394bd80ddca917b71c7b77c4a6fad82b2795c188f8fefb461f35298edb2ba";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -2571,13 +2571,13 @@ export interface Removed {
 
 export type RendererSelectorKind = "builtInTool" | "pluginTool" | "resultShape" | "fileExtension" | "markdownFence";
 
-export type Request = { kind: "approval"; answer: Action; createdAt: string; historyId: string; id: string; itemId: string; options: { asker?: never; editablePaths: string[]; fields?: never; plan?: never; proposal: Proposal; remember: RememberChoice[] }; requiredCount: number; rootRunId: string; runId: string; sessionId: string } | { kind: "question"; answer: Action; createdAt: string; historyId: string; id: string; itemId: string; options: { asker?: Asker; editablePaths?: never; fields: Field[]; plan?: never; proposal?: never; remember?: never }; requiredCount: number; rootRunId: string; runId: string; sessionId: string } | { kind: "planReview"; answer: Action; createdAt: string; historyId: string; id: string; itemId: string; options: { asker?: never; editablePaths?: never; fields?: never; plan: Plan; proposal?: never; remember?: never }; requiredCount: number; rootRunId: string; runId: string; sessionId: string } | { kind: "unavailable"; answer: Action; createdAt: string; historyId: string; id: string; itemId: string; options?: never; requiredCount: number; rootRunId: string; runId: string; sessionId: string };
+export type Request = { kind: "approval"; answer: Action; createdAt: string; historyId: string; id: string; itemId: string; options: { asker?: never; editableFields: string[]; fields?: never; plan?: never; proposal: Proposal; remember: RememberChoice[] }; requiredCount: number; rootRunId: string; runId: string; sessionId: string } | { kind: "question"; answer: Action; createdAt: string; historyId: string; id: string; itemId: string; options: { asker?: Asker; editableFields?: never; fields: Field[]; plan?: never; proposal?: never; remember?: never }; requiredCount: number; rootRunId: string; runId: string; sessionId: string } | { kind: "planReview"; answer: Action; createdAt: string; historyId: string; id: string; itemId: string; options: { asker?: never; editableFields?: never; fields?: never; plan: Plan; proposal?: never; remember?: never }; requiredCount: number; rootRunId: string; runId: string; sessionId: string } | { kind: "unavailable"; answer: Action; createdAt: string; historyId: string; id: string; itemId: string; options?: never; requiredCount: number; rootRunId: string; runId: string; sessionId: string };
 
 export type RequestKind = "approval" | "question" | "planReview" | "unavailable";
 
 export interface RequestOptions {
   asker?: Asker;
-  editablePaths?: string[];
+  editableFields?: string[];
   fields?: Field[];
   plan?: Plan;
   proposal?: Proposal;

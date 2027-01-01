@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.8adc8804675f270fa6ce425c721da96dfe9ecf04fc7d2d1505b61c3f35dce594` · 136 methods
+Protocol `flame.rpc.c36394bd80ddca917b71c7b77c4a6fad82b2795c188f8fefb461f35298edb2ba` · 136 methods
 
 ## Methods
 
@@ -369,7 +369,7 @@ The `type` field selects the variant. Fields outside that variant are rejected.
 
 | tag | required | optional |
 | --- | --- | --- |
-| `approval` | `id`, `sessionId`, `historyId`, `rootRunId`, `runId`, `itemId`, `createdAt`, `answer`, `requiredCount`, `options.proposal`, `options.editablePaths`, `options.remember` | — |
+| `approval` | `id`, `sessionId`, `historyId`, `rootRunId`, `runId`, `itemId`, `createdAt`, `answer`, `requiredCount`, `options.proposal`, `options.editableFields`, `options.remember` | — |
 | `question` | `id`, `sessionId`, `historyId`, `rootRunId`, `runId`, `itemId`, `createdAt`, `answer`, `requiredCount`, `options.fields` | `options.asker` |
 | `planReview` | `id`, `sessionId`, `historyId`, `rootRunId`, `runId`, `itemId`, `createdAt`, `answer`, `requiredCount`, `options.plan` | — |
 | `unavailable` | `id`, `sessionId`, `historyId`, `rootRunId`, `runId`, `itemId`, `createdAt`, `answer`, `requiredCount` | — |

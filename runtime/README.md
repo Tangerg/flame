@@ -836,7 +836,11 @@ the default and effective mode on the `policy` topic of `runtime.watch`.
 
 An approval Request points at its tool Item. Inspect `options.proposal` for
 the tool, arguments, digest, risk and effects. Respect `allowed` and
-`editablePaths`. To change arguments or remember a decision, call
+`editableFields`. Each entry is a literal top-level field name. Only existing
+scalar values under those fields can change. Preserve all keys, array
+positions and other fields, including the path for `read` or `edit` and the
+declared tools for `run_script`. Submit the complete replacement object.
+To change arguments or remember a decision, call
 `requests.preview` with the Request condition, decision and any edited
 `arguments` or selected `rememberId`. Review the returned proposal and rule
 before including the exact `preview` in the answer. A denial can include

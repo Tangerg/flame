@@ -204,6 +204,11 @@ return { declared: Object.keys(tools), issue, required: describeTool(%[1]s).inpu
 		!slices.Contains(prompt.Options.Proposal.Risk.Reasons, "scriptTools") || prompt.Options.Proposal.Risk.Level != protocol.RiskHigh {
 		t.Fatalf("approval prompt = %+v", prompt.Options.Proposal)
 	}
+	if fields := prompt.Options.EditableFields; !slices.Equal(fields, []string{"script", "summary"}) {
+		t.Fatalf("editable script fields = %v", fields)
+	}
+	changed := map[string]any{"summary": "Inspect issue", "script": "return 1;", "tools": []string{"read"}}
+	r.mustFail(delivery.RequestsPreview, previewApprovalRequest(t, prompt, protocol.DecisionAllow, changed, false), "", protocol.ErrEditForbidden)
 	r.respond(decision(prompt, protocol.DecisionAllow), fixtureCommandKey("script-approve"))
 
 	write, _ := observed.Load("write")

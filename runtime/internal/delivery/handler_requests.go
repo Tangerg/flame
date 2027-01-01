@@ -169,7 +169,7 @@ func presentRequest(policy *approvals.RuntimePolicy, row sessions.RequestRow, ac
 			return protocol.Request{}, err
 		}
 		out.Kind = protocol.RequestApproval
-		out.Options = protocol.RequestOptions{Proposal: &proposed, EditablePaths: a.EditablePaths(), Remember: choices}
+		out.Options = protocol.RequestOptions{Proposal: &proposed, EditableFields: a.EditableFields(), Remember: choices}
 		return out, nil
 	}
 	asked, ok := item.Question()

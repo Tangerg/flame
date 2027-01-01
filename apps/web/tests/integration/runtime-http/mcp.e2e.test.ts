@@ -862,6 +862,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       const set = await waitingSet(fixture.client, run);
       const approval = onlyApproval(set);
       expect(approval.options.proposal).toMatchObject({ tool: identity, arguments: {} });
+      expect(approval.options.editableFields).toEqual([]);
       const choice = approval.options.remember.find(({ scope }) => scope === "session");
       if (!choice) throw new Error("no session choice for an empty argument object");
       expect(choice.subject).toMatchObject({

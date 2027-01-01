@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"image"
@@ -435,7 +436,11 @@ func (p *interruptPrompts) approvalSummary() string {
 	if err := p.approvalPane.form.Controller().Error(); err != nil {
 		problem = err.Error()
 		if errors.Is(err, protocol.ErrEditForbidden) {
-			problem += "\nEditable values · " + reading.OneLine(strings.Join(p.approval.EditablePaths, ", "))
+			paths := make([]string, len(p.approval.EditableFields))
+			for i, field := range p.approval.EditableFields {
+				paths[i] = string(jsontext.Pointer("").AppendToken(field))
+			}
+			problem += "\nEditable values · " + reading.OneLine(strings.Join(paths, ", "))
 		}
 	}
 	return strings.Join(nonEmptyStrings([]string{

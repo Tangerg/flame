@@ -1705,9 +1705,9 @@ function approval(value: Item): Request {
     ...request(value.id, value.runId, value.createdAt),
     kind: "approval",
     options: {
-      editablePaths: Object.keys(args as object)
-        .filter((name) => builtin !== "edit" || name !== "path")
-        .map((name) => `/${name}`),
+      editableFields: Object.keys(args as object).filter(
+        (name) => builtin !== "edit" || name !== "path",
+      ),
       remember: [],
       proposal: {
         tool,
