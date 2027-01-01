@@ -31,7 +31,9 @@ const styles = stylex.create({
     overflow: "clip",
   },
   side: { flex: "none" },
-  main: { position: "relative", zIndex: 1, flex: "1 1 0" },
+  main: { flex: "1 1 0" },
+  // What is out of sight keeps its place, so the two lie on top of each other.
+  above: { zIndex: 1 },
   content: { width: "100%", height: "100%" },
   moving: {
     // WebKit does not run a transition of `margin-inline`.
@@ -254,6 +256,7 @@ export function PaneSplit({
       {...stylex.props(
         styles.pane,
         styles.side,
+        shows === "side" && styles.above,
         slide === "drawer" && [styles.moving, shows === "main" && styles.gone],
       )}
       style={{
@@ -290,6 +293,7 @@ export function PaneSplit({
         {...stylex.props(
           styles.pane,
           styles.main,
+          shows !== "side" && styles.above,
           slide === "drawer" && vocab.ground,
         )}
         style={
