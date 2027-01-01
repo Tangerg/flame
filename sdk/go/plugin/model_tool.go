@@ -317,7 +317,7 @@ type projectionStream struct {
 }
 
 func newProjectionStream(value []byte, out *bytes.Buffer) projectionStream {
-	return projectionStream{jsontext.NewDecoder(bytes.NewReader(value)), jsontext.NewEncoder(out)}
+	return projectionStream{jsontext.NewDecoder(bytes.NewBuffer(value)), jsontext.NewEncoder(out)}
 }
 
 func (s projectionStream) text(value string) error {

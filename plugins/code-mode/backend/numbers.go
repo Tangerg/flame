@@ -14,7 +14,7 @@ import (
 // cannot reproduce reaches the script as its decimal text, so a long ID or an
 // exact amount is never silently rounded.
 func scriptValue(value jsontext.Value) (string, error) {
-	decoder := jsontext.NewDecoder(bytes.NewReader(value))
+	decoder := jsontext.NewDecoder(bytes.NewBuffer(value))
 	var encoded bytes.Buffer
 	encoder := jsontext.NewEncoder(&encoded)
 	for {
