@@ -207,7 +207,7 @@ func presentResolution(item transcript.Item) protocol.Resolution {
 		resolution.Reason = review.Decision.Reason
 		return resolution
 	}
-	resolution.Decision, resolution.Values = protocol.DecisionAnswer, prompt.Answers
+	resolution.Decision, resolution.Values = protocol.DecisionAnswer, question.CloneAll(prompt.Answers)
 	if prompt.Declined {
 		resolution.Decision = protocol.DecisionDecline
 	}

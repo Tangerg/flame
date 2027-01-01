@@ -73,8 +73,7 @@ func makeArchive(ctx context.Context, snapshot sessions.ExportSnapshot, includeC
 			}
 			continue
 		}
-		source := row.Body()
-		item, err := projection.item(ctx, row, source)
+		item, err := projection.item(ctx, row)
 		if err != nil {
 			return nil, err
 		}
@@ -82,7 +81,7 @@ func makeArchive(ctx context.Context, snapshot sessions.ExportSnapshot, includeC
 			return nil, fmt.Errorf("item %q cannot be archived", item.ID)
 		}
 		value := protocol.ArchiveItem{ID: item.ID, RunID: item.RunID, Kind: item.Kind, State: item.State, CreatedAt: item.CreatedAt, FinishedAt: item.FinishedAt, Body: item.Body}
-		switch body := source.(type) {
+		switch body := row.BodyView().(type) {
 		case transcript.AgentMessageBody:
 			block := 0
 			for _, part := range body.Content {

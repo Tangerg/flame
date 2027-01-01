@@ -111,7 +111,8 @@ func TakeResult(output toolcontract.Output) (Result, error) {
 	return Result{output: output}, nil
 }
 
-func (r Result) Output() toolcontract.Output { return r.output.Clone() }
+// View borrows the recorded output. Copy any bytes handed to a mutable caller.
+func (r Result) View() toolcontract.Output { return r.output }
 
 func (r Result) IsText() bool {
 	return len(r.output.Content) > 0 && !slices.ContainsFunc(r.output.Content, func(block content.Block) bool { return block.Kind == content.Media })

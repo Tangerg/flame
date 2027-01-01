@@ -211,7 +211,7 @@ func (a *archiveItems) restore(value protocol.ArchiveItem) error {
 	// Check the same metadata that the live Item presents, without expanding
 	// the recorded output into a second set of result blocks.
 	projection := itemProjection{reference: archiveReference, children: true}
-	check, err := projection.item(context.Background(), row, snapshot.Body)
+	check, err := projection.item(context.Background(), row)
 	if err != nil {
 		return err
 	}

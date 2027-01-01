@@ -156,7 +156,7 @@ func (c *Coordinator) acceptedInput(ctx context.Context, accepted AcceptedContin
 	if !found {
 		return nil, unrestorableError{errors.New("runs: accepted input item is missing")}
 	}
-	message, isUserMessage := item.Body().(transcript.UserMessageBody)
+	message, isUserMessage := item.BodyView().(transcript.UserMessageBody)
 	if !isUserMessage || message.Origin != transcript.UserInputResume || item.SessionID() != accepted.SessionID || item.RunID() != rootRunID {
 		return nil, unrestorableError{errors.New("runs: accepted input item has another kind or owner")}
 	}

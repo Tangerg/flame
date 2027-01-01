@@ -61,7 +61,7 @@ func newTranscriptItemPayload(item transcript.Item) (transcriptItemPayload, erro
 	if item.Kind() == transcript.UserMessage {
 		return payload, nil
 	}
-	switch variant := item.Body().(type) {
+	switch variant := item.BodyView().(type) {
 	case transcript.AgentMessageBody:
 		payload.Phase, payload.Content = variant.Phase, variant.Content
 	case transcript.ReasoningBody:

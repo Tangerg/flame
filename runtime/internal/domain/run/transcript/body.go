@@ -18,7 +18,6 @@ import (
 type Body interface {
 	Kind() ItemKind
 	validate(status ItemStatus, occurredAt time.Time) error
-	clone() Body
 	equal(Body) bool
 }
 
@@ -222,39 +221,9 @@ func validateMessageContent(content []ContentBlock, validate func(ContentBlock) 
 	return nil
 }
 
-func (b UserMessageBody) clone() Body { return b.Clone() }
-
 func (b UserMessageBody) Clone() UserMessageBody {
 	return UserMessageBody{Origin: b.Origin, Content: CloneContent(b.Content)}
 }
-
-func (b AgentMessageBody) clone() Body {
-	return AgentMessageBody{Phase: b.Phase, Content: CloneContent(b.Content)}
-}
-
-func (b ReasoningBody) clone() Body { return b }
-
-func (b QuestionBody) clone() Body {
-	return QuestionBody{Question: b.Question.Clone()}
-}
-
-func (b ToolCallBody) clone() Body { return b.cloned() }
-
-func (b ToolCallBody) cloned() ToolCallBody {
-	b.Invocation = b.Invocation.clone()
-	if b.Approval != nil {
-		b.Approval = new(*b.Approval)
-	}
-	if b.ExecutionDuration != nil {
-		b.ExecutionDuration = new(*b.ExecutionDuration)
-	}
-	if b.Failure != nil {
-		b.Failure = new(*b.Failure)
-	}
-	return b
-}
-
-func (b CompactionBody) clone() Body { return CompactionBody{b.Compaction.Clone()} }
 
 func (b UserMessageBody) equal(other Body) bool {
 	o, ok := other.(UserMessageBody)
@@ -317,16 +286,6 @@ func (t ToolInvocation) Validate(pending bool) error {
 		}
 	}
 	return nil
-}
-
-func (t ToolInvocation) clone() ToolInvocation {
-	if t.Result != nil {
-		t.Result = new(*t.Result)
-	}
-	if t.Offload != nil {
-		t.Offload = new(*t.Offload)
-	}
-	return t
 }
 
 func (q Question) Clone() Question {

@@ -1,6 +1,7 @@
 package delivery
 
 import (
+	"bytes"
 	"context"
 	json "encoding/json/v2"
 	"errors"
@@ -72,7 +73,7 @@ func (h *handler) readItemContent(ctx context.Context, ref string) (operation.St
 	case source.Part >= 0:
 		var blocks []transcript.ContentBlock
 		if found {
-			switch body := item.Body().(type) {
+			switch body := item.BodyView().(type) {
 			case transcript.UserMessageBody:
 				blocks = body.Content
 			case transcript.AgentMessageBody:
@@ -96,7 +97,7 @@ func (h *handler) readItemContent(ctx context.Context, ref string) (operation.St
 			return empty, protocol.ErrContentGone
 		}
 		value.Purpose = string(protocol.ContentAttachment)
-		value.Data, value.MediaType, value.Name = block.Bytes, block.MediaType, block.Name
+		value.Data, value.MediaType, value.Name = bytes.Clone(block.Bytes), block.MediaType, block.Name
 	case found && source.Part == completeBodyPart:
 		presented, err := h.items().publicItem(ctx, item)
 		if err != nil {
@@ -121,14 +122,17 @@ func recordedResult(result *tool.Result, part int) (data []byte, mediaType strin
 	if result == nil {
 		return nil, "", false
 	}
-	output := result.Output()
+	output := result.View()
 	if part == structuredResultPart {
-		return output.Details, "application/json", len(output.Details) != 0
+		return bytes.Clone(output.Details), "application/json", len(output.Details) != 0
 	}
 	parts := output.Content
 	if part >= len(parts) {
 		return nil, "", false
 	}
 	data, mediaType = resultPartBytes(parts[part])
+	if parts[part].Media != nil {
+		data = bytes.Clone(data)
+	}
 	return data, mediaType, true
 }

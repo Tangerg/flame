@@ -16,6 +16,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/question"
 )
 
 func requestID(item identity.ItemID) string { return "req_" + item.String() }
@@ -182,7 +183,7 @@ func presentRequest(policy *approvals.RuntimePolicy, row sessions.RequestRow, ac
 		return out, nil
 	}
 	out.Kind = protocol.RequestQuestion
-	out.Options = protocol.RequestOptions{Asker: asked.Asker, Fields: asked.Fields}
+	out.Options = protocol.RequestOptions{Asker: asked.Asker.Clone(), Fields: question.CloneAll(asked.Fields)}
 	return out, nil
 }
 
