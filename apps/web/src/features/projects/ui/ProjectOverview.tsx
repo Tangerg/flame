@@ -128,7 +128,7 @@ function ProjectActivity({ projectId }: { projectId: string }) {
 
   const open = (sessionId: string, runId?: string) => {
     actions.selectSession(sessionId);
-    selectWorkspaceChat(workspace, runId ? "hide-dock" : undefined);
+    selectWorkspaceChat(workspace);
     if (runId) transcript?.setReveal({ kind: "runResult", sessionId, runId });
   };
   const sessionRow = (session: WorkSession, run?: AgentSessionRootOutcome) => {

@@ -4,7 +4,6 @@ import { useNotifications } from "@/features/notifications/public/notifier";
 import type { FileReference } from "./fileReference";
 import { openWorkspaceSubagentRun, useSetWorkspaceToolExpanded } from "./navigation";
 import { useWorkspace } from "./workspace";
-import { useShowTranscript } from "./useShowTranscript";
 import { useT } from "@/lib/i18n/index";
 import { useTranscriptActions } from "@/ui/agent/transcript-reader";
 import type { TranscriptSource } from "@/ui/agent/transcript-source";
@@ -15,7 +14,6 @@ function usePlaces() {
     agent: useAgent(),
     workspace: useWorkspace(),
     messages: useNotifications().messages,
-    showTranscript: useShowTranscript(),
     expandTool: useSetWorkspaceToolExpanded(),
     transcript: useTranscriptActions(),
     t: useT(),
@@ -30,15 +28,7 @@ interface Opening {
 }
 
 async function openSource(
-  {
-    agent,
-    workspace,
-    messages,
-    showTranscript,
-    expandTool,
-    transcript,
-    t,
-  }: ReturnType<typeof usePlaces>,
+  { agent, workspace, messages, expandTool, transcript, t }: ReturnType<typeof usePlaces>,
   source: Source,
   origin: HTMLElement | undefined,
   { quote, signal = new AbortController().signal }: Opening,
@@ -74,7 +64,7 @@ async function openSource(
     if (source.childRunId) {
       openWorkspaceSubagentRun(workspace, source.childRunId, origin);
     } else {
-      showTranscript(source.sessionId);
+      workspace.navigation.selectChat();
     }
     if (source.kind === "tool") expandTool(source.itemId, true);
     transcript.setReveal({ kind: "quote", sessionId: source.sessionId, source, text: quote });

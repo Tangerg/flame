@@ -316,8 +316,6 @@ export interface CapturedInteraction {
   submit(input: InteractionInput): Promise<InteractionSubmission>;
 }
 
-// The Composer draft current when the context was captured. Appending only
-// edits that draft; the user still owns sending it.
 export interface ComposerReference {
   /** One line naming what the user pointed at. */
   readonly label: string;
@@ -325,8 +323,12 @@ export interface ComposerReference {
   readonly text: string;
 }
 
+/**
+ * The Composer draft current when the context was captured. Adding to it takes
+ * the user there, also from a dialog that closes with the same command. They
+ * still own sending it. False when another Session's draft has replaced it.
+ */
 export interface CapturedComposer {
-  // False when another Session's draft has replaced the captured one.
   addReference(reference: ComposerReference): boolean;
   addImage?(file: File): boolean;
   readonly references?: HeldReferences;
@@ -655,6 +657,11 @@ export type WorkspaceComponentContext<Resources extends ComponentResource> =
 export interface ComponentViews {
   open(componentId: string, target?: string, origin?: HTMLElement): void;
   replaceTarget?(target: string | null): void;
+  /**
+   * Puts the caret into the field where the work in this view begins, whenever
+   * the reader opens the view. Returns what ends this.
+   */
+  focusWhenOpened(field: HTMLElement): () => void;
   href(componentId: string, target?: string): string;
   /** Undefined when the host cannot share the complete target. */
   reference(componentId: string, target: string): string | undefined;

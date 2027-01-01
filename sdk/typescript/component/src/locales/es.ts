@@ -54,7 +54,7 @@ export const es: Record<string, string> = {
   "common.file.drop": "Suelta un archivo aquí",
   "common.file.unavailable": "No disponible",
   "common.file.single": "Suelta un solo archivo a la vez.",
-  "common.file.unsupported": "Aquí no se admite este tipo de archivo.",
+  "common.file.unsupported": "Este tipo de archivo no es compatible.",
   "common.removeFile": "Quitar archivo",
   "common.page": "Página {{page}}",
   "common.previousPage": "Página anterior",

@@ -338,6 +338,12 @@ refusal can invalidate the confirmation before the updated list arrives.
   `useSessionOpener(context, t)` opens one from a control and keeps the
   words for a deleted Session or a failure. Use `captureFocusReturn` when
   opening a temporary surface.
+- `views.focusWhenOpened(field)` puts the caret into the field where work in a
+  view begins, such as an address or a command line, whenever the user opens
+  the view. Call it in an effect once the field can be used, and return its
+  result, which ends it. A user who has pressed a key or the pointer since
+  opening the view keeps their place. Leave it out of a view that is read
+  first.
 - `views.openSettings(page)` opens this plugin among the others for `"plugin"`,
   its own settings for `"configuration"`, or else the page with that
   `settingsIntent`. Where a failure is settled there, offer
@@ -364,11 +370,14 @@ refusal can invalidate the confirmation before the updated list arrives.
   `saveFile({ filename, mime, bytes })` reports `requested` for a browser
   download request, `saved` for a confirmed write or `canceled`. A transfer
   cannot change the producer's revision or approval.
-- `composer.addReference` attaches text to the captured draft and takes the
-  user there. `composer.references` holds references a component keeps
+- `composer.addReference` attaches text to the captured draft and `addImage` a
+  picture. Both take the user there, also from a dialog that closes with the
+  same command. `composer.references` holds references a component keeps
   current, such as comments still being written. `put` adds one under an ID of
   the component's own or updates it in place. Sending the draft or removing the
-  reference from it ends the hold, which `has` reports.
+  reference from it ends the hold, which `has` reports. Write code or output
+  as `codeReference(text, origin)` of `@flame/component-sdk/view-reference`, so
+  that the Composer shows it as code and the model can tell where it ends.
 - Render captured results with `@flame/component-sdk/recorded-result`.
   `CommandOutput` is the card in which Flame shows a command. Give it the
   lines of `terminalLines(text)`, or those a `TerminalText` has read so far

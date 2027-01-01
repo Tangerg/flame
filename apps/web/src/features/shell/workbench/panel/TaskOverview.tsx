@@ -47,9 +47,11 @@ import {
   ShellStopButton,
   useRunningShells,
 } from "@/features/shells/public/shells";
-import { openWorkspaceSubagentRun } from "@/features/workspace/public/navigation";
+import {
+  openWorkspaceSubagentRun,
+  selectWorkspaceChat,
+} from "@/features/workspace/public/navigation";
 import { useOpenRequest } from "@/features/workspace/public/useOpenRequest";
-import { useShowTranscript } from "@/features/workspace/public/useShowTranscript";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { EnvironmentRows } from "./SessionEnvironment";
 import { taskOverviewEvidence } from "./taskOverviewEvidence";
@@ -126,7 +128,6 @@ function Overview({ session }: { session: AgentSessionSummary }) {
   const t = useT();
   const locale = useLocale();
   const workspace = useWorkspace();
-  const showTranscript = useShowTranscript();
   const transcript = useTranscriptActions();
   const openRequest = useOpenRequest();
 
@@ -226,7 +227,7 @@ function Overview({ session }: { session: AgentSessionSummary }) {
               onPress={
                 hasRunOutcomeDetails(failure.outcome) && transcript
                   ? () => {
-                      showTranscript(session.id);
+                      selectWorkspaceChat(workspace);
                       transcript.setReveal({
                         kind: "runOutcome",
                         sessionId: session.id,

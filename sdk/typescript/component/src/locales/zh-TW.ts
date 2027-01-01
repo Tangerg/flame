@@ -47,7 +47,7 @@ export const zhTW: Record<string, string> = {
   "common.file.drop": "將檔案拖到這裡",
   "common.file.unavailable": "暫時無法使用",
   "common.file.single": "一次只能拖入一個檔案。",
-  "common.file.unsupported": "無法拖入這種格式的檔案。",
+  "common.file.unsupported": "不支援這種格式的檔案。",
   "common.removeFile": "移除檔案",
   "common.page": "第 {{page}} 頁",
   "common.previousPage": "上一頁",

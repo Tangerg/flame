@@ -46,7 +46,7 @@ export const zh: Record<string, string> = {
   "common.file.drop": "将文件拖到这里",
   "common.file.unavailable": "暂不可用",
   "common.file.single": "一次只能拖入一个文件。",
-  "common.file.unsupported": "无法拖入这种格式的文件。",
+  "common.file.unsupported": "不支持这种格式的文件。",
   "common.removeFile": "移除文件",
   "common.page": "第 {{page}} 页",
   "common.previousPage": "上一页",

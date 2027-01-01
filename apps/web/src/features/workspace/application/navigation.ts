@@ -2,7 +2,6 @@ import { useWorkspace, type WorkspaceAccess } from "@/features/workspace/public/
 import { lookupExtensionPoint } from "@/extensions/selectors/extensions";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
 import type {
-  WorkspaceChatPresentation,
   WorkspaceDockTab,
   WorkspacePanelWidth,
   WorkspaceDrawer,
@@ -123,11 +122,8 @@ export function toggleWorkspaceSidebar(workspaceAccess: WorkspaceAccess): void {
   workspaceAccess.navigation.toggleSidebar();
 }
 
-export function selectWorkspaceChat(
-  workspaceAccess: WorkspaceAccess,
-  presentation?: WorkspaceChatPresentation,
-): void {
-  workspaceAccess.navigation.selectChat(presentation);
+export function selectWorkspaceChat(workspaceAccess: WorkspaceAccess): void {
+  workspaceAccess.navigation.selectChat();
 }
 
 export function openWorkspaceView(

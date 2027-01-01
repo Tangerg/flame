@@ -41,9 +41,9 @@ export function DockHeader({
     draftReturn.current = null;
     return restore?.() ?? false;
   };
-  const menuFocus = (button: HTMLButtonElement, opened: boolean) => {
+  const menuFocus = (button: HTMLButtonElement, opened: string | undefined) => {
     if (resumeDraft()) return false;
-    return (opened && activeViewTab(button)) || true;
+    return (opened !== undefined && activeViewTab(button)) || true;
   };
   const t = useT();
   return (
@@ -69,6 +69,10 @@ export function DockHeader({
         onMouseDown={retainDraftFocus}
         closeLabel={(title) => t("dock.tabs.close", { title })}
         onClose={(id) => navigation.closeDockView(id)}
+        onOpen={(id) => {
+          // A draft in hand keeps the caret while its writer looks something up.
+          if (!draftReturn.current) navigation.openDockView(id);
+        }}
         closeOthers={{
           label: t("dock.tabs.closeOthers"),
           onClick: (id) => navigation.closeOtherDockViews(id),
@@ -94,7 +98,7 @@ export function DockHeader({
           label={t("dock.action.add")}
           groups={offers}
           finalFocus={menuFocus}
-          onOpen={navigation.addDockView}
+          onOpen={navigation.openDockView}
         />
       )}
       <span {...stylex.props(sh.spacer)} />

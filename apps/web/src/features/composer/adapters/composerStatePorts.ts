@@ -70,6 +70,19 @@ export function createComposer(
       focusOriginalTarget();
     }
   };
+  // What is added from elsewhere takes the reader to the draft.
+  const takeReader = () => {
+    // Selecting a passage took the document selection out of the draft.
+    const restore = editor && access.captureEditorFocusReturn(editor.element);
+    presentFocus(() => {
+      if (editor && editor.element === editor.element.ownerDocument.activeElement) return;
+      if (restore) {
+        restore();
+      } else {
+        focus();
+      }
+    }, "reference");
+  };
   // Draft transitions run once in the domain; a mounted editor then shows their result.
   const presentDraft = (reason?: "submitted") => {
     const { activeSessionId, draft } = useComposerStore.getState().composer;
@@ -201,16 +214,16 @@ export function createComposer(
       return (reference) => {
         if (disposed || source !== inputScope) return false;
         useComposerStore.getState().addReference(reference);
-        // Selecting the passage took the document selection out of the draft.
-        const restore = editor && access.captureEditorFocusReturn(editor.element);
-        presentFocus(() => {
-          if (editor && editor.element === editor.element.ownerDocument.activeElement) return;
-          if (restore) {
-            restore();
-          } else {
-            focus();
-          }
-        }, "reference");
+        takeReader();
+        return true;
+      };
+    },
+    captureAddImage: () => {
+      const intake = captureImageIntake();
+      return (file) => {
+        if (!intake.current()) return false;
+        intake.addFiles([file]);
+        takeReader();
         return true;
       };
     },
@@ -239,7 +252,6 @@ export function createComposer(
     useAttachmentsReady: () => useComposerStore((state) => state.composer.draft.attachmentsReady),
     useReadingImages: () => useComposerStore((state) => state.composer.draft.readingImages),
     useAddImageFiles: () => useComposerStore((state) => state.addImageFiles),
-    captureImageIntake,
     useImageIntake: () => {
       const source = useSyncExternalStore(subscribeInputScope, () => inputScope);
       return useMemo(() => captureImageIntake(source), [source]);

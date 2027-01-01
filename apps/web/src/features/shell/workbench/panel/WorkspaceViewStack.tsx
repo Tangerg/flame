@@ -211,7 +211,7 @@ export function WorkspaceViewStack({
             label={t("dock.action.add")}
             moreLabel={t("common.more")}
             groups={allOffered || overdue ? offers : []}
-            onOpen={workspace.navigation.addDockView}
+            onOpen={workspace.navigation.openDockView}
           />
         </div>
       )}

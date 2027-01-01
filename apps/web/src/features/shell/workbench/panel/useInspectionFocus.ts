@@ -1,7 +1,7 @@
 import { useComposer } from "@/features/composer/public/composer";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { fileBrowserCompanionAttribute } from "@/features/workspace/public/fileBrowser";
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffectEvent, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { activeViewTab, handoffFocus, isConcealed, isImeKey } from "@flame/ui";
 import { focusComposer as focusComposerTarget } from "@/features/composer/public/focus";
 import { useOpenReferenceSource } from "@/features/workspace/public/useOpenReferenceSource";
@@ -64,6 +64,11 @@ function staysBesideFile(active: Element | null): boolean {
   return Boolean(active?.closest(`[${fileBrowserCompanionAttribute}]`) && !isConcealed(active));
 }
 
+/** A dialog keeps the focus until it closes. */
+function isInOpenDialog(element: Element | null): boolean {
+  return !!element?.closest('[role="dialog"], [role="alertdialog"]') && !isConcealed(element);
+}
+
 export function useInspectionFocus({
   conversationKey,
   inspection,
@@ -116,6 +121,7 @@ export function useInspectionFocus({
   });
   const composerRequest = useRef<ComposerRequest | null>(null);
   const [composerRender, setComposerRender] = useState<symbol | null>(null);
+  const [dialogRequest, setDialogRequest] = useState<() => void>();
 
   useLayoutEffect(
     () =>
@@ -359,7 +365,11 @@ export function useInspectionFocus({
     const conversation = conversationRef.current;
     if (!conversation) return;
     const doc = conversation.ownerDocument;
-    if (doc.activeElement?.closest('[role="dialog"], [role="alertdialog"]')) return;
+    if (isInOpenDialog(doc.activeElement)) {
+      // The command that added it can close the dialog, which shows once it is rendered.
+      if (source === "reference" && focus !== dialogRequest) setDialogRequest(() => focus);
+      return;
+    }
     if (fullPaneViewId === null) {
       composerRequest.current = null;
       focus();
@@ -370,10 +380,7 @@ export function useInspectionFocus({
       source !== "reference" ||
       !workspaceAccess.navigation.resumeChatFromMaterial(dockAvailable)
     ) {
-      selectWorkspaceChat(
-        workspaceAccess,
-        dockFills && mainViewId === null ? "hide-dock" : "preserve-dock",
-      );
+      selectWorkspaceChat(workspaceAccess);
     }
     const request: ComposerRequest = {
       completion: Symbol(),
@@ -386,6 +393,12 @@ export function useInspectionFocus({
     composerRequest.current = request;
     setComposerRender(request.completion);
   };
+  const leaveDialog = useEffectEvent((focus: () => void) =>
+    requestComposerFocus(focus, "reference"),
+  );
+  useLayoutEffect(() => {
+    if (dialogRequest) leaveDialog(dialogRequest);
+  }, [dialogRequest]);
   const leavable =
     !settingsOpen && (dockFills || showingLauncher || !!taskSource || inspected !== null);
   const leaveMaterial = () => {

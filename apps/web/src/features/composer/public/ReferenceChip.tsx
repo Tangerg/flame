@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import { AttachmentChip, type AttachmentChipProps } from "@flame/ui";
 import {
+  readCodeReference,
   readReferenceSource,
   readInstalledViewReference,
   type InstalledViewTarget,
@@ -46,12 +47,10 @@ interface Quote {
   code?: boolean;
 }
 
-const FENCED = /^(?:`([^`\n]+)`\n)?(`{3,})\n([\s\S]*)\n\2$/u;
-
 /** A quote without the marks that tell a model what it is. */
 function readQuote(text: string, fromView: boolean): Quote {
-  const fenced = FENCED.exec(text);
-  if (fenced) return { origin: fenced[1], text: fenced[3]!, code: true };
+  const marked = readCodeReference(text);
+  if (marked) return { ...marked, code: true };
   const end = fromView ? text.indexOf("\n\n") : -1;
   const lines = (end === -1 ? text : text.slice(0, end)).split("\n");
   if (lines.every((line) => line.startsWith(">"))) {

@@ -53,7 +53,7 @@ export const de: Record<string, string> = {
   "common.file.drop": "Datei hier ablegen",
   "common.file.unavailable": "Nicht verfügbar",
   "common.file.single": "Bitte nur eine Datei auf einmal ablegen.",
-  "common.file.unsupported": "Dieser Dateityp lässt sich hier nicht ablegen.",
+  "common.file.unsupported": "Dieser Dateityp wird nicht unterstützt.",
   "common.removeFile": "Datei entfernen",
   "common.page": "Seite {{page}}",
   "common.previousPage": "Vorherige Seite",

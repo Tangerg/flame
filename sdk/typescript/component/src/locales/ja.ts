@@ -52,7 +52,7 @@ export const ja: Record<string, string> = {
   "common.file.drop": "ここにファイルをドロップ",
   "common.file.unavailable": "利用できません",
   "common.file.single": "ファイルは 1 つずつドロップしてください。",
-  "common.file.unsupported": "この種類のファイルはここにドロップできません。",
+  "common.file.unsupported": "この形式のファイルには対応していません。",
   "common.removeFile": "ファイルを外す",
   "common.page": "{{page}} ページ",
   "common.previousPage": "前のページ",

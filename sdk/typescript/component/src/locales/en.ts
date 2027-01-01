@@ -50,7 +50,7 @@ export const en: Record<string, string> = {
   "common.file.drop": "Drop a file here",
   "common.file.unavailable": "Unavailable",
   "common.file.single": "Drop one file at a time.",
-  "common.file.unsupported": "This file type can’t be dropped here.",
+  "common.file.unsupported": "This file type isn’t supported.",
   "common.removeFile": "Remove file",
   "common.page": "Page {{page}}",
   "common.previousPage": "Previous page",

@@ -4,6 +4,7 @@ import { isFileBrowser, WORKSPACE_VIEW } from "@/features/workspace/public/views
 import { fileBrowserCompanionAttribute } from "@/features/workspace/public/fileBrowser";
 import { createPanels } from "./panels";
 import { createSettingsVisits } from "./settingsVisits";
+import { createOpenedView } from "./openedView";
 import type { ShellLayoutStore } from "./shellLayoutStore";
 import {
   dockFills,
@@ -33,7 +34,6 @@ import {
 import type {
   DockViewAddress,
   WorkspaceNavigationPort,
-  WorkspaceChatPresentation,
   WorkspaceInspection,
   WorkspaceViewOpen,
 } from "@/features/workspace/application/navigationState";
@@ -93,6 +93,7 @@ export function createWorkspaceNavigation(
   const useContextDockStore = dockStore.store;
   const panels = createPanels(useShellLayoutStore);
   const settingsVisits = createSettingsVisits(navigation);
+  const openedView = createOpenedView();
   const targetReaders = new Set<{ id: string; listener: (target: string) => void }>();
 
   function addressOf({ target, source }: DockViewAddress): DockViewAddress {
@@ -199,13 +200,9 @@ export function createWorkspaceNavigation(
     };
   }
 
-  function selectChat(presentation: WorkspaceChatPresentation = "preserve-dock"): void {
+  function selectChat(): void {
     // An open Dock may stay beside chat, but must no longer replace it on narrow screens.
     useContextDockStore.setState({ readingDockViewId: null });
-    if (presentation === "hide-dock") {
-      navigation.go({ view: null, dock: null });
-      return;
-    }
     const { view, dock } = navigation.get();
     navigation.go({ view: null, ...(view !== null ? dockAddress(dock) : {}) });
   }
@@ -323,6 +320,7 @@ export function createWorkspaceNavigation(
       return;
     }
 
+    openedView.remember(id);
     const location = navigation.get();
     const dock = registeredView(id)?.dock;
     const filling = dockFills(location);
@@ -386,6 +384,7 @@ export function createWorkspaceNavigation(
       stopNavigation();
       targetReaders.clear();
       settingsVisits.dispose();
+      openedView.forget();
     },
     ...panels,
     ...createNavigationHooks(navigation, useContextDockStore, settingsVisits),
@@ -454,6 +453,7 @@ export function createWorkspaceNavigation(
       const location = navigation.get();
       if ((location.view ?? location.dock) === id) navigation.go({ target }, { replace: true });
     },
+    focusWhenOpened: openedView.focusWhenOpened,
     subscribeViewTarget: (id, listener) => {
       const current = shownTarget(id, navigation.get());
       if (current !== null) listener(current);
@@ -479,7 +479,10 @@ export function createWorkspaceNavigation(
         showDockView(id, "in-place");
       }
     },
-    addDockView: (id) => showDockView(id, "in-place"),
+    openDockView: (id) => {
+      openedView.remember(id);
+      showDockView(id, "in-place");
+    },
     fillWithDock,
     closeDockView,
     closeOtherDockViews: (id) => {

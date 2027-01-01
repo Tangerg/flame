@@ -133,7 +133,9 @@ function prepareFocusedClose(
     close = () => closeWorkspaceView(workspaceAccess, view);
   } else {
     if (!dock) return null;
-    const tab = closestViewTab(origin) ?? dock;
+    // A view can have tabs of its own.
+    const focused = closestViewTab(origin);
+    const tab = workspace.dock().tabs.find(({ viewId }) => viewId === focused)?.viewId ?? dock;
     close = () => {
       if (tab === WORKSPACE_DOCK_LAUNCHER) {
         workspace.collapseDock();

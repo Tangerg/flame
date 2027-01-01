@@ -54,7 +54,7 @@ export const fr: Record<string, string> = {
   "common.file.drop": "Déposez un fichier ici",
   "common.file.unavailable": "Indisponible",
   "common.file.single": "Déposez un seul fichier à la fois.",
-  "common.file.unsupported": "Ce type de fichier ne peut pas être déposé ici.",
+  "common.file.unsupported": "Ce type de fichier n’est pas pris en charge.",
   "common.removeFile": "Retirer le fichier",
   "common.page": "Page {{page}}",
   "common.previousPage": "Page précédente",

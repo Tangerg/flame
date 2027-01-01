@@ -235,7 +235,7 @@ function captureComposer(
 ): CapturedComposer {
   const add = composer.captureAddReference();
   const held = composer.captureHeldReferences();
-  const images = composer.captureImageIntake();
+  const addImage = composer.captureAddImage();
   const heldId = (id: string) => packageScopedId(component.installationId, id);
   const checked = ({ label, text }: ComposerReference) => {
     if (!label.trim() || /[\r\n]/.test(label)) throw new Error("Reference label must be one line.");
@@ -245,9 +245,7 @@ function captureComposer(
   return Object.freeze({
     addImage(file: File) {
       signal.throwIfAborted();
-      if (!images.current()) return false;
-      images.addFiles([file]);
-      return true;
+      return addImage(file);
     },
     addReference(reference: ComposerReference) {
       signal.throwIfAborted();
@@ -287,6 +285,7 @@ type ViewNavigation = Pick<
   | "openView"
   | "openSettings"
   | "replaceViewTarget"
+  | "focusWhenOpened"
   | "viewHref"
   | "viewReference"
   | "taskViewReference"
@@ -309,6 +308,10 @@ function captureViews(
     replaceTarget(target: string | null) {
       signal.throwIfAborted();
       navigation.replaceViewTarget(view(component.componentId), target);
+    },
+    focusWhenOpened(field: HTMLElement) {
+      if (signal.aborted) return () => {};
+      return navigation.focusWhenOpened(view(component.componentId), field);
     },
     href: (componentId: string, target?: string) => navigation.viewHref(view(componentId), target),
     reference: (componentId: string, target: string) =>

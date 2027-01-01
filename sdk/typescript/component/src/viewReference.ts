@@ -89,3 +89,21 @@ export function readReferenceSource(text: string) {
   const link = URL.parse(text.slice(sourcePrefix.length, end));
   if (link) return { link, text: text.slice(end + 1) };
 }
+
+/** Marks the text as code for the model, below the place that it comes from. */
+export function codeReference(text: string, origin?: string): string {
+  let fence = "```";
+  for (const [ticks] of text.matchAll(/`+/g)) {
+    if (ticks.length >= fence.length) fence = ticks + "`";
+  }
+  const block = [fence, text, fence].join("\n");
+  return origin ? `\`${origin}\`\n${block}` : block;
+}
+
+const markedCode = /^(?:`([^`\n]+)`\n)?(`{3,})\n([\s\S]*)\n\2$/u;
+
+/** Takes the marks of codeReference off again. */
+export function readCodeReference(text: string) {
+  const code = markedCode.exec(text);
+  if (code) return { origin: code[1], text: code[3]! };
+}

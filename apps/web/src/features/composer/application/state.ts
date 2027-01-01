@@ -130,6 +130,7 @@ export interface ComposerStatePort {
    * captured and reports false once another draft has replaced it.
    */
   captureAddReference(): (reference: ComposerReference) => boolean;
+  captureAddImage(): (file: File) => boolean;
   captureHeldReferences(): HeldReferences;
   useAttachments(side: "beforeEditor" | "afterEditor"): readonly ComposerAttachment[];
   hasInput(): boolean;
@@ -140,7 +141,6 @@ export interface ComposerStatePort {
   useAttachmentsReady(): boolean;
   useReadingImages(): boolean;
   useAddImageFiles(): (files: File[]) => void;
-  captureImageIntake(): ComposerImageIntake;
   useImageIntake(): ComposerImageIntake;
   useRemoveAttachment(): (id: string) => void;
   recallPreviousHistory(): boolean;
