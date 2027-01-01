@@ -215,6 +215,11 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 					"| 02 校验 | `cn-east-2` | 1 次超时 |\n" +
 					"| 03 归档 | `/volumes/backup/2026-12-27/上海节点/snapshots/logs/requests/last-valid.jsonl` | 35 行 |\n\n" +
 					"```sh\ngrep cn-east-2 data/inbox.log\n```"}, true
+			case strings.Contains(content, "weigh the two caches"):
+				return modelTurn{content: "- 取舍：\n\n" +
+					"  | 方案 | 优点 | 位置 |\n  | --- | --- | --- |\n" +
+					"  | 本地 | 第二次打开几乎不用等，断网也能看到上次的结果，实现只要改一个模块。 | `src/cache/adapters/local-store.ts` |\n" +
+					"  | 远端 | 结果总是最新。 | `src/cache/remote.ts` |"}, true
 			case strings.Contains(content, "propose a read-only plan"):
 				return modelTurn{calls: []modelCall{{"enter_probe", "enter_plan_mode", "{}"}}}, true
 			case strings.Contains(content, "exercise a long session plan"):

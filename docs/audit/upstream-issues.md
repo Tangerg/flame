@@ -385,3 +385,21 @@ then guesses a language from the text and colors it accordingly.
 Flame passes Mermaid sources as plain text. Other unknown names still take the
 slow way. Remove this entry when an unknown name is remembered and shown without
 colors.
+
+## Oolong tables
+
+`markdown` v0.36.3 gives every column of a table that is too wide the same width,
+so a path breaks inside a word while the column beside it stays half empty. At
+less than that it shows one value on each row. The cells are not available, only
+the rows that are drawn.
+
+Flame [reads the cells from a layout with room for all of them](../../apps/cli/internal/delivery/reading/tables.go)
+and fits the columns to their words and paths. Remove this when the columns of a
+wide table follow what stands in them.
+
+A `text.Row` has one range of text, and only whole rows can be joined. Two cells
+that wrap side by side would each need a range of their own. Search therefore
+misses a phrase that continues on the next row of a cell, and a selection takes
+the cells beside it, unless the cell is the last one on its row. Give each cell
+its own range when a row can have several. Check a search for `大的分潮` in a cell
+that wraps after `大`.

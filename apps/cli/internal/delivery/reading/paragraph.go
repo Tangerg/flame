@@ -29,9 +29,11 @@ func (p *Paragraph) display(width int) []text.Row {
 		p.width = width
 		lines := p.Paragraph.Rows(width)
 		p.rows = make([]text.Row, 0, len(lines))
-		for _, group := range paragraphs(lines) {
+		for start := 0; start < len(lines); {
+			end := paragraphEnd(lines, start)
 			// A submitted line that fits can keep the layout the author typed.
-			p.rows, _ = appendParagraph(p.rows, group, width, width)
+			p.rows, _ = appendParagraph(p.rows, lines[start:end], width, width)
+			start = end
 		}
 	}
 	return p.rows

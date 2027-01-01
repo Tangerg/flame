@@ -1,7 +1,6 @@
 package reading
 
 import (
-	"iter"
 	"slices"
 	"strings"
 	"unicode"
@@ -37,13 +36,16 @@ func sentenceEnd(s string) bool {
 
 // Markdown projects the text without list markers or quotation bars.
 // Keep the original row and the columns the document still paints.
-// The box of a task stands in the place of its bullet.
+// The box of a task stands in the place of its bullet. The rails are the lines
+// of a table beside the text of the row.
 type margin struct {
 	source, columns int
 	box             text.Span
+	rails           []int
 }
 
-func (s *section) proseRows(top int) ([]text.Row, []margin) {
+// reflow returns no rows if the document can draw the block itself.
+func (s *section) reflow(top int) ([]text.Row, []margin) {
 	p := s.page
 	layout := p.doc.RowSequence(p.width)
 	reflow := false
@@ -53,8 +55,11 @@ func (s *section) proseRows(top int) ([]text.Row, []margin) {
 		if row.SourceLine != 0 {
 			continue
 		}
-		if len(row.Content) > 0 && p.tableColumns(row.Content) > 0 {
+		switch columns := p.tableColumns(row.Content); {
+		case columns == 1 && len(row.Content) > 0:
 			return nil, nil
+		case columns > 1 && p.fills(row) || p.labels(row):
+			reflow = true
 		}
 		if prose && (row.Joined || p.width > proseColumns && row.Content.Width() > proseColumns) || p.task(row) {
 			reflow = true
@@ -67,16 +72,35 @@ func (s *section) proseRows(top int) ([]text.Row, []margin) {
 	for i := range rows {
 		rows[i] = layout.At(s.start + i)
 	}
-	width := p.width
 	out := make([]text.Row, 0, len(rows))
-	var margins []margin
-	if slices.ContainsFunc(rows, func(row text.Row) bool { return row.Offset != 0 }) {
-		margins = make([]margin, 0, len(rows))
+	margins := make([]margin, 0, len(rows))
+	// Extra rows share the last source row's quotation bars.
+	add := func(start, count, columns int, rails []int) {
+		for i := range len(out) - len(margins) {
+			margins = append(margins, margin{source: start + min(i, count-1), columns: columns, rails: rails})
+		}
 	}
-	for start, group := range paragraphs(rows) {
-		columns := width
+	next := 0
+	for start := 0; start < len(rows); {
+		if run := p.tableRun(rows[start:]); run.rows > 0 {
+			group := rows[start : start+run.rows]
+			if run.fits || !run.body {
+				out = append(out, group...)
+				add(start, run.rows, p.width, nil)
+			} else {
+				laid, rails := p.layoutTable(s.readTables()[next], group[0].Offset)
+				out = append(out, laid...)
+				add(start, run.rows, group[0].Offset, rails)
+			}
+			if run.body {
+				next++
+			}
+			start += run.rows
+			continue
+		}
+		group := rows[start:paragraphEnd(rows, start)]
+		columns, before := p.width, len(out)
 		var box text.Span
-		before := len(out)
 		if p.task(group[0]) {
 			box = group[0].Content[0]
 			group[0].Content = group[0].Content[1:]
@@ -86,18 +110,13 @@ func (s *section) proseRows(top int) ([]text.Row, []margin) {
 		if group[0].SourceLine != 0 || !prose {
 			out = append(out, group...)
 		} else {
-			out, columns = appendParagraph(out, group, width, proseColumns)
+			out, columns = appendParagraph(out, group, p.width, proseColumns)
 		}
-		if margins != nil {
-			// Extra rows share the last source row's quotation bars.
-			for i := range len(out) - len(margins) {
-				margins = append(margins, margin{source: start + min(i, len(group)-1), columns: columns})
-			}
-			if box.Text != "" {
-				first := &margins[len(margins)-(len(out)-before)]
-				first.box, first.columns = box, group[0].Offset
-			}
+		add(start, len(group), columns, nil)
+		if box.Text != "" {
+			margins[before].box, margins[before].columns = box, group[0].Offset
 		}
+		start += len(group)
 	}
 	return out, margins
 }
@@ -109,21 +128,14 @@ func (p *sections) task(row text.Row) bool {
 		slices.Contains(p.boxes[:], row.Content[0]) && text.Width(row.Content[0].Text) == 2
 }
 
-// Rejoin only soft wraps within the same indentation. The resulting
+// paragraphEnd joins only soft wraps within the same indentation. The resulting
 // rows feed drawing, search, selection and copy.
-func paragraphs(rows []text.Row) iter.Seq2[int, []text.Row] {
-	return func(yield func(int, []text.Row) bool) {
-		for start := 0; start < len(rows); {
-			end := start + 1
-			for end < len(rows) && rows[end].Joined && rows[end].Offset == rows[start].Offset {
-				end++
-			}
-			if !yield(start, rows[start:end]) {
-				return
-			}
-			start = end
-		}
+func paragraphEnd(rows []text.Row, start int) int {
+	end := start + 1
+	for end < len(rows) && rows[end].Joined && rows[end].Offset == rows[start].Offset {
+		end++
 	}
+	return end
 }
 
 // Report how many columns of the original drawing the paragraph needs.

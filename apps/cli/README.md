@@ -401,9 +401,12 @@ quote the original line with its indentation.
 Narrow windows give more of the margins to the conversation. You can
 search across a soft wrap or copy a list item with its original spacing
 and without the list marker.
-When a value is too wide for its column, Flame can show the table as
-labeled records. You can search for a full path and copy it across
-wrapped lines without adding line breaks. Press `r` to read the Markdown source.
+A table keeps its columns, also in a list or a quotation: long text wraps
+inside its cell, and words and paths stay whole. When the columns don't fit
+that way, each row becomes a record of labeled values. You can search for a
+full path and copy it across wrapped lines without adding line breaks. Search
+doesn't find a phrase that continues on the next line of a cell, except in the
+last column. Press `r` to read and search the Markdown source.
 You can resize the window while reading or selecting code. A table that
 wraps differently above the code leaves your place and selection intact.
 

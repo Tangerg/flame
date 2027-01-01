@@ -326,8 +326,9 @@ editor. If the user has already written a draft, keep the input in history.
   text coordinates. Rewrapping a table can change its projected text
   without invalidating a selection or a match in the next code block.
   The conversation and reader show the same [document](internal/delivery/reading/markdown.go).
-  A top-level grid that splits cell values across padded rows can use
-  Oolong's labeled records instead. For submitted prompts and
+  A [table](internal/delivery/reading/tables.go) that is wider than the page
+  takes its cells from a layout without wraps and fits the columns itself, at
+  any depth. For submitted prompts and
   [CJK prose](internal/delivery/reading/prose.go), Unicode line breaks
   are candidates at Oolong cluster boundaries. The resulting rows carry
   the text and spacing for both drawing and selection. Within lists and

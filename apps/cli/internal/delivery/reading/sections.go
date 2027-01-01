@@ -55,7 +55,7 @@ type section struct {
 	page       *sections
 	block      markdown.Block
 	start, end int
-	fields     []text.Line
+	tables     []*table
 	rows       []text.Row
 	margins    []margin
 }
@@ -77,7 +77,7 @@ func (p *sections) keep(width int) int {
 		}
 		s := &p.blocks[i]
 		s.start, s.end = prior.start, prior.end
-		s.fields, s.rows, s.margins = prior.fields, prior.rows, prior.margins
+		s.tables, s.rows, s.margins = prior.tables, prior.rows, prior.margins
 		kept++
 	}
 	return kept
@@ -103,14 +103,7 @@ func (p *sections) layout(width int) {
 			top++
 		}
 		s.end = top + height
-		s.rows, s.margins = nil, nil
-		// A wrapped grid needs a header, a rule and at least two body rows.
-		if height >= 4 {
-			s.rows = s.tableRows(top)
-		}
-		if s.rows == nil {
-			s.rows, s.margins = s.proseRows(top)
-		}
+		s.rows, s.margins = s.reflow(top)
 		top = s.end
 	}
 }
@@ -128,10 +121,6 @@ func (s *section) Draw(view grid.View) {
 	s.page.layout(width)
 	if s.rows == nil {
 		s.page.doc.Draw(view.Sub(grid.Area(0, -s.start, width, s.end)))
-		return
-	}
-	if s.margins == nil {
-		DrawRows(view, s.rows)
 		return
 	}
 	visible := view.Visible()
@@ -155,6 +144,12 @@ func (s *section) Draw(view grid.View) {
 		if margin.box.Text != "" {
 			box := text.Line{margin.box}
 			box.Draw(view, row.Offset-box.Width(), y)
+		}
+		// The blank between two rows of a table sets them apart.
+		if len(row.Content) > 0 {
+			for _, x := range margin.rails {
+				text.Line{s.page.rail}.Draw(view, x, y)
+			}
 		}
 		if margin.columns < width {
 			row.Content.Draw(view, row.Offset, y)

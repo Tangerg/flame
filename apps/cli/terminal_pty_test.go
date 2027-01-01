@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -1351,6 +1352,24 @@ func TestInteractiveWrappedTableKeepsSearchCopyAndQuoteTogether(t *testing.T) {
 	if prompts := submittedUserTexts(snapshot); len(prompts) != 2 || prompts[1] != "draft\n> "+field+"\n!" {
 		t.Fatalf("submitted prompts = %q", prompts)
 	}
+	quitInteractiveSession(t, s)
+}
+
+func TestInteractiveWideTableKeepsItsColumnsInAList(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 76, Rows: 24}, nil)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "weigh the two caches\r")
+	screen := waitForVisibleTerminalText(t, s, "completed", "src/cache/adapters/local-store.ts")
+	shown := strings.Join(screen.Rows(), "\n")
+	if !regexp.MustCompile(`本地 +│ 第二次打开.* │ src/cache/adapters/local-store\.ts`).MatchString(shown) ||
+		!regexp.MustCompile(`远端 +│ 结果总是最新。 +│ src/cache/remote\.ts`).MatchString(shown) {
+		t.Fatalf("a table with a long cell lost its columns:\n%s", shown)
+	}
+	if err := s.Resize(ptytest.Size{Cols: 54, Rows: 24}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, s, "方案: 本地", "位置: src/cache/adapters/local-store.ts", "方案: 远端")
 	quitInteractiveSession(t, s)
 }
 
