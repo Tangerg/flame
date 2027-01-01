@@ -1,11 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
-import { useEffect, useState, type ReactNode, type Ref } from "react";
+import { useLayoutEffect, useState, type ReactNode, type Ref } from "react";
 import {
   ARTIFACT_SURFACE,
   CodeActions,
   CodeBody,
   CodeCaption,
   CodeFrame,
+  onResize,
   type ArrivingCode,
 } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
@@ -57,21 +58,23 @@ const styles = stylex.create({
 // The reader releases the tail by scrolling away from it.
 function useStreamTail(live: boolean) {
   const [body, setBody] = useState<HTMLDivElement | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const content = body?.firstElementChild;
     if (!live || !body || !content) return;
     let pinned = true;
-    const observer = new ResizeObserver(() => {
+    const follow = () => {
       if (pinned) body.scrollTop = body.scrollHeight;
-    });
+    };
     const release = () => {
       pinned = body.scrollHeight - body.clientHeight - body.scrollTop <= 1;
     };
-    observer.observe(content);
+    const stop = onResize([content], () => follow);
     body.addEventListener("scroll", release, { passive: true });
     return () => {
-      observer.disconnect();
+      stop();
       body.removeEventListener("scroll", release);
+      // The last line comes in with the end.
+      follow();
     };
   }, [live, body]);
   return setBody;
