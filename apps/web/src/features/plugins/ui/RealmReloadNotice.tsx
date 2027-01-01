@@ -1,29 +1,18 @@
 import { Refresh } from "@flame/icons/react";
-import { useSyncExternalStore } from "react";
-import type { InstalledPluginsOwner } from "@/features/plugins/adapters/installedPlugins";
+import { NoticeTray } from "@flame/ui";
+import { useInstalledPlugins } from "@/features/plugins/context";
 import { useReloadIsSaid } from "@/features/plugins/public/reloadMessage";
 import { useT } from "@/lib/i18n/index";
-import { NoticeTray } from "@flame/ui";
 
-export function RealmReloadNotice({
-  owner,
-}: {
-  owner: Pick<
-    InstalledPluginsOwner,
-    "reload" | "reloadRequired" | "report" | "subscribeReloadRequired"
-  >;
-}) {
+export function RealmReloadNotice() {
   const t = useT();
-  const required = useSyncExternalStore(owner.subscribeReloadRequired, owner.reloadRequired);
+  const reload = useInstalledPlugins().useReload();
   const isSaid = useReloadIsSaid();
   return (
     <NoticeTray.Item
-      shown={required && !isSaid}
+      shown={!!reload && !isSaid}
       icon={Refresh}
-      action={{
-        label: t("window.reload"),
-        onClick: () => void owner.reload().catch(owner.report),
-      }}
+      action={{ label: t("window.reload"), onClick: () => reload?.() }}
     >
       {t("window.reload.panels")}
     </NoticeTray.Item>

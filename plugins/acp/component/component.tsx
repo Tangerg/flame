@@ -25,7 +25,7 @@ import { FindSession } from "./findSession";
 import { METHODS } from "./methods";
 import { useOperations } from "./operations";
 import { OriginFields, type Origin } from "./originFields";
-import { refusalCode, refusalText } from "./refusals";
+import { refusalCode, refusalRemedy, refusalText } from "./refusals";
 import { SessionList } from "./sessionList";
 import { SessionPage } from "./sessionPage";
 import { agentNames, FIND, NEW, placeOf, sessionName } from "./sessions";
@@ -212,11 +212,13 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
       {t(first.text ? "new.draft" : "new")}
     </SplitButton>
   );
+  const remedy = refusalRemedy(context, t);
   const createNotice = (
     <CommandStatus
       command={create}
       finalFocus={message}
       explain={(error, t) => refusalText(error, t, agent)}
+      remedy={remedy}
       t={t}
     />
   );
@@ -258,6 +260,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
                 snapshot={talk}
                 failed={t("talk.failed")}
                 explain={(error, t) => refusalText(error, t, agent)}
+                remedy={remedy}
                 t={t}
               />
             )

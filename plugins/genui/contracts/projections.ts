@@ -287,8 +287,9 @@ export const angles = createFunctionImplementation(
       !validLength(count) ||
       typeof offset !== "number" ||
       !Number.isFinite(offset)
-    )
+    ) {
       return null;
+    }
     const start = offset % 360;
     return result(
       Array.from({ length: count }, (_, index) => ({

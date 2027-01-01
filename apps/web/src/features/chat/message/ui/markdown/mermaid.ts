@@ -1,7 +1,7 @@
 import DOMPurify from "dompurify";
-import { type TextMeasurer } from "pele/lazy";
+import type { TextMeasurer } from "pele/lazy";
 import { color, surface } from "@flame/ui/tokens.stylex";
-import { type ReadingTypography } from "@/lib/appearance";
+import type { ReadingTypography } from "@/lib/appearance";
 import { measureMermaidRender } from "@/lib/metrics";
 import { type DiagramSize, keepDiagramSize } from "./diagramSize";
 

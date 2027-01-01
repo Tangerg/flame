@@ -1,4 +1,4 @@
-import type { Translate } from "@flame/component-sdk";
+import type { Remedy, Translate } from "@flame/component-sdk";
 import { Notice } from "@flame/ui";
 import { refusalCode, refusalText } from "./refusals";
 import type { Reindexing } from "./useReindex";
@@ -6,11 +6,13 @@ import type { Reindexing } from "./useReindex";
 /** Why the contents were not searched, with the way to search them after all. */
 export function SearchFailure({
   error,
+  remedy,
   reindexing: { done, total, isHeld, start },
   onRetry,
   t,
 }: {
   error: unknown;
+  remedy: Remedy;
   reindexing: Reindexing;
   onRetry(): void;
   t: Translate;
@@ -20,7 +22,7 @@ export function SearchFailure({
       <Notice
         status="danger"
         title={t("contents.failed")}
-        action={{ label: t("common.retry"), onClick: onRetry }}
+        action={remedy(error) ?? { label: t("common.retry"), onClick: onRetry }}
       >
         {refusalText(error, t)}
       </Notice>

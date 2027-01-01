@@ -179,15 +179,13 @@ export const de = {
 
   "refused.changed":
     "Die Prüfung wurde anderswo geändert und ist jetzt wieder aktuell. Versuche es noch einmal.",
-  "refused.tokenMissing":
-    "GitHub verlangt dafür ein Token. Hinterlege eines für das GitHub-Plugin unter Einstellungen › Plugins.",
+  "refused.tokenMissing": "GitHub verlangt dafür ein Token.",
   "refused.forbidden": "Das Token erlaubt das nicht.",
   "refused.missing":
     "GitHub hat keinen solchen Pull Request, oder das Token kann ihn nicht sehen.",
   "refused.tooMany":
     "GitHub hat zu viele Anfragen erhalten und antwortet erst später wieder.",
-  "refused.token":
-    "GitHub akzeptiert das Token nicht. Gib unter Einstellungen › Plugins ein neues ein.",
+  "refused.token": "GitHub akzeptiert das Token nicht. Gib ein neues ein.",
   "refused.unreachable": "GitHub ist nicht erreichbar.",
 
   "task.failing": "Prüfung fehlgeschlagen",

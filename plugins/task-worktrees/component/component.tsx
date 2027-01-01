@@ -12,6 +12,7 @@ import {
   failureText,
   ResultCheck,
   SnapshotStatus,
+  type ComponentSource,
   type PluginComponentProps,
   type Translate,
   useRuntimeSnapshot,
@@ -89,39 +90,53 @@ interface Reading {
 
 export const TaskWorktrees = defineComponent<unknown, unknown, WorktreeContext>(
   (source) => {
-    const bookmarks = new Map<string, Bookmark>();
-    source.signal.addEventListener("abort", () => bookmarks.clear(), {
-      once: true,
-    });
-    return function TaskWorktreeView(props) {
-      const { context } = props;
-      const place = JSON.stringify([
-        context.sessionId,
-        context.workspace.workspaceId,
-      ]);
-      const { signal } = context;
-      const remember = useCallback(
-        (bookmark: Bookmark | undefined) => {
-          if (source.signal.aborted || signal.aborted) return;
-          if (bookmark) {
-            bookmarks.set(place, bookmark);
-          } else {
-            bookmarks.delete(place);
-          }
-        },
-        [place, signal],
-      );
-      return (
-        <TaskWorktreePane
-          key={place}
-          {...props}
-          bookmark={bookmarks.get(place)}
-          remember={remember}
-        />
-      );
-    };
+    const bookmarks = captureBookmarks(source);
+    return (props) => <TaskWorktreeView {...props} bookmarks={bookmarks} />;
   },
 );
+
+/** Where the reader has left each Session and workspace. */
+function captureBookmarks({ signal }: ComponentSource) {
+  const bookmarks = new Map<string, Bookmark>();
+  signal.addEventListener("abort", () => bookmarks.clear(), { once: true });
+  return {
+    of: (place: string) => bookmarks.get(place),
+    keep(place: string, bookmark: Bookmark | undefined) {
+      if (signal.aborted) return;
+      if (bookmark) {
+        bookmarks.set(place, bookmark);
+      } else {
+        bookmarks.delete(place);
+      }
+    },
+  };
+}
+
+function TaskWorktreeView({
+  context,
+  locale,
+  bookmarks,
+}: PluginComponentProps<unknown, unknown, WorktreeContext> & {
+  bookmarks: ReturnType<typeof captureBookmarks>;
+}) {
+  const { signal, sessionId, workspace } = context;
+  const place = JSON.stringify([sessionId, workspace.workspaceId]);
+  const remember = useCallback(
+    (bookmark: Bookmark | undefined) => {
+      if (!signal.aborted) bookmarks.keep(place, bookmark);
+    },
+    [place, signal, bookmarks],
+  );
+  return (
+    <TaskWorktreePane
+      key={place}
+      context={context}
+      locale={locale}
+      bookmark={bookmarks.of(place)}
+      remember={remember}
+    />
+  );
+}
 
 const isStale = (error: unknown) =>
   isErrorType(error, "workspace_changed") ||
@@ -357,7 +372,7 @@ function TaskWorktreePane({
         locale={locale}
         context={context}
         scope={scope}
-        viewport={viewport}
+        viewportRef={viewport}
         visit={page && { ...page, row: row ?? undefined }}
         worktree={opened}
         missing={

@@ -2,6 +2,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
 import { type ILink, type IMarker, Terminal } from "@xterm/xterm";
 import type { WorkbenchContext } from "@flame/component-sdk";
+import type { Size } from "./channel";
 
 export function screenText(
   term: Terminal,
@@ -245,6 +246,9 @@ export type TerminalScreen = {
   terminal: Terminal;
   search: SearchAddon;
   fit: FitAddon;
+  setInput(label: string, isAccepted: boolean): void;
+  /** How many columns and rows there is room for. */
+  measure(fontSize: number): Size | undefined;
   dispose(): void;
 };
 
@@ -300,6 +304,20 @@ export function openScreen(
     terminal,
     search,
     fit,
+    setInput(label, isAccepted) {
+      terminal.options.disableStdin = !isAccepted;
+      terminal.textarea?.setAttribute("aria-label", label);
+    },
+    measure(fontSize) {
+      if (terminal.options.fontSize !== fontSize) {
+        terminal.options.fontSize = fontSize;
+      }
+      const size = fit.proposeDimensions();
+      // The Dock can briefly lay out a retained pane at its collapsed width.
+      // Resizing to the addon's minimum would reflow the live terminal buffer.
+      if (!size || size.cols <= 2 || size.rows <= 1) return;
+      return { width: size.cols, height: size.rows };
+    },
     dispose() {
       isDisposed = true;
       appearance.disconnect();

@@ -1,13 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import {
-  Activity,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type RefObject,
-} from "react";
+import { Activity, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import {
   bequeathFocus,
   EmptyState,
@@ -144,7 +136,7 @@ export function SubagentsPanel() {
   const session = useActiveSession();
   const loading = useSessionContent(sessionId) === "loading";
   const rows = useActiveConversationRows();
-  const subagents = useMemo(() => subagentsOf(rows.toReversed()), [rows]);
+  const subagents = subagentsOf(rows.toReversed());
   const selectedId = useWorkspaceSubagentRunId();
   const selected = subagents.find(({ run }) => run.id === selectedId);
   const parent = subagents.find(({ run }) => run.id === selected?.run.parentRunId);
@@ -289,18 +281,14 @@ function SubagentPage({ subagent, fullWidth }: { subagent: Subagent; fullWidth: 
   const [reader, follow] = useReadingState();
   const expandedIds = useExpandedWorkspaceToolIds();
   const onExpandedChange = useSetWorkspaceToolExpanded();
-  const prompt = useMemo(() => subagentPrompt(run, call), [run, call]);
-  const rows = useMemo(
-    () =>
-      delegatedTranscriptRows({ run, messages: prompt ? [prompt, ...messages] : messages }, facts),
-    [run, messages, prompt, facts],
+  const prompt = subagentPrompt(run, call);
+  const rows = delegatedTranscriptRows(
+    { run, messages: prompt ? [prompt, ...messages] : messages },
+    facts,
   );
   const list = reader?.atEnd === undefined ? undefined : reader.list;
   const quoted = useRevealTranscriptSource({ rows, list, childRunId });
-  const ctx = useMemo<BlockCtx>(
-    () => ({ sessionId, childRunId, expandedIds, onExpandedChange, quoted }),
-    [sessionId, childRunId, expandedIds, onExpandedChange, quoted],
-  );
+  const ctx: BlockCtx = { sessionId, childRunId, expandedIds, onExpandedChange, quoted };
 
   const place = useRef<HTMLDivElement>(null);
   useFailureSeen(place, run, visible && reader?.atEnd === true);

@@ -20,9 +20,9 @@ export const fr = {
   "ended.shutdown": "Le plugin s’est arrêté et le contrôle est terminé",
   ends: "Se termine {{time}}",
   setup:
-    "Aucun moteur de contrôle n’est défini. Configurez ce plugin dans Paramètres › Plugins et sélectionnez une application ChatGPT installée.",
+    "Choisissez une application ChatGPT installée comme moteur de contrôle.",
   stuck:
-    "Il utilise peut-être encore cet ordinateur. Vérifiez sur place, puis désactivez et réactivez ce plugin dans Paramètres › Plugins.",
+    "Il utilise peut-être encore cet ordinateur. Vérifiez sur place, puis désactivez et réactivez ce plugin.",
   "open.duration": "Durée",
   "open.action": "Autoriser le contrôle",
   "open.failed": "Le contrôle n’a pas pu démarrer",

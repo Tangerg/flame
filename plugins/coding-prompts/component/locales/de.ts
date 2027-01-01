@@ -1,10 +1,10 @@
 export const de = {
-  "/explain": "Datei, Funktion oder Auswahl erklären",
-  "/test": "Tests für die aktuelle Änderung generieren oder ausführen",
-  "/fix": "Fehlgeschlagenen Typecheck diagnostizieren und beheben",
-  "/diff": "Arbeitsbaum-Diff inline anzeigen",
-  "/review": "Ausstehende Änderungen Zeile für Zeile prüfen",
-  "/commit": "Aktuellen Branch stagen, committen und pushen",
-  "/search": "Codebasis nach Symbol oder Muster durchsuchen",
-  "/plan": "Aktuellen Plan neu formulieren oder bearbeiten",
+  "/explain": "Code erklären",
+  "/test": "Tests für die Änderungen schreiben oder ausführen",
+  "/fix": "Herausfinden, was fehlschlägt, und es beheben",
+  "/diff": "Zeigen, was sich geändert hat",
+  "/review": "Die Änderungen prüfen",
+  "/commit": "Die Änderungen committen und pushen",
+  "/search": "Im Code suchen",
+  "/plan": "Den aktuellen Plan ansehen oder ändern",
 } as const;

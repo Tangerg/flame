@@ -163,12 +163,11 @@ export const zh = {
   "files.unfold": "全部展开",
 
   "refused.changed": "复审记录在别处改过，现在已经更新。请再试一次。",
-  "refused.tokenMissing":
-    "GitHub 要求有令牌才能这样做。请在“设置 › 插件”里为 GitHub 插件添加。",
+  "refused.tokenMissing": "GitHub 要求有令牌才能这样做。",
   "refused.forbidden": "令牌没有这项权限。",
   "refused.missing": "GitHub 上没有这个 PR，或者令牌无权查看。",
   "refused.tooMany": "对 GitHub 的请求太多，过一段时间才会再有回应。",
-  "refused.token": "GitHub 不接受这个令牌。请在“设置 › 插件”里换一个。",
+  "refused.token": "GitHub 不接受这个令牌，请换一个。",
   "refused.unreachable": "无法连接 GitHub。",
 
   "task.failing": "检查没通过",

@@ -1,18 +1,19 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { parseSync } from "rolldown/utils";
 import { buildComponent } from "./component.mjs";
 import profile from "@flame/component-sdk/profile" with { type: "json" };
 
-async function build(t, entry, files) {
+async function build(t, entry, files, shared = []) {
   const directory = await mkdtemp(join(tmpdir(), "flame-component-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   await writeFile(join(directory, "package.json"), '{"type":"module"}');
   for (const [name, content] of Object.entries(files)) {
+    await mkdir(dirname(join(directory, name)), { recursive: true });
     await writeFile(join(directory, name), content);
   }
   const output = join(directory, "output", "component.js");
@@ -30,11 +31,11 @@ async function build(t, entry, files) {
   assert.equal(graph.schemaVersion, profile.moduleGraph.schemaVersion);
   assert.equal(graph.runtimeProfile, profile.profile);
   assert.equal(graph.entry, "component.js");
-  assert.deepEqual(graph.sharedSpecifiers, []);
+  assert.deepEqual(graph.sharedSpecifiers, shared);
   assert.equal(graph.modules.length, 1);
   const [root] = graph.modules;
   assert.equal(root.path, graph.entry);
-  assert.deepEqual(root.imports, []);
+  assert.deepEqual(root.imports, shared);
   assert.deepEqual(root.dynamicImports, []);
   return {
     output,
@@ -149,6 +150,43 @@ test("bundles typed literal requests and leaves raw template data intact", async
   assert.equal((await entry.lazy()).value, 7);
   assert.equal(entry.raw, "first \\n \t  \nlast");
   assert.equal(entry.text, "plain \nline");
+});
+
+test("keeps the value a property had before it was increased", async (t) => {
+  const { output } = await build(t, "entry.js", {
+    "entry.js": `function useNothing() {}
+    export function useTwoNumbers() {
+      useNothing();
+      const box = { next: 1 };
+      const take = () => box.next++;
+      return take() * 10 + take();
+    }`,
+  });
+  const { useTwoNumbers } = await import(pathToFileURL(output));
+  assert.equal(useTwoNumbers(), 12);
+});
+
+test("leaves an asserted read to the function that makes it", async (t) => {
+  const { output } = await build(
+    t,
+    "entry.ts",
+    {
+      "entry.ts": `function useNothing(_read: () => string) {}
+      export function useDigest(waiting?: { digest: string }) {
+        const read = () => waiting!.digest;
+        useNothing(read);
+        return read;
+      }`,
+      "node_modules/react/package.json":
+        '{"type":"module","exports":{"./compiler-runtime":"./first-render.js"}}',
+      "node_modules/react/first-render.js":
+        'export const c = (size) => Array(size).fill(Symbol.for("react.memo_cache_sentinel"));',
+    },
+    ["react/compiler-runtime"],
+  );
+  const { useDigest } = await import(pathToFileURL(output));
+  assert.throws(useDigest(), TypeError);
+  assert.equal(useDigest({ digest: "a" })(), "a");
 });
 
 for (const dependency of ["node:fs", "fs", "missing-author-dependency"]) {

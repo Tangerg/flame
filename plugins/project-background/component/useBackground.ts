@@ -35,17 +35,15 @@ export function useBackground(context: WorkbenchContext, projectId: string) {
   const [sent, setSent] = useContextState<Sent>(context);
   const unanswered = sent?.phase === "unanswered" || sent?.phase === "checking";
 
-  async function settle(
+  const settle = async (
     answer: MutationPromise<BackgroundPolicy>,
     reply: Promise<BackgroundPolicy>,
     then: (() => void) | undefined,
-  ) {
+  ) => {
     try {
       await reply;
-      if (signal.aborted) return;
-      setSent(undefined);
-      then?.();
-    } catch (error) {
+    } catch (cause) {
+      const error: unknown = cause;
       const check = () => {
         setSent({ phase: "checking", error, check });
         void settle(
@@ -60,8 +58,12 @@ export function useBackground(context: WorkbenchContext, projectId: string) {
         check,
       });
       if (isErrorType(error, "version_conflict")) reading.reload();
+      return;
     }
-  }
+    if (signal.aborted) return;
+    setSent(undefined);
+    then?.();
+  };
 
   // The page on screen may still be the one before.
   const isTurned = background !== undefined && background.cursor === cursor;

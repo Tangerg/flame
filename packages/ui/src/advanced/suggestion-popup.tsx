@@ -1,14 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import {
-  createContext,
-  use,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { layerSide, useAnchoredLayer } from "../basic/anchored-layer";
 import { Button } from "../basic/button";
@@ -20,24 +11,35 @@ import { ScrollShadow } from "../basic/scroll-shadow";
 import { isImeKey } from "../keyboard";
 import { OVERLAY_SURFACE } from "../control-surface";
 import { color, layout, space, type } from "../tokens.stylex";
+import { closestDraftBox } from "./draft-box";
 
 const styles = stylex.create({
   popup: {
     boxSizing: "border-box",
-    width: "max-content",
+    width: popup.triggerWidth,
     minWidth: `min(14rem, ${popup.width})`,
-    maxWidth: `min(30rem, ${popup.width})`,
+    maxWidth: popup.width,
     maxHeight: `min(20rem, ${popup.height})`,
   },
-  wide: { width: "22rem" },
   list: {
     minHeight: 0,
     padding: layout.menuInset,
     overscrollBehavior: "contain",
   },
+  // Names take as much as the longest needs, so the descriptions begin in one line.
+  columns: {
+    display: "grid",
+    gridTemplateColumns: "fit-content(40%) minmax(0, 1fr)",
+    columnGap: space.s4,
+  },
+  described: {
+    display: "grid",
+    gridColumn: "1 / -1",
+    gridTemplateColumns: "subgrid",
+    columnGap: "inherit",
+  },
   name: {
-    flexShrink: 0,
-    maxWidth: "70%",
+    minWidth: "6rem",
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
@@ -60,10 +62,6 @@ const styles = stylex.create({
   },
 });
 
-/** The box around an editor. Suggestions stand outside of it. */
-export const SuggestionFrameContext =
-  createContext<RefObject<HTMLElement | null> | null>(null);
-
 export interface SuggestionOption {
   id: string;
   label: ReactNode;
@@ -75,8 +73,6 @@ export interface SuggestionPopupProps {
   owner: HTMLElement;
   listbox?: HTMLElement;
   label: string;
-  tokenLength?: number;
-  wide?: boolean;
   options: readonly SuggestionOption[];
   selectedIndex: number | null;
   onHighlight(index: number): void;
@@ -84,37 +80,10 @@ export interface SuggestionPopupProps {
   retry?: { label: string; run(): void };
 }
 
-function anchorRect(owner: HTMLElement, frame: Element, tokenLength?: number) {
-  const bounds = frame.getBoundingClientRect();
-  const selection = owner.ownerDocument.getSelection();
-  const node = selection?.anchorNode;
-  if (
-    !tokenLength ||
-    !selection?.isCollapsed ||
-    !selection.rangeCount ||
-    !node ||
-    !owner.contains(node)
-  )
-    return bounds;
-  const range = selection.getRangeAt(0).cloneRange();
-  const start = selection.anchorOffset - tokenLength;
-  if (node.nodeType === Node.TEXT_NODE && start >= 0)
-    range.setStart(node, start);
-  const token = range.getClientRects()[0] ?? range.getBoundingClientRect();
-  return DOMRect.fromRect({
-    x: token.left,
-    y: bounds.top,
-    width: token.width,
-    height: bounds.height,
-  });
-}
-
 export function SuggestionPopup({
   owner,
   listbox,
   label,
-  tokenLength,
-  wide,
   options,
   selectedIndex,
   onHighlight,
@@ -122,43 +91,34 @@ export function SuggestionPopup({
   retry,
 }: SuggestionPopupProps) {
   const id = useId();
-  const frameRef = use(SuggestionFrameContext);
   const active =
     selectedIndex === null ? undefined : options[selectedIndex]?.id;
-  const reference = useMemo(
-    () => ({
-      contextElement: owner,
-      getBoundingClientRect: () =>
-        anchorRect(owner, frameRef?.current ?? owner, tokenLength),
-    }),
-    [owner, frameRef, tokenLength],
-  );
-  const { layer, placement, isPositioned, update } = useAnchoredLayer({
-    anchor: reference,
+  const { layer, placement, isPositioned } = useAnchoredLayer({
+    anchor: closestDraftBox(owner) ?? owner,
     placement: "top-start",
     gap: 6,
   });
   const motion = { open: isPositioned, side: layerSide(placement) };
   useLayoutEffect(() => {
-    const doc = owner.ownerDocument;
-    doc.addEventListener("selectionchange", update);
-    return () => doc.removeEventListener("selectionchange", update);
-  }, [owner, update]);
-  useLayoutEffect(() => {
     const target = listbox ?? owner;
     const attribute = listbox ? "aria-labelledby" : "aria-controls";
     target.setAttribute(attribute, id);
     return () => {
-      if (target.getAttribute(attribute) === id)
+      if (target.getAttribute(attribute) === id) {
         target.removeAttribute(attribute);
+      }
     };
   }, [owner, listbox, id]);
   useLayoutEffect(() => {
-    if (active) owner.setAttribute("aria-activedescendant", active);
-    else owner.removeAttribute("aria-activedescendant");
+    if (active) {
+      owner.setAttribute("aria-activedescendant", active);
+    } else {
+      owner.removeAttribute("aria-activedescendant");
+    }
     return () => {
-      if (owner.getAttribute("aria-activedescendant") === active)
+      if (owner.getAttribute("aria-activedescendant") === active) {
         owner.removeAttribute("aria-activedescendant");
+      }
     };
   }, [owner, active]);
   useLayoutEffect(() => {
@@ -170,6 +130,7 @@ export function SuggestionPopup({
   }, [owner, active, isPositioned]);
 
   const hasOptions = options.length > 0;
+  const isDescribed = options.some(({ description }) => description);
   const retryButton = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const button = retryButton.current;
@@ -180,15 +141,16 @@ export function SuggestionPopup({
         event.key !== "Tab" ||
         event.shiftKey ||
         isImeKey(event)
-      )
+      ) {
         return;
+      }
       event.preventDefault();
       button.focus({ preventScroll: true });
     };
     owner.addEventListener("keydown", tab);
     return () => owner.removeEventListener("keydown", tab);
   }, [owner, hasOptions, retry]);
-  const popup = (
+  const floating = (
     <div {...layer} data-slot="suggestion-popup">
       <div
         {...(!listbox && {
@@ -201,7 +163,6 @@ export function SuggestionPopup({
           optionPopupStyles.surface,
           overlayMotion(motion),
           styles.popup,
-          wide && styles.wide,
           type.uiSm,
         )}
       >
@@ -209,7 +170,7 @@ export function SuggestionPopup({
           <ScrollShadow
             role="presentation"
             size={24}
-            {...stylex.props(styles.list)}
+            {...stylex.props(styles.list, isDescribed && styles.columns)}
           >
             {options.map((option, index) => (
               <ButtonPrimitive
@@ -220,15 +181,20 @@ export function SuggestionPopup({
                 aria-selected={selectedIndex === index}
                 tabIndex={-1}
                 onPointerMove={(event) => {
-                  if (event.pointerType !== "touch" && selectedIndex !== index)
+                  if (
+                    event.pointerType !== "touch" &&
+                    selectedIndex !== index
+                  ) {
                     onHighlight(index);
+                  }
                 }}
                 onClick={option.select}
                 {...stylex.props(
                   optionItem({ highlighted: selectedIndex === index }),
+                  isDescribed && styles.described,
                 )}
               >
-                {option.description ? (
+                {isDescribed ? (
                   <>
                     <span {...stylex.props(styles.name)}>{option.label}</span>
                     <span {...stylex.props(styles.description)}>
@@ -272,13 +238,13 @@ export function SuggestionPopup({
     </div>
   );
   const body = owner.ownerDocument.body;
-  if (!listbox) return createPortal(popup, body);
+  if (!listbox) return createPortal(floating, body);
   return createPortal(
     <>
       <span id={id} hidden>
         {label}
       </span>
-      {hasOptions ? popup : createPortal(popup, body)}
+      {hasOptions ? floating : createPortal(floating, body)}
     </>,
     listbox,
   );

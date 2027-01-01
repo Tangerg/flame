@@ -248,8 +248,7 @@ export const es = {
     "El modelo de embeddings no respondió. Inténtalo de nuevo en un momento o revisa su proveedor en Ajustes.",
   "refused.index":
     "El modelo de embeddings cambió mientras tanto. Vuelve a indexar las fuentes.",
-  "refused.noModel":
-    "No hay ningún modelo de embeddings configurado. Elige uno en «Ajustes» → «Proveedores de modelos».",
+  "refused.noModel": "No hay ningún modelo de embeddings configurado.",
   "refused.missing": "Ya no está en el proyecto.",
   "refused.pdf": "Este PDF pertenece a otro proyecto.",
   "refused.pdfText": "Este PDF no tiene texto legible.",

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
   BlockEditor,
@@ -167,10 +167,9 @@ export function DocumentStudio({
   if (focus && focus.revision !== live.viewed) setFocus(undefined);
   const current = focus?.selection;
   const object = typeof current?.key === "string" ? current.key : undefined;
-  const items = useMemo(
-    () => (layout ? preview(layout, live.editedDraft?.operations ?? []) : []),
-    [layout, live.editedDraft],
-  );
+  const items = layout
+    ? preview(layout, live.editedDraft?.operations ?? [])
+    : [];
   const select = (selection?: BlockSelection) => {
     setFocus(selection && { revision: live.viewed, selection });
     handoff.clear();

@@ -12,8 +12,9 @@ export const fr: Record<string, string> = {
     "Ceci a changé entre-temps. Vérifiez la dernière version et réessayez.",
   "providers.group.configured": "Configurés",
   "providers.group.available": "Disponibles",
+  "providers.group.plan": "Abonnements",
   "providers.group.unavailable": "Indisponibles",
-  "providers.group.unavailable.reason":
+  "providers.group.unavailable.note":
     "Plus aucun plugin activé ne les propose.",
   "providers.incomplete": "Configuration incomplète",
   "providers.connection.launch": "Issue de la configuration de Flame",
@@ -22,6 +23,9 @@ export const fr: Record<string, string> = {
   "providers.actions": "Plus d’actions pour {{provider}}",
   "providers.connect": "Connecter",
   "providers.connect.named": "Connecter {{provider}}",
+  "providers.signIn": "Se connecter",
+  "providers.signIn.named": "Se connecter à {{provider}}",
+  "providers.account": "Gérer le compte",
   "providers.edit.title": "Modifier la connexion {{provider}}",
   "providers.disconnect": "Supprimer la connexion",
   "providers.disconnect.named": "Supprimer la connexion {{provider}}",
@@ -31,12 +35,14 @@ export const fr: Record<string, string> = {
   "providers.disconnect.managed":
     "Flame n’utilise plus la clé gérée ici. La clé elle-même est conservée.",
   "providers.disconnect.address": "L’URL de base enregistrée est supprimée.",
-  "providers.interactiveOnly":
-    "Réservé aux conversations interactives. Indisponible pour les tâches planifiées, les objectifs autonomes et les modèles auxiliaires.",
+  "providers.group.plan.note":
+    "Pour les conversations auxquelles vous participez, pas pour les tâches planifiées, les objectifs autonomes ni le modèle auxiliaire.",
+  "providers.plan":
+    "Seulement pour les conversations auxquelles vous participez.",
   "providers.test.unsupported":
     "Aucun test en lecture seule disponible. Aucune requête envoyée.",
   "providers.test.notEntitled":
-    "Cette clé ne donne pas accès à l’abonnement. Vérifiez le forfait et l’espace de travail.",
+    "Pas d’accès à l’abonnement. Vérifiez le forfait et l’espace de travail.",
   "providers.test.quotaExhausted":
     "Limite d’abonnement atteinte. Vérifiez la date de réinitialisation et les paramètres de dépassement.",
   "providers.goBalance":
@@ -45,7 +51,6 @@ export const fr: Record<string, string> = {
     "Utilisez une clé d’abonnement M Plan (sk-cp-). Une fois le quota épuisé, MiniMax peut déduire des crédits achetés.",
   "providers.mimoKeys":
     "Choisissez le cluster indiqué dans la console MiMo. Seules les clés personnelles (tp-) peuvent être testées. Vous pouvez enregistrer et utiliser les clés d’équipe (ttp-) sans les tester.",
-  "providers.chatgpt": "Gérez votre connexion dans Paramètres → ChatGPT.",
   "providers.nano":
     "Choisissez une clé « Subscription only ». Flame bloque les requêtes si la clé permet de dépenser le solde.",
   "providers.poe":
@@ -58,6 +63,7 @@ export const fr: Record<string, string> = {
   "providers.test.previous": "Test de la connexion précédente",
   "providers.test.reachable": "Connexion établie",
   "providers.test.invalidCredentials": "Le fournisseur a refusé la clé API.",
+  "providers.test.signedOut": "La connexion n’est plus valide.",
   "providers.test.notConfigured":
     "Le fournisseur n’est pas entièrement configuré ou est désactivé.",
   "providers.test.timedOut": "Le fournisseur n’a pas répondu à temps.",

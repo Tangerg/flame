@@ -140,8 +140,9 @@ function useTextEdit(
       event: CompositionEvent<HTMLInputElement | HTMLTextAreaElement>,
     ) {
       setComposition(undefined);
-      if (event.currentTarget.value !== value)
+      if (event.currentTarget.value !== value) {
         change(event.currentTarget.value);
+      }
     },
     onValueChange: composition === undefined ? change : setComposition,
   };

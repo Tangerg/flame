@@ -32,8 +32,9 @@ function Lead({ text, start }: { text: string; start: number }) {
     from = segments.containing(from - 1)!.index;
   }
   const word = words.segment(text).containing(from);
-  if (word && word.index < from && word.index + word.segment.length < start)
+  if (word && word.index < from && word.index + word.segment.length < start) {
     from = word.index + word.segment.length;
+  }
   useLayoutEffect(() => {
     const lead = prefix.current;
     const dots = ellipsis.current;

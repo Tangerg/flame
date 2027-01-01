@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
 import { GenerationRetiredError } from "@/lib/asyncOwnership";
 import type { GoalAccess } from "@/features/goal/application/goalAccess";
 import { GOAL_COMMAND_SCOPE, type GoalCommands } from "@/features/goal/application/goalCommands";
@@ -24,16 +24,14 @@ export function useGoalAccess(): GoalAccess {
 export function useGoalCommands(): Pick<GoalCommands, "update" | "clear" | "stop" | "resume"> {
   const { commands } = useGoalAccess();
   const scope = useSyncExternalStore(commands.subscribe, commands.capture);
-  return useMemo(() => {
-    const requireScope = () => {
-      if (!scope) throw new GenerationRetiredError(GOAL_COMMAND_SCOPE);
-      return scope;
-    };
-    return {
-      update: (input) => requireScope().update(input),
-      clear: (target) => requireScope().clear(target),
-      stop: (target) => requireScope().stop(target),
-      resume: (target) => requireScope().resume(target),
-    };
-  }, [scope]);
+  const requireScope = () => {
+    if (!scope) throw new GenerationRetiredError(GOAL_COMMAND_SCOPE);
+    return scope;
+  };
+  return {
+    update: (input) => requireScope().update(input),
+    clear: (target) => requireScope().clear(target),
+    stop: (target) => requireScope().stop(target),
+    resume: (target) => requireScope().resume(target),
+  };
 }

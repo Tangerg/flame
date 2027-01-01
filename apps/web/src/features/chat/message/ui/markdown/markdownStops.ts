@@ -67,10 +67,15 @@ function linkAt(source: string, at: number): Found {
     const letter = source[end];
     if (letter === undefined) return UNFINISHED;
     if (letter === "\n" || end - begin > LONGEST_WORD) return undefined;
-    if (letter === "\\") end++;
-    else if (letter === "[") open.push("]");
-    else if (letter === "(") open.push(")");
-    else if ((letter === "]" || letter === ")") && open.pop() !== letter) return undefined;
+    if (letter === "\\") {
+      end++;
+    } else if (letter === "[") {
+      open.push("]");
+    } else if (letter === "(") {
+      open.push(")");
+    } else if ((letter === "]" || letter === ")") && open.pop() !== letter) {
+      return undefined;
+    }
   }
   const seen = isImage ? PICTURE : source.slice(begin, end - 1);
   if (end >= source.length) return UNFINISHED;
@@ -83,9 +88,13 @@ function linkAt(source: string, at: number): Found {
       if (title) return { end: end + title.length, seen };
       return matchAt(TITLE_BEGUN, source, end) === undefined ? undefined : UNFINISHED;
     }
-    if (source[end] === "\\") end++;
-    else if (source[end] === "(") depth++;
-    else if (source[end] === ")") depth--;
+    if (source[end] === "\\") {
+      end++;
+    } else if (source[end] === "(") {
+      depth++;
+    } else if (source[end] === ")") {
+      depth--;
+    }
   }
   return { end, seen };
 }
@@ -243,8 +252,11 @@ function* proseStops(
     if (!word && !seen.trim()) continue;
     word = { end, letters: (word?.letters ?? 0) + seen.length, last: seen.at(-1)! };
   }
-  if (isWhole) yield { end: source.length, letters: word?.letters ?? 0 };
-  else if (word && (state === "resting" || endsWord(word.last))) yield word;
+  if (isWhole) {
+    yield { end: source.length, letters: word?.letters ?? 0 };
+  } else if (word && (state === "resting" || endsWord(word.last))) {
+    yield word;
+  }
 }
 
 /** Code begins with its first whole line. What a plugin draws goes to it as it comes. */

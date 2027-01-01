@@ -16,6 +16,7 @@ export default definePlugin({
   setup(ctx) {
     ctx.contributions.add(SETTINGS_PANE, {
       id: CONNECTION_PANE,
+      intent: "connection",
       label: "settings.pane.connection",
       keywords: ["settings.connection.title"],
       searchFields: Object.values(CONNECTION_FIELDS).map((key) =>

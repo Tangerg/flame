@@ -12,8 +12,9 @@ export const ko: Record<string, string> = {
     "그사이 변경되었습니다. 최신 내용을 확인한 뒤 다시 시도하세요.",
   "providers.group.configured": "설정됨",
   "providers.group.available": "추가 가능",
+  "providers.group.plan": "구독 요금제",
   "providers.group.unavailable": "사용할 수 없음",
-  "providers.group.unavailable.reason":
+  "providers.group.unavailable.note":
     "활성 플러그인에서 더 이상 제공하지 않습니다.",
   "providers.incomplete": "설정 미완료",
   "providers.connection.launch": "Flame 설정에서 가져옴",
@@ -22,6 +23,9 @@ export const ko: Record<string, string> = {
   "providers.actions": "{{provider}}에 대한 추가 작업",
   "providers.connect": "연결",
   "providers.connect.named": "{{provider}} 연결",
+  "providers.signIn": "로그인",
+  "providers.signIn.named": "{{provider}} 로그인",
+  "providers.account": "계정 관리",
   "providers.edit.title": "{{provider}} 연결 편집",
   "providers.disconnect": "연결 제거",
   "providers.disconnect.named": "{{provider}} 연결 제거",
@@ -31,12 +35,13 @@ export const ko: Record<string, string> = {
   "providers.disconnect.managed":
     "여기서 관리형 키를 더 이상 사용하지 않습니다. 키 자체는 유지됩니다.",
   "providers.disconnect.address": "저장된 기본 URL이 삭제됩니다.",
-  "providers.interactiveOnly":
-    "대화형 작업 전용입니다. 예약된 작업, 자율 목표 진행 또는 보조 모델에는 사용할 수 없습니다.",
+  "providers.group.plan.note":
+    "직접 참여하는 대화에만 쓸 수 있습니다. 예약된 작업, 자동으로 진행되는 목표, 보조 모델에는 쓸 수 없습니다.",
+  "providers.plan": "직접 참여하는 대화에만 쓸 수 있습니다.",
   "providers.test.unsupported":
     "읽기 전용 연결 테스트를 사용할 수 없어 요청을 보내지 않았습니다.",
   "providers.test.notEntitled":
-    "이 키에 구독 권한이 없습니다. 요금제와 워크스페이스를 확인하세요.",
+    "구독 권한이 없습니다. 요금제와 워크스페이스를 확인하세요.",
   "providers.test.quotaExhausted":
     "구독 한도에 도달했습니다. 초기화 시간과 초과 요금 설정을 확인하세요.",
   "providers.goBalance":
@@ -45,7 +50,6 @@ export const ko: Record<string, string> = {
     "M Plan 구독 키(sk-cp-)를 사용하세요. 할당량을 모두 사용하면 MiniMax에서 구매한 크레딧을 차감할 수 있습니다.",
   "providers.mimoKeys":
     "MiMo 콘솔에 표시된 클러스터를 선택하세요. 개인 키(tp-)만 테스트할 수 있습니다. 팀 키(ttp-)는 테스트 없이 저장하고 사용할 수 있습니다.",
-  "providers.chatgpt": "설정 → ChatGPT에서 로그인하거나 로그아웃하세요.",
   "providers.nano":
     "Subscription only 키를 사용하세요. 잔액 지출이 허용된 경우 요청을 차단합니다.",
   "providers.poe":
@@ -58,6 +62,7 @@ export const ko: Record<string, string> = {
   "providers.test.previous": "이전 연결 테스트",
   "providers.test.reachable": "연결 정상",
   "providers.test.invalidCredentials": "제공자가 API 키를 거부했습니다.",
+  "providers.test.signedOut": "로그인이 더 이상 유효하지 않습니다.",
   "providers.test.notConfigured":
     "제공자 설정이 완료되지 않았거나 꺼져 있습니다.",
   "providers.test.timedOut": "제공자가 제시간에 응답하지 않았습니다.",

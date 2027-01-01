@@ -181,15 +181,13 @@ export const es = {
 
   "refused.changed":
     "La revisión se cambió en otro lugar y ya está actualizada. Inténtalo otra vez.",
-  "refused.tokenMissing":
-    "GitHub exige un token para esto. Añade uno al plugin de GitHub en Ajustes › Plugins.",
+  "refused.tokenMissing": "GitHub exige un token para esto.",
   "refused.forbidden": "El token no lo permite.",
   "refused.missing":
     "GitHub no tiene esa pull request, o el token no puede verla.",
   "refused.tooMany":
     "GitHub ha recibido demasiadas solicitudes y volverá a responder más tarde.",
-  "refused.token":
-    "GitHub no acepta el token. Introduce uno nuevo en Ajustes › Plugins.",
+  "refused.token": "GitHub no acepta el token. Introduce uno nuevo.",
   "refused.unreachable": "No se puede conectar con GitHub.",
 
   "task.failing": "Comprobación fallida",

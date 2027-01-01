@@ -1,6 +1,6 @@
 import type { VisualAgentState } from "./agentFixtureStates";
 import { createElement } from "react";
-import { type ComponentDefinition, type PluginComponent } from "@flame/component-sdk";
+import type { ComponentDefinition, PluginComponent } from "@flame/component-sdk";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import {
   InstalledComposerStatus,
@@ -13,18 +13,17 @@ import { InstalledMessageAction } from "@/features/plugins/ui/InstalledMessageAc
 import { visualComponentProps } from "./installedComponentProps";
 import { VISUAL_FEEDBACK_BINDING } from "./feedbackArchive";
 import { visualFilePage } from "./filePage";
-import type { Source } from "@flame/runtime-client/wire";
+import type { Source, CommandResult, ServerCapabilities } from "@flame/runtime-client/wire";
 import { mutationResult } from "@/test/runtimeClient";
-import { type VisualClient } from "./client";
+import type { VisualClient } from "./client";
 import type { VisualShellSessions } from "./installVisualShellFixture";
-import { type FlameClient } from "@flame/runtime-client";
+import type { FlameClient } from "@flame/runtime-client";
 import {
   VISUAL_FILE_MENTION_DRAFT,
   VISUAL_WORKSPACE_ID,
   VISUAL_WORKSPACE_PATH,
   type VisualFileListState,
 } from "./agentFixtureFacts";
-import { type CommandResult, type ServerCapabilities } from "@flame/runtime-client/wire";
 
 import { subagentsView } from "@/features/chat/message/subagents";
 import {
@@ -33,9 +32,9 @@ import {
 } from "@/features/agent/adapters/runtimeDataProviders";
 import { registerShellDataProviders } from "@/features/shells/adapters/runtimeShells";
 import { contributeAgentSurfaces } from "@/features/agent/bootstrap/index";
-import { type AgentRuntimeGateway } from "@/features/agent/application/runtimeGateway";
+import type { AgentRuntimeGateway } from "@/features/agent/application/runtimeGateway";
 import { projectAgentSessionSnapshot } from "@/features/agent/application/session/sessionSnapshot";
-import { type AgentSessionView } from "@/features/agent/public/sessionView";
+import type { AgentSessionView } from "@/features/agent/public/sessionView";
 import {
   AGENT_SESSIONS_KEY,
   AGENT_SESSION_SUMMARY_KEY,
@@ -49,15 +48,15 @@ import {
   SESSION_APPROVAL_MODE_KEY,
   type Policy,
 } from "@/features/agent/public/approvalPolicy";
-import { createComposerBootstrap } from "@/features/composer/index";
-import { composerKeymap } from "@/features/composer/index";
-import { composerSend } from "@/features/composer/index";
-import { composerToolbar } from "@/features/composer/index";
+import {
+  createComposerBootstrap,
+  composerKeymap,
+  composerSend,
+  composerToolbar,
+} from "@/features/composer/index";
 import { DraftContent } from "@/features/composer/domain/draft";
 import { ComposerDraft } from "@/features/composer/domain/composerDraft";
-import { messageCopy } from "@/features/chat/message-actions/index";
-import { messageEdit } from "@/features/chat/message-actions/index";
-import { messageRegenerate } from "@/features/chat/message-actions/index";
+import { messageCopy, messageEdit, messageRegenerate } from "@/features/chat/message-actions/index";
 import customTheme from "@/features/theme/themes/custom-theme";
 import flameDark from "@/features/theme/themes/flame-dark";
 import flameLight from "@/features/theme/themes/flame-light";
@@ -329,8 +328,9 @@ function visualAgentRuntimeGateway(
     },
     setSessionModel: async ({ sessionId, version, model }) => {
       const session = sessions.get(sessionId);
-      if (!session || session.defaults?.version !== version)
+      if (!session || session.defaults?.version !== version) {
         throw new Error("Visual defaults changed");
+      }
       sessions.set(sessionId, {
         ...session,
         defaults: { ...session.defaults, version: crypto.randomUUID(), model },
@@ -338,8 +338,9 @@ function visualAgentRuntimeGateway(
       await invalidateAgentSessions([sessionId]);
     },
     createSession: async ({ workspaceId, projectId, model }) => {
-      if (workspaceId !== initial.workspace.id)
+      if (workspaceId !== initial.workspace.id) {
         throw new Error("This scenario has no task workspaces");
+      }
       const session = {
         ...initial,
         defaults: { version: crypto.randomUUID(), model },
@@ -396,8 +397,9 @@ function visualAgentRuntimeGateway(
           value.body.type === "message" &&
           value.body.delivery?.origin === "opening",
       );
-      if (opening?.body.type !== "message" || (openingItemId && openingItemId !== opening.id))
+      if (opening?.body.type !== "message" || (openingItemId && openingItemId !== opening.id)) {
         return null;
+      }
       return {
         restoredHistoryId: VISUAL_HISTORY_ID,
         draftId: "visual_" + opening.id,
@@ -558,8 +560,9 @@ function seedCommandOutput(
     const command = snapshot.items.find(
       (item) => item.body.type === "tool" && item.body.tool.name === "shell",
     );
-    if (!command || command.body.type !== "tool")
+    if (!command || command.body.type !== "tool") {
       throw new Error("The fixture needs a shell call to show command output");
+    }
     command.body.structured = {
       ...(command.body.structured as CommandResult),
       output: commandOutput,
@@ -574,8 +577,9 @@ function publishVisualView(store: AgentProjectionStore, view: AgentSessionView, 
   const id = view.session?.id;
   if (!id) throw new Error(failure);
   const refresh = store.beginViewRefresh(id, "invalidate");
-  if (!refresh || store.commitViewRefresh(id, refresh, view) !== "committed")
+  if (!refresh || store.commitViewRefresh(id, refresh, view) !== "committed") {
     throw new Error(failure);
+  }
 }
 
 // Idle observes durable drafts; explicit scene seeds must retire pending restoration.
@@ -776,8 +780,9 @@ export async function installVisualAgentFixture(
     }
     if (cancelPresentation !== "settled") return true;
     const captured = snapshot.runs.find((run) => run.id === runId);
-    if (!captured || captured.status === "finished")
+    if (!captured || captured.status === "finished") {
       throw new Error("The subagent fixture requires an unfinished captured run");
+    }
     snapshot.runs = snapshot.runs.map((run) => {
       if (run.id !== runId) return run;
       const finished = {
@@ -812,8 +817,9 @@ export async function installVisualAgentFixture(
         snapshot.runs.length !== 1 ||
         root?.id !== VISUAL_ROOT_RUN_ID ||
         root.status === "finished"
-      )
+      ) {
         throw new Error("The stop fixture requires one unfinished captured root Run");
+      }
       const finished = {
         ...root,
         status: "finished" as const,
@@ -837,7 +843,9 @@ export async function installVisualAgentFixture(
     stops: {
       request: ({ runId }) => {
         stopping.add(runId);
-        for (const notify of stopReaders) notify();
+        for (const notify of stopReaders) {
+          notify();
+        }
         return runId === VISUAL_ROOT_RUN_ID ? stopVisualRoot() : cancelVisualRun(runId);
       },
       isRequested: (runId) => stopping.has(runId),
@@ -894,12 +902,16 @@ export async function installVisualAgentFixture(
     store.setPreviews(VISUAL_SESSION_ID, []);
     for (const item of update.items) {
       const index = snapshot.items.findIndex((value) => value.id === item.id);
-      if (index < 0) snapshot.items.push(item);
-      else snapshot.items[index] = item;
+      if (index < 0) {
+        snapshot.items.push(item);
+      } else {
+        snapshot.items[index] = item;
+      }
     }
     const finished = update.run;
-    if (finished)
+    if (finished) {
       snapshot.runs = snapshot.runs.map((value) => (value.id === finished.id ? finished : value));
+    }
     publishVisualView(
       store,
       {

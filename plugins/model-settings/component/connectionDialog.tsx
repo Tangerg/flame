@@ -18,6 +18,19 @@ import { ProviderEdit, type ProviderFields } from "./edit";
 import { CommandFeedback } from "./feedback";
 import { isHeld, type ProviderSettings } from "./settings";
 
+/** What to know about a plan before its key is entered. */
+const PLAN_NOTES = new Map([
+  ["nanogpt-pro", "providers.nano"],
+  ["poe", "providers.poe"],
+  ["ollama-cloud", "providers.ollama"],
+  ["opencode-go", "providers.goBalance"],
+  ["minimax-m-plan-cn", "providers.minimaxCredits"],
+  ["minimax-m-plan-global", "providers.minimaxCredits"],
+  ["xiaomi-token-plan-cn", "providers.mimoKeys"],
+  ["xiaomi-token-plan-sgp", "providers.mimoKeys"],
+  ["xiaomi-token-plan-ams", "providers.mimoKeys"],
+]);
+
 function addressHint(
   { provider: { profile }, fields, destination }: ProviderEdit,
   t: Translate,
@@ -61,6 +74,7 @@ export function ConnectionDialog({
   const [changes, setChanges] = useState<Partial<ProviderFields>>({});
   const [attempted, setAttempted] = useState(false);
   const { id, profile } = provider;
+  const note = PLAN_NOTES.get(id);
   const edit = new ProviderEdit(provider, changes);
   const { fields, problems } = edit;
   const command = commands.get(id);
@@ -134,6 +148,7 @@ export function ConnectionDialog({
           provider: providerDisplayName(id),
         },
       )}
+      description={note && t(note)}
       feedback={
         !refusesKey &&
         !refusesAddress && (

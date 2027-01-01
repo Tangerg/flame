@@ -1,7 +1,6 @@
 import {
   createContext,
   use,
-  useCallback,
   useLayoutEffect,
   useRef,
   type ReactNode,
@@ -30,10 +29,7 @@ export function ContentVisibility({
   useLayoutEffect(() => {
     own.current = fallbackFocus;
   }, [fallbackFocus]);
-  const fallback = useCallback(
-    () => (own.current ? own.current.current : outerFallback()),
-    [outerFallback],
-  );
+  const fallback = () => (own.current ? own.current.current : outerFallback());
   return (
     <VisibleContext value={outerVisible && visible}>
       <FallbackFocusContext value={fallback}>{children}</FallbackFocusContext>

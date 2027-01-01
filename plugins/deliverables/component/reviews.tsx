@@ -93,93 +93,103 @@ async function readReviews(
   return [...byRevision.values()];
 }
 
+// Offers the Session's reviews and keeps them current until the returned
+// function is called.
+function offerReviews(
+  context: WorkbenchContext,
+  register: NonNullable<WorkbenchContext["registerSessionReviews"]>,
+  t: Translate,
+): () => void {
+  const controller = new AbortController();
+  const signal = AbortSignal.any([context.signal, controller.signal]);
+  const installation = context.component.installationId;
+  let reviews: readonly Review[] = [];
+  let unregister: (() => void) | undefined;
+  let reading = false;
+  let dirty = false;
+
+  const publish = () => {
+    if (signal.aborted) return;
+    unregister?.();
+    unregister = register(
+      reviews
+        .filter(
+          ({ id, needsAction }) =>
+            needsAction || viewedRevision(installation, id) === false,
+        )
+        .map(({ needsAction: _, ...review }) => review),
+    );
+  };
+  const warn = (error: unknown) => {
+    if (!signal.aborted) {
+      console.error("deliverables: pending reviews unavailable", error);
+    }
+  };
+  const stopStorage = subscribeViewedRevisions(installation, publish);
+  void context
+    .track(async () => {
+      const capabilities = await context.runtime.runtime.describe(signal);
+      if (
+        !capabilities.features.includes("toolResultHistory") ||
+        signal.aborted
+      ) {
+        return;
+      }
+      const includeChildren = capabilities.features.includes("childRuns");
+      await watchRuntimeTopics(
+        context.runtime,
+        {
+          topics: [
+            contributionTopic(context),
+            { name: "sessions" },
+            { name: "runs" },
+          ],
+        },
+        signal,
+        () => {
+          dirty = true;
+          if (reading) return;
+          reading = true;
+          void context
+            .track(async () => {
+              try {
+                while (dirty && !signal.aborted) {
+                  dirty = false;
+                  try {
+                    reviews = await readReviews(
+                      context,
+                      includeChildren,
+                      t,
+                      signal,
+                    );
+                    publish();
+                  } catch (error) {
+                    warn(error);
+                  }
+                }
+              } finally {
+                reading = false;
+              }
+            })
+            .catch(warn);
+        },
+      );
+    })
+    .catch(warn);
+  return () => {
+    controller.abort();
+    stopStorage();
+    unregister?.();
+  };
+}
+
 /** Offer reviews for recorded revisions that are still the head of a document. */
 export function DeliverableReviews({ context, locale }: PluginComponentProps) {
   const t = useTranslator(catalogs, locale);
   const register = context.registerSessionReviews;
   useEffect(() => {
     if (!register) return;
-    const controller = new AbortController();
-    const signal = AbortSignal.any([context.signal, controller.signal]);
-    const installation = context.component.installationId;
-    let reviews: readonly Review[] = [];
-    let unregister: (() => void) | undefined;
-    let reading = false;
-    let dirty = false;
-
-    const publish = () => {
-      if (signal.aborted) return;
-      unregister?.();
-      unregister = register(
-        reviews
-          .filter(
-            ({ id, needsAction }) =>
-              needsAction || viewedRevision(installation, id) === false,
-          )
-          .map(({ needsAction: _, ...review }) => review),
-      );
-    };
-    const warn = (error: unknown) => {
-      if (!signal.aborted) {
-        console.error("deliverables: pending reviews unavailable", error);
-      }
-    };
-    const stopStorage = subscribeViewedRevisions(installation, publish);
-    void context
-      .track(async () => {
-        const capabilities = await context.runtime.runtime.describe(signal);
-        if (
-          !capabilities.features.includes("toolResultHistory") ||
-          signal.aborted
-        ) {
-          return;
-        }
-        const includeChildren = capabilities.features.includes("childRuns");
-        await watchRuntimeTopics(
-          context.runtime,
-          {
-            topics: [
-              contributionTopic(context),
-              { name: "sessions" },
-              { name: "runs" },
-            ],
-          },
-          signal,
-          () => {
-            dirty = true;
-            if (reading) return;
-            reading = true;
-            void context
-              .track(async () => {
-                try {
-                  while (dirty && !signal.aborted) {
-                    dirty = false;
-                    try {
-                      reviews = await readReviews(
-                        context,
-                        includeChildren,
-                        t,
-                        signal,
-                      );
-                      publish();
-                    } catch (error) {
-                      warn(error);
-                    }
-                  }
-                } finally {
-                  reading = false;
-                }
-              })
-              .catch(warn);
-          },
-        );
-      })
-      .catch(warn);
-    return () => {
-      controller.abort();
-      stopStorage();
-      unregister?.();
-    };
+    return offerReviews(context, register, t);
   }, [context, register, t]);
   return null;
 }

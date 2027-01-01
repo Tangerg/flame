@@ -24,6 +24,7 @@ import {
   Tooltip,
   useContentVisible,
   useFindBar,
+  useFocusReturn,
   vocab,
 } from "@flame/ui";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
@@ -80,7 +81,7 @@ export function TerminalPane({
   const [query, setQuery] = useState("");
   const [found, setFound] = useState(true);
   const [selected, setSelected] = useState(false);
-  const snapshotTrigger = useRef<HTMLElement>(null);
+  const { openedFrom, finalFocus } = useFocusReturn();
   const [snapshot, setSnapshot] = useState<TerminalCapture>();
   const [stopping, setStopping] = useState(false);
   const [feedback, setFeedback] = useState("");
@@ -100,7 +101,7 @@ export function TerminalPane({
   const { state, send, open, close, dismissError } = useConsoleChannel(
     context,
     { surface: "terminal", terminal: agent?.id },
-    (message) => {
+    (message, answer) => {
       const terminal = screen.current?.terminal;
       if (!terminal) return;
       if (message.type === "screen") {
@@ -108,12 +109,12 @@ export function TerminalPane({
         if (terminal.cols !== width || terminal.rows !== height) {
           terminal.resize(width, height);
         }
-        terminal.write(message.data, () => send({ type: "ack", seq }));
+        terminal.write(message.data, () => answer({ type: "ack", seq }));
         setDrawn(true);
       } else if (message.type === "output") {
         const { seq } = message;
         if (seq <= queued.current) {
-          if (seq <= written.current) send({ type: "ack", seq });
+          if (seq <= written.current) answer({ type: "ack", seq });
           return;
         }
         if (seq !== queued.current + 1) {
@@ -124,7 +125,7 @@ export function TerminalPane({
           Uint8Array.from(atob(message.data), (byte) => byte.charCodeAt(0)),
           () => {
             written.current = seq;
-            send({ type: "ack", seq });
+            answer({ type: "ack", seq });
           },
         );
         setDrawn(true);
@@ -174,11 +175,7 @@ export function TerminalPane({
     };
   }, [send, context, path, showFind]);
   useEffect(() => {
-    const terminal = screen.current?.terminal;
-    if (terminal) {
-      terminal.options.disableStdin = !ready;
-      terminal.textarea?.setAttribute("aria-label", inputLabel);
-    }
+    screen.current?.setInput(inputLabel, ready);
   }, [inputLabel, ready, context, path, send]);
 
   /** What fits in the pane, and what the program was told last. */
@@ -202,23 +199,16 @@ export function TerminalPane({
     }
   }
   const measure = useEffectEvent(() => {
-    if (!screen.current) return;
-    const { terminal, fit } = screen.current;
-    if (terminal.options.fontSize !== fontSize) {
-      terminal.options.fontSize = fontSize;
-    }
-    const size = fit.proposeDimensions();
-    // The Dock can briefly lay out a retained pane at its collapsed width.
-    // Resizing to the addon's minimum would reflow the live terminal buffer.
-    if (!size || size.cols <= 2 || size.rows <= 1) return;
+    const size = screen.current?.measure(fontSize);
+    if (!size) return;
     // The agent's terminal gets its new size with the next picture.
-    if (!agent) fit.fit();
+    if (!agent) screen.current?.fit.fit();
     const isFirst = !room.current;
     if (
-      room.current?.width !== size.cols ||
-      room.current.height !== size.rows
+      room.current?.width !== size.width ||
+      room.current.height !== size.height
     ) {
-      room.current = { width: size.cols, height: size.rows };
+      room.current = size;
     }
     if (isFirst) {
       connect();
@@ -259,7 +249,7 @@ export function TerminalPane({
       setFeedback(t("noContent"));
       return;
     }
-    snapshotTrigger.current = trigger;
+    openedFrom(trigger);
     setFeedback("");
     setSnapshot({
       kind: "terminal",
@@ -550,9 +540,9 @@ export function TerminalPane({
       )}
       <Snapshot
         value={snapshot}
-        trigger={snapshotTrigger}
-        returnFocus={() =>
-          findInput.current ?? screen.current?.terminal.textarea
+        finalFocus={() =>
+          finalFocus() ||
+          (findInput.current ?? screen.current?.terminal.textarea ?? false)
         }
         dismiss={() => setSnapshot(undefined)}
         context={context}

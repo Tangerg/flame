@@ -47,11 +47,9 @@ const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 
 export const MCPServers = defineComponent((source) => {
   const settings = new MCPSettings(source);
-  return function MCPSettingsView({ context, locale }) {
-    return (
-      <McpServersPane context={context} locale={locale} settings={settings} />
-    );
-  };
+  return ({ context, locale }) => (
+    <McpServersPane context={context} locale={locale} settings={settings} />
+  );
 });
 
 type Task =

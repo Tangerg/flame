@@ -91,8 +91,9 @@ export function readingRow(
   ) {
     const key = row.dataset.readingKey!;
     const index = state.indexByKey(key);
-    if (index !== undefined && state.elementAtIndex(index)?.contains(row))
+    if (index !== undefined && state.elementAtIndex(index)?.contains(row)) {
       return { index, key };
+    }
   }
   return undefined;
 }
@@ -125,8 +126,9 @@ function selectedRows(root: HTMLElement, selector: string): HTMLElement[] {
     if (active && readingFocus(active) !== "anchor") return [];
     if (start && !start.contains(active) && !active?.contains(start)) return [];
   }
-  if (start && end && root.contains(start) && root.contains(end))
+  if (start && end && root.contains(start) && root.contains(end)) {
     return [start, end];
+  }
   if (!start && !end) return [];
   const range = selection.getRangeAt(0);
   return [...root.querySelectorAll<HTMLElement>(selector)].filter((row) =>
@@ -171,8 +173,9 @@ function useInitialEndPlacement({
     if (height === 0 || Math.abs(height - scrollLength) > 1) return;
     release();
     // A row can grow after initial scrolling while Legend still intends to follow.
-    if (!isAtEnd || !isFollowingEnd)
+    if (!isAtEnd || !isFollowingEnd) {
       void value.scrollToEnd({ animated: false });
+    }
   }, [currentList, release]);
   const onReady = () => {
     if (!readiness.current) return;
@@ -258,8 +261,9 @@ function focusedControlBounds(
     }
   }
   const describedBy = control.getAttribute("aria-describedby");
-  if (!describedBy || control.getAttribute("aria-invalid") !== "true")
+  if (!describedBy || control.getAttribute("aria-invalid") !== "true") {
     return controlBounds;
+  }
 
   let { top, bottom } = controlBounds;
   for (const id of describedBy.trim().split(/\s+/)) {
@@ -269,8 +273,9 @@ function focusedControlBounds(
       !row.contains(feedback) ||
       feedback.getAttribute("role") !== "alert" ||
       !feedback.checkVisibility({ visibilityProperty: true })
-    )
+    ) {
       continue;
+    }
     const bounds = feedback.getBoundingClientRect();
     top = Math.min(top, bounds.top);
     bottom = Math.max(bottom, bounds.bottom);
@@ -311,8 +316,9 @@ function useFocusedControlVisible({
         !(active instanceof HTMLElement) ||
         !row.contains(active) ||
         !viewport.contains(row)
-      )
+      ) {
         return;
+      }
       const { clientHeight, scrollHeight, scrollTop } = viewport;
       if (clientHeight === 0) return;
       // The mounted control can move before Legend measures the new item layout.
@@ -343,8 +349,9 @@ function useFocusedControlVisible({
         (taller || active.matches(PASSAGE)) &&
         bounds.top < end &&
         bounds.bottom > start
-      )
+      ) {
         return;
+      }
       const delta =
         bounds.top < start || taller
           ? bounds.top - start
@@ -354,8 +361,9 @@ function useFocusedControlVisible({
         0,
         Math.min(scrollTop + delta, scrollHeight - clientHeight),
       );
-      if (Math.abs(offset - scrollTop) > 0.5)
+      if (Math.abs(offset - scrollTop) > 0.5) {
         void list.scrollToOffset({ offset, animated: false });
+      }
     };
     let frame: number | undefined;
     const requestReveal = () => {
@@ -430,17 +438,21 @@ function readerKeyDown(
       !isReaderKey(event, viewport) ||
       viewport.scrollHeight <= viewport.clientHeight ||
       viewport.ownerDocument.getSelection()?.isCollapsed === false
-    )
+    ) {
       return;
+    }
     event.preventDefault();
-    if (event.key === "Home")
+    if (event.key === "Home") {
       void list.scrollToOffset({ offset: 0, animated: false });
-    else void list.scrollToEnd({ animated: false });
+    } else {
+      void list.scrollToEnd({ animated: false });
+    }
     return;
   }
   if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-    if (event.cancelable && !isImeKey(event.nativeEvent))
+    if (event.cancelable && !isImeKey(event.nativeEvent)) {
       scrollWithHorizontalArrow(event);
+    }
     scrollReaderWithLocalArrow(event);
   } else {
     scrollReaderWithForeignSelection(event, "vertical");
@@ -480,8 +492,9 @@ function restoreFrames(
     if (row === undefined) continue;
     const item: HTMLElement | null = state.elementAtIndex(row);
     const ports = item?.querySelectorAll<HTMLElement>("[data-reading-scroll]");
-    for (const { index, top, left } of offsets)
+    for (const { index, top, left } of offsets) {
       ports?.[index]?.scrollTo({ top, left, behavior: "instant" });
+    }
   }
 }
 
@@ -491,12 +504,13 @@ function alignWindow(list: ReadingListHandle, key: string, offset: number) {
   const actual = list.anchorVisibleContent({ key, hold: false });
   if (!actual) return;
   const delta = Math.round(offset - actual.offset);
-  if (delta)
+  if (delta) {
     void list.scrollToKey({
       key,
       viewOffset: -actual.offset - delta,
       animated: false,
     });
+  }
 }
 
 // Legend hides a new window until it has measured the rows. Keep the old
@@ -506,8 +520,9 @@ function replaceWindow(
   mount: (transition?: ViewTransition) => void,
 ) {
   const doc = node.ownerDocument;
-  if (!doc.startViewTransition || doc.activeViewTransition || doc.hidden)
+  if (!doc.startViewTransition || doc.activeViewTransition || doc.hidden) {
     return mount();
+  }
   node.style.viewTransitionName = "reading-window";
   const transition = doc.startViewTransition(() => {
     flushSync(() => mount(transition));
@@ -515,8 +530,9 @@ function replaceWindow(
   // A fast layout or a reopened search can release the snapshot before
   // WebKit creates its pseudo-elements. Only ready rejects on that path.
   void transition.ready.catch((error: unknown) => {
-    if (!(error instanceof DOMException && error.name === "AbortError"))
+    if (!(error instanceof DOMException && error.name === "AbortError")) {
       throw error;
+    }
   });
   void transition.finished.finally(() => {
     node.style.removeProperty("view-transition-name");
@@ -651,10 +667,10 @@ export function ReadingList<T>({
     keepsPlace,
   });
   // What the reader does in the list leaves them where they are.
-  const stop = useCallback(() => {
+  const stop = () => {
     stay();
     currentList.current?.cancelScroll();
-  }, [stay]);
+  };
   const following = riding || (allowFollow && followsEnd);
   const [composing, setComposing] = useState<string | null>(null);
   const focusOwner = useRef<{ key: string; target: Element } | null>(null);
@@ -747,8 +763,9 @@ export function ReadingList<T>({
       !node ||
       !list ||
       currentList.current !== list
-    )
+    ) {
       return;
+    }
     const ownsFocus = () => {
       const active = node.ownerDocument.activeElement;
       return (
@@ -767,12 +784,14 @@ export function ReadingList<T>({
       state.data.length <=
         Math.ceil(state.scrollLength / ESTIMATED_ITEM_SIZE) ||
       (state.startBuffered === 0 && state.endBuffered === state.data.length - 1)
-    )
+    ) {
       return;
+    }
     replaceWindow(node, (transition) => {
       // Focus or a new search may have arrived while the snapshot was taken.
-      if (currentList.current === list && ownsFocus())
+      if (currentList.current === list && ownsFocus()) {
         renderedAll.current = true;
+      }
       if (currentList.current !== list || renderedAll.current) {
         transition?.skipTransition();
         return;
@@ -817,8 +836,9 @@ export function ReadingList<T>({
     if (
       keys.length === selected.length &&
       keys.every((key, index) => key === selected[index])
-    )
+    ) {
       return;
+    }
     releaseInitialEnd();
     stop();
     list.anchorVisibleContent({ key: rows[0]!.dataset.readingKey });
@@ -838,8 +858,11 @@ export function ReadingList<T>({
           compact();
         });
       }
-      if (focusOwner.current?.target === (event?.target ?? owner.activeElement))
+      if (
+        focusOwner.current?.target === (event?.target ?? owner.activeElement)
+      ) {
         return;
+      }
       releaseFocus();
     };
     const focusLost = (event: FocusEvent) => {
@@ -881,15 +904,16 @@ export function ReadingList<T>({
   const alwaysRender =
     renderAll && !restoring ? { top: data.length } : { keys: pinned };
   useLayoutEffect(() => {
-    if (!renderAll || restoring || !list || currentList.current !== list)
+    if (!renderAll || restoring || !list || currentList.current !== list) {
       return;
+    }
     const frames = visibleFrames(list);
     const atEnd = list.getState().isAtEnd;
     if (!atEnd) stop();
     const anchor = atEnd ? undefined : list.anchorVisibleContent();
     // Reordering mounted rows can clear inner offsets and truncate a
     // fractional outer scroll position. Re-align before the next paint.
-    if (frames.size || anchor)
+    if (frames.size || anchor) {
       queueMicrotask(() => {
         if (currentList.current !== list) return;
         if (anchor) {
@@ -905,6 +929,7 @@ export function ReadingList<T>({
         }
         restoreFrames(list, frames);
       });
+    }
   }, [list, renderAll, restoring, windowed.anchor]);
   const ready = () => {
     const reader = currentList.current;
@@ -944,8 +969,9 @@ export function ReadingList<T>({
       onPointerDownCapture={(event) => {
         releaseInitialEnd();
         stay();
-        if (event.target === readingViewport(list))
+        if (event.target === readingViewport(list)) {
           retainFocusVisibility.current = false;
+        }
       }}
     >
       <LegendList

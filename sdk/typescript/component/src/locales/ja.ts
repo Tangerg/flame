@@ -35,6 +35,7 @@ export const ja: Record<string, string> = {
   "common.resultExpired": "前の操作の結果は保存期間を過ぎています。",
   "common.resultUnavailable": "前の操作の結果をまだ確認できません。",
   "common.checkResult": "結果を確認",
+  "common.openSettings": "設定を開く",
   "common.keepMine": "自分の変更を残す",
   "common.keepCurrent": "現在の内容を残す",
   "common.confirmChanged":

@@ -182,15 +182,13 @@ export const fr = {
 
   "refused.changed":
     "La revue a été modifiée ailleurs et est de nouveau à jour. Réessayez.",
-  "refused.tokenMissing":
-    "GitHub exige un jeton pour cela. Ajoutez-en un au plugin GitHub dans Paramètres › Plugins.",
+  "refused.tokenMissing": "GitHub exige un jeton pour cela.",
   "refused.forbidden": "Le jeton ne le permet pas.",
   "refused.missing":
     "GitHub ne connaît pas cette pull request, ou le jeton ne permet pas de la voir.",
   "refused.tooMany":
     "GitHub a reçu trop de requêtes et répondra de nouveau plus tard.",
-  "refused.token":
-    "GitHub n’accepte pas le jeton. Saisissez-en un nouveau dans Paramètres › Plugins.",
+  "refused.token": "GitHub n’accepte pas le jeton. Saisissez-en un nouveau.",
   "refused.unreachable": "GitHub est injoignable.",
 
   "task.failing": "Vérification échouée",

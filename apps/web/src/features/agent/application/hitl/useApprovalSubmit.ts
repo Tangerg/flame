@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { ApprovalPreview, RememberChoice } from "@flame/runtime-client/wire";
 import type { ApprovalDecision, ApprovalRequest } from "@/features/agent/domain/hitl";
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
@@ -37,46 +37,46 @@ export function useApprovalSubmit(request: ApprovalRequest) {
   const pending = check?.status === "pending" ? check.controller : undefined;
   const { condition } = request.answer;
   useEffect(() => () => pending?.abort(), [pending]);
-  const send = useCallback(
-    (decision: ApprovalDecision, { editedArgs, remember }: ApprovalSubmitOptions = {}) => {
-      if (!available || pending || review || !condition) return;
-      if (editedArgs === undefined && remember === undefined) {
-        setCheck(undefined);
-        submit({ decision });
-        return;
-      }
-      const controller = new AbortController();
-      setCheck({ status: "pending", controller });
-      void runtime
-        .previewAnswer(
-          {
-            sessionId: request.sessionId,
-            historyId: request.historyId,
-            requestId: request.id,
-            condition,
-            decision,
-            ...(editedArgs !== undefined ? { arguments: editedArgs } : {}),
-            ...(remember ? { rememberId: remember.id } : {}),
-          },
-          controller.signal,
-        )
-        .then(
-          (checked) => {
-            if (controller.signal.aborted) return;
-            if (reachesFurther(checked, request, remember)) {
-              setCheck({ status: "ready", review: checked });
-            } else {
-              setCheck(undefined);
-              submit({ decision: checked.decision, preview: checked.preview });
-            }
-          },
-          (error: unknown) => {
-            if (!controller.signal.aborted) setCheck({ status: "failed", error });
-          },
-        );
-    },
-    [available, pending, review, condition, request, submit, runtime],
-  );
+  const send = (
+    decision: ApprovalDecision,
+    { editedArgs, remember }: ApprovalSubmitOptions = {},
+  ) => {
+    if (!available || pending || review || !condition) return;
+    if (editedArgs === undefined && remember === undefined) {
+      setCheck(undefined);
+      submit({ decision });
+      return;
+    }
+    const controller = new AbortController();
+    setCheck({ status: "pending", controller });
+    void runtime
+      .previewAnswer(
+        {
+          sessionId: request.sessionId,
+          historyId: request.historyId,
+          requestId: request.id,
+          condition,
+          decision,
+          ...(editedArgs !== undefined ? { arguments: editedArgs } : {}),
+          ...(remember ? { rememberId: remember.id } : {}),
+        },
+        controller.signal,
+      )
+      .then(
+        (checked) => {
+          if (controller.signal.aborted) return;
+          if (reachesFurther(checked, request, remember)) {
+            setCheck({ status: "ready", review: checked });
+          } else {
+            setCheck(undefined);
+            submit({ decision: checked.decision, preview: checked.preview });
+          }
+        },
+        (error: unknown) => {
+          if (!controller.signal.aborted) setCheck({ status: "failed", error });
+        },
+      );
+  };
   const confirm = () => {
     if (!available || !review || review.conflicts.length) return;
     submit({ decision: review.decision, preview: review.preview });

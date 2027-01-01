@@ -4,7 +4,6 @@ import {
   use,
   useImperativeHandle,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type ComponentPropsWithRef,
@@ -131,7 +130,7 @@ function TreeRoot({
   children,
 }: TreeProps) {
   const visible = useContentVisible();
-  const rows = useMemo(() => new RowLayout(), []);
+  const [rows] = useState(() => new RowLayout());
   const returnFocus = useRef<ReturnFocus>(null);
   const revealed = useRef<string>(undefined);
   const awaited = useRef<string>(undefined);

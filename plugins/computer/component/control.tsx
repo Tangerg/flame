@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   failureText,
   OperationFailure,
   ResultCheck,
+  settingsAction,
   type Translate,
 } from "@flame/component-sdk";
 import { Monitor } from "@flame/icons/react";
@@ -80,10 +81,7 @@ function EndsIn({
     const clock = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(clock);
   }, []);
-  const format = useMemo(
-    () => new Intl.RelativeTimeFormat(locale, { numeric: "always" }),
-    [locale],
-  );
+  const format = new Intl.RelativeTimeFormat(locale, { numeric: "always" });
   const seconds = Math.ceil((Date.parse(at) - now) / 1000);
   if (seconds <= 0) return null;
   return (
@@ -130,7 +128,7 @@ export function ControlState({
   onOpen,
   onClose,
   children,
-  view: { locale, t },
+  view: { context, locale, t },
 }: {
   snapshot: Snapshot;
   /** Whether the snapshot still holds is unknown for now. */
@@ -209,8 +207,16 @@ export function ControlState({
       ) : (
         <CommandNotice command={opening} failed={t("open.failed")} t={t} />
       )}
-      {stuck && <Notice status="danger">{t("stuck")}</Notice>}
-      {!configured && <Notice>{t("setup")}</Notice>}
+      {stuck && (
+        <Notice status="danger" action={settingsAction(context, "plugin", t)}>
+          {t("stuck")}
+        </Notice>
+      )}
+      {!configured && (
+        <Notice action={settingsAction(context, "configuration", t)}>
+          {t("setup")}
+        </Notice>
+      )}
       {available && <Metadata>{t("open.help")}</Metadata>}
     </PanelSection>
   );

@@ -132,7 +132,7 @@ export const ja = {
 
   "refused.agentFailed": "{{agent}} からのエラー：{{words}}",
   "refused.agentUnavailable":
-    "{{agent}} を起動できませんでした。設定 › プラグイン でプログラムのパスを確認してください。",
+    "{{agent}} を起動できませんでした。プログラムのパスを確認してください。",
   "refused.agentChanged":
     "{{agent}} のプログラムが、このセッションを開いたときのものと変わっています。新しいセッションを始めてください。",
   "refused.signIn": "{{agent}} へのサインインが必要です。{{words}}",

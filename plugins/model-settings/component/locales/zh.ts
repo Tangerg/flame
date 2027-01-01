@@ -10,8 +10,9 @@ export const zh: Record<string, string> = {
   "providers.refused.changed": "这里刚刚被更改。请看过最新内容后再试。",
   "providers.group.configured": "已配置",
   "providers.group.available": "可添加",
+  "providers.group.plan": "订阅套餐",
   "providers.group.unavailable": "不可用",
-  "providers.group.unavailable.reason": "已启用的插件不再提供它们。",
+  "providers.group.unavailable.note": "已启用的插件不再提供它们。",
   "providers.incomplete": "设置未完成",
   "providers.connection.launch": "来自 Flame 的配置",
   "providers.connection.managed": "托管密钥",
@@ -19,6 +20,9 @@ export const zh: Record<string, string> = {
   "providers.actions": "{{provider}} 的更多操作",
   "providers.connect": "连接",
   "providers.connect.named": "连接 {{provider}}",
+  "providers.signIn": "登录",
+  "providers.signIn.named": "登录 {{provider}}",
+  "providers.account": "管理账号",
   "providers.edit.title": "编辑 {{provider}} 连接",
   "providers.disconnect": "移除连接",
   "providers.disconnect.named": "移除 {{provider}} 连接",
@@ -27,10 +31,11 @@ export const zh: Record<string, string> = {
     "已保存的连接信息会被删除，包括 API 密钥。再次连接时需要重新填写。",
   "providers.disconnect.managed": "这里不再使用托管密钥，密钥本身会保留。",
   "providers.disconnect.address": "已保存的基础 URL 会被删除。",
-  "providers.interactiveOnly":
-    "仅限交互式对话使用，不可用于定时任务、自动推进目标或辅助模型。",
+  "providers.group.plan.note":
+    "只用于你参与的对话，不能用于定时任务、自动推进的目标和辅助模型。",
+  "providers.plan": "只用于你参与的对话。",
   "providers.test.unsupported": "此套餐没有可用的只读验证接口，未发送请求。",
-  "providers.test.notEntitled": "此密钥没有订阅权限，请检查套餐和工作区。",
+  "providers.test.notEntitled": "没有订阅权限，请检查套餐和工作区。",
   "providers.test.quotaExhausted":
     "已达到订阅额度上限，请检查重置时间和超额扣费设置。",
   "providers.goBalance":
@@ -39,7 +44,6 @@ export const zh: Record<string, string> = {
     "请使用 M Plan 订阅密钥（sk-cp-）。套餐额度用尽后，MiniMax 可能会扣除已购积分。",
   "providers.mimoKeys":
     "请选择 MiMo 控制台显示的集群。仅个人密钥（tp-）支持测试，团队密钥（ttp-）可直接保存使用。",
-  "providers.chatgpt": "请在「设置 → ChatGPT」登录或退出。",
   "providers.nano":
     "请使用仅限订阅（Subscription only）的密钥。若允许扣除余额，Flame 会拦截请求。",
   "providers.poe":
@@ -51,6 +55,7 @@ export const zh: Record<string, string> = {
   "providers.test.previous": "上一版连接测试",
   "providers.test.reachable": "连接正常",
   "providers.test.invalidCredentials": "提供方没有接受这个 API 密钥。",
+  "providers.test.signedOut": "登录已失效。",
   "providers.test.notConfigured": "提供方还没有设置完整，或已关闭。",
   "providers.test.timedOut": "提供方没有及时响应。",
   "providers.test.failed": "提供方连不上，或拒绝了测试请求。",

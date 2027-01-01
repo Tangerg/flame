@@ -10,7 +10,6 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type RefObject,
@@ -355,7 +354,7 @@ export function ShortcutList({
     return () => cancelAnimationFrame(frame);
   });
 
-  const shown = useMemo(() => filterGroups(groups, query), [groups, query]);
+  const shown = filterGroups(groups, query);
   if (
     editing &&
     (!visible ||

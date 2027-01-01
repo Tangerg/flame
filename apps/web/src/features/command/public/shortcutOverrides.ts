@@ -1,5 +1,4 @@
 import { shortcutLabel, type ShortcutEdit, type ShortcutReplacement } from "@flame/ui";
-import { useMemo } from "react";
 import { z } from "zod";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -120,19 +119,13 @@ export function useEffectiveCommands(): CommandSpec[] {
   const commands = useExtensionPoint(COMMAND);
   const fixed = useExtensionPoint(SHORTCUT);
   const overrides = useShortcutOverrides((state) => state.overrides);
-  return useMemo(() => {
-    const owners = shortcutOwners(commands, fixed, overrides);
-    return commands.map((command) => {
-      const combo = requestedCombo(command, overrides);
-      const owner = combo === undefined ? undefined : owners.get(combo);
-      if (owner?.kind === "command" && owner.commandId === command.id) {
-        return { ...command, combo };
-      }
-      const { combo: _declared, ...rest } = command;
-      void _declared;
-      return rest;
-    });
-  }, [commands, fixed, overrides]);
+  const owners = shortcutOwners(commands, fixed, overrides);
+  return commands.map((command) => {
+    const combo = requestedCombo(command, overrides);
+    const owner = combo === undefined ? undefined : owners.get(combo);
+    const isOwner = owner?.kind === "command" && owner.commandId === command.id;
+    return { ...command, combo: isOwner ? combo : undefined };
+  });
 }
 
 export function useCommandCombo(commandId: string): string | undefined {

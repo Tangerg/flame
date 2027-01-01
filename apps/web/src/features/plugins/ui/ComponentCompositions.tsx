@@ -13,6 +13,7 @@ import type { ContributionScope } from "@/extensions/definePlugin";
 import { reportPluginError } from "@/extensions/errors";
 import {
   type InstalledPackage,
+  isPresented,
   operationBinding,
   usePackages,
   packageId,
@@ -126,7 +127,7 @@ export class ComponentCompositions {
         (row) =>
           row.id === binding.source.installationId &&
           row.selected.digest === binding.source.release &&
-          row.presentation === "admitted",
+          isPresented(row),
       );
       if (!installation) throw new Error("The composed plugin release is no longer available.");
       const value = composedValue(binding.value);
@@ -264,7 +265,7 @@ class CompositionInstance {
             (row) =>
               row.id === reference.installationId &&
               row.selected.digest === reference.release &&
-              row.presentation === "admitted",
+              isPresented(row),
           ),
       )
     ) {

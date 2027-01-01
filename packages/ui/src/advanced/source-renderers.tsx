@@ -4,7 +4,6 @@ import {
   Fragment,
   use,
   useImperativeHandle,
-  useMemo,
   useRef,
   type ComponentType,
   type ReactNode,
@@ -192,10 +191,7 @@ export function CodeHighlightProvider({
   review,
   children,
 }: Renderers & { children: ReactNode }) {
-  const renderers = useMemo(
-    () => ({ openSyntax, diff, review }),
-    [openSyntax, diff, review],
-  );
+  const renderers = { openSyntax, diff, review };
   return <SourceRenderers value={renderers}>{children}</SourceRenderers>;
 }
 

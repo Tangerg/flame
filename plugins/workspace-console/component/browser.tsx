@@ -17,6 +17,7 @@ import {
   Notice,
   useContentVisible,
   useFindBar,
+  useFocusReturn,
 } from "@flame/ui";
 import {
   type AddressEntry,
@@ -62,12 +63,17 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
   const [stopping, setStopping] = useState(false);
   const stopButton = useRef<HTMLButtonElement>(null);
   const [frame, setFrame] = useState<Frame>();
+  const selectionButton = useRef<HTMLButtonElement>(null);
+  const inspectButton = useRef<HTMLButtonElement>(null);
+  const diagnosticsButton = useRef<HTMLButtonElement>(null);
+  const screenshotButton = useRef<HTMLButtonElement>(null);
   const triggers = {
-    selection: useRef<HTMLButtonElement>(null),
-    inspect: useRef<HTMLButtonElement>(null),
-    diagnostics: useRef<HTMLButtonElement>(null),
-    screenshot: useRef<HTMLButtonElement>(null),
+    selection: selectionButton,
+    inspect: inspectButton,
+    diagnostics: diagnosticsButton,
+    screenshot: screenshotButton,
   };
+  const { openedFrom, finalFocus } = useFocusReturn();
   const [snapshot, setSnapshot] = useState<PageCapture | ScreenCapture>();
   const [feedback, setFeedback] = useState("");
   const finder = useFindBar({ returnFocus: focusAddress });
@@ -79,9 +85,12 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
     address.current?.select();
   }
   function show(capture: PageCapture | ScreenCapture | undefined) {
+    const trigger = capture ? triggers[capture.kind].current : null;
+    if (trigger) openedFrom(trigger);
     setFeedback(capture ? "" : t("noContent"));
     setSnapshot(capture);
   }
+  const focusAfterCapture = () => finalFocus() || (address.current ?? false);
   const native = useWebKit(context, t, (state) => {
     if (state.error !== undefined) settleAddress(!state.error);
     if (state.focusAddress) focusAddress();
@@ -438,16 +447,14 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
       )}
       <Snapshot
         value={snapshot?.kind === "screenshot" ? undefined : snapshot}
-        trigger={snapshot ? triggers[snapshot.kind] : address}
-        returnFocus={() => address.current}
+        finalFocus={focusAfterCapture}
         dismiss={() => setSnapshot(undefined)}
         context={context}
         locale={locale}
       />
       <Screenshot
         value={snapshot?.kind === "screenshot" ? snapshot : undefined}
-        trigger={triggers.screenshot}
-        returnFocus={() => address.current}
+        finalFocus={focusAfterCapture}
         dismiss={() => setSnapshot(undefined)}
         context={context}
         locale={locale}

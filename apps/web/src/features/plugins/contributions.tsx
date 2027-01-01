@@ -30,6 +30,7 @@ import {
   type PackageRealizationFailure,
   type PackageRealizationSettlement,
   INSTALLED_PLUGIN_LOADER,
+  isPresented,
   PACKAGES_KEY,
   releaseID,
   operationBinding,
@@ -121,14 +122,15 @@ function createPackageReconciler({
       ),
       PACKAGE_ID_PREFIX,
     );
-    const ids = new Set(admitted.map((item) => item.id));
+    const presented = installations.filter(isPresented);
+    const ids = new Set(presented.map((item) => item.id));
     for (const [id, resource] of resources) {
       if (!ids.has(id)) {
         resources.delete(id);
         await resource.lifetime.dispose();
       }
     }
-    for (const installation of admitted) {
+    for (const installation of presented) {
       if (scope.lifetime.signal.aborted) return;
       const signature = installation.selected.digest;
       const previous = resources.get(installation.id);
@@ -151,13 +153,16 @@ function createPackageReconciler({
   };
 }
 
+/** What takes longer to close keeps the plugin in use, as the Runtime will say. */
+const CLOSING_MS = 5_000;
+
 export function registerPackageContributions(
   packages: InstalledPackageState,
   scope: ContributionScope,
   runtime: Pick<RuntimeStream, "connectionGeneration" | "reportConnectionLoss">,
   host: PackageHost,
 ): void {
-  const { client, process } = host;
+  const { client, modules, process } = host;
   contributeLayout(scope, "chat.search", {
     id: "pending-transcript-find",
     component: PendingTranscriptFind,
@@ -174,6 +179,9 @@ export function registerPackageContributions(
     client.componentCommands,
     track,
   );
+  let pending = Promise.withResolvers<void>();
+  const requestRefresh = () => pending.resolve();
+  const withdrawn = new Set<string>();
   signal.addEventListener(
     "abort",
     packages.publishOperations({
@@ -185,6 +193,19 @@ export function registerPackageContributions(
       track,
       commands: new TrackedCommands({ signal, track }),
       pendingCommands,
+      holdsPanel: modules.holdsPanel,
+      withdrawn: async (id, change) => {
+        withdrawn.add(id);
+        requestRefresh();
+        try {
+          const closing = AbortSignal.any([signal, AbortSignal.timeout(CLOSING_MS)]);
+          await settleBeforeAbort(modules.released(id), closing);
+          return await change();
+        } finally {
+          withdrawn.delete(id);
+          requestRefresh();
+        }
+      },
     }),
   );
   const releases = new Map<string, Promise<InstalledPackage["release"]>>();
@@ -215,7 +236,8 @@ export function registerPackageContributions(
       const failures = new Map<string, unknown>();
       results.forEach((result, index) => {
         if (result.status === "fulfilled") {
-          installations.push(result.value);
+          const installation = result.value;
+          installations.push({ ...installation, isWithdrawn: withdrawn.has(installation.id) });
         } else {
           failures.set(rows[index]!.id, result.reason);
         }
@@ -266,8 +288,6 @@ export function registerPackageContributions(
     },
   });
 
-  let pending = Promise.withResolvers<void>();
-  const requestRefresh = () => pending.resolve();
   lifetime.defer(
     process.followCatalogs((topics) => {
       if (topics.includes("bindings")) {

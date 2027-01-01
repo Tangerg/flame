@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import type { Request } from "@flame/runtime-client/wire";
 import { ButtonPrimitive, Link, themeTransition, type RequestCardHandle } from "@flame/ui";
@@ -42,10 +42,7 @@ function Asker({ request, rows }: { request: Request; rows: readonly TranscriptR
   const t = useT();
   const workspace = useWorkspace();
   const { runId } = request;
-  const call = useMemo(
-    () => subagentsOf(rows).find(({ run }) => run.id === runId)?.call,
-    [rows, runId],
-  );
+  const call = subagentsOf(rows).find(({ run }) => run.id === runId)?.call;
   return (
     <Link
       quiet

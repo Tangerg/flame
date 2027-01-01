@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   failureText,
   type LogRow,
@@ -40,6 +40,10 @@ interface Read {
   error?: { operation: "read" | "clear"; cause: unknown };
 }
 
+const failed =
+  (operation: "read" | "clear", cause: unknown) =>
+  (previous: Read): Read => ({ ...previous, error: { operation, cause } });
+
 /** What a record says in words and IDs. The page shows its numbers in another form. */
 function says({ attrs, ...record }: SpanRow | MetricRow | LogRow) {
   return [
@@ -66,7 +70,7 @@ function search(
 export function Diagnostics({ context, locale }: PluginComponentProps) {
   const { telemetry, signal: lifetime } = context;
   const t = useTranslator(CATALOGS, locale);
-  const fmt = useMemo(() => makeFormatters(locale), [locale]);
+  const fmt = makeFormatters(locale);
   const [signal, setSignal] = useState<Signal>("spans");
   const [text, setText] = useState("");
   const [{ snapshot, error }, setRead] = useState<Read>({});
@@ -76,10 +80,7 @@ export function Diagnostics({ context, locale }: PluginComponentProps) {
       lifetime.throwIfAborted();
       setRead({ snapshot: telemetry.read() });
     } catch (cause) {
-      setRead((previous) => ({
-        ...previous,
-        error: { operation: "read", cause },
-      }));
+      setRead(failed("read", cause));
     }
   }, [telemetry, lifetime]);
   useEffect(refresh, [refresh]);
@@ -91,17 +92,11 @@ export function Diagnostics({ context, locale }: PluginComponentProps) {
       setRead({});
       refresh();
     } catch (cause) {
-      setRead((previous) => ({
-        ...previous,
-        error: { operation: "clear", cause },
-      }));
+      setRead(failed("clear", cause));
     }
   }
   const query = text.trim().toLocaleLowerCase();
-  const found = useMemo(
-    () => snapshot && search(snapshot, query),
-    [snapshot, query],
-  );
+  const found = snapshot && search(snapshot, query);
   return (
     <Panel
       label={t("panel.title")}

@@ -43,16 +43,18 @@ export function useCommand(
 
   async function follow(answer: PromiseLike<unknown>) {
     setError(undefined);
+    let output: unknown;
     try {
-      const output = await answer;
-      if (context.signal.aborted) return;
-      const then = next.current;
-      next.current = undefined;
-      then?.(output as never, isAwaited.current);
-      return output;
+      output = await answer;
     } catch (cause) {
       setError(cause);
+      return;
     }
+    if (context.signal.aborted) return;
+    const then = next.current;
+    next.current = undefined;
+    then?.(output as never, isAwaited.current);
+    return output;
   }
 
   /** What was refused is no longer what is asked for. */

@@ -1,6 +1,5 @@
-import { useMemo } from "react";
 import { ShortcutList, type ShortcutItem } from "@flame/ui";
-import { useT, labelText, type MessageKey } from "@/lib/i18n/index";
+import { useT, labelText } from "@/lib/i18n/index";
 import { SHORTCUT } from "@/features/command/public/commands";
 import {
   useEffectiveCommands,
@@ -17,41 +16,30 @@ export function ShortcutsPane() {
   const overrides = useShortcutOverrides((state) => state.overrides);
   const editShortcut = useShortcutOverrides((state) => state.editShortcut);
   const resetAll = useShortcutOverrides((state) => state.resetAll);
-  const rows = useMemo<ShortcutItem[]>(
-    () =>
-      [
-        ...commands.map((command) => ({
-          id: command.id,
-          label: labelText(command.label, t),
-          combo: command.combo,
-          editable: true as const,
-          overridden: Object.hasOwn(overrides, command.id),
-        })),
-        ...fixed.flatMap((shortcut) =>
-          shortcut.description === undefined
-            ? []
-            : [
-                {
-                  id: `fixed:${shortcut.key}`,
-                  label: labelText(shortcut.description, t),
-                  combos: [shortcut.key],
-                },
-              ],
-        ),
-      ].sort((a, b) => a.label.localeCompare(b.label)),
-    [commands, fixed, overrides, t],
-  );
+  const rows: ShortcutItem[] = [
+    ...commands.map((command) => ({
+      id: command.id,
+      label: labelText(command.label, t),
+      combo: command.combo,
+      editable: true as const,
+      overridden: Object.hasOwn(overrides, command.id),
+    })),
+    ...fixed.flatMap((shortcut) =>
+      shortcut.description === undefined
+        ? []
+        : [
+            {
+              id: `fixed:${shortcut.key}`,
+              label: labelText(shortcut.description, t),
+              combos: [shortcut.key],
+            },
+          ],
+    ),
+  ].sort((a, b) => a.label.localeCompare(b.label));
 
-  const composerRows = useMemo(() => {
-    const bindings = new Map<MessageKey, string[]>();
-    for (const { key, description } of composerBindings) {
-      if (!description) continue;
-      const combos = bindings.get(description) ?? [];
-      combos.push(key);
-      bindings.set(description, combos);
-    }
-    return [...bindings].map(([id, combos]) => ({ id, label: t(id), combos }));
-  }, [composerBindings, t]);
+  const composerRows = [...Map.groupBy(composerBindings, ({ description }) => description)].flatMap(
+    ([id, bindings]) => (id ? [{ id, label: t(id), combos: bindings.map(({ key }) => key) }] : []),
+  );
 
   return (
     <ShortcutList

@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import type { Translate } from "@flame/component-sdk";
 import { MetricTrend } from "@flame/ui";
 import {
@@ -38,38 +37,36 @@ export function Overview({
   const label = (field: Measure) =>
     t(field === "cost" ? "fact.estimatedCost" : `fact.tokens.${field}Tokens`);
   const measureLabel = label(measure);
-  const plot = useMemo(() => {
-    const cost = measure === "cost";
-    return {
-      locale,
-      axis: "time" as const,
-      rows: days.map(({ day, bucket }) => {
-        // A day without calls used nothing; one whose calls went unreported is unknown.
-        const value = bucket ? measured(bucket, measure) : 0;
-        return {
-          key: day,
-          bucket,
-          label: fmt.day(day),
-          x: Date.parse(day),
-          values: [
-            value === undefined
-              ? undefined
-              : {
-                  value,
-                  text: cost ? fmt.money(value, currency) : fmt.count(value),
-                },
-          ],
-        };
-      }),
-      series: [
-        {
-          kind: days.length > MOST_BARS ? ("area" as const) : ("bar" as const),
-          label: measureLabel,
-        },
-      ],
-      formatTick: cost ? fmt.moneyTick(currency) : undefined,
-    };
-  }, [days, measure, measureLabel, currency, fmt, locale]);
+  const isCost = measure === "cost";
+  const plot = {
+    locale,
+    axis: "time" as const,
+    rows: days.map(({ day, bucket }) => {
+      // A day without calls used nothing; one whose calls went unreported is unknown.
+      const value = bucket ? measured(bucket, measure) : 0;
+      return {
+        key: day,
+        bucket,
+        label: fmt.day(day),
+        x: Date.parse(day),
+        values: [
+          value === undefined
+            ? undefined
+            : {
+                value,
+                text: isCost ? fmt.money(value, currency) : fmt.count(value),
+              },
+        ],
+      };
+    }),
+    series: [
+      {
+        kind: days.length > MOST_BARS ? ("area" as const) : ("bar" as const),
+        label: measureLabel,
+      },
+    ],
+    formatTick: isCost ? fmt.moneyTick(currency) : undefined,
+  };
   return (
     <MetricTrend
       label={t("overview.title")}

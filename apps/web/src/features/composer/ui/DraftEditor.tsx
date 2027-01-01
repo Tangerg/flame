@@ -1,6 +1,6 @@
 import {
-  useCallback,
   useEffect,
+  useEffectEvent,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
@@ -35,6 +35,7 @@ import {
   isExactShortcutMatch,
   mergeRegister,
   type LexicalEditor,
+  type PasteCommandType,
 } from "lexical";
 import * as stylex from "@stylexjs/stylex";
 import { DraftFrame, draftText, isImeKey, useContentVisible } from "@flame/ui";
@@ -54,9 +55,9 @@ import {
   composerKeyBindingKey,
   composerPasteIntent,
 } from "@/features/composer/application/composerInputEvents";
-import { type DraftContent } from "@/features/composer/domain/draft";
+import type { DraftContent } from "@/features/composer/domain/draft";
 import type { ComposerDraft, DraftTextBlocks } from "@/features/composer/domain/composerDraft";
-import { type SlashCommandSuggestion } from "@/features/composer/public/extensionPoints";
+import type { SlashCommandSuggestion } from "@/features/composer/public/extensionPoints";
 import { DraftSuggestions } from "@/features/composer/ui/DraftSuggestions";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { useT } from "@/lib/i18n/index";
@@ -225,8 +226,9 @@ function Input({ ref, currentDraft, onChange, onKey, onAddImages, acceptsImages 
             root.contains(root.ownerDocument.activeElement) ||
             event.isComposing ||
             editor.isComposing()
-          )
+          ) {
             return false;
+          }
           event.preventDefault();
           return true;
         },
@@ -234,10 +236,11 @@ function Input({ ref, currentDraft, onChange, onKey, onAddImages, acceptsImages 
       ),
     [editor],
   );
-  const takeKey = useCallback(
+  const takeKey = useEffectEvent(
     (event: KeyboardEvent | null, commandKey: "Enter" | "Escape" | null) => {
-      if (!event || !visible || event.defaultPrevented || editor.isComposing() || isImeKey(event))
+      if (!event || !visible || event.defaultPrevented || editor.isComposing() || isImeKey(event)) {
         return false;
+      }
 
       const key = composerKeyBindingKey(event);
       if ((key === "Enter" || key === "Escape" ? key : null) !== commandKey) return false;
@@ -253,8 +256,27 @@ function Input({ ref, currentDraft, onChange, onKey, onAddImages, acceptsImages 
         TEXT_FORMAT_KEYS.some((format) => isExactShortcutMatch(event, format, CONTROL_OR_META))
       );
     },
-    [editor, visible, onKey],
   );
+  const takePaste = useEffectEvent((event: PasteCommandType) => {
+    if (!(event instanceof ClipboardEvent)) return false;
+    const files = imageFiles(event.clipboardData?.files);
+    const intent = composerPasteIntent(
+      files,
+      event.clipboardData?.getData("text/plain") ?? "",
+      acceptsImages,
+    );
+    if (files.length && !acceptsImages) {
+      messages.notify("error", t("composer.attachImage.unsupported"));
+    }
+    if (intent.kind === "native") return false;
+    event.preventDefault();
+    if (intent.kind === "images") onAddImages(intent.files);
+    if (intent.kind === "large-text") {
+      $addUpdateTag(HISTORY_PUSH_TAG);
+      $setTextBlocks(currentDraft().appendText(intent.text, crypto.randomUUID()).textBlocks);
+    }
+    return true;
+  });
   useEffect(
     () =>
       mergeRegister(
@@ -274,35 +296,9 @@ function Input({ ref, currentDraft, onChange, onKey, onAddImages, acceptsImages 
           (event) => takeKey(event, "Escape"),
           COMMAND_PRIORITY_BEFORE_EDITOR,
         ),
+        editor.registerCommand(PASTE_COMMAND, (event) => takePaste(event), COMMAND_PRIORITY_LOW),
       ),
-    [editor, takeKey],
-  );
-  useEffect(
-    () =>
-      editor.registerCommand(
-        PASTE_COMMAND,
-        (event) => {
-          if (!(event instanceof ClipboardEvent)) return false;
-          const files = imageFiles(event.clipboardData?.files);
-          const intent = composerPasteIntent(
-            files,
-            event.clipboardData?.getData("text/plain") ?? "",
-            acceptsImages,
-          );
-          if (files.length && !acceptsImages)
-            messages.notify("error", t("composer.attachImage.unsupported"));
-          if (intent.kind === "native") return false;
-          event.preventDefault();
-          if (intent.kind === "images") onAddImages(intent.files);
-          if (intent.kind === "large-text") {
-            $addUpdateTag(HISTORY_PUSH_TAG);
-            $setTextBlocks(currentDraft().appendText(intent.text, crypto.randomUUID()).textBlocks);
-          }
-          return true;
-        },
-        COMMAND_PRIORITY_LOW,
-      ),
-    [editor, onAddImages, currentDraft, acceptsImages, messages, t],
+    [editor],
   );
   return (
     <>

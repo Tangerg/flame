@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   failureText,
   type PluginComponentProps,
@@ -46,7 +46,7 @@ const TOPICS = [{ name: "usage" }] as const;
 
 export function Usage({ context, locale }: PluginComponentProps) {
   const t = useTranslator(CATALOGS, locale);
-  const fmt = useMemo(() => makeFormatters(locale), [locale]);
+  const fmt = makeFormatters(locale);
   const [period, setPeriod] = useState<Period>("all");
   const [day, setDay] = useState<string>();
   const [group, setGroup] = useState<Grouping>("byModel");

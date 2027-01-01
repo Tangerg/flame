@@ -6,7 +6,7 @@ import {
   settledApproval,
   toolFileChanges,
 } from "@/features/agent/public/messagePresentation";
-import { type ToolCall } from "@/features/agent/public/sessionView";
+import type { ToolCall } from "@/features/agent/public/sessionView";
 import { AttachedRows } from "@/features/chat/message/ui/MessageAttachments";
 import { useToolSource } from "@/features/plugins/public/tools";
 import { CodeArtifact, useContentVisible } from "@/ui/index";
@@ -231,7 +231,7 @@ export function ToolInspector({
         {attachments && <AttachedRows items={attachments} />}
       </ToolResultLayout>
     ));
-  if (unconfirmed)
+  if (unconfirmed) {
     return (
       <>
         <UnconfirmedTool tool={tool}>{args}</UnconfirmedTool>
@@ -239,6 +239,7 @@ export function ToolInspector({
         {resultPanel}
       </>
     );
+  }
   if (!resultPanel && !args && !approved) return null;
 
   return (

@@ -4,7 +4,6 @@ import {
   type ReactNode,
   useId,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type MouseEvent,
@@ -417,25 +416,10 @@ export function Plot<Row extends PlotRow>(props: PlotProps<Row>) {
     observer.observe(target);
     return () => observer.disconnect();
   }, []);
-  const layout = useMemo(
-    () =>
-      plotLayout(
-        { rows, series, axis, band, threshold, isCompact, locale, formatTick },
-        width,
-        font,
-      ),
-    [
-      rows,
-      series,
-      axis,
-      band,
-      threshold,
-      isCompact,
-      locale,
-      formatTick,
-      width,
-      font,
-    ],
+  const layout = plotLayout(
+    { rows, series, axis, band, threshold, isCompact, locale, formatTick },
+    width,
+    font,
   );
   const [cursor, setCursor] = useState<string>();
   // Keyboard navigation and tapping a read-only chart preview a point.

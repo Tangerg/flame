@@ -1,4 +1,4 @@
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { WorkbenchContext, Translate } from "@flame/component-sdk";
 import {
   CodeField,
@@ -15,6 +15,7 @@ import {
 import { LaunchPicker } from "./launch";
 import { IMPORT, type MCPSettings } from "./settings";
 import { CommandFeedback } from "./feedback";
+
 const EXAMPLE = JSON.stringify(
   {
     mcpServers: {
@@ -24,6 +25,7 @@ const EXAMPLE = JSON.stringify(
   null,
   2,
 );
+
 const ISSUE_KEYS: Record<McpImportIssue["kind"], string> = {
   json: "mcp.import.invalidJson",
   shape: "mcp.import.invalidShape",
@@ -37,6 +39,17 @@ const ISSUE_KEYS: Record<McpImportIssue["kind"], string> = {
   url: "mcp.import.missingUrl",
   timeout: "mcp.import.invalidTimeout",
 };
+
+/** The servers in an unfinished text that start a program on this computer. */
+function programsOf(text: string) {
+  try {
+    return parseMcpImport(text).filter((server) => server.process);
+  } catch (error) {
+    if (error instanceof McpImportError) return [];
+    throw error;
+  }
+}
+
 export function ImportDialog({
   context,
   settings,
@@ -63,14 +76,7 @@ export function ImportDialog({
   const [selections, setSelections] = useState(
     new Map<string, LaunchSelection>(),
   );
-  const programs = useMemo(() => {
-    try {
-      return parseMcpImport(text).filter((item) => item.process);
-    } catch (error) {
-      if (error instanceof McpImportError) return [];
-      throw error;
-    }
-  }, [text]);
+  const programs = programsOf(text);
 
   const write = (next: string) => {
     setIssue(undefined);

@@ -1,5 +1,4 @@
 import * as stylex from "@stylexjs/stylex";
-import type { StyleXArray, StyleXStyles } from "@stylexjs/stylex";
 import type { ComponentPropsWithRef } from "react";
 import { clsx } from "clsx";
 import { color, font, space } from "../tokens.stylex";
@@ -31,7 +30,7 @@ export function DiffStat({
 }: Omit<ComponentPropsWithRef<"span">, "children"> & {
   added: number | undefined;
   removed: number | undefined;
-  styles?: StyleXArray<StyleXStyles | null | false>;
+  styles?: stylex.StyleXArray<stylex.StyleXStyles | null | false>;
 }) {
   const styled = stylex.props(styles.row, extra);
   return (

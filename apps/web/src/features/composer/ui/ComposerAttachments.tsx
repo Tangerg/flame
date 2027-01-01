@@ -1,5 +1,5 @@
 import { iconGlyph } from "@/ui/icons/index";
-import { type RefObject, useMemo } from "react";
+import type { RefObject } from "react";
 import type { ComposerAttachment } from "@/features/composer/public/attachments";
 import {
   AttachmentChip,
@@ -81,8 +81,8 @@ interface Props {
 
 export function ComposerAttachments({ parts, onRemove, editor, composerInput }: Props) {
   const t = useT();
-  const text = useMemo(() => textLabels(t), [t]);
-  const labels = useMemo(() => draftAttachmentLabels(parts, t, text), [parts, t, text]);
+  const text = textLabels(t);
+  const labels = draftAttachmentLabels(parts, t, text);
   const items = parts.map((part): AttachmentEntry => {
     const { id } = part;
     const remove = () => {

@@ -165,12 +165,11 @@ export const zhTW = {
   "files.unfold": "全部展開",
 
   "refused.changed": "複審記錄在別處改過，現在已經更新。請再試一次。",
-  "refused.tokenMissing":
-    "GitHub 要求有權杖才能這樣做。請在「設定 › 外掛」中為 GitHub 外掛新增。",
+  "refused.tokenMissing": "GitHub 要求有權杖才能這樣做。",
   "refused.forbidden": "權杖沒有這項權限。",
   "refused.missing": "GitHub 上沒有這個 PR，或權杖無權查看。",
   "refused.tooMany": "對 GitHub 的請求太多，過一段時間才會再有回應。",
-  "refused.token": "GitHub 不接受這個權杖。請在「設定 › 外掛」中換一個。",
+  "refused.token": "GitHub 不接受這個權杖，請換一個。",
   "refused.unreachable": "無法連線到 GitHub。",
 
   "task.failing": "檢查沒通過",

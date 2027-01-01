@@ -130,8 +130,9 @@ export function FindBar({
           event.defaultPrevented ||
           event.key !== "Escape" ||
           isImeKey(event.nativeEvent)
-        )
+        ) {
           return;
+        }
         event.preventDefault();
         event.stopPropagation();
         onClose();
@@ -150,8 +151,9 @@ export function FindBar({
             event.defaultPrevented ||
             event.key !== "Enter" ||
             isImeKey(event.nativeEvent)
-          )
+          ) {
             return;
+          }
           event.preventDefault();
           move?.(event.shiftKey && labels.previous ? "previous" : "next");
         }}

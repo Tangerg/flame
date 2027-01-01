@@ -113,6 +113,11 @@ export function buildTranscriptRows(view: AgentSessionView): readonly Transcript
   );
 }
 
+/** A message whose Session is still being opened. */
+export function openingTranscriptRow(message: Message): TranscriptRow {
+  return transcriptRow(message, { kind: "unassigned" }, NO_FACTS, {});
+}
+
 /** The messages a Run came to its answer with, and how long it worked for it. */
 function answeredSteps(
   messages: readonly Message[],
@@ -124,8 +129,11 @@ function answeredSteps(
     const { id, runId, role, phase } = messages[index]!;
     const run = runId === null ? undefined : runs.get(runId);
     if (!run || run.outcome?.type !== "completed" || run.activeMs === null) continue;
-    if (phase === "final") answered.add(run.id);
-    else if (role !== "user" && answered.has(run.id)) steps.set(id, run.activeMs);
+    if (phase === "final") {
+      answered.add(run.id);
+    } else if (role !== "user" && answered.has(run.id)) {
+      steps.set(id, run.activeMs);
+    }
   }
   return steps;
 }

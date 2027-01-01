@@ -8,7 +8,7 @@ export const zhTW: Record<string, string> = {
   "section.library": "個人庫",
   "read.failed": "無法讀取技能。",
   "off.title": "此 Runtime 未啟用技能",
-  "off.sub": "請在「設定 → 連線」中連線至支援技能的 Runtime。",
+  "off.sub": "請連線至支援技能的 Runtime。",
   "folder.none": "選擇資料夾後可檢視其中的技能",
   "empty.available": "沒有可用的技能",
   "empty.proposals": "沒有待處理的提議",

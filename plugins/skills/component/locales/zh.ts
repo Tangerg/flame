@@ -8,7 +8,7 @@ export const zh: Record<string, string> = {
   "section.library": "个人库",
   "read.failed": "无法读取技能。",
   "off.title": "此 Runtime 未启用技能",
-  "off.sub": "请在「设置 → 连接」中连接支持技能的 Runtime。",
+  "off.sub": "请连接支持技能的 Runtime。",
   "folder.none": "选择文件夹后可查看其中的技能",
   "empty.available": "没有可用的技能",
   "empty.proposals": "没有待处理的提议",

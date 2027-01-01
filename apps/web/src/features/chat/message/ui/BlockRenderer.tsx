@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { face, leading, room, space, type } from "@flame/ui/tokens.stylex";
-import { themeTransition } from "@flame/ui";
+import { themeTransition, ActivityFold, activityLine, SentMessage } from "@flame/ui";
 import { AnimatePresence, motion } from "motion/react";
 import {
   type ComponentProps,
@@ -9,10 +9,10 @@ import {
   type SyntheticEvent,
   use,
 } from "react";
-import { type ContentBlock } from "@/features/agent/public/contentBlock";
+import type { ContentBlock } from "@/features/agent/public/contentBlock";
 import { submittedInteraction } from "@/features/agent/public/interactionInput";
 import { messageRowKey, type Message, type ToolCall } from "@/features/agent/public/sessionView";
-import { type TranscriptRow, type TurnFacts } from "@/features/agent/public/conversation";
+import type { TranscriptRow, TurnFacts } from "@/features/agent/public/conversation";
 import {
   planRenderUnits,
   toolActivity,
@@ -52,7 +52,6 @@ import {
 import { InteractionPreview } from "./InteractionPreview";
 import { SearchableSteps, TranscriptReaders } from "./TranscriptReaders";
 import { STEPS_OF } from "./useStepFolds";
-import { ActivityFold, activityLine, SentMessage } from "@flame/ui";
 import type { Translate } from "@/lib/i18n/index";
 import { TRANSCRIPT_MESSAGE_ITEM } from "@/ui/agent/transcript-source";
 export type { BlockCtx } from "@/features/chat/message/ui/blockContext";
@@ -84,10 +83,11 @@ function renderToolBlock(
 ) {
   if (!tool) return null;
   const subagents = facts.delegatedRuns[tool.id];
-  if (subagents)
+  if (subagents) {
     return subagents.map((narrative) => (
       <SubagentRow key={narrative.run.id} subagent={{ ...narrative, call: tool, facts }} />
     ));
+  }
   return (
     <ToolCard
       key={tool.id}
@@ -176,8 +176,9 @@ const standingTool = (name: string) =>
   lookupExtensionByKey(TOOL_STANDING_SURFACE, name) !== undefined;
 
 function attachedUnit(unit: MessageRenderUnit): AttachedItem | undefined {
-  if (unit.kind === "block" && isAttached(unit.block))
+  if (unit.kind === "block" && isAttached(unit.block)) {
     return { id: String(unit.index), block: unit.block };
+  }
 }
 
 /** Attachments that follow one another share their rows. */
@@ -185,8 +186,11 @@ function unitGroups(units: readonly MessageRenderUnit[]): MessageRenderUnit[][] 
   const groups: MessageRenderUnit[][] = [];
   for (const unit of units) {
     const last = groups.at(-1);
-    if (last && attachedUnit(unit) && attachedUnit(last[0]!)) last.push(unit);
-    else groups.push([unit]);
+    if (last && attachedUnit(unit) && attachedUnit(last[0]!)) {
+      last.push(unit);
+    } else {
+      groups.push([unit]);
+    }
   }
   return groups;
 }
@@ -308,8 +312,11 @@ function TranscriptPrompt({
       {...body}
       defaultExpanded={prompts?.has(rowKey) ?? false}
       onExpandedChange={(expanded) => {
-        if (expanded) prompts?.add(rowKey);
-        else prompts?.delete(rowKey);
+        if (expanded) {
+          prompts?.add(rowKey);
+        } else {
+          prompts?.delete(rowKey);
+        }
       }}
     />
   );

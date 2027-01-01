@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useMemo, useRef, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { FileResult } from "../basic/file-name";
 import { InlineAutocomplete } from "./inline-autocomplete";
 import { isFindKey, isImeKey } from "../keyboard";
@@ -51,10 +51,7 @@ export function FileFilter({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const files = useRef<HTMLDivElement>(null);
-  const matches = useMemo(
-    () => paths?.map((id) => ({ id, label: <FileResult path={id} /> })),
-    [paths],
-  );
+  const matches = paths?.map((id) => ({ id, label: <FileResult path={id} /> }));
   const results = failure || (pending && !matches) ? [] : matches;
   const covered = results !== undefined;
   return (

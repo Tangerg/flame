@@ -177,15 +177,13 @@ export const en = {
 
   "refused.changed":
     "The review was changed elsewhere and is up to date again. Try once more.",
-  "refused.tokenMissing":
-    "GitHub only accepts this with a token. Add one to the GitHub plugin under Settings › Plugins.",
+  "refused.tokenMissing": "GitHub only accepts this with a token.",
   "refused.forbidden": "The token does not allow this.",
   "refused.missing":
     "GitHub has no such pull request, or the token cannot see it.",
   "refused.tooMany":
     "GitHub has had too many requests and will answer again later.",
-  "refused.token":
-    "GitHub does not accept the token. Enter a new one under Settings › Plugins.",
+  "refused.token": "GitHub does not accept the token. Enter a new one.",
   "refused.unreachable": "GitHub cannot be reached.",
 
   "task.failing": "Checks failed",

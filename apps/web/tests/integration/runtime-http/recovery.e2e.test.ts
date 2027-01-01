@@ -138,8 +138,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const selected = current?.candidates.find(
       (row) => row.installationId === plans.id && row.contributionId === "plan-compaction",
     );
-    if (!current || !selected)
+    if (!current || !selected) {
       throw new Error("the recovery fixture requires the Plans compaction provider");
+    }
     await fixture.client.bindings.choose({ role, version: current.version, selected });
   };
 
@@ -183,8 +184,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const later = origin + ".100000001Z";
     const ids: string[] = [];
     onTestFinished(async () => {
-      for (const id of ids)
+      for (const id of ids) {
         await client.sessions.delete(await fixture.deletionTarget(asSessionId(id)));
+      }
     });
     const create = async (
       favorite: boolean,
@@ -549,8 +551,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         queryClient.removeQueries({ queryKey });
         web.dispose();
         await client.close();
-        if (newId && newId !== sessionId)
+        if (newId && newId !== sessionId) {
           await fixture.client.sessions.delete(await fixture.deletionTarget(asSessionId(newId)));
+        }
         await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
       }
     },
@@ -638,10 +641,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     } finally {
       queryClient.removeQueries({ queryKey });
       web.dispose();
-      for (const { card } of [usable, session])
+      for (const { card } of [usable, session]) {
         await fixture.client.sessions.delete(
           await fixture.deletionTarget(asSessionId(card.session.id)),
         );
+      }
     }
   });
 
@@ -689,8 +693,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       expect((await fixture.client.runs.list({ sessionId: left })).items).toEqual([]);
     } finally {
       web.dispose();
-      for (const id of sessions)
+      for (const id of sessions) {
         await fixture.client.sessions.delete(await fixture.deletionTarget(id));
+      }
     }
   }, 30_000);
 
@@ -707,8 +712,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         ["sessions.create", "commands.get"].includes(
           new Headers(init?.headers).get(HTTP_HEADERS.method) ?? "",
         )
-      )
+      ) {
         throw new Error("disconnected before the original creation could be reobserved");
+      }
       return fault.fetch(url, init);
     });
     const reported: string[] = [];
@@ -758,8 +764,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     } finally {
       web.dispose();
       await client.close();
-      for (const { session } of await created())
+      for (const { session } of await created()) {
         await fixture.client.sessions.delete(await fixture.deletionTarget(asSessionId(session.id)));
+      }
     }
   }, 30_000);
 
@@ -1224,8 +1231,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     } finally {
       web.dispose();
       await remote.close();
-      for (const id of forks.reverse())
+      for (const id of forks.reverse()) {
         await client.sessions.delete(await fixture.deletionTarget(id));
+      }
     }
   }, 30000);
 
@@ -1272,7 +1280,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const observer = await client.sessions.watch({ sessionId });
     const reset = within(
       (async () => {
-        for await (const event of observer.events) if (event.reset) return event.reset;
+        for await (const event of observer.events) {
+          if (event.reset) return event.reset;
+        }
         throw new Error("history watch ended without a reset");
       })(),
       "the other window observing the new history",
@@ -1286,10 +1296,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
           localToken: fixture.localToken,
           fetch: async (url, init) => {
             const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
-            if (loss === "decision" && method === "commands.get")
+            if (loss === "decision" && method === "commands.get") {
               throw new Error("receipt unavailable");
-            if (loss === "attachment" && String(url).includes("/content/"))
+            }
+            if (loss === "attachment" && String(url).includes("/content/")) {
               throw new Error("attachment offline");
+            }
             const response = await fetch(url, init);
             if (method === "history.rollback") {
               writes.push(rpcCommandKey(init?.body)!);
@@ -1552,8 +1564,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     let rewinding = false;
     const client = fixture.createRuntimeClient(async (url, init) => {
       const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
-      if (rewinding && (method === "sessions.snapshot" || method === "sessions.watch"))
+      if (rewinding && (method === "sessions.snapshot" || method === "sessions.watch")) {
         return new Response(null, { status: 500 });
+      }
       // The Session can be read again before the reply to the rollback arrives.
       if (method === "history.rollback") rewinding = true;
       return fetch(url, init);

@@ -25,8 +25,9 @@ function headerActionInset(
   if (
     head?.rows.length !== 1 ||
     getComputedStyle(table).direction !== direction
-  )
+  ) {
     return;
+  }
   const cells = head.rows[0]!.cells;
   const end = cells.item(cells.length - 1);
   if (!end) return;
@@ -180,8 +181,9 @@ export function trackTable(
       },
       fit: { pinned, whole },
     };
-    if (isSameShare(told.share, next.share) && isSameFit(told.fit, next.fit))
+    if (isSameShare(told.share, next.share) && isSameFit(told.fit, next.fit)) {
       return settle();
+    }
     return () => {
       told = { ...told, ...next };
       tell(next);
@@ -208,8 +210,9 @@ export function trackTable(
       isFilled
         ? room === filled?.room && regular === filled.regular && fit
         : !filled
-    )
+    ) {
       return fitColumns();
+    }
     return () => {
       fill(isFilled ? { room, regular } : undefined);
       return fitColumns;
@@ -217,8 +220,9 @@ export function trackTable(
   };
   const findRoom = (column: number): Write | void => {
     const { clientWidth, scrollWidth } = viewport;
-    if (!filled && hasScrollRange(scrollWidth, clientWidth))
+    if (!filled && hasScrollRange(scrollWidth, clientWidth)) {
       needs = scrollWidth;
+    }
     const isWide = needs !== undefined && hasScrollRange(needs, column);
     if (isWide === frame.hasAttribute("data-wide")) return fillFrame();
     return () => {

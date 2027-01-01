@@ -100,8 +100,11 @@ export class StreamPacer {
     const shown = goesOn ? this.view.text.length : 0;
     const stops = reads(source, shown, state);
     if (goesOn && isPaced) {
-      if (state !== "complete") this.finishBy = 0;
-      else if (this.live) this.finishBy = now + FINISH_MS;
+      if (state !== "complete") {
+        this.finishBy = 0;
+      } else if (this.live) {
+        this.finishBy = now + FINISH_MS;
+      }
       this.stops = stops;
       this.next = stops.next().value;
     } else {

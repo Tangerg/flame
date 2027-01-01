@@ -94,7 +94,7 @@ export function WorktreePage({
   worktree,
   missing,
   remember,
-  viewport,
+  viewportRef,
   scope,
   controls,
   feedback,
@@ -109,7 +109,7 @@ export function WorktreePage({
   worktree?: Worktree;
   missing: boolean;
   remember(position: HandoffPosition | undefined): void;
-  viewport: RefObject<HTMLDivElement | null>;
+  viewportRef: RefObject<HTMLDivElement | null>;
   scope: string;
   controls: ReactNode;
   feedback: ReactNode;
@@ -140,7 +140,7 @@ export function WorktreePage({
   >(undefined);
 
   useLayoutEffect(() => {
-    const body = viewport.current;
+    const body = viewportRef.current;
     if (!reading) {
       positioned.current = undefined;
       pendingFocus.current = undefined;
@@ -160,7 +160,7 @@ export function WorktreePage({
         fileHeading.current?.focus({ preventScroll: true });
       }
     }
-  }, [visible, scrollKey, reading, viewport]);
+  }, [visible, scrollKey, reading, viewportRef]);
 
   function back() {
     if (!file || !reading) return onClose();
@@ -175,11 +175,11 @@ export function WorktreePage({
       controls={controls}
       view={scope}
       feedback={feedback}
-      bodyViewportRef={viewport}
+      bodyViewportRef={viewportRef}
       bodyScrollKey={scrollKey}
       style={file ? { maxWidth: "none" } : undefined}
       onScrollCapture={(event) => {
-        const body = viewport.current;
+        const body = viewportRef.current;
         if (visible && body?.clientHeight && event.target === body && reading) {
           changes.read({ ...reading, top: body.scrollTop });
         }
@@ -221,7 +221,7 @@ export function WorktreePage({
                   changes.read({
                     ...reading,
                     layout,
-                    top: viewport.current?.scrollTop ?? reading.top,
+                    top: viewportRef.current?.scrollTop ?? reading.top,
                   })
                 }
               />

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
   bringFocus,
@@ -130,13 +130,10 @@ export function SlideStudio({
   const editor = useRef<HTMLDivElement>(null);
   const selectedControl = useRef<HTMLButtonElement>(null);
   const savedLayout = live.read?.value;
-  const layout = useMemo(
-    () =>
-      savedLayout && editedDraft
-        ? preview(savedLayout, editedDraft.operations)
-        : savedLayout,
-    [savedLayout, editedDraft],
-  );
+  const layout =
+    savedLayout && editedDraft
+      ? preview(savedLayout, editedDraft.operations)
+      : savedLayout;
   const slide =
     layout?.slides.find((entry) => entry.id === selection?.slide) ??
     layout?.slides[0];

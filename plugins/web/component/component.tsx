@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import {
   type ToolResultComponentProps,
   type Translate,
@@ -263,17 +262,14 @@ export function WebResult({ context, locale }: ToolResultComponentProps) {
   const t = useTranslator(CATALOGS, locale);
   const result = context.toolResult?.result;
   const component = context.component.componentId;
-  const { source, reading } = useMemo(() => {
-    if (result === undefined) {
-      throw new Error("A recorded Web result is required");
-    }
-    const source = recordedResultText(result);
-    const reading: Reading = readResponse(component, record(result), t) ?? {
-      label: t("caption.result"),
-      rows: sourceRows(source),
-    };
-    return { source, reading };
-  }, [component, result, t]);
+  if (result === undefined) {
+    throw new Error("A recorded Web result is required");
+  }
+  const source = recordedResultText(result);
+  const reading: Reading = readResponse(component, record(result), t) ?? {
+    label: t("caption.result"),
+    rows: sourceRows(source),
+  };
   return (
     <RecordedRows
       label={reading.label}

@@ -47,7 +47,7 @@ function explain(error: unknown, t: Translate) {
  */
 export function AcceptDialog({
   work,
-  method = work?.method,
+  method,
   claims,
   onAccept,
   ...dialog

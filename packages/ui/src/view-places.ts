@@ -33,9 +33,13 @@ export function useArrival() {
  * Brings a scroller back to where its reader left the panel's view. A view seen
  * for the first time starts at its top.
  */
-export function useViewPlace<E extends HTMLElement>(
+export function useViewPlace<E extends HTMLElement>(name: string) {
+  return usePlaceIn<E>(useContext(ViewsContext), name);
+}
+
+export function usePlaceIn<E extends HTMLElement>(
+  { view, places }: Views,
   name: string,
-  { view, places }: Views = useContext(ViewsContext),
 ) {
   const scroller = useRef<E>(null);
   const shown = useRef<string>(undefined);

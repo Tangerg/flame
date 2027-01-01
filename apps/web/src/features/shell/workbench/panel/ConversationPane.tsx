@@ -18,7 +18,7 @@ import {
 import { Slot } from "@/extensions/host/Slot";
 import { ChatStream } from "@/features/shell/workbench/panel/ChatStream";
 import { ConnectionPage } from "@/features/shell/workbench/panel/ConnectionPage";
-import { type RuntimePresence } from "@/features/connection/public/serviceStatus";
+import type { RuntimePresence } from "@/features/connection/public/serviceStatus";
 import { RunAnnouncer } from "@/features/shell/workbench/panel/RunAnnouncer";
 import { SessionIdentity } from "@/features/shell/workbench/panel/SessionIdentity";
 import { WorkspaceWindowHeader } from "@/features/shell/workbench/panel/WorkspaceWindowHeader";

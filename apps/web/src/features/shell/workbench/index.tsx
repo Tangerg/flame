@@ -1,4 +1,4 @@
-import { type WorkspaceAccess } from "@/features/workspace/public/workspace";
+import type { WorkspaceAccess } from "@/features/workspace/public/workspace";
 import { createRef, type RefObject } from "react";
 import { ChatPanel, type ChatPanelHandle } from "@/features/shell/workbench/panel/ChatPanel";
 import { MarkdownProvider } from "@/features/chat/public/message/rendering";

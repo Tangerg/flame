@@ -40,7 +40,8 @@ interface Props {
   rows: readonly TranscriptRow[];
   ctx: BlockCtx;
   sessionId: string;
-  historyId: string;
+  /** Null while the Session is still being opened. */
+  historyId: string | null;
   hasEarlier: boolean;
 }
 
@@ -50,7 +51,7 @@ export function MessageStream({ rows, ctx, sessionId, historyId, hasEarlier }: P
   const { running } = root;
   const [following, follow] = useReadingState();
   const reader = useMemo(
-    () => (following ? { sessionId, historyId, ...following } : null),
+    () => (following && historyId ? { sessionId, historyId, ...following } : null),
     [sessionId, historyId, following],
   );
   usePublishTranscriptReader(reader);

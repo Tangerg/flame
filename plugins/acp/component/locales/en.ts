@@ -131,7 +131,7 @@ export const en = {
 
   "refused.agentFailed": "{{agent}} says: {{words}}",
   "refused.agentUnavailable":
-    "{{agent}} could not be started. Check the path of its program in Settings › Plugins.",
+    "{{agent}} could not be started. Check the path of its program.",
   "refused.agentChanged":
     "The program of {{agent}} is no longer the one this session was opened with. Start a new session.",
   "refused.signIn": "{{agent}} needs you to sign in first. {{words}}",

@@ -44,15 +44,17 @@ export function ReadingBlock({
         extra,
       )}
       onCopy={(event) => {
-        if (source?.content.current)
+        if (source?.content.current) {
           copyReaderSelection(event, source.text, source.content.current);
+        }
       }}
       onKeyDown={(event) => {
-        if (event.target === event.currentTarget)
+        if (event.target === event.currentTarget) {
           selectAllInReader(
             event,
             source?.content.current ?? event.currentTarget,
           );
+        }
       }}
     >
       {text ? <RecordBody>{children}</RecordBody> : children}

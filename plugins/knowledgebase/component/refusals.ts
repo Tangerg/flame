@@ -1,7 +1,10 @@
 import {
   failureText,
   OperationFailure,
+  settingsAction,
+  type Remedy,
   type Translate,
+  type WorkbenchContext,
 } from "@flame/component-sdk";
 
 const REFUSED: Readonly<Record<string, string>> = {
@@ -25,3 +28,11 @@ export function refusalText(error: unknown, t: Translate): string {
   const key = REFUSED[refusalCode(error) ?? ""];
   return key ? t(key) : failureText(error, t);
 }
+
+/** The embedding model is chosen with the model providers. */
+export const refusalRemedy =
+  (context: WorkbenchContext, t: Translate): Remedy =>
+  (error) =>
+    refusalCode(error) === "model_role_unconfigured"
+      ? settingsAction(context, "model-providers", t)
+      : undefined;

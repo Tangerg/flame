@@ -68,7 +68,7 @@ export function WorkspaceTree({
   const { paths, isPending, error, refetch } = files.useSearch(query);
   const { lastFilePath, expandedDirs } = files.useNavigation();
   const data = files.useChanges();
-  const marks = useMemo(() => workingTree(data, t), [data, t]);
+  const marks = workingTree(data, t);
   return (
     <FileFilter
       labels={{

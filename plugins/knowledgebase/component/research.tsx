@@ -32,7 +32,7 @@ import { openDocument, useOperations } from "./operations";
 import { PartsBar } from "./partsBar";
 import { citationOf, evidencePlace, linesText } from "./passages";
 import { claimQuote, passageQuote, workQuote } from "./quotes";
-import { refusalText } from "./refusals";
+import { refusalRemedy, refusalText } from "./refusals";
 import { SourceWords } from "./sourceWords";
 import { TaskDialog, type Ended } from "./taskDialog";
 import type { Task } from "./tasks";
@@ -103,6 +103,7 @@ export function Research({
   const statement = useRef<HTMLTextAreaElement>(null);
   const addClaim = useRef<HTMLButtonElement>(null);
   const search = typed.trim();
+  const remedy = refusalRemedy(context, t);
   const linkTo = (opened: Opened) =>
     views?.reference(
       context.component.componentId,
@@ -458,7 +459,12 @@ export function Research({
             t={t}
           />
           {!task && (
-            <CommandStatus command={command} explain={refusalText} t={t} />
+            <CommandStatus
+              command={command}
+              explain={refusalText}
+              remedy={remedy}
+              t={t}
+            />
           )}
           {fault !== undefined && (
             <Notice status="danger">{failureText(fault, t)}</Notice>
@@ -499,6 +505,7 @@ export function Research({
               materials={materials}
               search={search}
               contents={contents}
+              remedy={remedy}
               reindexing={reindexing}
               addButton={addButton}
               onOpen={open}
@@ -543,6 +550,7 @@ export function Research({
             context={context}
             projectId={projectId}
             command={command}
+            remedy={remedy}
             finalFocus={finalFocus}
             locale={locale}
             onEnd={end}

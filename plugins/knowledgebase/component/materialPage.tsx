@@ -110,7 +110,8 @@ export function MaterialPage({
   const { id } = material;
   const newest: Place = { part: "materials", id };
   const { value, pages, document } = reading;
-  const { page = 1, revision = material.revision } = opened;
+  const { page = 1 } = opened;
+  const revision = opened.revision ?? material.revision;
   const goTo = (page: number) =>
     onTurn({ ...newest, revision: opened.revision, page });
 

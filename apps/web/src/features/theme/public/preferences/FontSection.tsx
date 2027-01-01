@@ -1,4 +1,4 @@
-import { type Ref, useMemo } from "react";
+import type { Ref } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Select, type SelectOption, SettingGroup, SettingSwitch } from "@flame/ui";
 import {
@@ -39,7 +39,7 @@ function FontPicker({
 }) {
   const t = useT();
   const { fonts: availability } = useTheme();
-  const fonts = useMemo(() => systemFonts(availability, kind === "mono"), [availability, kind]);
+  const fonts = systemFonts(availability, kind === "mono");
   return (
     <Select
       ref={ref}

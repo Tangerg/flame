@@ -49,8 +49,9 @@ function SelectionContextMenu() {
         event.defaultPrevented ||
         (event.target instanceof Element &&
           event.target.closest("input,textarea,[contenteditable]"))
-      )
+      ) {
         return;
+      }
       const target = event.composedPath()[0];
       if (!(target instanceof Node)) return;
       const selection = captureTextSelection(captureAddReference, target);

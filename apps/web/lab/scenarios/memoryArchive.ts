@@ -235,11 +235,12 @@ export class VisualMemory {
         const items = this.#items.filter((candidate) => candidate.project === project);
         const kept = items.find((candidate) => candidate.content === content);
         if (kept?.status === "active") return { item: structuredClone(kept), changed: false };
-        if (kept)
+        if (kept) {
           return {
             item: this.#replace(kept, { status: "active", origin: "user", pinned: false }),
             changed: true,
           };
+        }
         if (items.length >= CAPACITY) {
           refuse("target_full", "agentmemory: target is full", operation);
         }

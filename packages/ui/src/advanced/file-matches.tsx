@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useMemo, useState, type KeyboardEvent } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { CodeFrame } from "./code-block";
 import { FileRow, fileRow } from "./file-row";
@@ -169,8 +169,8 @@ export function FileMatches({
   more,
   onOpen,
 }: FileMatchesProps) {
-  const { files, count } = useMemo(() => groupedHits(hits), [hits]);
-  const words = useMemo(() => matchWords(highlight), [highlight]);
+  const { files, count } = groupedHits(hits);
+  const words = matchWords(highlight);
   const [position, setPosition] = useState(0);
   const active = Math.min(position, count - 1);
   if (!count && !more) return null;

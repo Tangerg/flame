@@ -33,15 +33,15 @@ function keep(conversation: string, until: string, place: ReadingPlace | undefin
  */
 export function useReadingPlace(
   sessionId: string,
-  historyId: string,
+  historyId: string | null,
   root: { readonly runId: string | null; readonly status: string },
   list: ReadingListHandle | undefined,
 ): ReadingPlace | undefined {
-  const conversation = tupleKey(sessionId, historyId);
+  const conversation = historyId && tupleKey(sessionId, historyId);
   const until = tupleKey(root.runId ?? "", root.status);
-  const [initial] = useState(() => recall(conversation, until));
+  const [initial] = useState(() => (conversation ? recall(conversation, until) : undefined));
   useLayoutEffect(() => {
-    if (list) return () => keep(conversation, until, readingPlace(list));
+    if (list && conversation) return () => keep(conversation, until, readingPlace(list));
   }, [conversation, until, list]);
   return initial;
 }

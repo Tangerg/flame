@@ -1,13 +1,11 @@
 import * as stylex from "@stylexjs/stylex";
-import { useRef, type ReactNode, type Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import { RAISED_SURFACE } from "../control-surface";
 import { raised } from "../control-surface.stylex";
 import { draftPlace } from "./draft.stylex";
 import { DraftInput } from "./draft-input";
 import { FileDrop, type FileDropCue } from "./file-drop";
-import { useSharedRef } from "../shared-ref";
 import { SkeletonText } from "../basic/skeleton";
-import { SuggestionFrameContext } from "./suggestion-popup";
 import { color, draft, leading, motion, space, type } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 
@@ -127,11 +125,10 @@ function Box({
   ref,
   ...props
 }: DraftBoxProps) {
-  const box = useRef<HTMLDivElement>(null);
   return (
     <FileDrop
       {...props}
-      ref={useSharedRef(box, ref)}
+      ref={ref}
       drop={drop}
       data-slot="composer-root"
       data-surface-pending={loadingLabel ? "" : undefined}
@@ -158,13 +155,7 @@ function Box({
         }}
       >
         {before}
-        {loadingLabel ? (
-          <SkeletonText label={loadingLabel} />
-        ) : (
-          <SuggestionFrameContext value={box}>
-            {children}
-          </SuggestionFrameContext>
-        )}
+        {loadingLabel ? <SkeletonText label={loadingLabel} /> : children}
       </div>
       {status && (
         <div
@@ -208,3 +199,7 @@ function Box({
   );
 }
 export const DraftBox = Object.assign(Box, { Input: DraftInput });
+
+export function closestDraftBox(element: Element): HTMLElement | null {
+  return element.closest<HTMLElement>('[data-slot="composer-root"]');
+}

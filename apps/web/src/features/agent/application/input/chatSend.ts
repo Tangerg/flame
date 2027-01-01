@@ -1,6 +1,6 @@
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
-import { useCallback, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 import {
   useActiveSessionId,
@@ -11,23 +11,24 @@ import { useRunCancellationPending } from "@/features/agent/application/run/runR
 import { submitAgentInput } from "./submitAgentInput";
 import type { AgentInputSettlement } from "./inputSubmission";
 
+/** A message that the page shows already names its row, and stays there. */
 export type SubmitChatInput = (
   sessionId: string,
   input: DraftPart[],
+  rowKey?: string,
 ) => Promise<AgentInputSettlement> | null;
 
 export function useSubmitChatInput(): SubmitChatInput {
   const agentAccess = useAgentDependencies();
 
-  return useCallback(
-    (sessionId: string, input: DraftPart[]) => submitAgentInput(agentAccess, sessionId, input),
-    [agentAccess],
-  );
+  return (...message) => submitAgentInput(agentAccess, ...message);
 }
 
 export function useMessageUnderWay(): boolean {
+  const { state, view } = useAgentDependencies();
   const resending = useHistoryRewrite()?.resending;
-  return useAgentDependencies().view.useMessageUnderWay() || Boolean(resending);
+  const opening = state.useOpeningMessage();
+  return view.useMessageUnderWay() || Boolean(resending) || Boolean(opening);
 }
 
 export function useAgentInputAvailability() {

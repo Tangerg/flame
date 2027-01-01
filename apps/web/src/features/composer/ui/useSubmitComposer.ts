@@ -1,4 +1,4 @@
-import { use, useCallback } from "react";
+import { use } from "react";
 import { useAgent } from "@/features/agent/public/agent";
 import { useSubmitChatInput } from "@/features/agent/public/input";
 import { submitComposer } from "@/features/composer/application/submitComposer";
@@ -16,17 +16,14 @@ export function useSubmitComposer(): () => void {
   const directory = useWorkingDirectory();
   const { rejectsImages, readiness } = use(ComposerCapabilities);
 
-  return useCallback(
-    () =>
-      submitComposer({
-        agent,
-        composer,
-        directory,
-        sendInput,
-        rejectsImages,
-        readiness: () =>
-          readiness === "ready" && !runtimeCommandsAvailable(runtime) ? "waiting" : readiness,
-      }),
-    [agent, composer, runtime, sendInput, directory, rejectsImages, readiness],
-  );
+  return () =>
+    submitComposer({
+      agent,
+      composer,
+      directory,
+      sendInput,
+      rejectsImages,
+      readiness: () =>
+        readiness === "ready" && !runtimeCommandsAvailable(runtime) ? "waiting" : readiness,
+    });
 }

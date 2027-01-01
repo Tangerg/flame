@@ -6,7 +6,6 @@ import {
   useEffectEvent,
   useId,
   useLayoutEffect,
-  useMemo,
   useState,
   type Dispatch,
   type ReactNode,
@@ -54,7 +53,7 @@ function PlaybackRoot({
   ...attributes
 }: PlaybackProps) {
   const [session, setSession] = useState<Session>();
-  const player = useMemo(() => ({ session, setSession }), [session]);
+  const player = { session, setSession };
   const [dragging, setDragging] = useState<Window | null>(null);
   function interrupt(event: SyntheticEvent) {
     onInteract?.();

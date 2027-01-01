@@ -1,4 +1,4 @@
-import { use, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { use, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import {
   Announcement,
   AsyncContent,
@@ -6,6 +6,7 @@ import {
   ConfirmDialog,
   DialogPresence,
   Disclosure,
+  handoffFocus,
   Icon,
   isConcealed,
   Notice,
@@ -24,6 +25,7 @@ import { useRuntimeLocationLabel } from "@/features/connection/public/runtimeLoc
 import { useNotifications } from "@/features/notifications/public/notifier";
 import type { PackageChoice } from "@/features/plugins/adapters/packageSource";
 import {
+  configurationId,
   installationOf,
   packageId,
   useBackends,
@@ -35,6 +37,7 @@ import {
   configurePlugin,
   INSTALLING,
   installPlugin,
+  takeRelease,
   uninstallPlugin,
 } from "@/features/plugins/adapters/pluginTasks";
 import { isHeld } from "@/features/plugins/adapters/trackedCommands";
@@ -56,14 +59,31 @@ import { CommandNotice } from "./CommandNotice";
 import { InstallDialog } from "./InstallDialog";
 import { PendingCommands } from "./PendingCommands";
 import { PluginErrors } from "./PluginErrors";
-import { labelIn, listedPlugin, type ListedPlugin } from "./pluginPresentation";
+import { labelIn, listedPlugin, needsAttention, type ListedPlugin } from "./pluginPresentation";
 import { PluginRow, type PluginTask } from "./PluginRow";
 import { PluginSettingsDialog } from "./PluginSettingsDialog";
 import { ProviderSelections } from "./ProviderSelections";
 import { SharedEffectSettings } from "./SharedEffects";
 import { UpdateDialog } from "./UpdateDialog";
 
-type Task = { kind: "install" } | { kind: PluginTask; plugin: ListedPlugin };
+type Task =
+  | { kind: "install" }
+  | { kind: PluginTask | "update"; plugin: ListedPlugin; closesPanels: boolean }
+  /** Asked for with one press. The panels that are open would close. */
+  | { kind: "takeUp"; plugins: readonly ListedPlugin[]; open: readonly ListedPlugin[] };
+
+const GROUPS = [
+  { id: "attention", title: "plugins.group.attention" },
+  { id: "own", title: "plugins.group.own" },
+  { id: "flame", title: "plugins.group.flame" },
+  { id: "languages", title: "plugins.contents.languages" },
+] as const;
+type Group = (typeof GROUPS)[number]["id"];
+
+const groupOf = ({ isLanguage, isOwn }: ListedPlugin): Group => {
+  if (isOwn) return "own";
+  return isLanguage ? "languages" : "flame";
+};
 
 export function PluginsPane() {
   const operations = useInstalledPlugins().useOperations();
@@ -101,6 +121,7 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
   const location = useRuntimeLocationLabel(useRuntimeProcess());
   const { messages } = useNotifications();
   const settlement = useInstalledPlugins().useSettlement();
+  const reload = useInstalledPlugins().useReload();
   const installed = usePackages();
   const backends = useBackends();
   const errors = usePluginErrorStore((store) => store.log);
@@ -114,6 +135,9 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const [newest, setNewest] = useState<string>();
+  const [updating, setUpdating] = useState<ReadonlySet<string>>(() => new Set());
+  const [places, setPlaces] = useState<ReadonlyMap<string, Group>>();
+  const [isSettled, setIsSettled] = useState(false);
   const installButton = useRef<HTMLButtonElement>(null);
   const triggers = useRef(new Map<string, HTMLButtonElement>());
   const landing = useRef<string>(undefined);
@@ -133,7 +157,9 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
   if (sought && task?.kind !== "install") setTask({ kind: "install" });
 
   const visible = useContentVisible();
-  const linked = installationOf(workspace.navigation.useViewTarget(WORKSPACE_SETTINGS_VIEW) ?? "");
+  const target = workspace.navigation.useViewTarget(WORKSPACE_SETTINGS_VIEW) ?? "";
+  const linked = installationOf(target);
+  const wantsSettings = !!linked && target === configurationId(linked);
   const [followed, setFollowed] = useState<string>();
   if (linked !== followed) {
     setFollowed(linked);
@@ -142,37 +168,41 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
       setExpanded((ids) => new Set(ids).add(linked));
     }
   }
-  const revealed = useRef<string>(undefined);
-  const isLinkedListed = installed.data?.some(({ id }) => id === linked);
-  useEffect(() => {
-    if (!linked) revealed.current = undefined;
-    if (!linked || !visible || !isLinkedListed || revealed.current === linked) return;
-    const trigger = triggers.current.get(linked);
-    if (!trigger || isConcealed(trigger)) return;
-    revealed.current = linked;
-    reveal(trigger);
-    trigger.focus({ preventScroll: true });
-  }, [linked, isLinkedListed, visible]);
 
+  const list = new Intl.ListFormat(locale);
   const { compare } = new Intl.Collator(locale, { numeric: true });
-  const plugins = installed.data
+  const all = installed.data
     ?.map((installation) => listedPlugin(installation, locale))
     .sort((a, b) => compare(a.name, b.name));
+  const backendOf = new Map(
+    backends.data?.map(({ installationId, state }) => [installationId, state]),
+  );
+  // Settled once for each visit: a row must not move while it is dealt with.
+  if (!visible && isSettled) setIsSettled(false);
+  if (visible && !isSettled && all && !backends.isPending) {
+    setPlaces(
+      new Map(
+        all.map((plugin) => {
+          const { id } = plugin.installation;
+          return [id, needsAttention(plugin, backendOf.get(id)) ? "attention" : groupOf(plugin)];
+        }),
+      ),
+    );
+    setIsSettled(true);
+  }
+  const plugins = places && all;
+  const revealed = useRef<string>(undefined);
+  const isLinkedListed = plugins?.some(({ installation }) => installation.id === linked);
+  const placeOf = (plugin: ListedPlugin) => places!.get(plugin.installation.id) ?? groupOf(plugin);
+  const isMixed = new Set(plugins?.map(placeOf)).size > 1;
   const query = search.trim().toLowerCase();
   const shown = plugins?.filter(({ searchText }) => searchText.includes(query)) ?? [];
-  const groups = [true, false]
-    .map((isOwn) => ({ isOwn, plugins: shown.filter((plugin) => plugin.isOwn === isOwn) }))
-    .filter((group) => group.plugins.length);
-  const isMixed = plugins?.some(({ isOwn }) => isOwn !== plugins[0]!.isOwn) === true;
+  const groups = Map.groupBy(shown, placeOf);
   const errorsOf = Map.groupBy(errors, ({ plugin }) => installationOf(plugin));
   const otherErrors = errors.filter(({ plugin }) => {
     const owner = installationOf(plugin);
     return !installed.data?.some(({ id }) => id === owner);
   });
-
-  const backendOf = new Map(
-    backends.data?.map(({ installationId, state }) => [installationId, state]),
-  );
 
   const installing = states.get(INSTALLING);
   const concerned = task && "plugin" in task ? task : undefined;
@@ -182,19 +212,69 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
       concerned.plugin);
   const command = latest && states.get(latest.installation.id);
 
-  const begin = (kind: PluginTask, plugin: ListedPlugin, opener: HTMLElement) => {
+  const begin = (kind: PluginTask | "update", plugin: ListedPlugin, opener: HTMLElement) => {
     const { id } = plugin.installation;
     openedFrom(opener, triggers.current.get(id));
     commands.forget(id);
     setSaid(undefined);
-    setTask({ kind, plugin });
+    setTask({ kind, plugin, closesPanels: operations.holdsPanel(id) });
   };
+  const openLinkedSettings = useEffectEvent((opener: HTMLElement) => {
+    // The link has done its work, so that neither a reload nor the way back repeats it.
+    workspace.navigation.replaceViewTarget(WORKSPACE_SETTINGS_VIEW, packageId(linked!));
+    const plugin = plugins!.find(({ installation }) => installation.id === linked)!;
+    if (plugin.isConfigurable && !isHeld(states.get(linked!))) begin("configure", plugin, opener);
+  });
+  useEffect(() => {
+    if (!linked) revealed.current = undefined;
+    if (!linked || !visible || !isLinkedListed) return;
+    const trigger = triggers.current.get(linked);
+    if (!trigger || isConcealed(trigger)) return;
+    if (revealed.current !== linked) {
+      revealed.current = linked;
+      reveal(trigger);
+      trigger.focus({ preventScroll: true });
+    }
+    if (wantsSettings) openLinkedSettings(trigger);
+  }, [linked, wantsSettings, isLinkedListed, visible]);
   // A dialog that makes way for the next one is closed as well.
   const close = () => setTask((current) => (current === task ? undefined : current));
   // The person may have gone on to something else before the answer came.
   const finish = (mine: Task, outcome: string, next?: Task) => {
     setTask((current) => (current === mine ? next : current));
     setSaid(outcome);
+  };
+
+  const isUpdating = ({ installation }: ListedPlugin) => updating.has(installation.id);
+  const outdated = (groups.get("attention") ?? []).filter(
+    ({ update }) => update?.kind === "supplied",
+  );
+  const beginUpdate = (supplied: readonly ListedPlugin[], opener: HTMLElement) => {
+    const trigger = triggers.current.get(supplied[0]!.installation.id);
+    const open = supplied.filter(({ installation }) => operations.holdsPanel(installation.id));
+    if (open.length) {
+      openedFrom(opener, trigger);
+      setTask({ kind: "takeUp", plugins: supplied, open });
+      return;
+    }
+    handoffFocus(opener, trigger);
+    void takeUp(supplied);
+  };
+  const takeUp = async (supplied: readonly ListedPlugin[]) => {
+    setSaid(undefined);
+    setUpdating((ids) => ids.union(new Set(supplied.map(({ installation }) => installation.id))));
+    const updated: string[] = [];
+    for (const plugin of supplied) {
+      const { installation, name, update } = plugin;
+      if (update?.kind !== "supplied") continue;
+      const outcome = await takeRelease(operations, installation, update.choice);
+      setUpdating((ids) => ids.difference(new Set([installation.id])));
+      if (outcome === "used") updated.push(name);
+      if (outcome === "waits" && supplied.length === 1) {
+        begin("update", plugin, triggers.current.get(installation.id)!);
+      }
+    }
+    if (updated.length) setSaid(t("plugins.said.updated", { name: list.format(updated) }));
   };
 
   const beginInstallation = () => {
@@ -253,23 +333,32 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
         }
         empty={
           !!plugins &&
-          !groups.length && {
+          !groups.size && {
             icon: iconGlyph("plug"),
             title: t(plugins.length ? "plugins.search.none" : "plugins.empty"),
           }
         }
+        feedback={
+          <>
+            {reload && !updating.size && (
+              <Notice action={{ label: t("window.reload"), onClick: reload }}>
+                {t("window.reload.panels")}
+              </Notice>
+            )}
+            {task?.kind !== "install" &&
+              (installing?.phase === "running" ? (
+                <Notice>{t("plugins.installing")}</Notice>
+              ) : (
+                <CommandNotice
+                  command={installing}
+                  title={t("plugins.install.failed")}
+                  remedy={{ label: t("common.close"), onClick: () => commands.forget(INSTALLING) }}
+                />
+              ))}
+          </>
+        }
       >
         <Announcement>{said}</Announcement>
-        {task?.kind !== "install" &&
-          (installing?.phase === "running" ? (
-            <Notice>{t("plugins.installing")}</Notice>
-          ) : (
-            <CommandNotice
-              command={installing}
-              title={t("plugins.install.failed")}
-              remedy={{ label: t("common.close"), onClick: () => commands.forget(INSTALLING) }}
-            />
-          ))}
         {settlement?.failure && !installed.error && (
           <RealizationFailure failure={settlement.failure} />
         )}
@@ -277,11 +366,11 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
           Array.from(settlement.failures, ([id, failure]) => (
             <RealizationFailure key={id} failure={failure} />
           ))}
-        {linked && installed.isSuccess && !isLinkedListed && (
+        {linked && plugins && !isLinkedListed && (
           <Notice status="warning">{t("plugins.gone")}</Notice>
         )}
         <AsyncContent
-          value={installed.data}
+          value={plugins}
           loading={<SkeletonList label={t("common.loading")} />}
           failure={
             installed.error
@@ -313,13 +402,28 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
           </Notice>
         )}
 
-        {groups.map((group) => (
+        {GROUPS.filter(({ id }) => groups.has(id)).map((group) => (
           <PanelSection
-            key={String(group.isOwn)}
-            title={isMixed && t(group.isOwn ? "plugins.group.own" : "plugins.group.flame")}
+            key={group.id}
+            title={(isMixed || group.id === "attention") && t(group.title)}
+            actions={
+              group.id === "attention"
+                ? outdated.length > 1 && (
+                    <Button
+                      variant="tertiary"
+                      size="sm"
+                      isPending={outdated.every(isUpdating)}
+                      disabled={outdated.some(isUpdating)}
+                      onClick={(event) => beginUpdate(outdated, event.currentTarget)}
+                    >
+                      {t("plugins.updateAll")}
+                    </Button>
+                  )
+                : undefined
+            }
           >
             <RecordGroup variant="list">
-              {group.plugins.map((plugin) => {
+              {groups.get(group.id)!.map((plugin) => {
                 const { installation, viewId, settingsId } = plugin;
                 const { id } = installation;
                 return (
@@ -333,6 +437,7 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
                     isExpanded={expanded.has(id)}
                     isInDialog={latest?.installation.id === id}
                     isNew={newest === id}
+                    isUpdating={updating.has(id)}
                     triggerRef={(trigger) => {
                       if (trigger) {
                         triggers.current.set(id, trigger);
@@ -362,6 +467,13 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
                         : undefined
                     }
                     onTask={(kind, opener) => begin(kind, plugin, opener)}
+                    onUpdate={(opener) => {
+                      if (plugin.update?.kind === "supplied") {
+                        beginUpdate([plugin], opener);
+                      } else {
+                        begin("update", plugin, opener);
+                      }
+                    }}
                   />
                 );
               })}
@@ -406,6 +518,7 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
             name={latest.name}
             runtime={onThisComputer ? undefined : location}
             enables={concerned.kind === "enable"}
+            closesPanels={concerned.closesPanels}
             command={command}
             finalFocus={finalFocus}
             onEdit={() => commands.forget(latest.installation.id)}
@@ -428,17 +541,43 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
             plugin={latest}
             offered={concerned.plugin.installation.staged?.digest}
             isChosenHere={concerned.kind === "replace"}
+            closesPanels={concerned.closesPanels}
             operations={operations}
             command={command}
             finalFocus={finalFocus}
-            onDone={({ version, needsSettings }) =>
+            onDone={({ needsSettings }) =>
               finish(
                 concerned,
-                t("plugins.said.updated", { name: latest.name, version }),
-                needsSettings ? { kind: "enable", plugin: latest } : undefined,
+                t("plugins.said.updated", { name: latest.name }),
+                needsSettings ? { kind: "enable", plugin: latest, closesPanels: false } : undefined,
               )
             }
             onClose={close}
+          />
+        )}
+        {task?.kind === "takeUp" && (
+          <ConfirmDialog
+            open
+            title={
+              task.plugins.length > 1
+                ? t("plugins.updateAll")
+                : t("plugins.update.title", { name: task.plugins[0]!.name })
+            }
+            description={
+              task.plugins.length > 1
+                ? t("plugins.closesPanels.many", {
+                    names: list.format(task.open.map(({ name }) => name)),
+                  })
+                : t("plugins.closesPanels")
+            }
+            confirmLabel={t("plugins.update")}
+            cancelLabel={t("common.cancel")}
+            finalFocus={finalFocus}
+            onConfirm={() => {
+              close();
+              void takeUp(task.plugins);
+            }}
+            onCancel={close}
           />
         )}
         {concerned?.kind === "uninstall" && latest && (

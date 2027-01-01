@@ -35,6 +35,7 @@ export const ko: Record<string, string> = {
   "common.resultExpired": "이전 작업의 결과가 만료되었습니다.",
   "common.resultUnavailable": "이전 작업의 결과를 아직 확인할 수 없습니다.",
   "common.checkResult": "결과 확인",
+  "common.openSettings": "설정 열기",
   "common.keepMine": "내 변경 유지",
   "common.keepCurrent": "현재 내용 유지",
   "common.confirmChanged":

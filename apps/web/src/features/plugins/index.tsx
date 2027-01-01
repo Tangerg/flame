@@ -20,7 +20,7 @@ export function createInstalledPluginLoader(installed: InstalledPluginsOwner) {
       contributeLayout(ctx.contributions, "composer.overlay.top", {
         id: "installed-plugins-reload",
         order: -20,
-        component: () => <RealmReloadNotice owner={installed} />,
+        component: RealmReloadNotice,
       });
       ctx.lifetime.defer(installed.dispose);
       installed.start(ctx, ctx.dependencies.runtime);

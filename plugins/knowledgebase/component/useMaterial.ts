@@ -32,6 +32,7 @@ export function useMaterial(
     },
   );
   const { value, error } = reading;
+  const isWanted = value?.page === wanted?.page;
   return {
     follows(id: string, page: number) {
       return wanted?.id === id && wanted.page === page && !opened?.revision;
@@ -56,8 +57,7 @@ export function useMaterial(
     reload: reading.reload,
     pages: value?.pages,
     document: value?.document,
-    value:
-      value?.page === wanted?.page && error === undefined ? value : undefined,
+    value: isWanted && error === undefined ? value : undefined,
   };
 }
 

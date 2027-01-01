@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Translate } from "@flame/component-sdk";
+import type { Remedy, Translate } from "@flame/component-sdk";
 import { Library } from "@flame/icons/react";
 import {
   EmptyState,
@@ -115,12 +115,14 @@ function MatchRow({
 function FoundInContents({
   search,
   contents,
+  remedy,
   reindexing,
   onOpen,
   t,
 }: {
   search: string;
   contents: Contents;
+  remedy: Remedy;
   reindexing: Reindexing;
   onOpen: Open;
   t: Translate;
@@ -143,6 +145,7 @@ function FoundInContents({
       {error !== undefined ? (
         <SearchFailure
           error={error}
+          remedy={remedy}
           reindexing={reindexing}
           onRetry={() => void contents.search(search)}
           t={t}
@@ -173,6 +176,7 @@ export function MaterialList({
   locale,
   search,
   contents,
+  remedy,
   reindexing,
   addButton,
   onOpen,
@@ -183,6 +187,7 @@ export function MaterialList({
   locale: string;
   search: string;
   contents: Contents;
+  remedy: Remedy;
   reindexing: Reindexing;
   addButton: ReactNode;
   onOpen: Open;
@@ -235,6 +240,7 @@ export function MaterialList({
         <FoundInContents
           search={search}
           contents={contents}
+          remedy={remedy}
           reindexing={reindexing}
           onOpen={onOpen}
           t={t}

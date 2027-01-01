@@ -1,7 +1,6 @@
 import type { ComposerKeyBindingSpec, SlashCommandSpec } from "./types";
 import { defineExtensionPoint } from "@/extensions/contracts";
 import { normalizeHotkey } from "@tanstack/hotkeys";
-import { useMemo } from "react";
 import type { ContributionEntry } from "dougong";
 import { contributionsTo, useContributions } from "@/extensions/kernel";
 import type { Label } from "@/lib/i18n/index";
@@ -40,7 +39,11 @@ function offered(
   entries: readonly SlashCommandEntry[],
   wanted: (command: SlashCommandSpec) => boolean,
 ): readonly SlashCommandSuggestion[] {
-  return Array.from(oneForEachName(entries).values()).flatMap(({ value }) => {
+  // What acts comes before text for the model. The names order both, whoever registers first.
+  const commands = Array.from(oneForEachName(entries).values(), ({ value }) => value).sort(
+    (a, b) => Number(!a.run) - Number(!b.run) || a.command.localeCompare(b.command),
+  );
+  return commands.flatMap((value) => {
     const { command, description } = value;
     return description && wanted(value) ? [{ command, description }] : [];
   });
@@ -48,12 +51,12 @@ function offered(
 
 export function useSlashCommandSuggestions(): readonly SlashCommandSuggestion[] {
   const entries = useContributions(SLASH_COMMAND);
-  return useMemo(() => offered(entries, () => true), [entries]);
+  return offered(entries, () => true);
 }
 
 export function useSlashCommandStarters(): readonly SlashCommandSuggestion[] {
   const entries = useContributions(SLASH_COMMAND);
-  return useMemo(() => offered(entries, ({ starter }) => starter === true), [entries]);
+  return offered(entries, ({ starter }) => starter === true);
 }
 
 export function lookupSlashCommand(command: string): SlashCommandEntry | undefined {

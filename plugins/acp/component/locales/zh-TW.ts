@@ -121,8 +121,7 @@ export const zhTW = {
   "file.rewritten": "全文改寫",
 
   "refused.agentFailed": "{{agent}} 回報錯誤：{{words}}",
-  "refused.agentUnavailable":
-    "無法啟動 {{agent}}。請在 設定 › 外掛 裡檢查它的程式路徑。",
+  "refused.agentUnavailable": "無法啟動 {{agent}}。請檢查它的程式路徑。",
   "refused.agentChanged":
     "{{agent}} 的程式和這個工作階段當初使用的不同了，無法繼續。請新增工作階段。",
   "refused.signIn": "{{agent}} 需要先登入。{{words}}",

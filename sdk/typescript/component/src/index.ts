@@ -71,7 +71,9 @@ export {
   ResultCheck,
   confirmationIssue,
   isVersionConflict,
+  type Remedy,
 } from "./commandStatus";
+export { settingsAction } from "./settingsAction";
 export { CursorPager } from "./cursorPager";
 export { useKeptState, useKeptRecords, type KeptStateIssue } from "./keptState";
 export { KeptStateNotice } from "./keptStateNotice";
@@ -669,6 +671,11 @@ export interface ComponentViews {
     target?: string,
     origin?: HTMLElement,
   ): Promise<void>;
+  /**
+   * Opens this "plugin" among the others, its own "configuration", or the page with the
+   * named `settingsIntent`, such as "model-providers" or "connection".
+   */
+  openSettings(page: string, origin?: HTMLElement): void;
   // Each target this component's view is shown with, the current one first.
   subscribeTarget(listener: (target: string) => void): () => void;
 }
@@ -801,8 +808,9 @@ export function useContextState<T>(
           previous.signal !== signal ||
           previous.subject !== subject ||
           signal.aborted
-        )
+        ) {
           return previous;
+        }
         return {
           ...previous,
           value:
@@ -840,8 +848,9 @@ export function useSessionOpener(
       startOpening(async () => {
         setFailure(undefined);
         try {
-          if ((await openSession(sessionId, options)) === "missing")
+          if ((await openSession(sessionId, options)) === "missing") {
             setFailure({ sessionId });
+          }
         } catch (error) {
           setFailure({ sessionId, error });
         }
@@ -861,8 +870,9 @@ export function useSessionOpener(
 export function contributionTopic(
   context: Pick<Presentation, "binding">,
 ): Topic {
-  if (!context.binding)
+  if (!context.binding) {
     throw new Error("Contribution observation requires a bound source");
+  }
   return { name: "contribution", source: context.binding };
 }
 
@@ -882,8 +892,9 @@ async function watchOnce(
     while (!signal.aborted) {
       const event = await events.next();
       if (signal.aborted) return;
-      if (event.done)
+      if (event.done) {
         throw new RpcConnectionError("Runtime observation ended unexpectedly");
+      }
       changed(event.value);
     }
   } finally {
@@ -1034,7 +1045,7 @@ export function useRuntimeSnapshot<T>(
       unwatched: undefined,
     }));
     const topics = JSON.parse(watched) as Topic[];
-    if (topics.length)
+    if (topics.length) {
       return observeRuntimeSnapshot(context, { topics }, begin, (error) =>
         setState((current) => ({
           loading: false,
@@ -1042,6 +1053,7 @@ export function useRuntimeSnapshot<T>(
           unwatched: error,
         })),
       );
+    }
     const once = new AbortController();
     begin(AbortSignal.any([context.signal, once.signal]));
     return () => once.abort();

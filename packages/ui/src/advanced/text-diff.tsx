@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { createTwoFilesPatch } from "diff";
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { CodeBody, CodeFrame } from "./code-block";
 import { CopyButton } from "../basic/copy-button";
 import { PatchPreview } from "./file-edit";
@@ -85,19 +85,15 @@ export function TextDiff(props: TextDiffProps) {
   const { label, labels, original, revised, language, locale } = props;
   const [active, setActive] = useState<(typeof views)[number]>("changes");
   const { unchanged, tooLarge } = labels;
-  const changes = useMemo(
-    () =>
-      renderChanges({
-        original,
-        revised,
-        label,
-        language,
-        locale,
-        unchanged,
-        tooLarge,
-      }),
-    [original, revised, label, language, locale, unchanged, tooLarge],
-  );
+  const changes = renderChanges({
+    original,
+    revised,
+    label,
+    language,
+    locale,
+    unchanged,
+    tooLarge,
+  });
   function panel(view: (typeof views)[number]) {
     if (language) {
       if (view === "changes") return changes;

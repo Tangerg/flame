@@ -175,15 +175,14 @@ export const ja = {
 
   "refused.changed":
     "レビューは別の場所で変更され、今は最新の状態です。もう一度お試しください。",
-  "refused.tokenMissing":
-    "この操作には GitHub のトークンが必要です。「設定 › プラグイン」で GitHub プラグインに追加してください。",
+  "refused.tokenMissing": "この操作には GitHub のトークンが必要です。",
   "refused.forbidden": "このトークンでは許可されていません。",
   "refused.missing":
     "GitHub にこのプルリクエストがないか、トークンに閲覧権限がありません。",
   "refused.tooMany":
     "GitHub へのリクエストが多すぎます。しばらくすると再び応答します。",
   "refused.token":
-    "GitHub がこのトークンを受け付けません。「設定 › プラグイン」で新しいものを入力してください。",
+    "GitHub がこのトークンを受け付けません。新しいものを入力してください。",
   "refused.unreachable": "GitHub に接続できません。",
 
   "task.failing": "チェック失敗",

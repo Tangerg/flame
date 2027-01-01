@@ -86,8 +86,9 @@ function ActionRow({
       onPointerLeave={() => setPointed(false)}
       onFocus={() => setFocused(true)}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget))
+        if (!event.currentTarget.contains(event.relatedTarget)) {
           setFocused(false);
+        }
       }}
       {...stylex.props(
         styles.row,

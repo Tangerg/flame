@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
   Button,
@@ -23,7 +23,7 @@ import { space } from "@flame/ui/tokens.stylex";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles } from "./foundationStyles";
 import { foundationViews as views } from "./foundationVariants";
-import type { LabExampleProps } from "./story";
+import type { LabExampleProps, LabText } from "./story";
 
 const styles = stylex.create({
   suggestion: {
@@ -32,6 +32,7 @@ const styles = stylex.create({
     alignItems: "flex-end",
     height: "min(21rem, 78dvh)",
   },
+  command: { width: "min(100%, 40rem)" },
   browser: { display: "flex", height: "min(21rem, 80dvh)", minWidth: 0 },
   list: {
     minHeight: 0,
@@ -56,6 +57,20 @@ const paths = [
 const longPath =
   "projects/library/packages/reader/src/features/annotations/selection/SelectionMenu.tsx";
 const translatedPath = "工作区/図書館/دليل القراءة/阅读笔记.md";
+const commands: [string, LabText][] = [
+  ["/explain", { en: "Explain a piece of code", "zh-CN": "解释一段代码" }],
+  ["/test", { en: "Write or run tests for the changes", "zh-CN": "为改动编写或运行测试" }],
+  ["/fix", { en: "Find out what fails and fix it", "zh-CN": "找出失败的原因并修复" }],
+  ["/review", { en: "Review the changes", "zh-CN": "检查这些改动" }],
+  ["/goal", { en: "Set a goal the agent keeps pursuing", "zh-CN": "设定目标并持续跟进" }],
+  [
+    "/reading-notes",
+    {
+      en: "Turn the highlights and comments of a chapter into notes with page numbers, sorted by question",
+      "zh-CN": "把一章里的划线和批注整理成带页码的笔记，按问题归类，方便以后回到原文核对每一处",
+    },
+  ],
+];
 
 function matching(query: string) {
   const words = query.toLowerCase().trim().split(/\s+/);
@@ -273,28 +288,33 @@ export function SuggestionPopupExample({ locale, variant, observe }: LabExampleP
   const [failed, setFailed] = useState(variant === views.retry.id);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState(0);
-  const options = (
-    failed ? [] : paths.filter((path) => path.toLowerCase().includes(query.toLowerCase()))
-  ).map((path, index) => ({
-    id: id + "-" + index,
-    label: <FileResult path={path} type="file" />,
-    select() {
-      setQuery(path);
-      setOpen(false);
-      setSelected(0);
-      observe("path", path);
-    },
-  }));
+  const isCommand = variant === views.commands.id;
+  const name = isCommand ? copy.findCommand : copy.findFile;
+  const choices: { value: string; label: ReactNode; description?: string }[] = isCommand
+    ? commands.map(([value, text]) => ({ value, label: value, description: text[locale] }))
+    : paths.map((path) => ({ value: path, label: <FileResult path={path} type="file" /> }));
+  const options = choices
+    .filter(({ value }) => !failed && value.toLowerCase().includes(query.toLowerCase()))
+    .map(({ value, ...option }, index) => ({
+      ...option,
+      id: id + "-" + index,
+      select() {
+        setQuery(value);
+        setOpen(false);
+        setSelected(0);
+        observe(isCommand ? "command" : "path", value);
+      },
+    }));
   return (
-    <div {...stylex.props(styles.suggestion)}>
+    <div {...stylex.props(styles.suggestion, isCommand && styles.command)}>
       <Input
         ref={setOwner}
         fullWidth
         role="combobox"
         aria-autocomplete="list"
         aria-expanded={open}
-        aria-label={copy.findFile}
-        placeholder={copy.findFile}
+        aria-label={name}
+        placeholder={name}
         value={query}
         onChange={(event) => {
           setQuery(event.target.value);
@@ -308,21 +328,24 @@ export function SuggestionPopupExample({ locale, variant, observe }: LabExampleP
         }}
         onKeyDown={(event) => {
           if (isImeKey(event.nativeEvent)) return;
-          if (event.key === "Escape" && open) setOpen(false);
-          else if (event.key === "Enter" && open) options[selected]?.select();
-          else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+          if (event.key === "Escape" && open) {
+            setOpen(false);
+          } else if (event.key === "Enter" && open) {
+            options[selected]?.select();
+          } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
             const n = options.length;
             setOpen(true);
             if (open && n) setSelected((selected + (event.key === "ArrowDown" ? 1 : -1) + n) % n);
-          } else return;
+          } else {
+            return;
+          }
           event.preventDefault();
         }}
       />
       {open && owner && (
         <SuggestionPopup
           owner={owner}
-          label={copy.fileResults}
-          wide
+          label={isCommand ? copy.literalCommand : copy.fileResults}
           options={options}
           selectedIndex={selected}
           onHighlight={setSelected}

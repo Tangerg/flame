@@ -2,6 +2,7 @@ import type { Translate } from "@flame/component-sdk";
 import {
   formatCatalogSchema,
   inspectionSchema,
+  type Format,
   type Inspection,
 } from "../contracts/content";
 import {
@@ -13,7 +14,6 @@ import {
 } from "../contracts/evidence";
 import type { METHODS } from "../contracts/methods";
 import type { MethodOutputs } from "./methods.generated";
-import type { DocumentRead } from "./types";
 
 export function readCatalog(value?: MethodOutputs[typeof METHODS.catalog]) {
   if (!value) return {};
@@ -46,14 +46,14 @@ export function previewSetup(
   return t(pdf ? "preview.setupPdf" : "preview.setupOffice", { tools });
 }
 
-export function inspectRevision(document: DocumentRead | undefined): {
-  value?: Inspection;
-  error?: unknown;
-} {
-  if (!document) return {};
+export function readInspection(
+  json: string | undefined,
+  format: Format | undefined,
+): { value?: Inspection; error?: unknown } {
+  if (json === undefined) return {};
   try {
-    const value = inspectionSchema.parse(JSON.parse(document.inspectionJSON));
-    if (value.format !== document.revision.format) {
+    const value = inspectionSchema.parse(JSON.parse(json));
+    if (value.format !== format) {
       throw new Error(
         "deliverables: inspection format differs from its native revision",
       );

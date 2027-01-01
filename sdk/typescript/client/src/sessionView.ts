@@ -69,8 +69,12 @@ function mergeRevisions<T>(older: T[], later: T[], compare: (a: T, b: T) => numb
     if (order <= 0) i++;
     if (order >= 0) j++;
   }
-  while (i < older.length) result.push(older[i++]!);
-  while (j < later.length) result.push(later[j++]!);
+  while (i < older.length) {
+    result.push(older[i++]!);
+  }
+  while (j < later.length) {
+    result.push(later[j++]!);
+  }
   return result;
 }
 

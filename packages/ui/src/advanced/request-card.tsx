@@ -258,8 +258,14 @@ export function RequestCard({
         active === origin ||
         active === card.current ||
         (!origin?.isConnected && active === doc.body);
-      if (canceled || !region.isConnected || isConcealed(region) || !ownsFocus)
+      if (
+        canceled ||
+        !region.isConnected ||
+        isConcealed(region) ||
+        !ownsFocus
+      ) {
         return;
+      }
       // Folding keeps the field mounted with its original caret and selection.
       const field = editing.current;
       if (availableFocusTarget(field) && region.contains(field)) {

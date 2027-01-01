@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { type ReactElement, useRef } from "react";
-import { type AgentSessionSummary } from "@/features/agent/public/session";
+import type { AgentSessionSummary } from "@/features/agent/public/session";
 import {
   SessionActionsMenu,
   SessionDialogHost,

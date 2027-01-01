@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import type { ContributionEntry } from "dougong";
 import type { ExtensionPoint } from "@/extensions/contracts";
 import { contributionsTo, useContributions } from "@/extensions/kernel";
@@ -32,7 +31,7 @@ export function lookupExtensionPoint<T>(point: ExtensionPoint<T>): T[] {
 
 export function useExtensionPoint<T>(point: ExtensionPoint<T>): T[] {
   const entries = useContributions(point);
-  return useMemo(() => valuesOf(entries) as T[], [entries]);
+  return valuesOf(entries) as T[];
 }
 
 export function lookupExtensionByKey<T>(point: ExtensionPoint<T>, key: string): T | undefined {

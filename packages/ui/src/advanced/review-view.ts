@@ -37,7 +37,7 @@ export function useReviewView({
     };
   }, []);
   const attach = useSharedRef(keep, externalReader);
-  const initialPosition = useCallback(() => position.current, []);
+  const initialPosition = () => position.current;
 
   const fold = useCallback((path: string, collapsed: boolean | undefined) => {
     setFolds((current) => {
@@ -51,9 +51,9 @@ export function useReviewView({
     });
   }, []);
 
-  const focusNote = useCallback((id: string | undefined) => {
+  const focusNote = (id: string | undefined) => {
     pendingNote.current = id;
-  }, []);
+  };
 
   const isCollapsed = useCallback(
     (file: ReviewSourceFile) => folds.get(file.path) ?? file.collapsed ?? false,

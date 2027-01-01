@@ -1,5 +1,4 @@
 import * as stylex from "@stylexjs/stylex";
-import type { StyleXArray, StyleXStyles } from "@stylexjs/stylex";
 import {
   use,
   type ComponentPropsWithRef,
@@ -323,7 +322,7 @@ export function RecordGroup({
   ...props
 }: ComponentPropsWithRef<"section"> & {
   variant?: "sections" | "list" | "cards";
-  styles?: StyleXArray<StyleXStyles | null | false>;
+  styles?: stylex.StyleXArray<stylex.StyleXStyles | null | false>;
 }) {
   const styled = stylex.props(
     styles.group,

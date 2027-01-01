@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { PrimitiveSchemaDefinition } from "@modelcontextprotocol/sdk/types.js";
 import type { Translate } from "@flame/component-sdk";
 import { parseJSON, stringifyJSON } from "@frame/sdk/json";
@@ -192,10 +192,7 @@ export function PermissionCard({
   view: View;
 }) {
   const { t } = view;
-  const permission = useMemo(
-    () => new PermissionRequest(approval.requestJSON),
-    [approval.requestJSON],
-  );
+  const permission = new PermissionRequest(approval.requestJSON);
   const { request, native } = permission;
   const fields =
     request.mode === "url" ? {} : request.requestedSchema.properties;

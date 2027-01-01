@@ -484,7 +484,8 @@ away. Use a function if the target can change, as when filtering out the
 row that held it. This only moves focus if it is still on the action.
 
 Put a `NoticeTray` above an editor for updates that can wait while the user
-types. Keep each `Item` to one message and at most one action. Use `pending`
+types. Keep each `Item` to one message and at most one action. Give it a
+`dismiss` if it can be closed with its cause still there. Use `pending`
 while reconnecting. All messages are polite and describe their own action. For
 several recoveries, give `List` stable IDs and mark only the active action
 pending. A `Row` can hold related controls with their own semantics. Let
@@ -707,8 +708,8 @@ Pass the focused element as `owner`, and provide a unique DOM id for each
 option. Keep `selectedIndex` in sync with `onHighlight`. The popup keeps
 the active result visible and exposes it to assistive technology.
 Pass an existing `listbox` only when the editor already creates one.
-For rich text, `tokenLength` aligns the popup to the start of the match.
-In a `DraftBox` the popup stays outside the box. Use `wide` for paths.
+The popup is as wide as the field, or as the `DraftBox` around it, and
+stands outside of it. Descriptions share one column.
 
 Use `InlineAutocomplete` to open a result with the arrow keys and Enter
 while keeping the query in focus. Provide the field's `search` as in

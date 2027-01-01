@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import type { ReactNode, Ref } from "react";
 import {
   confirmationIssue,
+  settingsAction,
   useSessionOpener,
   type Translate,
   type WorkbenchContext,
@@ -137,7 +138,11 @@ export function Rule({
           </>
         }
       />
-      {inactive && <Notice status="warning">{t("inactive")}</Notice>}
+      {inactive && (
+        <Notice status="warning" action={settingsAction(context, "plugin", t)}>
+          {t("inactive")}
+        </Notice>
+      )}
       {failed && (
         <Notice
           status="danger"

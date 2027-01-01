@@ -221,7 +221,7 @@ function origin() {
 export function useConsoleChannel(
   context: WorkbenchContext,
   { surface, terminal }: Shown,
-  receive: (message: ConsoleEvent) => void,
+  receive: (message: ConsoleEvent, send: (input: Input) => boolean) => void,
   t: Translate,
 ) {
   const active = useRef<AbortController | null>(null);
@@ -324,77 +324,79 @@ export function useConsoleChannel(
               );
             }
           };
+          const take = (value: ConsoleEvent) => {
+            switch (value.type) {
+              case "ready":
+                connection.current = socket;
+                token.current = value.resume;
+                setState({ phase: "ready" });
+                break;
+              case "snapshot":
+                if (value.document !== displayedDocument) return;
+                break;
+              case "frame":
+                if (displayedDocument !== value.document) {
+                  displayedDocument = value.document;
+                  setState({ phase: "ready" });
+                }
+                break;
+              case "shared":
+                if (
+                  value.reference &&
+                  surface === "browser" &&
+                  (!value.document || value.document !== displayedDocument)
+                ) {
+                  send({ type: "share", enabled: false });
+                  return;
+                }
+                if (value.reference) {
+                  const accepted = context.composer?.addReference({
+                    label: t(surface),
+                    text: shareText(surface, value.reference),
+                  });
+                  if (!accepted) {
+                    send({ type: "share", enabled: false });
+                    setState({
+                      phase: "ready",
+                      error: t("composerUnavailable"),
+                    });
+                    break;
+                  }
+                }
+                setState((previous) => ({
+                  ...previous,
+                  phase: "ready",
+                  reference: value.reference,
+                }));
+                break;
+              case "error":
+                if (!events.ready) token.current = undefined;
+                setState((previous) => ({
+                  ...previous,
+                  phase: events.ready ? "ready" : "closed",
+                  error:
+                    surface === "browser"
+                      ? browserError(value.code, events.ready, t)
+                      : value.message,
+                }));
+                break;
+              case "exit":
+                token.current = undefined;
+                setState({ phase: "closed", exitCode: value.exitCode });
+                break;
+              // Only the terminal itself reads what it puts out.
+              case "output":
+              case "screen":
+                break;
+              default:
+                value satisfies never;
+            }
+            onEvent.current(value, send);
+          };
           socket.onmessage = (e) => {
             if (signal.aborted) return;
             try {
-              const value = events.read(e.data);
-              switch (value.type) {
-                case "ready":
-                  connection.current = socket;
-                  token.current = value.resume;
-                  setState({ phase: "ready" });
-                  break;
-                case "snapshot":
-                  if (value.document !== displayedDocument) return;
-                  break;
-                case "frame":
-                  if (displayedDocument !== value.document) {
-                    displayedDocument = value.document;
-                    setState({ phase: "ready" });
-                  }
-                  break;
-                case "shared":
-                  if (
-                    value.reference &&
-                    surface === "browser" &&
-                    (!value.document || value.document !== displayedDocument)
-                  ) {
-                    send({ type: "share", enabled: false });
-                    return;
-                  }
-                  if (value.reference) {
-                    const accepted = context.composer?.addReference({
-                      label: t(surface),
-                      text: shareText(surface, value.reference),
-                    });
-                    if (!accepted) {
-                      send({ type: "share", enabled: false });
-                      setState({
-                        phase: "ready",
-                        error: t("composerUnavailable"),
-                      });
-                      break;
-                    }
-                  }
-                  setState((previous) => ({
-                    ...previous,
-                    phase: "ready",
-                    reference: value.reference,
-                  }));
-                  break;
-                case "error":
-                  if (!events.ready) token.current = undefined;
-                  setState((previous) => ({
-                    ...previous,
-                    phase: events.ready ? "ready" : "closed",
-                    error:
-                      surface === "browser"
-                        ? browserError(value.code, events.ready, t)
-                        : value.message,
-                  }));
-                  break;
-                case "exit":
-                  token.current = undefined;
-                  setState({ phase: "closed", exitCode: value.exitCode });
-                  break;
-                // Only the terminal itself reads what it puts out.
-                case "output":
-                case "screen":
-                  break;
-                default:
-                  value satisfies never;
-              }
-              onEvent.current(value);
+              take(events.read(e.data));
             } catch (error) {
               setState({
                 phase: "closed",

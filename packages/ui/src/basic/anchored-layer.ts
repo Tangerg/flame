@@ -37,8 +37,6 @@ export interface AnchoredLayer {
   isPositioned: boolean;
   /** The anchor has left its scroll container. */
   isAnchorHidden: boolean;
-  /** Measures again after the anchor moved within its element. */
-  update(): void;
   /** For the element that floats. */
   layer: {
     ref(element: HTMLElement | null): void;
@@ -49,7 +47,7 @@ export interface AnchoredLayer {
 
 /**
  * Floats beside an anchor while the focus and the selection stay where the reader
- * has them. `--available-width` and `--available-height` tell how much room it has.
+ * has them. It tells the same lengths as Base UI's positioners.
  */
 export function useAnchoredLayer({
   anchor,
@@ -78,8 +76,9 @@ export function useAnchoredLayer({
       shift(limits),
       size({
         ...limits,
-        apply({ availableWidth, availableHeight, elements }) {
+        apply({ availableWidth, availableHeight, elements, rects }) {
           const { style } = elements.floating;
+          style.setProperty("--anchor-width", `${rects.reference.width}px`);
           style.setProperty("--available-width", `${availableWidth}px`);
           style.setProperty("--available-height", `${availableHeight}px`);
         },
@@ -87,13 +86,12 @@ export function useAnchoredLayer({
       hide(),
     ],
   });
-  const { placement, isPositioned, middlewareData, update } = floating;
+  const { placement, isPositioned, middlewareData } = floating;
   const isAnchorHidden = !!middlewareData.hide?.referenceHidden;
   return {
     placement,
     isPositioned,
     isAnchorHidden,
-    update,
     layer: {
       ref: floating.refs.setFloating,
       style: {

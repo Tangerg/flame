@@ -30,6 +30,7 @@ import { ConnectionDialog } from "./connectionDialog";
 import { EmbeddingDialog } from "./embeddingDialog";
 import { CommandFeedback } from "./feedback";
 import {
+  accountPageOf,
   ProviderRow,
   standingOf,
   type ProviderTask,
@@ -56,12 +57,13 @@ const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 
 export const Providers = defineComponent((source) => {
   const settings = new ProviderSettings(source);
-  return function ProviderSettingsView({ context, locale }) {
-    return (
-      <ProvidersPane context={context} locale={locale} settings={settings} />
-    );
-  };
+  return ({ context, locale }) => (
+    <ProvidersPane context={context} locale={locale} settings={settings} />
+  );
 });
+
+/** The groups that say something about all their members. */
+const NOTED = new Set<Standing>(["plan", "unavailable"]);
 
 /** What a removal takes away. */
 const removalOf = ({ connectionSource, credential }: Provider) => {
@@ -129,7 +131,7 @@ function ProvidersPane({
       (role === "embedding" && listed?.some(matchingModel))
     );
   });
-  const { configured, available, unavailable } = Object.groupBy(
+  const { configured, available, plan, unavailable } = Object.groupBy(
     (listed ?? []).filter(
       (provider) =>
         matches(provider.id) ||
@@ -146,8 +148,13 @@ function ProvidersPane({
   const reads = [providers, utility, embedding, models];
 
   const open = (provider: Provider) => (kind: ProviderTask) => {
-    openedFrom(controls.current.get(provider.id)!);
+    const control = controls.current.get(provider.id)!;
+    const account = accountPageOf(provider);
     setSaid(undefined);
+    if (kind === "connect" && account) {
+      return context.views?.openSettings(account, control);
+    }
+    openedFrom(control);
     setTask({ kind, provider });
   };
   const embedders = listed?.filter(canEmbed);
@@ -179,7 +186,7 @@ function ProvidersPane({
       <PanelSection
         title={t(`providers.group.${standing}`)}
         description={
-          standing === "unavailable" && t("providers.group.unavailable.reason")
+          NOTED.has(standing) && t(`providers.group.${standing}.note`)
         }
       >
         <RecordGroup variant="list">
@@ -224,6 +231,7 @@ function ProvidersPane({
         !roles.length &&
         !configured &&
         !available &&
+        !plan &&
         !unavailable && {
           icon: Server,
           title: t(query ? "providers.search.none" : "providers.none"),
@@ -237,7 +245,7 @@ function ProvidersPane({
             ? roles.includes(subject.role) ||
               (editing && subject.role === "embedding")
             : providerId === subject.provider ||
-              [configured, available, unavailable].some((group) =>
+              [configured, available, plan, unavailable].some((group) =>
                 group?.some(({ id }) => id === subject.provider),
               )
         ) {
@@ -300,6 +308,7 @@ function ProvidersPane({
       )}
       {query && group("configured", configured)}
       {group("available", available)}
+      {group("plan", plan)}
       {group("unavailable", unavailable)}
       <DialogPresence>
         {editing && (

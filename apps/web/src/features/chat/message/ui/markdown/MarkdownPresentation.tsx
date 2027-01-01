@@ -3,12 +3,10 @@ import {
   createContext,
   use,
   useEffect,
-  useMemo,
   useState,
   type ComponentProps,
   type PropsWithChildren,
 } from "react";
-import { X } from "@flame/icons/react";
 import { NoticeTray, SkeletonText } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { deferred, Waiting } from "@/ui/deferred";
@@ -55,7 +53,7 @@ export function MarkdownProvider({ children }: PropsWithChildren) {
       current = false;
     };
   }, [mode]);
-  const state = useMemo(() => ({ mode, retry: () => setMode("retrying") }), [mode]);
+  const state = { mode, retry: () => setMode("retrying") };
   return <MarkdownContext value={state}>{children}</MarkdownContext>;
 }
 
@@ -76,17 +74,14 @@ export function MarkdownNotice({ active, onFocusExit }: { active: boolean; onFoc
       onFocusExit={onFocusExit}
       action={
         unavailable
-          ? {
-              label: t("common.close"),
-              icon: X,
-              onClick: () => dismiss(true),
-            }
+          ? undefined
           : {
               label: t("common.retry"),
               onClick: () => rendering?.retry(),
               isPending: mode === "retrying",
             }
       }
+      dismiss={unavailable ? { label: t("common.close"), onClick: () => dismiss(true) } : undefined}
     >
       {unavailable ? t("message.markdown.unavailable") : t("message.markdown.plain")}
     </NoticeTray.Item>

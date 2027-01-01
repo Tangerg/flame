@@ -18,13 +18,13 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { type TranscriptRow } from "@/features/agent/public/conversation";
+import type { TranscriptRow } from "@/features/agent/public/conversation";
 import { messageRowKey, type Message } from "@/features/agent/public/sessionView";
 import { useAgentSessionSummary } from "@/features/agent/public/session";
 import { useComposer } from "@/features/composer/public/composer";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { color, space, type, weight } from "@flame/ui/tokens.stylex";
-import { type BlockCtx } from "@/features/chat/message/ui/blockContext";
+import type { BlockCtx } from "@/features/chat/message/ui/blockContext";
 import { messageStyles } from "@/features/chat/message/ui/messageStyles";
 import { MessageTurn } from "@/features/chat/message/ui/MessageTurn";
 import { readingColumn as rc } from "@/features/chat/message/ui/readingColumn";
@@ -251,7 +251,7 @@ export function MessageTranscript({
 }: Props) {
   const t = useT();
   const standaloneToolResult = useStandaloneToolResult();
-  const { data: session } = useAgentSessionSummary(sessionId);
+  const { data: session } = useAgentSessionSummary(sessionId || undefined);
   const workspacePath = session?.workspace.path;
   const changes = useMemo(
     () => (ctx.childRunId === undefined ? changesByMessage(rows, workspacePath) : undefined),

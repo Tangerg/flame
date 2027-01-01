@@ -6,7 +6,6 @@ import {
   use,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -165,10 +164,7 @@ export function SearchOverlay({
   const popupRef = useRef<HTMLDivElement>(null);
   const ownQuery = useRef<HTMLInputElement>(null);
   const queryRef = query?.ref ?? ownQuery;
-  const returnToQuery = useMemo(
-    () => ({ previous: queryRef, body: popupRef }),
-    [queryRef],
-  );
+  const returnToQuery = { previous: queryRef, body: popupRef };
   const [completion, setCompletion] = useState<symbol | null>(null);
   if (open !== wasOpen) {
     setWasOpen(open);

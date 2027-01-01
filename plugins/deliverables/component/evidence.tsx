@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useRuntimeSnapshot, type Translate } from "@flame/component-sdk";
 import {
   Button,
@@ -124,10 +124,8 @@ function ReviewRecord({
   t: Translate;
 }) {
   const read = useAssessment(state, document, header.id);
-  const parsed = useMemo(() => {
-    if (!read?.value) return;
-    return reviewReport(read.value, header);
-  }, [read?.value, header]);
+  const assessment = read?.value;
+  const parsed = assessment && reviewReport(assessment, header);
   const failure = read?.error ?? parsed?.error;
   return (
     <RecordGroup>
@@ -212,10 +210,7 @@ export function useRenderSelection(
   document?: DocumentRead,
   target?: RenderTarget,
 ) {
-  const entries = useMemo(
-    () => (document ? revisionAssessments(document).reverse() : []),
-    [document],
-  );
+  const entries = document ? revisionAssessments(document).reverse() : [];
   const renders = entries.filter((entry) => entry.kind === "render");
   const reviews = entries.filter((entry) => entry.kind === "review");
   const key = JSON.stringify([document?.revision.id, target?.id, target?.page]);
@@ -249,10 +244,8 @@ export function EvidencePanel({
   const preview = useRef<HTMLElement>(null);
   const renderId = selection?.id;
   const read = useAssessment(state, document, renderId);
-  const parsed = useMemo(
-    () => read?.value && renderReport(read.value, document.revision),
-    [read?.value, document.revision],
-  );
+  const assessment = read?.value;
+  const parsed = assessment && renderReport(assessment, document.revision);
   const failure = read?.error ?? parsed?.error;
   return (
     <RecordGroup
@@ -327,17 +320,17 @@ export function EvidencePanel({
           t={t}
         />
       )}
-      {read?.value && parsed?.report && (
+      {assessment && parsed?.report && (
         <RenderedPages
-          key={read.value.id}
+          key={assessment.id}
           state={state}
           document={document}
-          assessment={read.value}
+          assessment={assessment}
           reviews={reviews}
           report={parsed.report}
           locale={dateTime.resolvedOptions().locale}
           requested={selection?.page}
-          onPageChange={(page) => setSelection({ id: read.value!.id, page })}
+          onPageChange={(page) => setSelection({ id: assessment.id, page })}
           t={t}
         />
       )}

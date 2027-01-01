@@ -1,5 +1,5 @@
 import { defineExtensionPoint } from "./contracts";
-import { type ComponentType, useMemo } from "react";
+import type { ComponentType } from "react";
 import { useContributions } from "./kernel";
 import { createPointSubIndex } from "@/extensions/selectors/extensions";
 export interface LayoutSlotSpec {
@@ -21,11 +21,7 @@ const layoutBySlot = createPointSubIndex((item: { slot: string; spec: LayoutSlot
 
 export function useLayoutSlot(slot: string): LayoutSlotSpec[] {
   const entries = useContributions(LAYOUT_SLOT);
-  return useMemo(
-    () =>
-      [...(layoutBySlot(entries).get(slot) ?? [])].sort(
-        (a, b) => (a.order ?? 100) - (b.order ?? 100),
-      ),
-    [entries, slot],
+  return [...(layoutBySlot(entries).get(slot) ?? [])].sort(
+    (a, b) => (a.order ?? 100) - (b.order ?? 100),
   );
 }

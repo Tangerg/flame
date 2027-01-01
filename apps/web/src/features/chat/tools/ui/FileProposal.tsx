@@ -26,16 +26,18 @@ export function originalFileProposal(
   t: Translate,
 ) {
   if (!args) return;
-  if (name === "apply_patch" && typeof args.patch === "string" && Object.keys(args).length === 1)
+  if (name === "apply_patch" && typeof args.patch === "string" && Object.keys(args).length === 1) {
     return <LiteralBlock diff text={args.patch} label={t("approval.args.original")} />;
+  }
   if (
     name !== "edit" ||
     typeof args.path !== "string" ||
     !Object.keys(args).every((key) =>
       ["path", "old_string", "new_string", "replace_all"].includes(key),
     )
-  )
+  ) {
     return;
+  }
   const change = readReplacement(args);
   if (!change) return;
   return (

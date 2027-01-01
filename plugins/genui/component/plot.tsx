@@ -32,7 +32,69 @@ function magnitude(value: unknown) {
   return n;
 }
 
+type Axis = "category" | "number" | "time";
+
 type Series = PlotSeries & { field: string; endField?: string };
+
+function position(axis: Axis, value: unknown) {
+  if (axis === "number") return magnitude(value);
+  if (axis === "time") {
+    const date = instant.safeParse(value);
+    if (date.success) return Date.parse(date.data);
+  }
+}
+
+function plotRows(
+  records: RowView["rows"],
+  {
+    xField,
+    axis,
+    series,
+    referenceX,
+    threshold,
+  }: {
+    xField: string;
+    axis: Axis;
+    series: readonly Series[];
+    referenceX?: string | number;
+    threshold?: unknown;
+  },
+  missing: string,
+  textOf: (value: unknown) => string,
+) {
+  let invalid = false;
+  let hasValue = false;
+  /** The records that stand at `referenceX`. */
+  const references: string[] = [];
+  const rows = records.map(({ get, id, index }): PlotRow => {
+    const raw = get(xField);
+    const key = id ?? String(index);
+    if (referenceX !== undefined && equalJSON(raw, referenceX)) {
+      references.push(key);
+    }
+    const x = position(axis, raw);
+    if (axis !== "category" && !Number.isFinite(x)) invalid = true;
+    const values = series.map(({ field, endField }) => {
+      const first = get(field);
+      const last = endField ? get(endField) : undefined;
+      const value = magnitude(first);
+      const end = magnitude(last);
+      if (value === undefined || (endField && end === undefined)) return;
+      if (endField && compareQuantities(first, last, "gt")) invalid = true;
+      hasValue = true;
+      return {
+        value,
+        end,
+        highlighted:
+          threshold !== undefined && compareQuantities(first, threshold, "gte"),
+        text: endField ? textOf(first) + " – " + textOf(last) : textOf(first),
+      };
+    });
+    return { key, label: valueText(raw) ?? missing, x, values };
+  });
+  if (!invalid && axis !== "category") rows.sort((a, b) => a.x! - b.x!);
+  return { rows, references, invalid, hasValue };
+}
 
 export function RecordPlot({
   label,
@@ -53,7 +115,7 @@ export function RecordPlot({
   tableLabel?: string;
   referenceX?: string | number;
   series: readonly Series[];
-  axis?: "category" | "number" | "time";
+  axis?: Axis;
   threshold?: unknown;
   band?: { from: unknown; to: unknown; label: string };
   compact?: boolean;
@@ -70,54 +132,26 @@ export function RecordPlot({
   const rule = magnitude(threshold);
   const from = magnitude(band?.from);
   const to = magnitude(band?.to);
-  let invalid =
+  const points = plotRows(
+    view.rows,
+    {
+      xField,
+      axis,
+      series,
+      referenceX,
+      threshold: rule === undefined ? undefined : threshold,
+    },
+    missing,
+    pointLabel,
+  );
+  const { rows, references, hasValue } = points;
+  const invalid =
+    points.invalid ||
     (threshold !== undefined && rule === undefined) ||
-    (band &&
+    (band !== undefined &&
       (from === undefined ||
         to === undefined ||
         compareQuantities(band.from, band.to, "gt")));
-  let hasValue = false;
-  const references: string[] = [];
-  const rows: PlotRow[] = view.rows.map(({ get, id, index }) => {
-    const raw = get(xField);
-    const key = id ?? String(index);
-    if (referenceX !== undefined && equalJSON(raw, referenceX)) {
-      references.push(key);
-    }
-    let x: number | undefined;
-    if (axis === "number") x = magnitude(raw);
-    if (axis === "time") {
-      const date = instant.safeParse(raw);
-      if (date.success) x = Date.parse(date.data);
-    }
-    if (axis !== "category" && !Number.isFinite(x)) invalid = true;
-    const values = series.map(({ field, endField }) => {
-      const first = get(field);
-      const last = endField ? get(endField) : undefined;
-      const value = magnitude(first);
-      const end = magnitude(last);
-      if (value === undefined || (endField && end === undefined)) return;
-      if (endField && compareQuantities(first, last, "gt")) invalid = true;
-      hasValue = true;
-      const highlighted =
-        rule !== undefined && compareQuantities(first, threshold, "gte");
-      return {
-        value,
-        end,
-        highlighted,
-        text: endField
-          ? pointLabel(first) + " – " + pointLabel(last)
-          : pointLabel(first),
-      };
-    });
-    return {
-      key,
-      label: valueText(raw) ?? missing,
-      x,
-      values,
-    };
-  });
-  if (!invalid && axis !== "category") rows.sort((a, b) => a.x! - b.x!);
   const columns = [
     {
       field: xField,

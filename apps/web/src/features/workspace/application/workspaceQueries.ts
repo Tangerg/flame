@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { distinctIdPrefixes } from "@flame/ui/workspace-labels";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
@@ -83,20 +82,21 @@ export function worktreeLabels(names: Iterable<string>, t: Translate) {
   );
 }
 
+function withWorktreeLabels(folders: WorkspaceFolderSummary[], t: Translate) {
+  const labels = worktreeLabels(
+    folders.flatMap(({ kind, name }) => (kind === "task" ? [name] : [])),
+    t,
+  );
+  if (!labels.size) return folders;
+  return folders.map((folder) =>
+    folder.kind === "task" ? { ...folder, name: labels.get(folder.name)! } : folder,
+  );
+}
+
 export function useWorkspaceFolders() {
   const t = useT();
   const { data: folders, isPending, isError, error, refetch } = useFolders();
-  const data = useMemo(() => {
-    if (!folders) return;
-    const labels = worktreeLabels(
-      folders.flatMap(({ kind, name }) => (kind === "task" ? [name] : [])),
-      t,
-    );
-    if (!labels.size) return folders;
-    return folders.map((folder) =>
-      folder.kind === "task" ? { ...folder, name: labels.get(folder.name)! } : folder,
-    );
-  }, [folders, t]);
+  const data = folders && withWorktreeLabels(folders, t);
   return { data, isPending, isError, error, refetch };
 }
 
@@ -112,10 +112,7 @@ const useChangeList = createParameterizedDataQuery<WorkspaceFileChangesQuery, Fi
 export function useWorkspaceFileChanges(workspaceId: string | undefined) {
   const gitEnabled = useRuntimeCapability("git");
   const { data } = useChangeList(gitEnabled && workspaceId ? { workspaceId } : undefined);
-  return useMemo(
-    () => data && Object.freeze(data.map((change) => Object.freeze({ ...change }))),
-    [data],
-  );
+  return data && Object.freeze(data.map((change) => Object.freeze({ ...change })));
 }
 
 export function refreshWorkspaceFileChanges(workspaceId: string): Promise<void> {
@@ -135,6 +132,14 @@ const useFileMatches = createParameterizedDataQuery<WorkspaceListFilesQuery, Wor
   { keepsLast: (last, next) => last.workspaceId === next.workspaceId },
 );
 
+function holdingWords(files: WorkspaceFilePage["items"], query: string) {
+  const words = query.toLowerCase().split(/\s+/);
+  return files.filter(({ path }) => {
+    const text = path.toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
+}
+
 /**
  * Finds files by the words of their path, the best match first. Without a query there is
  * nothing to find. The last answer stays, as far as it fits, until the next one is here.
@@ -151,16 +156,9 @@ export function useWorkspaceFileSearch(
       : undefined,
   );
   const answered = settled === query && !isPlaceholderData;
-  const entries = useMemo(() => {
-    if (answered || query === undefined) return data?.items;
-    const words = query.toLowerCase().split(/\s+/);
-    return data?.items.filter(({ path }) => {
-      const text = path.toLowerCase();
-      return words.every((word) => text.includes(word));
-    });
-  }, [data, answered, query]);
   return {
-    entries,
+    entries:
+      answered || query === undefined ? data?.items : data && holdingWords(data.items, query),
     error: answered ? error : null,
     isPending: query !== undefined && !(answered && (data || error)),
     refetch,

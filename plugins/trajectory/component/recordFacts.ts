@@ -41,8 +41,9 @@ export function groupAttempts(rows: readonly ObservationRow[]) {
 }
 
 export function resolution(row: ObservationRow) {
-  if (row.kind === "item" && "resolution" in row.item.body)
+  if (row.kind === "item" && "resolution" in row.item.body) {
     return row.item.body.resolution;
+  }
 }
 
 const VERDICTS: Partial<Record<AnswerDecision, string>> = {
@@ -61,8 +62,9 @@ function approval(row: ObservationRow) {
     row.kind === "item" &&
     row.item.body.type === "tool" &&
     row.item.body.editedArguments !== undefined
-  )
+  ) {
     return { key: "edited", at };
+  }
   const key = VERDICTS[decision];
   if (key) return { key, at };
 }

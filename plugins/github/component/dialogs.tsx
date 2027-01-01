@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import {
   CommandStatus,
   KeptStateNotice,
+  type Remedy,
   type Translate,
 } from "@flame/component-sdk";
 import { isErrorType } from "@flame/runtime-client";
@@ -37,14 +38,22 @@ function textProblem(text: string, missing: string, t: Translate) {
 
 interface DialogProps {
   command: Command;
+  remedy: Remedy;
   finalFocus: FormDialogProps["finalFocus"];
   onClose(): void;
   t: Translate;
 }
 
-const running = ({ command, finalFocus, onClose, t }: DialogProps) => ({
+const running = ({ command, remedy, finalFocus, onClose, t }: DialogProps) => ({
   open: true,
-  feedback: <CommandStatus command={command} explain={refusalText} t={t} />,
+  feedback: (
+    <CommandStatus
+      command={command}
+      explain={refusalText}
+      remedy={remedy}
+      t={t}
+    />
+  ),
   cancelLabel: t("common.cancel"),
   isPending: command.running,
   disabled: command.busy,
@@ -191,7 +200,7 @@ function CommentDialog({
   /** The pull request on GitHub. */
   url: string;
 }) {
-  const { command, t } = dialog;
+  const { command, remedy, t } = dialog;
   const [sent, setSent] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const text = draft?.text ?? "";
@@ -251,7 +260,12 @@ function CommentDialog({
               {warning}
             </Notice>
           ) : (
-            <CommandStatus command={command} explain={refusalText} t={t} />
+            <CommandStatus
+              command={command}
+              explain={refusalText}
+              remedy={remedy}
+              t={t}
+            />
           )}
         </>
       }
@@ -293,10 +307,7 @@ export function TaskDialog({
   publication: Publication;
   onRecord(finding: NewFinding): void;
   onDecided(): void;
-  finalFocus: FormDialogProps["finalFocus"];
-  onClose(): void;
-  t: Translate;
-}) {
+} & Omit<DialogProps, "command">) {
   if (task.kind === "finding") {
     return <FindingDialog {...dialog} command={command} onRecord={onRecord} />;
   }

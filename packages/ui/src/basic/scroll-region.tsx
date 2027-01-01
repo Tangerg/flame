@@ -59,8 +59,9 @@ export function horizontalPlacement(region: HTMLElement, target: Element) {
     region.clientWidth <= 0 ||
     bounds.width <= 0 ||
     bounds.width > region.clientWidth + SUBPIXEL
-  )
+  ) {
     return { frame, displacement: null };
+  }
   const style = getComputedStyle(target);
   const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
   const port = getComputedStyle(region);
@@ -101,8 +102,9 @@ export function trackHorizontalScroll(viewport: HTMLElement): () => void {
       width <= 0 ||
       viewport.clientWidth !== width ||
       viewport.scrollWidth <= width
-    )
+    ) {
       return;
+    }
     const left = viewport.scrollLeft;
     if (left === projected) return;
     position = left;
@@ -146,17 +148,20 @@ export function scrollWithHorizontalArrow(
     event.shiftKey ||
     isImeKey(event.nativeEvent) ||
     (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
-  )
+  ) {
     return;
+  }
   const width = region.clientWidth;
   if (width <= 0 || (!scrollBy && region.scrollWidth <= width)) return;
   // Consume even a rounding-only range so the key cannot move a retained caret.
   event.preventDefault();
   event.stopPropagation();
   const delta = width * 0.1 * (event.key === "ArrowLeft" ? -1 : 1);
-  if (scrollBy) scrollBy(delta);
-  else if (hasScrollRange(region.scrollWidth, width))
+  if (scrollBy) {
+    scrollBy(delta);
+  } else if (hasScrollRange(region.scrollWidth, width)) {
     region.scrollLeft += delta;
+  }
 }
 
 /** Keeps the focused control of a scroller in view while the widths in it change. */
@@ -183,11 +188,12 @@ export function useFocusInView(regionRef: RefObject<HTMLElement | null>) {
       const pointerFocus = isPressedReadingTarget(focused, pressed);
       return () => {
         // Moving a pressed control before pointerup can swallow its activation.
-        if (placement.displacement && !pointerFocus)
+        if (placement.displacement && !pointerFocus) {
           region.scrollTo({
             left: region.scrollLeft + placement.displacement,
             behavior: "instant",
           });
+        }
         frame = placement.frame;
         position = region.scrollLeft;
       };
@@ -229,8 +235,9 @@ export function useFocusInView(regionRef: RefObject<HTMLElement | null>) {
       pressed = null;
     };
     const onWheel = (event: WheelEvent) => {
-      if (event.deltaX !== 0 || (event.shiftKey && event.deltaY !== 0))
+      if (event.deltaX !== 0 || (event.shiftKey && event.deltaY !== 0)) {
         following = false;
+      }
     };
     const onScroll = () => {
       const moved = region.scrollLeft !== position;
@@ -242,9 +249,11 @@ export function useFocusInView(regionRef: RefObject<HTMLElement | null>) {
         placement.frame.clientWidth !== frame.clientWidth ||
         placement.frame.scrollWidth !== frame.scrollWidth ||
         placement.frame.targetWidth !== frame.targetWidth
-      )
+      ) {
         follow()?.();
-      else if (placement.displacement !== 0) following = false;
+      } else if (placement.displacement !== 0) {
+        following = false;
+      }
     };
     region.addEventListener("focusin", onFocusIn);
     region.addEventListener("focusout", onFocusOut);
