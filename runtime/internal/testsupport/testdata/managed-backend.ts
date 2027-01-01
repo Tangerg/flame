@@ -79,6 +79,26 @@ backend.onSetup(({ runtime, lifetime }, handlers) => {
       return answer;
     },
   );
+  handlers.queryTool(
+    {
+      name: "usage_query",
+      title: "Read the workspace",
+      description: "Read the calling workspace without a command.",
+      inputSchema: { type: "object", additionalProperties: false },
+    },
+    (context) => {
+      if (
+        context.command ||
+        !context.execution?.workspace ||
+        context.invocation?.origin !== "model"
+      ) {
+        throw new Error("fixture: expected a read-only tool invocation");
+      }
+      return {
+        output: { content: [{ kind: "text", text: "query-without-command" }] },
+      };
+    },
+  );
   handlers.commandTool(
     {
       name: "usage_probe",

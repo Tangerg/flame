@@ -71,11 +71,11 @@ A model Tool call's `context.execution` is where the Run that calls it works:
 while a Run works in an isolated worktree. Use the `project` identity for project
 data.
 
-The decoder receives the admitted input value. Commands and Tool calls also
-receive frozen evidence in `context.command`. Use `originalCommand(context)`
-to require it. Its `id`, published `method`, canonical `input` and `inputDigest`
-identify the request before application decoding or argument rewrites. Queries
-never acquire command evidence.
+The decoder receives the admitted input value. Contribution commands and
+command Tools receive frozen evidence in `context.command`. Use
+`originalCommand(context)` to require it. Its `id`, published `method`,
+canonical `input` and `inputDigest` identify the request before application
+decoding or argument rewrites. Queries never acquire command evidence.
 
 A command ends with a value, with a `Refusal`, or interrupted. The store that
 `onSetup` returns keeps these ends, so that a caller whose answer was lost still

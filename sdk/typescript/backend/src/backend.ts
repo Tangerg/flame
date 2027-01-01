@@ -244,24 +244,32 @@ export function requirementSlot(
 const captureToolValue = compileSchema({});
 
 function callContext(
-  frame: FrameCallContext<unknown>,
+  { signal, invocation }: FrameCallContext<unknown>,
+  command?: CommandEvidence,
+  execution?: Execution,
+): CallContext {
+  return Object.freeze({
+    signal,
+    invocation: invocation && flameInvocation(invocation),
+    command,
+    execution,
+  });
+}
+
+function commandEvidence(
+  id: string,
   method: string,
   input: unknown,
   captureResult: Method["admitOutput"],
-  execution?: Execution,
-): CallContext {
-  const { signal, commandID: id } = frame;
-  const invocation = frame.invocation && flameInvocation(frame.invocation);
-  if (id === undefined) return Object.freeze({ signal, invocation });
+): CommandEvidence {
   const { canonical, digest } = identifyJSON(input);
-  const command: CommandEvidence = Object.freeze({
+  return Object.freeze({
     id,
     method,
     input: canonical,
     inputDigest: digest,
     captureResult,
   });
-  return Object.freeze({ signal, invocation, command, execution });
 }
 
 export function originalCommand(context: CallContext): CommandEvidence {
@@ -474,9 +482,13 @@ class BackendHandlers {
     this.#methods.set(name, {
       method,
       invoke: async (input, frame) => {
-        const context = callContext(frame, name, input, method.admitOutput);
+        const command =
+          frame.commandID === undefined
+            ? undefined
+            : commandEvidence(frame.commandID, name, input, method.admitOutput);
+        const context = callContext(frame, command);
         const call = () => run(context, decode(input), frame);
-        if (context.command) return this.#command(context, call);
+        if (command) return this.#command(context, call);
         context.signal.throwIfAborted();
         return call();
       },
@@ -656,7 +668,7 @@ class BackendHandlers {
 
   async #callTool(
     input: unknown,
-    frame: FrameCallContext<unknown>,
+    frame: FrameCallContext<unknown, "command">,
   ): Promise<ToolResult> {
     const call = input as MethodInputs["call"];
     const tool = this.#tools.get(call.name);
@@ -670,18 +682,19 @@ class BackendHandlers {
         cause instanceof Error ? cause.message : "invalid Tool arguments",
       );
     }
-    const context = callContext(
-      frame,
-      call.name,
-      admitted,
-      captureToolValue,
-      call.execution,
-    );
     if ("command" in tool) {
+      const command = commandEvidence(
+        frame.commandID,
+        call.name,
+        admitted,
+        captureToolValue,
+      );
+      const context = callContext(frame, command, call.execution);
       return commandResult(tool, () =>
         this.#command(context, () => tool.command.execute(context, admitted)),
       );
     }
+    const context = callContext(frame, undefined, call.execution);
     try {
       return await admitResult(tool, tool.query(context, admitted));
     } catch (cause) {
