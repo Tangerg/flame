@@ -186,12 +186,7 @@ func (c *Coordinator) openResumedSegment(
 	if len(prepared.acceptance.rememberedRules) > 0 {
 		c.segments.publications.publishApprovalsChanged()
 	}
-	for _, continuation := range parked.pending.Continuations {
-		if continuation.RunID != parked.pending.Root().RunID {
-			c.segments.publications.publishRunMoved(sessionID, continuation.RunID)
-		}
-	}
-	c.segments.publications.publishWaitingMoved(sessionID, parked.pending.Root().RunID)
+	c.segments.publications.publishInterruptsMoved(sessionID, parked.pending.Root().RunID)
 	return nil
 }
 

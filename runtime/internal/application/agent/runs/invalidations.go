@@ -30,9 +30,9 @@ func newRunPublications(
 
 // A restored Segment changes the actions available to observers even if
 // the durable Run itself has not changed.
-func (r *runPublications) publishRunMoved(sessionID identity.SessionID, runID identity.RunID) {
+func (r *runPublications) publishRunsMoved(sessionID identity.SessionID, runIDs ...identity.RunID) {
 	r.invalidations.Notify(
-		invalidation.InSession(invalidation.Runs, sessionID, runID),
+		invalidation.InSession(invalidation.Runs, sessionID, runIDs...),
 		invalidation.InSession(invalidation.Sessions, sessionID),
 	)
 }
@@ -47,6 +47,10 @@ func (r *runPublications) publishWaitingMoved(sessionID identity.SessionID, runI
 		invalidation.InSession(invalidation.Interrupts, sessionID, runID),
 		invalidation.InSession(invalidation.Sessions, sessionID),
 	)
+}
+
+func (r *runPublications) publishInterruptsMoved(sessionID identity.SessionID, runID identity.RunID) {
+	r.invalidations.Notify(invalidation.InSession(invalidation.Interrupts, sessionID, runID))
 }
 
 func (r *runPublications) publishWaitingSubtreeCanceled(

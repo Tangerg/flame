@@ -40,7 +40,7 @@ func (s *segmentPump) commitExecutionTree(tree ExecutionTreeSettled) error {
 	}
 	for _, child := range tree.Children {
 		s.routes.add(startedRoutes[child.MemberID])
-		s.segments.publications.publishRunMoved(s.spec.SessionID, child.RunID)
+		s.segments.publications.publishRunsMoved(s.spec.SessionID, child.RunID)
 	}
 	for _, projected := range projections {
 		s.publishCommitted(projected)
