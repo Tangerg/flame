@@ -305,9 +305,11 @@ receipt, including a stream's final result without chunk replay. Retirement
 requires Runtime confirmation that dispatch never occurred. Missing evidence
 leaves the action unresolved. Never resubmit the current draft to check it.
 
-Use `observeRecovery` for a particular command's outcome or `authoring(name)`
-for a stable editing intent. Branch on `isErrorType` or `OperationFailure`
-and show any other reason with `failureText(error, t)`.
+Use `observeRecovery` to hear what a later check finds out about a particular
+command. An ordinary answer reaches only its caller, who then releases the
+observer. Use `authoring(name)` for a stable editing intent. Branch on
+`isErrorType` or `OperationFailure` and show any other reason with
+`failureText(error, t)`.
 
 `CommandStatus` shows the command's refusal or offers to check its result
 while `unanswered`. Pass `explain` for a plugin's refusal codes, and `remedy`
