@@ -23,6 +23,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/scope/agent/interaction"
+	scoperun "github.com/Tangerg/scope/agent/run"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
@@ -118,7 +119,7 @@ func neverRan(ctx context.Context, cause error) error {
 type toolDispatch struct {
 	invocation interaction.ToolInvocation
 	id         runs.InvocationID
-	memberID   string
+	memberID   scoperun.ProcessID
 	runID      identity.RunID
 	proposed   tool.Arguments
 }
@@ -144,12 +145,12 @@ func (o *observedInteractionTool) dispatched(ctx context.Context, bound toolcont
 	if err != nil {
 		return toolDispatch{}, err
 	}
-	return toolDispatch{invocation: invocation, id: id, memberID: member.String(), runID: runID, proposed: proposed}, nil
+	return toolDispatch{invocation: invocation, id: id, memberID: member, runID: runID, proposed: proposed}, nil
 }
 
 func (o *observedInteractionTool) callContext(ctx context.Context, call toolDispatch) context.Context {
 	ctx = executionctx.WithRun(runExecutionContext(ctx, o.session.start), call.runID)
-	ctx = operation.Adopt(ctx, call.id.String(), extension.Model, callerID("member", call.memberID))
+	ctx = operation.Adopt(ctx, call.id.String(), extension.Model, callerID("member", call.memberID.String()))
 	ctx = executionctx.WithCallLifetime(ctx, o.session.callLifetime(call.invocation.Effect.ID().Process))
 	return runinput.WithCapabilities(ctx, o.session.start.InterruptTypes)
 }
@@ -183,7 +184,7 @@ func (o *observedInteractionTool) begin(ctx context.Context, call toolDispatch, 
 func (o *observedInteractionTool) capture(call toolDispatch, prepared preparedCall) toolCallCapture {
 	effect, proposal := call.invocation.Effect.ID(), call.invocation.ToolCall()
 	capture := toolCallCapture{
-		MemberID: call.memberID, ProcessID: effect.Process,
+		ProcessID: effect.Process,
 		Start: runs.ToolCallStarted{
 			CallID: call.id.String(), ModelCallSequence: call.invocation.ModelCallSequence(), ToolCallIndex: call.invocation.ToolCallIndex(),
 			SourceCallID: proposal.ID, Tool: o.offer.Identity, ToolName: proposal.Name, Title: o.Definition().Title,
@@ -196,7 +197,7 @@ func (o *observedInteractionTool) capture(call toolDispatch, prepared preparedCa
 	return capture
 }
 
-func (i *interactionSession) commitToolStart(ctx context.Context, memberID string, start runs.ExecutionFact) (runs.CallAdmission, error) {
+func (i *interactionSession) commitToolStart(ctx context.Context, memberID scoperun.ProcessID, start runs.ExecutionFact) (runs.CallAdmission, error) {
 	admission, err := i.publishFact(ctx, memberID, start)
 	if err != nil {
 		return runs.CallAdmission{}, err

@@ -15,7 +15,7 @@ func (i *InteractionExecutor) PrepareContinuation(ctx context.Context, continuat
 		return err
 	}
 	for _, answer := range planned {
-		if !answer.wait.Valid() {
+		if !answer.pending {
 			return fmt.Errorf("%w: new answer has no current wait", runs.ErrExecutorStateLost)
 		}
 	}
@@ -65,10 +65,7 @@ func (i *InteractionExecutor) checkContinuation(ctx context.Context, continuatio
 func (cut interactionHandoff) survivors(continuation runs.ExecutionContinuation) (map[scoperun.ProcessID]runs.ExecutionMember, error) {
 	survivors := make(map[scoperun.ProcessID]runs.ExecutionMember, len(continuation.Members))
 	for _, member := range continuation.Members {
-		id, err := scoperun.ParseProcessID(member.MemberID)
-		if err != nil {
-			return nil, err
-		}
+		id := member.MemberID
 		captured := cut.progress[id]
 		if captured.Status != scoperun.StatusPaused || !captured.Member {
 			return nil, fmt.Errorf("%w: continuation member has no captured paused owner", runs.ErrExecutorStateLost)

@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
 )
 
@@ -116,7 +117,7 @@ type RunningSubtreeCanceler interface {
 	CancelRunningSubtree(
 		ctx context.Context,
 		ref ExecutorRef,
-		memberID string,
+		memberID scoperun.ProcessID,
 		reason string,
 	) error
 }
@@ -143,7 +144,7 @@ type WaitingSubtreeChange interface {
 }
 
 type PreparedWaitingSubtreeCancellation struct {
-	CanceledMembers      map[string]identity.RunID
+	CanceledMembers      map[scoperun.ProcessID]identity.RunID
 	PendingInterruptions []MemberInterruption
 	Checkpoint           ExecutorCheckpoint
 	Change               WaitingSubtreeChange
@@ -200,14 +201,14 @@ type RootExecutionStart struct {
 
 type MemberBinding struct {
 	RunID           identity.RunID
-	MemberID        string
+	MemberID        scoperun.ProcessID
 	ParentRunID     identity.RunID
 	SpawnedByItemID identity.ItemID
 }
 
 type ExecutionMember struct {
 	run.TreeMember
-	MemberID       string
+	MemberID       scoperun.ProcessID
 	ModelSelection flamemodel.Selection
 	DrainedTools   []DrainedTool
 }

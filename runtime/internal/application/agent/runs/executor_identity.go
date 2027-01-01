@@ -2,7 +2,6 @@ package runs
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
@@ -36,39 +35,8 @@ func requireConstructedExecutionIdentity(kind, text string) error {
 
 func ValidateExecutor(text string) error { return validateExecutionIdentity("executor identity", text) }
 
-func ValidateMember(text string) error {
-	for component := range strings.SplitSeq(text, "/") {
-		if err := validateExecutionIdentity("executor member identity component", component); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func validateRequest(text string) error {
-	return validateExecutionIdentity("executor request identity", text)
-}
-
 func ValidateInvocation(text string) error {
 	return validateExecutionIdentity("invocation identity", text)
-}
-
-type MemberID struct{ executorIdentityValue }
-
-func ParseMember(text string) (MemberID, error) {
-	if err := ValidateMember(text); err != nil {
-		return MemberID{}, err
-	}
-	return MemberID{executorIdentityValue: executorIdentityValue{text: text}}, nil
-}
-
-func (i MemberID) String() string { return i.text }
-
-func (i MemberID) Validate() error {
-	if i.text == "" {
-		return ValidateMember(i.text)
-	}
-	return nil
 }
 
 type InvocationID struct{ executorIdentityValue }

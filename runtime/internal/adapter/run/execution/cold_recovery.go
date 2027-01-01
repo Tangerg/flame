@@ -69,7 +69,7 @@ func (i *InteractionExecutor) planUncertainRecovery(ctx context.Context, active 
 		Session: active.Session, ExecutorID: ref.ExecutorID,
 		Checkpoint: retained, Capabilities: root.Capabilities(), GoalIncarnationID: root.GoalIncarnationID(),
 		Members: []runs.ExecutionMember{{
-			TreeMember: root.TreeMember(), MemberID: checkpoint.handoff.rootID.String(),
+			TreeMember: root.TreeMember(), MemberID: checkpoint.handoff.rootID,
 			ModelSelection: root.ModelSelection(),
 		}},
 	})
@@ -147,7 +147,7 @@ func (i *InteractionExecutor) stageUncertainRecovery(ctx context.Context, plan u
 		return nil, restorationError(err)
 	}
 	session = nil
-	return runs.StagedRecovery{Ref: plan.ref, MemberID: checkpoint.handoff.rootID.String(), Tools: plan.tools}, nil
+	return runs.StagedRecovery{Ref: plan.ref, MemberID: checkpoint.handoff.rootID, Tools: plan.tools}, nil
 }
 
 func recoverSegmentTools(active runs.ActiveExecution, checkpoint interactionCheckpointState) ([]runs.RecoveredTool, bool, error) {
@@ -197,7 +197,7 @@ func (i interactionCheckpointState) recoverableReceipts() (map[scoperun.EffectID
 	rootID := inspection.Root
 	proofs := make(map[scoperun.EffectID]toolCallCapture)
 	for _, metadata := range i.recoverableCalls {
-		if metadata.MemberID != rootID.String() {
+		if metadata.ProcessID != rootID {
 			return nil, nil
 		}
 		id := *metadata.Receipt

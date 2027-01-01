@@ -32,10 +32,10 @@ const (
 )
 
 type waitingChildCancellationMarker struct {
-	RootID      string `json:"rootId"`
-	ChildID     string `json:"childId"`
-	SegmentID   string `json:"segmentId"`
-	ChildMember string `json:"childMember"`
+	RootID      string             `json:"rootId"`
+	ChildID     string             `json:"childId"`
+	SegmentID   string             `json:"segmentId"`
+	ChildMember scoperun.ProcessID `json:"childMember"`
 }
 
 func singleWaitingChildModel(continued chan<- struct{}, finish <-chan struct{}) chat.Model {
@@ -144,7 +144,7 @@ func TestWaitingChildCancellationRecoveryHelper(t *testing.T) {
 				if err != nil {
 					return nil, err
 				}
-				if waitingChildHostControls(log, marker.ChildMember) == 0 {
+				if hostCancellationCount(log, marker.ChildMember) == 0 {
 					return nil, nil
 				}
 			}
@@ -349,7 +349,7 @@ func readWaitingChildScopeLog(t *testing.T, home string) scoperun.Log {
 func requireOriginalChildCancellation(t *testing.T, home string, marker waitingChildCancellationMarker) {
 	t.Helper()
 	for _, entry := range readWaitingChildScopeLog(t, home).Entries {
-		if exit, ok := entry.Record.(scoperun.Exited); ok && exit.Process.String() == marker.ChildMember {
+		if exit, ok := entry.Record.(scoperun.Exited); ok && exit.Process == marker.ChildMember {
 			if exit.Termination.Cause() != scoperun.TerminationCauseHostCancellation || exit.Termination.Reason() != waitingChildRecoveryReason {
 				t.Fatalf("the child ended for another reason: %s %q", exit.Termination.Cause(), exit.Termination.Reason())
 			}
@@ -359,11 +359,11 @@ func requireOriginalChildCancellation(t *testing.T, home string, marker waitingC
 	t.Fatal("the canceled child has not ended")
 }
 
-func waitingChildHostControls(log scoperun.Log, memberID string) int {
+func hostCancellationCount(log scoperun.Log, memberID scoperun.ProcessID) int {
 	var count int
 	for _, entry := range log.Entries {
 		if control, ok := entry.Record.(scoperun.ControlRequested); ok &&
-			control.Kind == scoperun.ControlKindCancel && control.Process.String() == memberID {
+			control.Kind == scoperun.ControlKindCancel && control.Process == memberID {
 			count++
 		}
 	}

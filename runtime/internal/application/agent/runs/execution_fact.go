@@ -17,12 +17,13 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
+	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 type ExecutorEvent struct {
-	MemberID string
+	MemberID scoperun.ProcessID
 	Payload  executorPayload
 }
 
@@ -167,8 +168,8 @@ type CompactionCompleted struct {
 }
 
 type MemberInterruption struct {
-	MemberID  string
-	RequestID string
+	MemberID  scoperun.ProcessID
+	WaitID    scoperun.WaitID
 	Interrupt Interrupt
 }
 
@@ -212,22 +213,18 @@ func (t TreeInterrupted) validate() error {
 	if len(t.interruptions) == 0 {
 		return errors.New("runs: executor emitted an empty tree interrupt")
 	}
-	seen := make(map[inputRequestKey]struct{}, len(t.interruptions))
+	seen := make(map[scoperun.WaitID]struct{}, len(t.interruptions))
 	for index, request := range t.interruptions {
-		if err := ValidateMember(request.MemberID); err != nil {
-			return fmt.Errorf("runs: tree interrupt request[%d] member: %w", index, err)
-		}
-		if err := validateRequest(request.RequestID); err != nil {
-			return fmt.Errorf("runs: tree interrupt request[%d]: %w", index, err)
+		if !request.MemberID.Valid() || !request.WaitID.Valid() {
+			return fmt.Errorf("runs: tree interrupt request[%d] needs a member and a wait", index)
 		}
 		if err := validateInterrupt(request.Interrupt); err != nil {
 			return fmt.Errorf("runs: tree interrupt request[%d]: %w", index, err)
 		}
-		key := inputRequestIdentity(request.MemberID, request.RequestID)
-		if _, duplicate := seen[key]; duplicate {
-			return fmt.Errorf("runs: member %q repeated request %q", request.MemberID, request.RequestID)
+		if _, duplicate := seen[request.WaitID]; duplicate {
+			return fmt.Errorf("runs: repeated wait %q", request.WaitID)
 		}
-		seen[key] = struct{}{}
+		seen[request.WaitID] = struct{}{}
 	}
 	return nil
 }
@@ -237,7 +234,7 @@ func (t TreeInterrupted) validate() error {
 type ExecutorFailed struct {
 	executorPayloadBase
 	Cause         error
-	ModelFailures map[string]run.Failure
+	ModelFailures map[scoperun.ProcessID]run.Failure
 	UnknownCalls  map[string]string
 }
 

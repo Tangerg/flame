@@ -33,7 +33,7 @@ func (i *interactionSession) publishWaitingBoundary() bool {
 	if !found {
 		return false
 	}
-	checkpoint, err := i.executorCheckpoint(snapshot)
+	checkpoint, err := i.executorCheckpoint(snapshot, interruptions)
 	if err != nil {
 		i.publishProjectionFailure(err)
 		return false
@@ -56,7 +56,7 @@ func (i *interactionSession) publishWaitingBoundary() bool {
 	i.state.endBarrierCapture(captured)
 	i.state.mu.Unlock()
 	return i.lifetime.send(runs.ExecutorEvent{
-		MemberID: process.ID().String(),
+		MemberID: process.ID(),
 		Payload:  barrier,
 	})
 }

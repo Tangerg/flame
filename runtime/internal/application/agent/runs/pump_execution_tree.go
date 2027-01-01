@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
 func (s *segmentPump) commitExecutionTree(tree ExecutionTreeSettled) error {
@@ -48,14 +49,14 @@ func (s *segmentPump) commitExecutionTree(tree ExecutionTreeSettled) error {
 	return nil
 }
 
-func (s *segmentPump) stageChildPublications(children []MemberBinding, commit *ExecutionTreeCommit) (map[string]*executorRoute, error) {
+func (s *segmentPump) stageChildPublications(children []MemberBinding, commit *ExecutionTreeCommit) (map[scoperun.ProcessID]*executorRoute, error) {
 	if len(children) == 0 {
 		return nil, nil
 	}
-	started := make(map[string]*executorRoute, len(children))
+	started := make(map[scoperun.ProcessID]*executorRoute, len(children))
 	for _, child := range children {
-		if err := ValidateMember(child.MemberID); err != nil {
-			return nil, err
+		if !child.MemberID.Valid() {
+			return nil, errors.New("runs: child member has no process ID")
 		}
 		if s.routes.byMember[child.MemberID] != nil || started[child.MemberID] != nil {
 			return nil, fmt.Errorf("runs: child member %q already admitted", child.MemberID)
@@ -85,7 +86,7 @@ func (s *segmentPump) stageChildPublications(children []MemberBinding, commit *E
 	return started, nil
 }
 
-func (s *segmentPump) stageTreeFacts(facts []ExecutorEvent, startedRoutes map[string]*executorRoute, commit *ExecutionTreeCommit) ([]routedProjection, error) {
+func (s *segmentPump) stageTreeFacts(facts []ExecutorEvent, startedRoutes map[scoperun.ProcessID]*executorRoute, commit *ExecutionTreeCommit) ([]routedProjection, error) {
 	var projections []routedProjection
 	staged := make(map[*executorRoute]*reducer)
 	unfinishedChildren := s.routes.unfinishedCount() - 1 + len(startedRoutes)
@@ -125,7 +126,7 @@ func (s *segmentPump) stageTreeFacts(facts []ExecutorEvent, startedRoutes map[st
 	return projections, nil
 }
 
-func (s *segmentPump) treeFactRoute(event ExecutorEvent, startedRoutes map[string]*executorRoute) (*executorRoute, error) {
+func (s *segmentPump) treeFactRoute(event ExecutorEvent, startedRoutes map[scoperun.ProcessID]*executorRoute) (*executorRoute, error) {
 	route := startedRoutes[event.MemberID]
 	if route == nil {
 		var err error

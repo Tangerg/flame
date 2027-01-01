@@ -78,7 +78,7 @@ func TestStopDuringTheNaturalEndReportsHowTheRunEnded(t *testing.T) {
 	requireStopEnded(t, stopped, err, started.RunID, runoutcome.Completed, "")
 	awaitBoundary(t, events, "the original natural Run completion")
 	history := readWaitingChildScopeLog(t, home)
-	if controls := waitingChildHostControls(history, history.Root.String()); controls != 0 {
+	if controls := hostCancellationCount(history, history.Root); controls != 0 {
 		t.Fatalf("the completed Run received %d cancellation controls", controls)
 	}
 	if err := host.Close(); err != nil {

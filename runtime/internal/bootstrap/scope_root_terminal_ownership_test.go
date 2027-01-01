@@ -72,7 +72,7 @@ func TestInterruptedRootCancellationReportsTheLostRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	history := readWaitingChildScopeLog(t, home)
-	if controls := waitingChildHostControls(history, history.Root.String()); controls != 1 || hasConfirmedScopeRootCancellation(history) {
+	if controls := hostCancellationCount(history, history.Root); controls != 1 || hasConfirmedScopeRootCancellation(history) {
 		t.Fatalf("the Scope Exit escaped the rolled-back Run transaction, with %d accepted controls", controls)
 	}
 

@@ -17,6 +17,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/plugin/codemode"
+	scoperun "github.com/Tangerg/scope/agent/run"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
@@ -26,7 +27,7 @@ import (
 // runs only when the user approved the script and no hook asks for this call.
 type scriptTools struct {
 	callID   runs.InvocationID
-	memberID string
+	memberID scoperun.ProcessID
 	targets  []*observedInteractionTool
 	approved bool
 }
@@ -76,7 +77,7 @@ func (s scriptTools) Call(ctx context.Context, index int, call codemode.Call) (t
 	if err != nil {
 		return toolset.ScriptToolCall{}, err
 	}
-	ctx = operation.Adopt(ctx, id.String(), extension.Model, callerID("member", s.memberID))
+	ctx = operation.Adopt(ctx, id.String(), extension.Model, callerID("member", s.memberID.String()))
 	admitted, err := target.admit(ctx, id.String(), arguments, toolcontract.Admission{})
 	if err != nil {
 		admitted.call = preparedCall{arguments: arguments, failure: neverRan(ctx, err)}

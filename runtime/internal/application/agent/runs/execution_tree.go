@@ -31,7 +31,7 @@ func (r ExecutionRoot) StartID() scoperun.StartID {
 	return scoperun.StartID{Scope: r.SessionID.String(), Key: r.RunID.String()}
 }
 
-func (r ExecutionRoot) MemberID() string { return r.StartID().Root().String() }
+func (r ExecutionRoot) MemberID() scoperun.ProcessID { return r.StartID().Root() }
 
 // ExecutionTreeHead is the last entry of a tree's log and the commit that
 // wrote it.

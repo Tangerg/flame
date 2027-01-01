@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
+	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 )
@@ -23,7 +24,7 @@ type modelDispatch struct {
 	stream   chat.Streamer
 	source   modelCallSource
 	callID   string
-	memberID string
+	memberID scoperun.ProcessID
 
 	// A preview has one append-only text channel. Other blocks can
 	// interleave and are delivered with the complete message.
@@ -200,11 +201,10 @@ func (i *interactionModel) begin(
 	if err != nil {
 		return modelDispatch{}, err
 	}
-	owner, runID := i.session.state.member(process)
+	memberID, runID := i.session.state.member(process)
 	if runID.IsZero() {
 		return modelDispatch{}, fmt.Errorf("execution: model process %s has no product owner", process)
 	}
-	memberID := owner.String()
 	// Scope can supersede preparation when new steering arrives. Only the
 	// dispatched model call adopts the compaction prepared for its input.
 	if prepared.Compaction != nil {
@@ -223,7 +223,7 @@ func (i *interactionModel) begin(
 	}
 	// The next model takes over the tool results. Recovery must no longer
 	// attribute a later interruption to a receipt from the preceding round.
-	if i.session.retireToolReceiptPrefix(memberID) {
+	if i.session.retireToolReceiptPrefix(process) {
 		checkpoint, err := i.session.dispatchCheckpoint(ctx)
 		if err != nil {
 			return modelDispatch{}, err

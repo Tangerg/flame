@@ -155,7 +155,7 @@ func (i *interactionSession) continuedDelegateTools() ([]runs.ExecutorEvent, err
 		return nil, nil
 	}
 	type reopenedTool struct {
-		memberID string
+		memberID scoperun.ProcessID
 		start    runs.ToolCallStarted
 	}
 	var reopened []reopenedTool
@@ -171,10 +171,10 @@ func (i *interactionSession) continuedDelegateTools() ([]runs.ExecutorEvent, err
 		if i.state.bindings.members[owner].IsZero() {
 			return nil, fmt.Errorf("execution: resumed delegate call has no owner for %s", parent)
 		}
-		reopened = append(reopened, reopenedTool{memberID: owner.String(), start: call.start})
+		reopened = append(reopened, reopenedTool{memberID: owner, start: call.start})
 	}
 	slices.SortFunc(reopened, func(left, right reopenedTool) int {
-		if parent := strings.Compare(left.memberID, right.memberID); parent != 0 {
+		if parent := strings.Compare(left.memberID.String(), right.memberID.String()); parent != 0 {
 			return parent
 		}
 		return left.start.ComparePosition(right.start)

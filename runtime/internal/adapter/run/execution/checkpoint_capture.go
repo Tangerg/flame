@@ -14,13 +14,14 @@ func (i *interactionSession) dispatchCheckpoint(ctx context.Context) (runs.Execu
 	if err != nil {
 		return runs.ExecutorCheckpoint{}, err
 	}
-	return i.executorCheckpoint(inspection)
+	return i.executorCheckpoint(inspection, nil)
 }
 
 func (i *interactionSession) executorCheckpoint(
 	inspection scoperun.TreeInspection,
+	interruptions []runs.MemberInterruption,
 ) (runs.ExecutorCheckpoint, error) {
-	payload, err := i.captureCheckpointPayload(inspection)
+	payload, err := i.captureCheckpointPayload(inspection, interruptions)
 	if err != nil {
 		return runs.ExecutorCheckpoint{}, err
 	}
@@ -37,6 +38,7 @@ func (i *interactionSession) executorCheckpoint(
 
 func (i *interactionSession) captureCheckpointPayload(
 	inspection scoperun.TreeInspection,
+	interruptions []runs.MemberInterruption,
 ) ([]byte, error) {
 	i.state.mu.Lock()
 	progress := make(handoffProgress, len(inspection.Processes))
@@ -58,13 +60,17 @@ func (i *interactionSession) captureCheckpointPayload(
 		return strings.Compare(left.CallID, right.CallID)
 	})
 
+	handoff := &interactionHandoffWire{Processes: progress, Inputs: make([]scoperun.WaitID, len(interruptions))}
+	for index, request := range interruptions {
+		handoff.Inputs[index] = request.WaitID
+	}
 	wire := interactionCheckpointPayloadWire{
 		ChatOrigin:   i.start.ChatOrigin,
 		Composition:  i.composition,
 		ToolGroups:   i.state.deployments.captureToolGroups(),
 		ToolCalls:    recoverable,
 		Options:      new(executionOptions(i.start.ModelSelection, i.start.Options)),
-		Handoff:      i.handoff(inspection, progress),
+		Handoff:      handoff,
 		Instructions: i.start.Instructions,
 	}
 	if i.start.RestrictedTools != nil {

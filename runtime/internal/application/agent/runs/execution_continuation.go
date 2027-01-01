@@ -8,11 +8,12 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
 type WaitingSubtreeCancellationRequest struct {
 	continuation ExecutionContinuation
-	memberID     string
+	memberID     scoperun.ProcessID
 	reason       string
 }
 
@@ -37,7 +38,7 @@ func (r WaitingSubtreeCancellationRequest) Continuation() ExecutionContinuation 
 	return r.continuation.Clone()
 }
 
-func (r WaitingSubtreeCancellationRequest) MemberID() string { return r.memberID }
+func (r WaitingSubtreeCancellationRequest) MemberID() scoperun.ProcessID { return r.memberID }
 
 func (r WaitingSubtreeCancellationRequest) Reason() string { return r.reason }
 
@@ -120,10 +121,10 @@ func (c ExecutionContinuation) Validate() error {
 		return errors.New("runs: execution continuation has child members without child-run capability")
 	}
 	members := make([]run.TreeMember, len(c.Members))
-	seen := make(map[string]struct{}, len(c.Members))
+	seen := make(map[scoperun.ProcessID]struct{}, len(c.Members))
 	for i, member := range c.Members {
-		if err := ValidateMember(member.MemberID); err != nil {
-			return fmt.Errorf("runs: execution member[%d]: %w", i, err)
+		if !member.MemberID.Valid() {
+			return fmt.Errorf("runs: execution member[%d] has no process ID", i)
 		}
 		if _, duplicate := seen[member.MemberID]; duplicate {
 			return fmt.Errorf("runs: execution continuation repeats member %q", member.MemberID)

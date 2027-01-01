@@ -8,6 +8,7 @@ import (
 	"log/slog"
 
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
+	scoperun "github.com/Tangerg/scope/agent/run"
 	"go.opentelemetry.io/otel/trace"
 )
 
@@ -97,7 +98,7 @@ func (s *segmentPump) processEvent(event ExecutorEvent) bool {
 	}
 }
 
-func (s *segmentPump) handleAuthoritativeFact(memberID string, fact ExecutionFact) (CallAdmission, error) {
+func (s *segmentPump) handleAuthoritativeFact(memberID scoperun.ProcessID, fact ExecutionFact) (CallAdmission, error) {
 	var admission CallAdmission
 	route, err := s.routes.resolve(memberID)
 	if err != nil {

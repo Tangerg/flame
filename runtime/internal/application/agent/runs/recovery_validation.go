@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
+	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
 func parkedTreeLoss(
@@ -48,11 +49,11 @@ func parkedTreeLoss(
 
 // The cause can name paths or payload details, so it goes to the operator log
 // rather than the Loss.
-func lostWaitingState(ctx context.Context, tree activeTree, memberID string, cause error) run.LossReason {
+func lostWaitingState(ctx context.Context, tree activeTree, memberID scoperun.ProcessID, cause error) run.LossReason {
 	slog.WarnContext(ctx, "runs: waiting run tree is not resumable",
 		telemetry.SessionID(tree.root.SessionID()),
 		telemetry.RunID(tree.root.ID()),
-		slog.Any("executor.member.id", memberID),
+		slog.String("executor.member.id", memberID.String()),
 		telemetry.RunLoss(string(run.LossWaitingStateUnavailable)),
 		telemetry.Error(cause),
 	)

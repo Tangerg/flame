@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strings"
 
 	runinput "github.com/Tangerg/flame/runtime/internal/adapter/run/input"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
@@ -77,45 +76,34 @@ func (i *interactionSession) prepareContinuationRelease(
 }
 
 type continuationAnswer struct {
-	answer  runs.InterruptAnswer
-	target  interactionInputTarget
-	wait    scoperun.Wait
+	target  scoperun.WaitID
 	payload scoperun.Payload
+	pending bool
 }
 
 func planContinuationRelease(cut interactionHandoff, inspection scoperun.TreeInspection, retired retiredSubtrees, answers []runs.InterruptAnswer) ([]continuationAnswer, error) {
 	if err := acceptedReleaseBoundary(cut, inspection, retired); err != nil {
 		return nil, err
 	}
-	targets := make(map[string]interactionInputTarget)
-	for request, target := range cut.inputs {
-		if !retired.contains(target.wait.Process) {
-			targets[request] = target
-		}
-	}
-	if len(answers) != len(targets) {
-		return nil, fmt.Errorf("%w: answer set does not cover the accepted inputs", runs.ErrExecutorStateLost)
-	}
-	waits, err := continuationWaits(inspection, retired, targets)
+	waits, err := cut.continuationWaits(inspection, retired)
 	if err != nil {
 		return nil, err
 	}
-	if !treeHeld(inspection) && len(waits) != 0 {
-		return nil, fmt.Errorf("%w: release started with unanswered inputs", runs.ErrExecutorStateLost)
+	if len(answers) != len(waits) {
+		return nil, fmt.Errorf("%w: answer set does not cover the accepted inputs", runs.ErrExecutorStateLost)
 	}
 	plans := make([]continuationAnswer, 0, len(answers))
 	for _, answer := range answers {
-		target, found := targets[answer.RequestID]
-		if !found || target.memberID.String() != answer.MemberID {
+		wait, found := waits[answer.WaitID]
+		if !found || interactionMember(answer.WaitID.Process) != answer.MemberID {
 			return nil, fmt.Errorf("%w: answer does not address one accepted input", runs.ErrExecutorStateLost)
 		}
-		delete(targets, answer.RequestID)
+		delete(waits, answer.WaitID)
 		payload, err := runinput.EncodeResolution(answer.Resolution)
 		if err != nil {
 			return nil, err
 		}
-		wait, pending := waits[answer.RequestID]
-		if pending {
+		if wait.Valid() {
 			if original := answer.Approval; original != nil {
 				captured, err := runinput.DecodePrompt(wait.Question.JSON())
 				if err != nil {
@@ -130,23 +118,34 @@ func planContinuationRelease(cut interactionHandoff, inspection scoperun.TreeIns
 				return nil, fmt.Errorf("%w: %w", runs.ErrInvalidInterruptResponse, err)
 			}
 		}
-		plans = append(plans, continuationAnswer{answer: answer, target: target, wait: wait, payload: payload})
+		plans = append(plans, continuationAnswer{target: answer.WaitID, payload: payload, pending: wait.Valid()})
 	}
 	return plans, nil
 }
 
-func continuationWaits(inspection scoperun.TreeInspection, retired retiredSubtrees, targets map[string]interactionInputTarget) (map[string]scoperun.Wait, error) {
-	waits := make(map[string]scoperun.Wait)
+// A wait already answered before a crash still needs its receipt checked.
+// Keep its ID even when the tree no longer asks the question.
+func (cut interactionHandoff) continuationWaits(inspection scoperun.TreeInspection, retired retiredSubtrees) (map[scoperun.WaitID]scoperun.Wait, error) {
+	waits := make(map[scoperun.WaitID]scoperun.Wait, len(cut.inputs))
+	for _, id := range cut.inputs {
+		if !retired.contains(id.Process) {
+			waits[id] = scoperun.Wait{}
+		}
+	}
+	held := treeHeld(inspection)
 	for _, process := range inspection.Processes {
 		if retired.contains(process.ID) {
 			continue
 		}
 		for _, wait := range process.Waits {
-			requestID := inputRequestID(wait.Key.ID(process.ID))
-			if _, found := targets[requestID]; !found {
+			id := wait.Key.ID(process.ID)
+			if _, found := waits[id]; !found {
 				return nil, fmt.Errorf("%w: current input differs from its accepted target", runs.ErrExecutorStateLost)
 			}
-			waits[requestID] = wait
+			if !held {
+				return nil, fmt.Errorf("%w: release started with unanswered inputs", runs.ErrExecutorStateLost)
+			}
+			waits[id] = wait
 		}
 	}
 	return waits, nil
@@ -162,15 +161,12 @@ func (i *interactionSession) deliverContinuationAnswers(
 	}
 	deliveryContext := runExecutionContext(ctx, i.start)
 	slices.SortFunc(answers, func(a, b continuationAnswer) int {
-		if order := strings.Compare(a.answer.MemberID, b.answer.MemberID); order != 0 {
-			return order
-		}
-		return strings.Compare(a.answer.RequestID, b.answer.RequestID)
+		return compareWaits(a.target, b.target)
 	})
 	for _, answer := range answers {
 		// Scope retains the Wait's answer receipt across writer recovery and log compaction.
-		if err := root.Answer(deliveryContext, answer.target.wait, answer.payload); err != nil {
-			return fmt.Errorf("execution: answer interaction wait %s: %w", answer.target.wait, err)
+		if err := root.Answer(deliveryContext, answer.target, answer.payload); err != nil {
+			return fmt.Errorf("execution: answer interaction wait %s: %w", answer.target, err)
 		}
 	}
 	return nil

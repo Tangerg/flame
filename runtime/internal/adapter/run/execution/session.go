@@ -225,14 +225,14 @@ func (i *interactionSession) finish() {
 	})
 }
 
-func (i *interactionSession) commitFact(ctx context.Context, memberID string, fact runs.ExecutionFact) error {
+func (i *interactionSession) commitFact(ctx context.Context, memberID scoperun.ProcessID, fact runs.ExecutionFact) error {
 	_, err := i.publishFact(ctx, memberID, fact)
 	return err
 }
 
 func (i *interactionSession) publishFact(
 	ctx context.Context,
-	memberID string,
+	memberID scoperun.ProcessID,
 	fact runs.ExecutionFact,
 ) (runs.CallAdmission, error) {
 	owner := i.lifetime.execution

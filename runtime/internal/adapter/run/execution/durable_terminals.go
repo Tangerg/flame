@@ -34,7 +34,7 @@ func (i *interactionSession) terminalFacts(change treeChange) ([]runs.ExecutorEv
 			return nil, nil, fmt.Errorf("execution: process %s exited without a committed start", exit.Process)
 		}
 		ended := runs.NewSegmentEnded(i.endingForProcess(exit.Process, exit.Termination), unknown)
-		facts = append(facts, runs.ExecutorEvent{MemberID: exit.Process.String(), Payload: ended})
+		facts = append(facts, runs.ExecutorEvent{MemberID: exit.Process, Payload: ended})
 	}
 	return facts, children, nil
 }

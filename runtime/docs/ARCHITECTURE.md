@@ -264,11 +264,13 @@ the same open request and Item.
   Items and approvals. One pause at the root holds the whole tree, and ending it
   releases every member. A continuation retains the surviving Runs' original
   lineage in tree postorder. Its last member owns the checkpoint.
-  Resume and subtree cancellation address the captured
-  requests. The [handoff](../internal/adapter/run/execution/handoff.go) stores
-  progress by Scope process ID. Each path defines its ancestors. The nearest
-  member on that path owns a wait, and the process and wait key identify its
-  request. Subtree cancellation closes the calls made inside that path.
+  The [handoff](../internal/adapter/run/execution/handoff.go) records progress
+  by Scope process ID. The checkpoint and pending interrupt set record the
+  same Scope wait IDs. Each names a process and its wait key. The nearest
+  member on that process path owns the request. Clients answer a request ID
+  derived from the Item. On recovery the original wait ID lets Scope check
+  the receipt even if it has already accepted the answer.
+  Subtree cancellation closes the calls made inside that path.
   The surviving parent still receives its own delegate result.
   The [build identity](../internal/bootstrap/build_identity.go)
   depends on executable bytes. Keep the original distribution until waiting

@@ -8,6 +8,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
 // Consumed all-or-nothing: member Runs do not own separate resume claims.
@@ -20,38 +21,29 @@ type Pending struct {
 }
 
 type Continuation struct {
-	RunID        identity.RunID `json:"runId"`
-	MemberID     string         `json:"memberId"`
-	DrainedTools []DrainedTool  `json:"drainedTools,omitempty"`
+	RunID        identity.RunID     `json:"runId"`
+	MemberID     scoperun.ProcessID `json:"memberId"`
+	DrainedTools []DrainedTool      `json:"drainedTools,omitempty"`
 }
 
 type memberToolCallIdentity struct {
-	memberID   string
+	memberID   scoperun.ProcessID
 	toolCallID string
 }
 
 type InterruptAnswer struct {
 	ItemID     identity.ItemID
-	MemberID   string
-	RequestID  string
+	MemberID   scoperun.ProcessID
+	WaitID     scoperun.WaitID
 	Resolution run.InterruptResolution
 	Approval   *ApprovalPrompt
 }
 
-type inputRequestKey struct {
-	memberID  string
-	requestID string
-}
-
-func inputRequestIdentity(memberID, requestID string) inputRequestKey {
-	return inputRequestKey{memberID: memberID, requestID: requestID}
-}
-
 type OpenInterrupt struct {
-	ItemID    identity.ItemID `json:"itemId"`
-	MemberID  string          `json:"memberId"`
-	RequestID string          `json:"requestId"`
-	Approval  *ApprovalReview `json:"approval,omitzero"`
+	ItemID   identity.ItemID    `json:"itemId"`
+	MemberID scoperun.ProcessID `json:"memberId"`
+	WaitID   scoperun.WaitID    `json:"waitId"`
+	Approval *ApprovalReview    `json:"approval,omitzero"`
 }
 
 type ApprovalReview struct {
@@ -108,7 +100,7 @@ func (p Pending) requireRoot(expectedRootRunID identity.RunID) error {
 	return nil
 }
 
-func (p Pending) validatedMembers() (map[string]identity.RunID, error) {
+func (p Pending) validatedMembers() (map[scoperun.ProcessID]identity.RunID, error) {
 	if err := ValidateExecutor(p.ExecutorID); err != nil {
 		return nil, fmt.Errorf("pending: %w", err)
 	}
@@ -119,7 +111,7 @@ func (p Pending) validatedMembers() (map[string]identity.RunID, error) {
 		return nil, errors.New("pending set has no continuations")
 	}
 
-	members := make(map[string]identity.RunID, len(p.Continuations))
+	members := make(map[scoperun.ProcessID]identity.RunID, len(p.Continuations))
 	runIDs := make(map[identity.RunID]struct{}, len(p.Continuations))
 	items := make(map[identity.ItemID]struct{}, len(p.Interrupts))
 	toolCalls := make(map[memberToolCallIdentity]struct{})
@@ -144,7 +136,7 @@ func (p Pending) validatedMembers() (map[string]identity.RunID, error) {
 		}
 	}
 
-	requests := make(map[inputRequestKey]struct{}, len(p.Interrupts))
+	waits := make(map[scoperun.WaitID]struct{}, len(p.Interrupts))
 	for index, open := range p.Interrupts {
 		if err := open.ItemID.Validate(); err != nil {
 			return nil, fmt.Errorf("pending interrupt[%d] item: %w", index, err)
@@ -152,18 +144,17 @@ func (p Pending) validatedMembers() (map[string]identity.RunID, error) {
 		if _, found := members[open.MemberID]; !found {
 			return nil, fmt.Errorf("interrupt item %q names unknown member %q", open.ItemID, open.MemberID)
 		}
-		if err := validateRequest(open.RequestID); err != nil {
-			return nil, fmt.Errorf("interrupt item %q: %w", open.ItemID, err)
+		if !open.WaitID.Valid() {
+			return nil, fmt.Errorf("interrupt item %q has no wait", open.ItemID)
 		}
 		if _, duplicate := items[open.ItemID]; duplicate {
 			return nil, fmt.Errorf("pending set repeats item %q", open.ItemID)
 		}
-		request := inputRequestIdentity(open.MemberID, open.RequestID)
-		if _, duplicate := requests[request]; duplicate {
-			return nil, fmt.Errorf("member %q repeats input request %q", open.MemberID, open.RequestID)
+		if _, duplicate := waits[open.WaitID]; duplicate {
+			return nil, fmt.Errorf("pending set repeats wait %q", open.WaitID)
 		}
 		items[open.ItemID] = struct{}{}
-		requests[request] = struct{}{}
+		waits[open.WaitID] = struct{}{}
 		if review := open.Approval; review != nil {
 			if err := review.validate(); err != nil {
 				return nil, fmt.Errorf("approval item %q: %w", open.ItemID, err)
@@ -202,7 +193,10 @@ func (c Continuation) validateRun() error {
 	if err := c.RunID.Validate(); err != nil {
 		return err
 	}
-	return ValidateMember(c.MemberID)
+	if !c.MemberID.Valid() {
+		return errors.New("continuation member has no process ID")
+	}
+	return nil
 }
 
 func validateDrainedTools(tools []DrainedTool) error {

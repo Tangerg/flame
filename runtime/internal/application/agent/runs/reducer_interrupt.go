@@ -51,7 +51,7 @@ func (r *reducer) park(requests []MemberInterruption) (parkedMember, error) {
 }
 
 func (r *reducer) parkInterrupt(p *parkedMember, request MemberInterruption) error {
-	open := OpenInterrupt{MemberID: request.MemberID, RequestID: request.RequestID}
+	open := OpenInterrupt{MemberID: request.MemberID, WaitID: request.WaitID}
 	var item transcript.Item
 	var err error
 	switch prompt := request.Interrupt.(type) {

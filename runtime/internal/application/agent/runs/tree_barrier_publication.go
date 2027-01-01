@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
 // A TreeBoundary contains all active members in postorder. The root's
@@ -99,8 +100,8 @@ func (s *segmentPump) reduceTreeBarrier(barrier TreeInterrupted) (TreeBarrierCom
 func activeInterruptionsByMemberID(
 	routes *executorRoutes,
 	interruptions []MemberInterruption,
-) (map[string][]MemberInterruption, error) {
-	interruptionsByMemberID := make(map[string][]MemberInterruption, len(interruptions))
+) (map[scoperun.ProcessID][]MemberInterruption, error) {
+	interruptionsByMemberID := make(map[scoperun.ProcessID][]MemberInterruption, len(interruptions))
 	for _, interruption := range interruptions {
 		route := routes.byMember[interruption.MemberID]
 		if route == nil || route.boundary != nil {
