@@ -13,12 +13,12 @@ import (
 )
 
 type ExportSnapshot struct {
-	Info        Info
-	Messages    []chat.Message
-	Runs        []HistoryRun
-	Items       []ItemRecord
-	Inputs      []InputRecord
-	ToolResults []transcript.ToolResultBlob
+	Info            Info
+	Messages        []chat.Message
+	Runs            []HistoryRun
+	Items           []ItemRecord
+	UnappliedInputs []InputRecord
+	ToolResults     []transcript.ToolResultBlob
 }
 
 func (c *Coordinator) ExportSession(ctx context.Context, id identity.SessionID, history string) (ExportSnapshot, error) {

@@ -13,11 +13,14 @@ import (
 
 const minimumMarkdownFenceLength = 3
 
-func renderToolMarkdown(b *strings.Builder, item protocol.ArchiveItem, record protocol.ArchiveResult, blobs map[string][]byte) error {
-	if item.Body.Tool == nil {
+func renderToolMarkdown(b *strings.Builder, item protocol.ArchiveItem, blobs map[string][]byte) error {
+	if item.Body.Tool == nil || item.Invocation == nil {
 		return errors.New("tool invocation is absent")
 	}
-	item.Body.Result, item.Body.Structured, item.Body.ResultRef = nil, nil, nil
+	record := item.Invocation
+	invocation := *record
+	invocation.Output, invocation.Offload = nil, nil
+	item.Invocation = &invocation
 	call, err := json.Marshal(item, json.Deterministic(true), jsontext.WithIndent("  "))
 	if err != nil {
 		return fmt.Errorf("encode call record: %w", err)
@@ -33,14 +36,14 @@ func renderToolMarkdown(b *strings.Builder, item protocol.ArchiveItem, record pr
 		writeMarkdownCode(b, fenceText, string(data))
 		return nil
 	}
-	if record.BodySHA != "" {
-		return writeEvidence("### Result (text)\n\n", record.BodySHA)
+	if record.Offload != nil && !record.Offload.ModelOnly {
+		return writeEvidence("### Result (text)\n\n", record.Offload.SHA256)
 	}
 	if err := renderRecordedResult(b, record.Output); err != nil {
 		return err
 	}
-	if record.ModelOnlySHA != "" {
-		return writeEvidence("### Model-visible text evidence\n\n", record.ModelOnlySHA)
+	if record.Offload != nil {
+		return writeEvidence("### Model-visible text evidence\n\n", record.Offload.SHA256)
 	}
 	return nil
 }

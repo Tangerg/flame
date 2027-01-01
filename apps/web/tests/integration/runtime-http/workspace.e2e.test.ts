@@ -363,15 +363,14 @@ describe("Approved file history", () => {
     expect(await readFile(path, "utf8")).toBe("reviewed\n");
 
     const archive = await readArchive(client, sessionId);
-    const body = archive.items.find((item) => item.id === approval.itemId)?.body;
+    const unchanged = structuredClone(archive);
+    const body = unchanged.items.find((item) => item.id === approval.itemId)?.body;
     if (body?.type !== "tool") throw new Error("missing archived file edit");
     expect(body.editedArguments).toEqual({ patch });
     body.editedArguments = body.arguments;
-    await expect(reviewRestore(client, workspaceId, archive)).rejects.toMatchObject({
+    await expect(reviewRestore(client, workspaceId, unchanged)).rejects.toMatchObject({
       data: { code: "archive_invalid" },
     });
-    // An archive can carry the revision on the invocation alone.
-    delete body.editedArguments;
     await restoreArchive(client, workspaceId, archive);
 
     await fixture.stopRuntimeProcess();

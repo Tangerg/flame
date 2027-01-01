@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 
@@ -10,13 +9,6 @@ import (
 
 func renderSessionMarkdown(archive protocol.Archive) (string, error) {
 	session := archive.Session
-	results := make(map[string]protocol.ArchiveResult, len(archive.ToolResults))
-	for _, record := range archive.ToolResults {
-		if _, ok := results[record.ItemID]; ok {
-			return "", fmt.Errorf("trajectory: duplicate tool result for item %q", record.ItemID)
-		}
-		results[record.ItemID] = record
-	}
 	blobs := make(map[string][]byte, len(archive.Blobs))
 	for _, blob := range archive.Blobs {
 		blobs[blob.SHA256] = blob.Data
@@ -41,14 +33,9 @@ func renderSessionMarkdown(archive protocol.Archive) (string, error) {
 		case protocol.ItemAssistant:
 			fmt.Fprintf(&b, "## Assistant\n\n%s\n\n", contentText(item.Body.Blocks))
 		case protocol.ItemTool:
-			result, ok := results[item.ID]
-			if !ok {
-				return "", fmt.Errorf("trajectory: missing tool record for item %q", item.ID)
-			}
-			if err := renderToolMarkdown(&b, item, result, blobs); err != nil {
+			if err := renderToolMarkdown(&b, item, blobs); err != nil {
 				return "", fmt.Errorf("trajectory: render tool item %q: %w", item.ID, err)
 			}
-			delete(results, item.ID)
 		case protocol.ItemPlanReview:
 			if item.Body.Plan == nil {
 				return "", fmt.Errorf("trajectory: missing plan of review %q", item.ID)
@@ -62,9 +49,6 @@ func renderSessionMarkdown(archive protocol.Archive) (string, error) {
 			}
 			fmt.Fprintf(&b, "## Context compacted\n\n- original messages covered: %d\n\n%s\n\n", item.Compaction.CoveredMessages, item.Body.Summary)
 		}
-	}
-	if len(results) != 0 {
-		return "", errors.New("trajectory: unmatched tool record")
 	}
 	return strings.TrimRight(b.String(), "\n") + "\n", nil
 }

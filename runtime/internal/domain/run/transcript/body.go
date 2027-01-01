@@ -125,8 +125,13 @@ func (b ToolCallBody) validate(status ItemStatus, occurredAt time.Time) error {
 	if err := b.Invocation.Validate(status == ItemRunning); err != nil {
 		return err
 	}
-	if b.Approval != nil && !b.Approval.Decision().Valid() {
-		return errors.New("transcript: tool approval requires a decision")
+	if b.Approval != nil {
+		if !b.Approval.Decision().Valid() {
+			return errors.New("transcript: tool approval requires a decision")
+		}
+		if edit := b.Approval.EditedArguments(); edit != nil && edit.Equal(b.Invocation.Input.Arguments()) {
+			return errors.New("transcript: approved edit must change the proposal")
+		}
 	}
 	if b.Failure != nil {
 		if err := b.Failure.Validate(); err != nil {

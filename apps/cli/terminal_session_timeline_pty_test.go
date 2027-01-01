@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/base64"
+	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"fmt"
 	"slices"
@@ -69,32 +70,31 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 		Blobs:   []protocol.ArchiveBlob{{SHA256: hash, MediaType: "image/png", Bytes: strconv.Itoa(len(pixel)), Data: pixel}},
 	}
 	outcome := protocol.Outcome{Kind: runoutcome.Completed}
-	appendItem := func(id, runID string, kind protocol.ItemKind, created, ended time.Time, body protocol.ItemBody) {
-		artifact.Items = append(artifact.Items, protocol.ArchiveItem{ID: id, RunID: runID, Kind: kind, State: protocol.ItemSettled, CreatedAt: created, FinishedAt: ended, Body: body, Ordinal: strconv.Itoa(len(artifact.Items) + 1), Revision: "1"})
+	appendItem := func(id, runID string, kind protocol.ItemKind, created, ended time.Time, body protocol.ItemBody) *protocol.ArchiveItem {
+		artifact.Items = append(artifact.Items, protocol.ArchiveItem{ID: id, RunID: runID, Kind: kind, State: protocol.ItemSettled, CreatedAt: created, FinishedAt: ended, Body: body})
+		return &artifact.Items[len(artifact.Items)-1]
 	}
 	for index, request := range []string{firstRequest, middleRequest, latestRequest} {
 		id := fmt.Sprintf("run_%d_timeline", index+1)
 		opening := fmt.Sprintf("item_timeline_%d", index+1)
 		openedAt := createdAt.Add(time.Duration(index) * time.Second)
 		closedAt := openedAt.Add(time.Second)
-		artifact.Runs = append(artifact.Runs, protocol.ArchiveRun{ID: id, RootRunID: id, OpeningItemID: opening, Model: selection, Outcome: outcome, MessageMark: "0", StartedAt: openedAt, EndedAt: closedAt})
+		artifact.Runs = append(artifact.Runs, protocol.ArchiveRun{ID: id, RootRunID: id, Model: selection, Outcome: outcome, Messages: []jsontext.Value{}, StartedAt: openedAt, EndedAt: closedAt})
 		blocks := []protocol.Block{{Kind: protocol.BlockText, Text: request}}
 		if index == 1 {
 			blocks = append(blocks, image, protocol.Block{Kind: protocol.BlockLink, Label: evidenceLabel, URL: "https://example.invalid/evidence"}, image)
 		}
 		delivery := protocol.Delivery{UserItemID: opening, RootRunID: id, Origin: protocol.DeliveryOpening, Sequence: strconv.Itoa(index + 1), AcceptedAt: openedAt, Disposition: protocol.InputApplied, ResolvedAt: openedAt, Observation: protocol.ObservationNotIncluded}
-		artifact.Inputs = append(artifact.Inputs, protocol.InputRecord{Blocks: blocks, Delivery: delivery})
 		appendItem(opening, id, protocol.ItemUser, openedAt, openedAt, protocol.ItemBody{Type: protocol.BodyMessage, Delivery: &delivery, Blocks: blocks})
 		if index == 0 {
 			artifact.Runs[0].RequiredFeatures = []string{protocol.FeatureChildRuns}
 			// The child shares the next root's opening timestamp but belongs to the first tree.
 			artifact.Runs = append(artifact.Runs, protocol.ArchiveRun{ID: childID, SpawnedByItemID: spawnItem, ParentRunID: id, RootRunID: id, Model: selection, Outcome: outcome, StartedAt: closedAt, EndedAt: closedAt})
-			appendItem(spawnItem, id, protocol.ItemTool, openedAt, closedAt, protocol.ItemBody{Type: protocol.BodyTool, Tool: &tool, Target: &name, Arguments: []byte("{}"), ChildIDs: []string{childID}, Effects: []protocol.Effect{}, Result: []protocol.Block{{Kind: protocol.BlockText, Text: "Finished"}}})
-			artifact.ToolResults = []protocol.ArchiveResult{{
-				ItemID: spawnItem, Tool: tool,
-				Invocation: []byte(`{"name":"delegate_task","arguments":{},"durationNs":"1000000000"}`),
-				Output:     []byte(`{"content":[{"kind":"text","text":"Finished"}]}`),
-			}}
+			spawn := appendItem(spawnItem, id, protocol.ItemTool, openedAt, closedAt, protocol.ItemBody{Type: protocol.BodyTool, Tool: &tool, Target: &name, Arguments: []byte("{}"), ChildIDs: []string{childID}, Effects: []protocol.Effect{}})
+			spawn.Invocation = &protocol.ArchiveInvocation{
+				Name: name, DurationNS: "1000000000",
+				Output: []byte(`{"content":[{"kind":"text","text":"Finished"}]}`),
+			}
 			appendItem("item_timeline_first_answer", id, protocol.ItemAssistant, closedAt, closedAt, protocol.ItemBody{Type: protocol.BodyMessage, Phase: protocol.MessagePhaseFinalAnswer, Blocks: []protocol.Block{{Kind: protocol.BlockText, Text: firstAnswer}}})
 		}
 		if index == 1 {

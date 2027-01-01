@@ -570,8 +570,12 @@ Runs have ascending decimal ordinals in local admission order, and inputs
 follow acceptance sequence. Each position identifies one record throughout
 the history. `runs.list` returns Runs in reverse admission order. Timestamps
 can repeat or move backwards. Archive Runs follow admission order, with each
-tree together and parents before children. Restore and fork assign new local
-positions in that order.
+tree together and parents before children. Each root contains its ordered
+model messages. Concatenate them in that order to recover the conversation.
+Each applied input lives on its user Item. Only steers that never reached an
+Item appear in `unappliedInputs`. Delivery sequences order both groups together.
+The Item array follows recording order. Restore and fork assign new local
+positions in those orders and start a new revision history for each Item.
 A revision replaces the record in place. An input ends when its item enters
 the history. Earlier pages join the same way and the watch keeps them current.
 Applying a change again has no effect. A watch may coalesce several commits.
@@ -788,10 +792,13 @@ a receipt alone never keeps removed content readable.
 
 Tool producers declare structured output explicitly. A JSON string, a JSON
 null and an object that describes a media block all stay structured. Text
-stays text even when it contains JSON. In an archive, `toolResults[].output`
+stays text even when it contains JSON. In an archive, `items[].invocation.output`
 holds either `details` (the JSON value) or `content` (Scope content blocks).
 An empty output (`{}`) records a call that returned no content. Omission
-means there was no recorded result.
+means there was no recorded result. The live result blocks and references
+are rebuilt from that output. An optional `invocation.offload` identifies
+one blob of complete text. With `modelOnly` set, the text belongs to the
+model conversation and the recorded result stays visible.
 
 A command records its output page separately from the text sent to the model. For `glob` and `grep`, the
 recorded `SearchResult.complete` says whether the search finished.
@@ -860,10 +867,10 @@ failed tool invocation alone does not establish a user denial.
 
 The `body.arguments` of a tool Item keep the original proposal. When the owner
 approved a revision, `body.editedArguments` supplies the complete replacement,
-which is what ran. An archive retains the edit in the invocation. If the Item
-repeats it, both copies must agree. For a built-in `edit` or `apply_patch`, use
-the reviewed version to show the lines and the settled result to identify which
-files changed. A failed or denied call contributes no changes to the turn.
+which is what ran. Archives keep both fields on the same Item. For a built-in
+`edit` or `apply_patch`, use the reviewed version to show the lines and the
+settled result to identify which files changed. A failed or denied call
+contributes no changes to the turn.
 
 Before changing an existing file, use `read` directly in the same session.
 Shell output, search results and script reads grant no editing authority.

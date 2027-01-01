@@ -296,9 +296,12 @@ func TestHistoryBoundariesKeepTheSelectedTurnsAndTheirAttachments(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if copied.ThroughRunID != first.RunID || len(saved.Runs) != 1 || len(saved.Inputs) != 1 || len(saved.Items) != 2 ||
-		len(saved.Messages) != 2 || len(saved.Blobs) != 1 || string(saved.Blobs[0].Data) != "first" {
-		t.Fatalf("copied prefix through %s: %d runs, %d inputs, %d items, %d messages, blobs %v", copied.ThroughRunID, len(saved.Runs), len(saved.Inputs), len(saved.Items), len(saved.Messages), saved.Blobs)
+	if copied.ThroughRunID != first.RunID || len(saved.Runs) != 1 || len(saved.UnappliedInputs) != 0 || len(saved.Items) != 2 ||
+		len(saved.Runs[0].Messages) != 2 || len(saved.Blobs) != 1 || string(saved.Blobs[0].Data) != "first" {
+		t.Fatalf("copied prefix through %s: %d runs, %d unapplied inputs, %d items, blobs %v", copied.ThroughRunID, len(saved.Runs), len(saved.UnappliedInputs), len(saved.Items), saved.Blobs)
+	}
+	if input := saved.Items[0].Body.Delivery; input == nil || input.UserItemID != saved.Items[0].ID || input.RootRunID != saved.Runs[0].ID || input.Disposition != protocol.InputApplied {
+		t.Fatalf("copied opening input: %+v", input)
 	}
 	fork.Boundary.RunID = saved.Runs[0].ID
 	if _, err := api.query[*protocol.HistoryPreview](ctx, "history.preview", fork); !errors.Is(err, protocol.ErrBoundaryInvalid) {

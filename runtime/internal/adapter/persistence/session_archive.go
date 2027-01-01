@@ -33,7 +33,7 @@ func (s *SessionStores) ReadExport(ctx context.Context, id identity.SessionID, h
 		if out.ToolResults, err = s.toolResults.List(ctx, id); err != nil {
 			return err
 		}
-		if out.Inputs, err = s.listInputs(ctx, inputSelect, id); err != nil {
+		if out.UnappliedInputs, err = s.listInputs(ctx, unappliedInputSelect, id); err != nil {
 			return err
 		}
 		filter := sessions.ItemFilter{SessionID: id, HistoryID: history, IncludeChildren: true, Order: transcript.OldestFirst}

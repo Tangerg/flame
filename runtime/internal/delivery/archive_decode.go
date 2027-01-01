@@ -29,27 +29,37 @@ func archiveNumber(raw string) (int64, error) {
 
 func equivalentJSON(a, b any) bool {
 	encoded, err := json.Marshal(a)
+	return err == nil && matchesArchiveJSON(encoded, b)
+}
+
+// A client may reorder object members. Compare the original bytes first and
+// keep number spellings exact when ordering is necessary.
+func matchesArchiveJSON(original jsontext.Value, value any) bool {
+	encoded, err := json.Marshal(value, json.Deterministic(true))
 	if err != nil {
 		return false
 	}
-	other, err := json.Marshal(b)
-	if err != nil {
-		return false
+	if bytes.Equal(original, encoded) {
+		return true
 	}
-	av, bv := jsontext.Value(encoded), jsontext.Value(other)
-	return av.Format(jsontext.ReorderRawObjects(true)) == nil && bv.Format(jsontext.ReorderRawObjects(true)) == nil && bytes.Equal(av, bv)
+	a, b := original.Clone(), jsontext.Value(encoded)
+	order := jsontext.ReorderRawObjects(true)
+	return a.Format(order) == nil && b.Format(order) == nil && bytes.Equal(a, b)
 }
 
 func loadArchive(data []byte) (protocol.Archive, error) {
-	var header struct {
-		Format   string `json:"format"`
-		Revision string `json:"revision"`
-	}
 	var art protocol.Archive
-	if len(data) > protocol.MaximumArchiveBytes || json.Unmarshal(data, &header) != nil || header.Format != protocol.ArchiveFormat {
+	if len(data) > protocol.MaximumArchiveBytes {
 		return art, protocol.ErrArchiveInvalid
 	}
 	if err := protocol.DecodeWire(data, &art); err != nil {
+		var header struct {
+			Format   string `json:"format"`
+			Revision string `json:"revision"`
+		}
+		if json.Unmarshal(data, &header) != nil || header.Format != protocol.ArchiveFormat {
+			return art, protocol.ErrArchiveInvalid
+		}
 		return art, wireArchiveError(header.Revision, err)
 	}
 	return art, nil
@@ -93,13 +103,16 @@ func decodeArchive(art protocol.Archive, workspace session.Workspace) (sessions.
 		}
 		out.Plan = archived.Document
 	}
-	roots, err := messageOwners(art.Runs, len(art.Messages))
-	if err != nil {
-		return out, err
-	}
 	runIDs := make(map[string]run.Run, len(art.Runs))
 	for _, record := range art.Runs {
-		restored, err := restoreArchiveRun(id, record)
+		for i, payload := range record.Messages {
+			message, err := restoreArchiveMessage(payload)
+			if err != nil {
+				return out, fmt.Errorf("run %q message %d: %w", record.ID, i, err)
+			}
+			out.Messages = append(out.Messages, message)
+		}
+		restored, err := restoreArchiveRun(id, record, len(out.Messages))
 		if err != nil {
 			return out, fmt.Errorf("run %q: %w", record.ID, err)
 		}
@@ -108,19 +121,6 @@ func decodeArchive(art protocol.Archive, workspace session.Workspace) (sessions.
 	}
 	if err := restoreArchiveItems(&out, art, runIDs); err != nil {
 		return out, err
-	}
-	for i, record := range art.Messages {
-		if record.Index != strconv.Itoa(i) || record.RootRunID != roots[i] {
-			return out, fmt.Errorf("message %d is outside its recorded root", i)
-		}
-		portable, err := restoreArchiveMessage(record.Payload)
-		if err != nil {
-			return out, fmt.Errorf("message %d: %w", i, err)
-		}
-		if string(portable.Role) != record.Role {
-			return out, fmt.Errorf("message %d does not match its role", i)
-		}
-		out.Messages = append(out.Messages, portable)
 	}
 	return out, out.Validate()
 }
@@ -135,7 +135,7 @@ func restoreArchiveMessage(payload jsontext.Value) (chat.Message, error) {
 		return chat.Message{}, err
 	}
 	// Incoming payloads must already be portable. Never repair an archive on import.
-	if !equivalentJSON(payload, portable) {
+	if !matchesArchiveJSON(payload, portable) {
 		return chat.Message{}, errors.New("message does not match its model contract")
 	}
 	return portable, nil

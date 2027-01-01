@@ -127,6 +127,8 @@ const inputSelect = `SELECT i.seq,i.item_id,i.origin,i.accepted_at,i.blocks,r.ru
  LEFT JOIN history_items h ON h.item_id=i.item_id AND h.session_id=i.session_id AND h.run_id=i.run_id
  WHERE i.session_id=? AND r.parent_run_id IS NULL`
 
+const unappliedInputSelect = inputSelect + " AND h.item_id IS NULL"
+
 func (s *SessionStores) ReadInput(ctx context.Context, id identity.SessionID, historyID string, itemID identity.ItemID) (sessions.InputRecord, error) {
 	return scopedValue(ctx, s.readSnapshot, func(ctx context.Context) (sessions.InputRecord, error) {
 		if err := s.sessions.CheckHistory(ctx, id, historyID); err != nil {
@@ -147,7 +149,7 @@ func (s *SessionStores) UnappliedInputs(ctx context.Context, id identity.Session
 		return nil, err
 	}
 	return scopedValue(ctx, s.readSnapshot, func(ctx context.Context) ([]sessions.InputRecord, error) {
-		return s.listInputs(ctx, inputSelect+" AND h.item_id IS NULL AND i.run_id IN (SELECT value FROM json_each(?))", id, ids)
+		return s.listInputs(ctx, unappliedInputSelect+" AND i.run_id IN (SELECT value FROM json_each(?))", id, ids)
 	})
 }
 

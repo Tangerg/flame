@@ -12,8 +12,13 @@ func registerArchiveConditions(s *Shapes) {
 		{When: whenEquals("mode", string(protocol.RestoreCreate)), Forbidden: []string{"existing"}},
 		{When: whenEquals("mode", string(protocol.RestoreReplace)), Required: []string{"existing"}},
 	}})
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.ArchiveItem](), Rules: []ConditionalRule{
+		{When: whenEquals("kind", string(protocol.ItemUser)), Required: []string{"body.delivery"}},
+		{When: whenEquals("kind", string(protocol.ItemTool)), Required: []string{"invocation"}, Forbidden: []string{"body.result", "body.structured", "body.resultRef"}},
+		{When: whenPresent("invocation"), AllowedValues: []AllowedValueSet{{Field: "kind", Values: []string{string(protocol.ItemTool)}}}},
+	}})
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.ArchiveRun](), Rules: []ConditionalRule{
-		{When: whenPresent("parentRunId"), Required: []string{"spawnedByItemId"}, Forbidden: []string{"openingItemId", "messageMark"}},
+		{When: whenPresent("parentRunId"), Required: []string{"spawnedByItemId"}, Forbidden: []string{"messages"}},
 		{When: whenPresent("spawnedByItemId"), Required: []string{"parentRunId"}},
 	}})
 }
@@ -32,10 +37,10 @@ func registerArchiveValues(s *Shapes) {
 	exportedDocument[protocol.Archive](s, protocol.ArchiveFormat)
 	exportedDocument[protocol.Trajectory](s, protocol.TrajectoryFormat)
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ArchiveSession](), Constraints: resourceIDs("id", "inheritedThrough")})
-	nonEmpty[protocol.ArchiveItem](s, "id", "runId", "ordinal", "revision")
+	nonEmpty[protocol.ArchiveItem](s, "id", "runId")
 	nonEmpty[protocol.ArchiveRun](s, "id", "rootRunId")
-	nonEmpty[protocol.ArchiveResult](s, "itemId")
-	nonEmpty[protocol.ModelMessage](s, "index", "role", "rootRunId")
+	nonEmpty[protocol.ArchiveInvocation](s, "name")
+	nonEmpty[protocol.ArchiveOffload](s, "id", "sha256")
 	nonEmpty[protocol.ArchiveBlob](s, "sha256", "bytes", "mediaType")
 	nonEmpty[protocol.PreviewRestoreRequest](s, "ref", "sha256", "workspaceId")
 }

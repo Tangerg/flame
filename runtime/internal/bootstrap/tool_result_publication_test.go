@@ -67,6 +67,11 @@ func TestToolResultKeepsItsDeclaredForm(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			for _, archived := range archive.Items {
+				if archived.ID == item.ID && (archived.Body.Result != nil || archived.Body.ResultRef != nil || len(archived.Body.Structured) != 0) {
+					t.Fatal("archive repeats the recorded output as a display result")
+				}
+			}
 			restored, err := restoreArchive(t.Context(), r.Endpoint(), *archive)
 			if err != nil {
 				t.Fatal(err)
@@ -210,7 +215,7 @@ func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
 		t.Fatalf("exported archive present = %t, %v", exported != nil, err)
 	}
 	archive := *exported
-	if len(archive.ToolResults) == 0 || !slices.ContainsFunc(archive.Blobs, func(blob protocol.ArchiveBlob) bool { return string(blob.Data) == original.Body }) {
+	if !slices.ContainsFunc(archive.Blobs, func(blob protocol.ArchiveBlob) bool { return string(blob.Data) == original.Body }) {
 		t.Fatal("portable export lost the original tool text")
 	}
 	if _, err := callSessionRollback(ctx, host.Endpoint(), reviewRollback(t, host.Endpoint(), session.ID, "", protocol.RollbackHistory), "retire-tool-offload-history"); err != nil {
@@ -242,41 +247,40 @@ func checkToolResultArchive(t *testing.T, host *poMCPRuntime, archive protocol.A
 		}
 		return string(body)
 	}
-	position := slices.IndexFunc(archive.ToolResults, func(result protocol.ArchiveResult) bool { return result.BodySHA != "" || result.ModelOnlySHA != "" })
-	if position < 0 {
-		t.Fatal("missing tool result offload")
+	owner := slices.IndexFunc(archive.Items, func(item protocol.ArchiveItem) bool {
+		return item.Invocation != nil && item.Invocation.Offload != nil
+	})
+	if owner < 0 || archive.Items[owner].Body.Tool == nil {
+		t.Fatal("missing tool item with its offloaded result")
 	}
-	attachment := &archive.ToolResults[position]
-	orphan := *attachment
-	orphan.ItemID = "item_missing"
-	nonTool := *attachment
-	nonTool.ItemID = archive.Items[0].ID
-	for _, invalid := range []protocol.ArchiveResult{orphan, nonTool, *attachment} {
+	attachment := archive.Items[owner].Invocation
+	reject := func(reason string, change func(*protocol.Archive)) {
+		t.Helper()
 		rejected := archive
-		rejected.ToolResults = append(slices.Clone(archive.ToolResults), invalid)
+		rejected.Items = slices.Clone(archive.Items)
+		change(&rejected)
 		if _, err := restoreArchive(t.Context(), host.Endpoint(), rejected); !errors.Is(err, protocol.ErrArchiveInvalid) {
-			t.Fatalf("invalid tool result binding returned %v", err)
+			t.Fatalf("%s returned %v", reason, err)
 		}
 	}
-	owner := slices.IndexFunc(archive.Items, func(item protocol.ArchiveItem) bool { return item.ID == attachment.ItemID })
-	if owner < 0 || archive.Items[owner].Body.Tool == nil {
-		t.Fatal("offloaded result has no tool item")
-	}
-	if attachment.ModelOnlySHA != "" {
-		attachment.BodySHA, attachment.ModelOnlySHA = attachment.ModelOnlySHA, ""
-	}
+	reject("missing invocation", func(a *protocol.Archive) { a.Items[owner].Invocation = nil })
+	reject("invocation on a message", func(a *protocol.Archive) { a.Items[0].Invocation = attachment })
+	reject("duplicate tool item", func(a *protocol.Archive) {
+		a.Items = append(a.Items, a.Items[owner])
+	})
+	reject("second result", func(a *protocol.Archive) {
+		a.Items[owner].Body.Result = []protocol.Block{{Kind: protocol.BlockText, Text: "unrecorded result"}}
+	})
+	attachment.Offload.ModelOnly = false
 	var full string
 	for _, blob := range archive.Blobs {
-		if blob.SHA256 == attachment.BodySHA {
+		if blob.SHA256 == attachment.Offload.SHA256 {
 			full = string(blob.Data)
 		}
 	}
 	if full == "" {
 		t.Fatal("empty offload")
 	}
-	tool := &archive.Items[owner].Body
-	tool.Result = []protocol.Block{{Kind: protocol.BlockText, Text: "short preview"}}
-	tool.ResultRef, tool.Structured = nil, nil
 	attachment.Output = generatedJSON(t, toolcontract.NewTextOutput("short preview")).Bytes()
 	if _, err := restoreArchive(t.Context(), host.Endpoint(), archive); err != nil {
 		t.Fatal(err)
@@ -285,36 +289,19 @@ func checkToolResultArchive(t *testing.T, host *poMCPRuntime, archive protocol.A
 		t.Fatal("the installed Markdown renderer did not replace the preview with the full tool text")
 	}
 
-	attachment.ModelOnlySHA, attachment.BodySHA = attachment.BodySHA, ""
+	attachment.Offload.ModelOnly = true
 	for i := range archive.Items {
 		item := &archive.Items[i]
-		if item.ID == attachment.ItemID {
-			item.Body.Structured = []byte("null")
-			item.Body.Result = []protocol.Block{}
+		if i == owner {
 			var args map[string]jsontext.Value
 			if err := json.Unmarshal(item.Body.Arguments, &args); err != nil {
 				t.Fatal(err)
 			}
 			args["id"] = jsontext.Value("9007199254740993")
 			item.Body.Arguments = testsupport.Must(json.Marshal(args, json.Deterministic(true)))
-			var invocation map[string]jsontext.Value
-			if err := json.Unmarshal(attachment.Invocation, &invocation); err != nil {
-				t.Fatal(err)
-			}
-			invocation["arguments"] = item.Body.Arguments
-			var err error
-			attachment.Invocation, err = json.Marshal(invocation)
-			if err != nil {
-				t.Fatal(err)
-			}
 			attachment.Output = []byte(`{"details":null}`)
-		} else if item.Body.Tool != nil {
-			item.Body.Result, item.Body.Structured, item.Body.ResultRef = nil, nil, nil
-			for n := range archive.ToolResults {
-				if archive.ToolResults[n].ItemID == item.ID {
-					archive.ToolResults[n].Output = nil
-				}
-			}
+		} else if item.Invocation != nil {
+			item.Invocation.Output = nil
 		}
 	}
 	if _, err := restoreArchive(t.Context(), host.Endpoint(), archive); err != nil {

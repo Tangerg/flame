@@ -134,6 +134,25 @@ func TestSteerAcceptanceCrashHelper(t *testing.T) {
 	if slices.ContainsFunc(snapshot.Items.Data, func(item protocol.Item) bool { return item.ID == receipt.UserItemID }) {
 		t.Fatal("input pending at the crash acquired a committed Item")
 	}
+	t.Run("restore", func(t *testing.T) {
+		archive, err := api.exportArchive(t.Context(), request.SessionID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(archive.UnappliedInputs) != 1 || archive.UnappliedInputs[0].Delivery != saved.Delivery {
+			t.Fatalf("archived steer: %+v", archive.UnappliedInputs)
+		}
+		t.Setenv("FLAME_HOME", t.TempDir())
+		destination, reader, _ := openProtocolRuntime(t, newReplyStub("unused"))
+		restored, err := restoreArchive(t.Context(), destination.Endpoint(), *archive)
+		if err != nil {
+			t.Fatal(err)
+		}
+		steer, err := reader.query[*protocol.InputRecord](t.Context(), "inputs.get", protocol.GetInputRequest{SessionKey: restored.Session.Key(), UserItemID: receipt.UserItemID})
+		if err != nil || steer.Delivery != saved.Delivery || len(steer.Blocks) != 2 || steer.Blocks[0].Text != steerCrashText || steer.Blocks[1].Content == nil || steer.Blocks[1].Content.SHA256 != request.Input[1].SHA256 {
+			t.Fatalf("restored steer: %+v, %v", steer, err)
+		}
+	})
 	for range 2 {
 		replay := endpoint.Invoke(t.Context(), delivery.RunsSteer, request, options)
 		if replay.Failure != nil || replay.Value.(*protocol.Delivery).UserItemID != receipt.UserItemID {

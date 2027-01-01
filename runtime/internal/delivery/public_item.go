@@ -71,9 +71,26 @@ func itemKey(row sessions.ItemRecord) protocol.SessionKey {
 }
 
 func (p itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord) (protocol.Item, error) {
+	source := row.Body()
+	out, err := p.item(ctx, row, source)
+	if err != nil {
+		return out, err
+	}
+	out.Ordinal = strconv.FormatInt(row.Position.Ordinal, 10)
+	out.Revision = strconv.FormatInt(row.Revision, 10)
+	if call, ok := source.(transcript.ToolCallBody); ok && out.Body.Type == protocol.BodyTool && call.Invocation.Result != nil {
+		out.Body.Result, out.Body.Structured, out.Body.ResultRef, err = p.resultContent(ctx, out.SessionKey, out.ID, *call.Invocation.Result)
+		if err != nil {
+			return out, err
+		}
+	}
+	out.EvidenceDigest, err = itemEvidenceDigest(out)
+	return out, err
+}
+
+func (p itemProjection) item(ctx context.Context, row sessions.ItemRecord, source transcript.Body) (protocol.Item, error) {
 	out := protocol.Item{
 		SessionKey: itemKey(row), ID: row.ID().String(), RunID: row.RunID().String(),
-		Ordinal: strconv.FormatInt(row.Position.Ordinal, 10), Revision: strconv.FormatInt(row.Revision, 10),
 		State: protocol.ItemSettled, CreatedAt: row.OccurredAt(), FinishedAt: row.OccurredAt(),
 	}
 	switch row.Status() {
@@ -84,7 +101,7 @@ func (p itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord)
 	}
 	body := &out.Body
 	var err error
-	switch stored := row.Body().(type) {
+	switch stored := source.(type) {
 	case transcript.UserMessageBody:
 		out.Kind, body.Type = protocol.ItemUser, protocol.BodyMessage
 		body.Delivery = new(presentDelivery(*row.Delivery))
@@ -129,9 +146,6 @@ func (p itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord)
 		if stored.OutcomeUnknown() {
 			body.Effects = append(body.Effects, presentEffect(row.Item))
 		}
-		if inv.Result != nil {
-			body.Result, body.Structured, body.ResultRef, err = p.resultContent(ctx, out.SessionKey, out.ID, *inv.Result)
-		}
 	case transcript.QuestionBody:
 		if review := stored.Question.Review; review != nil {
 			out.Kind, body.Type = protocol.ItemPlanReview, protocol.BodyPlanReview
@@ -155,9 +169,6 @@ func (p itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord)
 	}
 	if row.Decision().By != "" && body.Type != protocol.BodyRestricted {
 		body.Resolution = new(presentResolution(row.Item))
-	}
-	if err == nil {
-		out.EvidenceDigest, err = itemEvidenceDigest(out)
 	}
 	return out, err
 }

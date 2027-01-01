@@ -24,9 +24,6 @@ function withLongOpenings(archive: Archive, openings: readonly string[]): Archiv
   const blocks = [{ kind: "text" as const, text: "Earlier content. ".repeat(70_000) }];
   return {
     ...archive,
-    inputs: archive.inputs.map((entry) =>
-      openings.includes(entry.delivery.userItemId) ? { ...entry, blocks } : entry,
-    ),
     items: archive.items.map((item) =>
       openings.includes(item.id) && item.body.type === "message"
         ? { ...item, body: { ...item.body, blocks } }
@@ -512,14 +509,6 @@ describe("Web history actions through Runtime", () => {
         ...run,
         startedAt: createdAt(run.id),
         endedAt: finishedAt,
-      })),
-      inputs: artifact.inputs.map((entry) => ({
-        ...entry,
-        delivery: {
-          ...entry.delivery,
-          acceptedAt: createdAt(entry.delivery.rootRunId),
-          resolvedAt: createdAt(entry.delivery.rootRunId),
-        },
       })),
       items: artifact.items.map((item) => {
         const at = createdAt(item.runId);

@@ -1,6 +1,6 @@
 {
   "format": "flame.session",
-  "revision": "flame.rpc.d542f98269ba537db959526e3c03bab31728a0d080de9adb48249ca59f141d2d",
+  "revision": "flame.rpc.a8aef95e0b52f5979bc65aa34f77b459cde96130fdce8d7b320833154797c3f6",
   "exportedAt": "2026-07-07T10:05:00Z",
   "session": {
     "id": "ses_01",
@@ -12,8 +12,6 @@
   },
   "runs": [],
   "items": [],
-  "messages": [],
-  "toolResults": [],
-  "inputs": [],
+  "unappliedInputs": [],
   "blobs": []
 }

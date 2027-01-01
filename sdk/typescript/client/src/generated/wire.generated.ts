@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.d542f98269ba537db959526e3c03bab31728a0d080de9adb48249ca59f141d2d";
+export const PROTOCOL_VERSION = "flame.rpc.a8aef95e0b52f5979bc65aa34f77b459cde96130fdce8d7b320833154797c3f6";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -504,14 +504,12 @@ export interface Archive {
   blobs: ArchiveBlob[];
   exportedAt: string;
   format: string;
-  inputs: InputRecord[];
   items: ArchiveItem[];
-  messages: ModelMessage[];
   plan?: Plan;
   revision: string;
   runs: ArchiveRun[];
   session: ArchiveSession;
-  toolResults: ArchiveResult[];
+  unappliedInputs: InputRecord[];
 }
 
 export interface ArchiveBlob {
@@ -531,6 +529,14 @@ export interface ArchiveCompaction {
   replay?: unknown[];
 }
 
+export interface ArchiveInvocation {
+  durationNs?: string;
+  name: string;
+  offload?: ArchiveOffload;
+  output?: unknown;
+  rejected?: string;
+}
+
 export interface ArchiveItem {
   body: ItemBody;
   citations?: ArchiveCitations[];
@@ -538,23 +544,20 @@ export interface ArchiveItem {
   createdAt: string;
   finishedAt: string;
   id: string;
+  invocation?: ArchiveInvocation;
   kind: ItemKind;
-  ordinal: string;
-  revision: string;
   runId: string;
   state: ItemState;
 }
 
-export interface ArchiveResult {
-  bodySha?: string;
-  invocation: unknown;
-  itemId: string;
-  modelOnlySha?: string;
-  output?: unknown;
-  tool: ToolID;
+export interface ArchiveOffload {
+  createdAt: string;
+  id: string;
+  modelOnly: boolean;
+  sha256: string;
 }
 
-export type ArchiveRun = { activeMs?: string; compaction?: RunCompaction; contextTokens?: string; endedAt: string; id: string; messageMark?: string; model: SessionModel; openingItemId?: string; options: RunSettings; outcome: Outcome; parentRunId?: string; requiredFeatures: string[]; rootRunId: string; spawnedByItemId?: string; startedAt: string; usage: UsageSummary } & ({ parentRunId?: never } | { messageMark?: never; openingItemId?: never });
+export type ArchiveRun = { activeMs?: string; compaction?: RunCompaction; contextTokens?: string; endedAt: string; id: string; messages?: unknown[]; model: SessionModel; options: RunSettings; outcome: Outcome; parentRunId?: string; requiredFeatures: string[]; rootRunId: string; spawnedByItemId?: string; startedAt: string; usage: UsageSummary } & ({ parentRunId?: never } | { messages?: never });
 
 export interface ArchiveSession {
   createdAt: string;
@@ -1851,13 +1854,6 @@ export interface ModelInfo {
   name: string;
   pricing: PriceBand[];
   provider: string;
-}
-
-export interface ModelMessage {
-  index: string;
-  payload: unknown;
-  role: string;
-  rootRunId: string;
 }
 
 export type ModelRole = "utility" | "embedding";

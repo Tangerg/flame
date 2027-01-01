@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.d542f98269ba537db959526e3c03bab31728a0d080de9adb48249ca59f141d2d` · 136 methods
+Protocol `flame.rpc.a8aef95e0b52f5979bc65aa34f77b459cde96130fdce8d7b320833154797c3f6` · 136 methods
 
 ## Methods
 
@@ -703,14 +703,11 @@ TypeScript validator from this single registry projection.
 | `ArchiveSession` | `inheritedThrough` | `maxLength(256)` |
 | `ArchiveItem` | `id` | `nonEmpty` |
 | `ArchiveItem` | `runId` | `nonEmpty` |
-| `ArchiveItem` | `ordinal` | `nonEmpty` |
-| `ArchiveItem` | `revision` | `nonEmpty` |
 | `ArchiveRun` | `id` | `nonEmpty` |
 | `ArchiveRun` | `rootRunId` | `nonEmpty` |
-| `ArchiveResult` | `itemId` | `nonEmpty` |
-| `ModelMessage` | `index` | `nonEmpty` |
-| `ModelMessage` | `role` | `nonEmpty` |
-| `ModelMessage` | `rootRunId` | `nonEmpty` |
+| `ArchiveInvocation` | `name` | `nonEmpty` |
+| `ArchiveOffload` | `id` | `nonEmpty` |
+| `ArchiveOffload` | `sha256` | `nonEmpty` |
 | `ArchiveBlob` | `sha256` | `nonEmpty` |
 | `ArchiveBlob` | `bytes` | `nonEmpty` |
 | `ArchiveBlob` | `mediaType` | `nonEmpty` |

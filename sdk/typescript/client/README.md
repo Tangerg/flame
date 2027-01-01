@@ -163,7 +163,12 @@ result, `decodeToolResult("SearchResult", value)` checks the wire contract
 before projecting numbers. A search with `complete: false` can only report a
 lower bound, even when no paths remain in its queue.
 
-In a Session archive, omission of `output` means there is no recorded result.
+In a Session archive each root Run carries its own `messages` in order.
+A user Item carries its input and delivery. Only accepted steers without
+an Item appear in `unappliedInputs`. Array order preserves the transcript.
+Local Item ordinals and revisions stay in the store. A tool Item keeps its original and
+approved arguments in `body` and its result in `invocation.output`.
+Omission of `output` means there is no recorded result.
 An empty `output` object means the Tool returned no content. Other outputs
 hold `details` (any JSON value, including null and strings) or `content`
 (Scope text and media blocks).

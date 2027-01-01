@@ -648,21 +648,30 @@ func TestProtocolRemembersEditedApprovalAfterWaitingRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(archive.ToolResults) != 1 || archive.ToolResults[0].ItemID != pending.Data[0].ItemID {
-		t.Fatalf("missing approved tool result in archive: %d results", len(archive.ToolResults))
+	var toolItems []protocol.ArchiveItem
+	for _, item := range archive.Items {
+		if item.Invocation != nil {
+			toolItems = append(toolItems, item)
+		}
 	}
-	var invocation struct {
-		DurationNS int64 `json:"durationNs,string"`
+	if len(toolItems) != 1 || toolItems[0].ID != pending.Data[0].ItemID {
+		t.Fatalf("missing approved tool result in archive: %d results", len(toolItems))
 	}
-	if err := json.Unmarshal(archive.ToolResults[0].Invocation, &invocation); err != nil {
+	var proposal, edit map[string]any
+	if json.Unmarshal(toolItems[0].Body.Arguments, &proposal) != nil || proposal["command"] != original ||
+		json.Unmarshal(toolItems[0].Body.EditedArguments, &edit) != nil || edit["command"] != approved {
+		t.Fatal("the archived approval lost the original or edited command")
+	}
+	duration, err := strconv.ParseInt(toolItems[0].Invocation.DurationNS, 10, 64)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if len(archive.Runs) != 1 {
 		t.Fatalf("approved command appeared in %d Runs", len(archive.Runs))
 	}
 	active, err := strconv.ParseInt(archive.Runs[0].ActiveMS, 10, 64)
-	if err != nil || invocation.DurationNS <= 0 || time.Duration(invocation.DurationNS).Milliseconds() > active || active >= (24*time.Hour).Milliseconds() {
-		t.Fatalf("approved command took %d ns in %q active ms across a 24-hour clock correction", invocation.DurationNS, archive.Runs[0].ActiveMS)
+	if err != nil || duration <= 0 || time.Duration(duration).Milliseconds() > active || active >= (24*time.Hour).Milliseconds() {
+		t.Fatalf("approved command took %d ns in %q active ms across a 24-hour clock correction", duration, archive.Runs[0].ActiveMS)
 	}
 	if content, err := os.ReadFile(filepath.Join(home, "approved.txt")); err != nil || string(content) != "approved" {
 		t.Fatalf("confirmed command did not execute: %q, %v", content, err)
