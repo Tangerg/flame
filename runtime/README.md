@@ -608,6 +608,9 @@ concerns candidate and selection changes, and each domain publishes its own
 catalog changes. A contribution subscription stays bound to its captured
 installation, release and contribution. Runtime rechecks that endpoint
 when the installation changes, even without a component.
+A backend can read through its bound providers. A change to their data or
+to the binding invalidates the consumer's own contribution topics. For
+example, editing a chart invalidates research views that read its revision.
 Unrelated component events do not revoke it. `mcp` concerns the servers that the
 user connected, and `backends` the programs of enabled plugins.
 A backend that stops being reachable, or becomes reachable after it turned a

@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
+	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	framehost "github.com/Tangerg/frame/runtime/host"
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -205,10 +206,17 @@ func (b *Backends) followHeld(ctx context.Context) (plugins.Graphs, error) {
 		if current.state() == plugins.BackendIdle {
 			continue
 		}
-		if graph, err := graphs.Backend(id); err == nil && graph.Equal(current.graph) {
+		graph, err := graphs.Backend(id)
+		if err == nil && graph.Equal(current.graph) {
 			continue
 		}
+		if err == nil && graph.Unit() == current.graph.Unit() {
+			// Readers keep their endpoint when only its providers or inputs change.
+			b.config.Publish.Notify(dataNotice(graph.Owner(), ""))
+		}
 		outdated = append(outdated, current.withdrawLocked())
+	}
+	if len(outdated) != 0 {
 		b.publishLocked()
 	}
 	b.mu.Unlock()
@@ -242,9 +250,8 @@ func (b *Backends) joinHeld(graphs plugins.Graphs, id identity.InstallationID) (
 	}
 }
 
-// resume starts the eager backends that ended with the last instance of id,
-// because it runs again.
-func (b *Backends) resume(ctx context.Context, id identity.InstallationID) error {
+// resume restarts eager consumers when their provider returns.
+func (b *Backends) resume(ctx context.Context, provider plugin.Dependency) error {
 	b.following.Lock()
 	defer b.following.Unlock()
 	graphs, err := b.followHeld(ctx)
@@ -253,7 +260,7 @@ func (b *Backends) resume(ctx context.Context, id identity.InstallationID) error
 	}
 	for _, consumer := range graphs.Eager() {
 		graph, unavailable := graphs.Backend(consumer)
-		if unavailable != nil || !slices.Contains(graph.Collaborators(), id) {
+		if unavailable != nil || !graph.DependsOn(provider) {
 			continue
 		}
 		_, _, started := b.joinHeld(graphs, consumer)
@@ -323,10 +330,11 @@ func (b *Backends) running(id identity.InstallationID) *instance {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	current := b.entries[id]
-	if current == nil {
+	// Leave withdrawal to follow: a provider change can end a live instance
+	// before the catalog change reaches its readers.
+	if current == nil || current.live == nil || current.live.ended() {
 		return nil
 	}
-	b.endWithdrawnLocked(current)
 	return current.live
 }
 
@@ -383,6 +391,27 @@ func (b *Backends) entryLocked(id identity.InstallationID) *entry {
 		b.entries[id] = current
 	}
 	return current
+}
+
+func dataNotice(owner plugin.Dependency, contribution plugin.ContributionID) invalidation.Notice {
+	return invalidation.Notice{Resource: invalidation.PluginData, Source: extension.ContributionSource{
+		InstallationID: owner.InstallationID.String(), Release: owner.Digest.String(), Contribution: contribution.String(),
+	}}
+}
+
+// A backend's exports can share data. A write through one export can change
+// what a consumer reads through another. Invalidate the consumer's own
+// endpoint without exposing its providers to the subscriber.
+func (b *Backends) DataChanged(owner plugin.Dependency, contribution plugin.ContributionID) {
+	notices := []invalidation.Notice{dataNotice(owner, contribution)}
+	b.mu.Lock()
+	for _, current := range b.entries {
+		if graph := current.graph; graph != nil && graph.DependsOn(owner) {
+			notices = append(notices, dataNotice(graph.Owner(), ""))
+		}
+	}
+	b.mu.Unlock()
+	b.config.Publish.Notify(notices...)
 }
 
 func (b *Backends) publishLocked() {

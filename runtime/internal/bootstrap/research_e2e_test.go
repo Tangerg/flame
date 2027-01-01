@@ -182,6 +182,22 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		strings.Contains(foreign, method["instructions"]) {
 		t.Fatalf("a different Project received private Work: %s", foreign)
 	}
+	research := study.knowledgebase.source("knowledgebase-operations")
+	setDeliverables := func(enabled bool, key string) testsupport.KnowledgebaseReadWorkV1Output {
+		t.Helper()
+		changed := watchPluginData(study.runtime, research)
+		study.runtime.must(delivery.PluginsSetEnablement, study.runtime.enablement(study.deliverablesID, enabled), fixtureCommandKey(key))
+		changed()
+		return readWork()
+	}
+	if lost := setDeliverables(false, "disable-deliverables"); lost.State != "recheck" || lost.Artifact != nil || lost.Evidence != nil ||
+		!slices.Equal(lost.Changes, []testsupport.KnowledgebaseReadWorkV1OutputChangesItem{"gone"}) {
+		t.Fatalf("research still offered the disabled chart: %+v", lost)
+	}
+	if restored := setDeliverables(true, "enable-deliverables"); restored.State != "current" || restored.Evidence == nil {
+		t.Fatalf("research did not recover the enabled chart: %+v", restored)
+	}
+
 	operations, err := json.Marshal(map[string]any{"operations": []any{map[string]any{
 		"type": "setChartData", "id": element.ID, "expect": element.Chart.Data,
 		"data": map[string]any{"categories": []string{"Payments"}, "series": []any{map[string]any{"name": "Limit", "values": []int{20}}}},
@@ -189,10 +205,16 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	changed := watchPluginData(study.runtime, research)
 	study.nativeCall("edit", map[string]string{"id": documentID, "expectedRevision": revision, "operationsJSON": string(operations)}, fixtureCommandKey("update-research-chart"), &chart)
+	changed()
 	updatedRevision := chart.ID
 	if updatedRevision == "" || updatedRevision == revision {
 		t.Fatalf("editing the chart did not create a new native revision: %+v", chart)
+	}
+	if edited := readWork(); edited.State != "recheck" || edited.Evidence == nil || edited.Evidence.Head == nil ||
+		*edited.Evidence.Head != updatedRevision || !slices.Equal(edited.Changes, []testsupport.KnowledgebaseReadWorkV1OutputChangesItem{"document"}) {
+		t.Fatalf("research did not observe the new chart head: %+v", edited)
 	}
 	study.importSource("limit", study.project, "Overview\fLimit 20\nIndependent metric 12\f", 1, fixtureCommandKey("research-update-limit"))
 

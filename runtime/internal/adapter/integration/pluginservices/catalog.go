@@ -31,12 +31,9 @@ func SelectionResources(role string) []invalidation.Resource {
 	return nil
 }
 
-// dataNotices names the client reads that a change of a contribution's data can
-// reach. Reviews are read from their provider together with the library's files.
-func dataNotices(source plugin.ContributionSource) []invalidation.Notice {
-	notices := []invalidation.Notice{{Resource: invalidation.PluginData, Source: source.Member()}}
+func (c *CommandCalls) dataChanged(source plugin.ContributionSource) {
+	c.backends.DataChanged(source.Dependency(), source.Contribution)
 	if source.Contract == skillprovider.Reference {
-		notices = append(notices, invalidation.Notice{Resource: invalidation.Skills})
+		c.publish.Notify(invalidation.Notice{Resource: invalidation.Skills})
 	}
-	return notices
 }

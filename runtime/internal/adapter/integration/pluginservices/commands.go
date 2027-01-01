@@ -220,7 +220,7 @@ func (o *openedCommand) run(ctx context.Context, emit frame.Send[framevalue.JSON
 		return plugins.CommandReceipt{}, err
 	}
 	end, err := o.lease.Command(ctx, o.record.Source.Contribution, o.method, o.input, emit)
-	o.calls.publish.Notify(dataNotices(o.record.Source)...)
+	o.calls.dataChanged(o.record.Source)
 	if err != nil {
 		return plugins.CommandReceipt{}, err
 	}
@@ -372,7 +372,7 @@ func invokeBoundCommand[P, R any](ctx context.Context, c *CommandCalls, method f
 
 func (c *CommandCalls) Invalidate(ctx context.Context, source plugin.ContributionSource, commit operation.Reply[struct{}]) error {
 	actor, found := operation.ActorFrom(ctx)
-	if !found || actor.InstallationID() != source.Installation || actor.Release() != source.Release {
+	if !found || actor.Dependency() != source.Dependency() {
 		return plugins.ErrAudienceForbidden
 	}
 	err := commit(ctx, func(ctx context.Context) (struct{}, error) {
@@ -393,6 +393,6 @@ func (c *CommandCalls) Invalidate(ctx context.Context, source plugin.Contributio
 	if err != nil {
 		return err
 	}
-	c.publish.Notify(dataNotices(source)...)
+	c.dataChanged(source)
 	return nil
 }

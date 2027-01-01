@@ -27,8 +27,8 @@ func NewActor(source plugin.Dependency) (Actor, error) {
 	return Actor{plugin: source}, source.Validate()
 }
 
+func (a Actor) Dependency() plugin.Dependency           { return a.plugin }
 func (a Actor) InstallationID() identity.InstallationID { return a.plugin.InstallationID }
-func (a Actor) Release() framevalue.Digest              { return a.plugin.Digest }
 
 // A backend is one principal even when it serves several exports. Keep
 // the exact active export for attribution without giving it a background grant.

@@ -202,7 +202,8 @@ func (h *handler) ResolvePluginPoint(ctx context.Context, in protocol.ResolvePlu
 	if err != nil {
 		return nil, err
 	}
-	if actor, ok := operation.ActorFrom(ctx); ok && (actor.InstallationID() != installation || actor.Release() != release) {
+	owner := plugin.Dependency{InstallationID: installation, Digest: release}
+	if actor, ok := operation.ActorFrom(ctx); ok && actor.Dependency() != owner {
 		return nil, protocol.ErrAudienceForbidden
 	}
 	if component, ok := operation.ComponentFrom(ctx); ok && (component.Installation != installation || component.Digest != release) {
@@ -219,7 +220,7 @@ func (h *handler) ResolvePluginPoint(ctx context.Context, in protocol.ResolvePlu
 	if err != nil {
 		return nil, err
 	}
-	values, err := h.PluginBindings.ResolvePoint(ctx, plugin.Dependency{InstallationID: installation, Digest: release}, id, plugincontract.PointContext{Target: in.Target, Attributes: in.Attributes}, order)
+	values, err := h.PluginBindings.ResolvePoint(ctx, owner, id, plugincontract.PointContext{Target: in.Target, Attributes: in.Attributes}, order)
 	if err != nil {
 		return nil, wireBindingError(err, protocol.ErrContractInvalid)
 	}

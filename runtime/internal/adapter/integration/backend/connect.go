@@ -95,7 +95,7 @@ func (a *attempt) run() {
 		return
 	}
 	ctx := a.owner.config.Lifetime.Context()
-	if err := a.owner.resume(ctx, a.entry.id); err != nil && ctx.Err() == nil {
+	if err := a.owner.resume(ctx, a.graph.Owner()); err != nil && ctx.Err() == nil {
 		slog.WarnContext(ctx, "backend: the backends that depend on a started one could not follow it", telemetry.InstallationID(a.entry.id), telemetry.Error(err))
 	}
 }
@@ -162,14 +162,15 @@ func (a *attempt) connect() (live *instance, err error) {
 		}
 	}()
 	b, ctx := a.owner, a.ctx
-	release := a.graph.Installation().Selected
-	actor, err := backendActor(a.graph.Installation())
+	snapshot := a.graph.Snapshot()
+	release := snapshot.Selected
+	actor, err := backendActor(snapshot)
 	if err != nil {
 		return nil, err
 	}
 	started := &instance{
 		root: a.graph.Unit(), release: release, actor: actor, answers: b.answersOf(release),
-		distributed: a.graph.Installation().Installation.DistributionEntry() != "",
+		distributed: snapshot.Installation.DistributionEntry() != "",
 	}
 	plan, err := a.plan(ctx)
 	if err != nil {
