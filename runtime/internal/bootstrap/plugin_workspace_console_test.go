@@ -124,19 +124,35 @@ if [ "${#paste}" = 32767 ] && [ "$reply" = "$(printf '\033[1;6R')" ]; then print
 func TestTerminalWaitIgnoresTheWindowTitle(t *testing.T) {
 	c := openConsole(t)
 	session := c.session("Terminal title")
+	// The last 64 KiB of raw output after typing start inside the second title.
+	padding := (64 << 10) - len("ready\adone")
 	opened := c.use(session, openTerminalTool, map[string]any{
-		"command": `printf '\033]0;看 ready\007\033[36m姓\033[0m名? '; read -r name`, "wait_for": "姓名?",
+		"command": fmt.Sprintf(`
+printf '\033]0;看 ready\007\033[36m姓\033[0m名? '
+read -r name
+printf '\033]0;build ready\007%%%dsdone' ''
+read -r name`, padding),
+		"wait_for": "姓名?",
 	})
 	if opened.Screen != "姓名?" || opened.Status != "running" {
 		t.Fatalf("opened terminal = %+v", opened)
 	}
-	start := time.Now()
-	c.use(session, readTerminalTool, map[string]any{
-		"terminal": opened.Terminal, "wait_for": "ready", "wait_seconds": 1,
-	})
-	if elapsed := time.Since(start); elapsed < time.Second {
-		t.Fatalf("the window title satisfied a wait for program output in %s", elapsed)
+	waitForTitle := func() {
+		t.Helper()
+		start := time.Now()
+		c.use(session, readTerminalTool, map[string]any{
+			"terminal": opened.Terminal, "wait_for": "ready", "wait_seconds": 1,
+		})
+		if elapsed := time.Since(start); elapsed < time.Second {
+			t.Fatalf("the window title satisfied a wait for program output in %s", elapsed)
+		}
 	}
+	waitForTitle()
+	written := c.use(session, writeTerminalTool, map[string]any{"terminal": opened.Terminal, "text": "Lin\n"})
+	if !strings.HasSuffix(written.Screen, "done") || written.Status != "running" {
+		t.Fatalf("after the output window moved = %+v", written)
+	}
+	waitForTitle()
 }
 
 func TestTerminalHistoryShowsTheLinkLabel(t *testing.T) {
