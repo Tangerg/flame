@@ -74,15 +74,6 @@ func (a Arguments) Map() map[string]any {
 	return value
 }
 
-func (a Arguments) StringField(name string) (string, bool) {
-	value, exists := a.Map()[name]
-	if !exists {
-		return "", false
-	}
-	text, ok := value.(string)
-	return text, ok
-}
-
 func (Arguments) JSONSchemaModel() any { return map[string]any{} }
 
 func (a Arguments) MarshalJSON() ([]byte, error) { return []byte(a.Canonical()), nil }

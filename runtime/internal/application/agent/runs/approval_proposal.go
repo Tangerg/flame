@@ -19,9 +19,9 @@ var ErrEditForbidden = errors.New("runs: approval edit outside the proposed argu
 
 // An edit can replace an advertised scalar. It cannot smuggle new members or
 // change array shape, the selected tools of a script, or a reviewed file target.
-func (a ApprovalPrompt) EditablePaths(initial tool.Arguments) []string {
+func (a ApprovalPrompt) EditablePaths() []string {
 	paths := []string{}
-	for path, node := range argumentNodes(initial) {
+	for path, node := range argumentNodes(a.Arguments) {
 		if node.editable(a.Tool.Ref, path) {
 			paths = append(paths, path)
 		}
@@ -86,11 +86,12 @@ func (a ApprovalPrompt) validateEdits(changed tool.Arguments) error {
 	return nil
 }
 
-func (a ApprovalPrompt) Risk(arguments tool.Arguments) approval.PromptCause {
-	if a.Tool.Ref.MatchField() == tool.MatchCommand {
-		return (approval.ToolCallInput{Mode: approval.ModeSafe, Tool: a.Tool.Ref, RequireApproval: true, FileMutation: tool.FileMutationNone, Arguments: arguments}).Plan().PromptCause()
+func (a ApprovalPrompt) Risk(target tool.ApprovalTarget) approval.PromptCause {
+	if a.Tool.Ref.MatchField() != tool.MatchCommand {
+		return a.Cause
 	}
-	return a.Cause
+	input := approval.ToolCallInput{Tool: a.Tool, Subject: target.Subject(), RequireApproval: true, FileMutation: tool.FileMutationNone}
+	return input.Plan(approval.ModeSafe).PromptCause()
 }
 
 var (

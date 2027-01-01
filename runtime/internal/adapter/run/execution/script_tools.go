@@ -6,8 +6,8 @@ import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"fmt"
-	"maps"
 	"slices"
+	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
@@ -27,61 +27,27 @@ import (
 type scriptTools struct {
 	callID   runs.InvocationID
 	memberID string
-	byName   map[string]*observedInteractionTool
+	targets  []*observedInteractionTool
 	approved bool
 }
 
-func (o *observedInteractionTool) scriptTools(callID runs.InvocationID, memberID string, arguments tool.Arguments, approved bool) (scriptTools, error) {
-	names, err := tool.ScriptToolNames(arguments)
-	if err != nil {
-		return scriptTools{}, err
-	}
-	readOnly := o.readOnlyScriptTools()
-	byName := make(map[string]*observedInteractionTool, len(names))
-	for _, name := range names {
-		if target, found := readOnly[name]; found {
-			byName[name] = target
+// Bind the sorted declaration once. Approval, discovery and execution must
+// all refer to the same read-only Tools.
+func (o *observedInteractionTool) scriptTargets(names []string) ([]*observedInteractionTool, error) {
+	targets := make([]*observedInteractionTool, len(names))
+	for i, name := range names {
+		target := o.scriptCatalog[name]
+		if target == nil || target == o || target.contract.Effect() != toolcontract.EffectSafe {
+			return nil, fmt.Errorf("%w: %q is not a read-only tool a script can call", tool.ErrInvalidArguments, name)
 		}
+		targets[i] = target
 	}
-	return scriptTools{callID: callID, memberID: memberID, byName: byName, approved: approved}, nil
-}
-
-func (o *observedInteractionTool) readOnlyScriptTools() map[string]*observedInteractionTool {
-	readOnly := make(map[string]*observedInteractionTool)
-	for identity, candidate := range o.scriptCatalog {
-		definition := candidate.Definition()
-		if identity != o.offer.Identity && definition.Effect == toolcontract.EffectSafe {
-			readOnly[definition.Name] = candidate
-		}
-	}
-	return readOnly
-}
-
-func (o *observedInteractionTool) scriptRequiresApproval(ctx context.Context, arguments tool.Arguments) (bool, error) {
-	names, err := tool.ScriptToolNames(arguments)
-	if err != nil {
-		return false, err
-	}
-	readOnly := o.readOnlyScriptTools()
-	var required bool
-	for _, name := range names {
-		target, found := readOnly[name]
-		if !found {
-			return false, fmt.Errorf("%w: %q is not a read-only tool a script can call", tool.ErrInvalidArguments, name)
-		}
-		asks, err := o.authorizer.AsksForTool(ctx, o.session.start.SessionID, target.offer.Identity)
-		if err != nil {
-			return false, err
-		}
-		required = required || asks
-	}
-	return required, nil
+	return targets, nil
 }
 
 func (s scriptTools) Descriptions() []codemode.Tool {
-	tools := make([]codemode.Tool, 0, len(s.byName))
-	for _, name := range slices.Sorted(maps.Keys(s.byName)) {
-		target := s.byName[name]
+	tools := make([]codemode.Tool, 0, len(s.targets))
+	for _, target := range s.targets {
 		definition := target.Definition()
 		tools = append(tools, codemode.Tool{
 			Name: definition.Name, Description: definition.Description,
@@ -92,11 +58,14 @@ func (s scriptTools) Descriptions() []codemode.Tool {
 }
 
 func (s scriptTools) Call(ctx context.Context, index int, call codemode.Call) (toolset.ScriptToolCall, error) {
-	target, found := s.byName[call.Tool]
+	position, found := slices.BinarySearchFunc(s.targets, call.Tool, func(target *observedInteractionTool, name string) int {
+		return strings.Compare(target.contract.Name(), name)
+	})
 	if !found {
 		return toolset.ScriptToolCall{Settlement: codemode.Settlement{Status: builtin.ScriptCallRejected,
 			Message: fmt.Sprintf("%q is not a read-only tool this script declared", call.Tool)}}, nil
 	}
+	target := s.targets[position]
 	var settled toolset.ScriptToolCall
 	arguments, err := tool.ParseArguments(call.Arguments)
 	if err != nil {

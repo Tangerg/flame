@@ -58,7 +58,7 @@ type InteractionExecutorConfig struct {
 	ChatResolver           InteractionChatResolver
 	CallComposition        interactionCallComposition
 	ToolResolver           interactionToolResolver
-	ToolAuthorizer         interactionToolAuthorizer
+	ToolAuthorizer         *ToolAuthorizer
 	Compactor              *compaction.Compactor
 	WorkingContexts        *WorkingContextComposer
 	ToolResultOffloadBytes *int

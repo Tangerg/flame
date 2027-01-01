@@ -294,7 +294,7 @@ func (i *interactionSession) validateCapturedTools(inspection scoperun.TreeInspe
 				return errors.New("execution: retained request differs from its captured attribution")
 			}
 		}
-		owner := i.state.deployments.layers[process.Program].observed[metadata.Start.Tool]
+		owner := i.state.deployments.layers[process.Program].capturedTool(metadata.Start)
 		if owner == nil {
 			return errors.New("execution: captured tool owner is unavailable")
 		}

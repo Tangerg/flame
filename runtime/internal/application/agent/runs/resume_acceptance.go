@@ -52,8 +52,11 @@ func (c *Coordinator) prepareResumeAcceptance(ctx context.Context, workspaceID s
 				}
 			}
 			if answer.RememberScope() != "" {
-				args := answer.EffectiveArguments(prompt.Arguments)
-				review, err := c.approvalRules.PrepareRule(ctx, prompt.Remember(cmd.SessionID, workspaceID, args, answer.RememberScope(), answer.Decision()))
+				target, err := prompt.Tool.Ref.ApprovalTarget(answer.EffectiveArguments(prompt.Arguments))
+				if err != nil {
+					return ResumeAcceptance{}, fmt.Errorf("runs: resolve remembered approval target: %w", err)
+				}
+				review, err := c.approvalRules.PrepareRule(ctx, prompt.Remember(cmd.SessionID, workspaceID, target, answer.RememberScope(), answer.Decision()))
 				if err != nil {
 					return ResumeAcceptance{}, fmt.Errorf("runs: prepare remembered approval rule: %w", err)
 				}

@@ -203,11 +203,8 @@ func (i *interactionSession) settledStart(call settledCall, member scoperun.Proc
 		start.Tool, start.Title, start.Effect = delegateTool, builtin.DelegateTask.Title(), toolcontract.EffectSafe
 		return start, nil, nil
 	}
-	for identity, observed := range layer.observed {
-		if observed.contract.Name() == proposed.Name {
-			start.Tool, start.Title, start.Effect = identity, observed.Definition().Title, observed.contract.Effect()
-			break
-		}
+	if observed := layer.observed[proposed.Name]; observed != nil {
+		start.Tool, start.Title, start.Effect = observed.offer.Identity, observed.Definition().Title, observed.contract.Effect()
 	}
 	return start, nil, nil
 }

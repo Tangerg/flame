@@ -20,7 +20,7 @@ type interactionToolGroup struct {
 	manifest  toolset.Manifest
 	entries   []interaction.ToolEntry
 	authority string
-	observed  map[tool.Identity]*observedInteractionTool
+	observed  map[string]*observedInteractionTool
 }
 
 func (i *InteractionExecutor) bindInteractionToolGroup(manifest toolset.Manifest, session *interactionSession) (interactionToolGroup, error) {
@@ -30,7 +30,7 @@ func (i *InteractionExecutor) bindInteractionToolGroup(manifest toolset.Manifest
 		return group, nil
 	}
 	group.entries = make([]interaction.ToolEntry, 0, count)
-	group.observed = make(map[tool.Identity]*observedInteractionTool, count)
+	group.observed = make(map[string]*observedInteractionTool, count)
 	bind := func(tools []*toolset.Offer, loading chat.ToolLoading) ([]toolConfiguration, error) {
 		configuration := make([]toolConfiguration, len(tools))
 		for index, offered := range tools {
@@ -45,7 +45,7 @@ func (i *InteractionExecutor) bindInteractionToolGroup(manifest toolset.Manifest
 			if offered.Identity.Ref.IsBuiltIn(builtin.RunScript) {
 				observed.scriptCatalog = group.observed
 			}
-			group.observed[offered.Identity] = observed
+			group.observed[observed.contract.Name()] = observed
 			group.entries = append(group.entries, interaction.ToolEntry{Tool: observed, Loading: loading})
 			configuration[index] = toolConfiguration{Definition: observed.Definition(), Identity: offered.Identity}
 		}

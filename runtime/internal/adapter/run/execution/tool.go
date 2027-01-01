@@ -30,11 +30,11 @@ type observedInteractionTool struct {
 	offer         *toolset.Offer
 	contract      toolcontract.Contract
 	session       *interactionSession
-	authorizer    interactionToolAuthorizer
+	authorizer    *ToolAuthorizer
 	hooks         *WorkingContextComposer
 	offloadPolicy toolResultOffloadPolicy
 	// scriptCatalog holds every Tool of the Run when this Tool is run_script.
-	scriptCatalog map[tool.Identity]*observedInteractionTool
+	scriptCatalog map[string]*observedInteractionTool
 }
 
 // keepsReceipts reports whether the source can still say how a call ended after
@@ -225,12 +225,10 @@ func (o *observedInteractionTool) perform(ctx context.Context, call toolDispatch
 			})
 		})
 	}
-	if o.scriptCatalog != nil {
-		tools, err := o.scriptTools(call.id, call.memberID, prepared.arguments, prepared.approved)
-		if err != nil {
-			return toolcontract.Result{}, neverRan(ctx, err)
-		}
-		ctx = toolset.WithScriptTools(ctx, tools)
+	if prepared.script != nil {
+		ctx = toolset.WithScriptTools(ctx, scriptTools{
+			callID: call.id, memberID: call.memberID, targets: prepared.script, approved: prepared.approved,
+		})
 	}
 	return o.run(ctx, prepared.invocation)
 }

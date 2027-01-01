@@ -228,16 +228,19 @@ func callTarget(call transcript.ToolCallBody) string {
 	if call.Approval != nil {
 		effective = call.Approval.EffectiveArguments(effective)
 	}
-	return toolTarget(inv.Tool.Ref, inv.Name, effective)
+	target, err := inv.Tool.Ref.ApprovalTarget(effective)
+	if err != nil {
+		// A rejected proposal may not have a valid target.
+		return inv.Name
+	}
+	return toolTarget(inv.Tool.Ref, inv.Name, target)
 }
 
-func toolTarget(ref tool.Ref, name string, args tool.Arguments) string {
-	if ref.MatchField() != tool.MatchArguments {
-		if target, err := ref.ApprovalSubject(args); err == nil {
-			return target
-		}
+func toolTarget(ref tool.Ref, name string, target tool.ApprovalTarget) string {
+	if ref.MatchField() == tool.MatchArguments {
+		return name
 	}
-	return name
+	return target.Subject()
 }
 
 const (

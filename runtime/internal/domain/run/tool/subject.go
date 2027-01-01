@@ -5,43 +5,60 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-
-	"github.com/Tangerg/flame/sdk/go/builtin"
 )
 
-func (r Ref) ApprovalSubject(arguments Arguments) (string, error) {
-	var field string
-	switch r.MatchField() {
-	case MatchCommand:
-		field = string(MatchCommand)
-	case MatchPath:
-		field = string(MatchPath)
-	case MatchTools:
-		// A remembered script approval covers exactly the Tools it named.
-		names, err := ScriptToolNames(arguments)
-		if err != nil {
-			return "", err
-		}
-		return strings.Join(names, ", "), nil
-	default:
-		return arguments.Canonical(), nil
-	}
-	subject, ok := arguments.StringField(field)
-	if !ok || strings.TrimSpace(subject) == "" {
-		return "", fmt.Errorf("tool: %q requires non-empty string argument %q: %w", r, field, ErrInvalidArguments)
-	}
-	return subject, nil
+// The subject of an approval comes from the effective arguments. A script
+// is approved for the same sorted set of Tools that it can call.
+type ApprovalTarget struct {
+	arguments Arguments
+	value     string
+	tools     []string
 }
 
-// ScriptToolNames returns the distinct Tools a run_script call declares, sorted
-// so that one set has one approval subject.
-func ScriptToolNames(arguments Arguments) ([]string, error) {
-	var input builtin.ScriptArguments
-	if err := json.Unmarshal([]byte(arguments.Canonical()), &input); err != nil {
-		return nil, fmt.Errorf("%w: run_script tools: %w", ErrInvalidArguments, err)
+func (t ApprovalTarget) Arguments() Arguments { return t.arguments }
+
+func (t ApprovalTarget) ScriptTools() []string { return slices.Clone(t.tools) }
+
+func (t ApprovalTarget) Subject() string {
+	if t.tools != nil {
+		return strings.Join(t.tools, ", ")
 	}
-	if len(input.Tools) == 0 || slices.Contains(input.Tools, "") {
-		return nil, fmt.Errorf("%w: run_script requires the names of the tools it calls", ErrInvalidArguments)
+	return t.value
+}
+
+func (r Ref) ApprovalTarget(arguments Arguments) (ApprovalTarget, error) {
+	target := ApprovalTarget{arguments: arguments}
+	field := r.MatchField()
+	switch field {
+	case MatchCommand, MatchPath:
+		var input struct {
+			Command string `json:"command"`
+			Path    string `json:"path"`
+		}
+		if err := json.Unmarshal([]byte(arguments.Canonical()), &input); err != nil {
+			return ApprovalTarget{}, fmt.Errorf("%w: %s: %w", ErrInvalidArguments, field, err)
+		}
+		target.value = input.Path
+		if field == MatchCommand {
+			target.value = input.Command
+		}
+		if strings.TrimSpace(target.value) == "" {
+			return ApprovalTarget{}, fmt.Errorf("tool: %q requires non-empty string argument %q: %w", r, field, ErrInvalidArguments)
+		}
+	case MatchTools:
+		var declaration struct {
+			Tools []string `json:"tools"`
+		}
+		if err := json.Unmarshal([]byte(arguments.Canonical()), &declaration); err != nil {
+			return ApprovalTarget{}, fmt.Errorf("%w: run_script tools: %w", ErrInvalidArguments, err)
+		}
+		if len(declaration.Tools) == 0 || slices.Contains(declaration.Tools, "") {
+			return ApprovalTarget{}, fmt.Errorf("%w: run_script requires the names of the tools it calls", ErrInvalidArguments)
+		}
+		slices.Sort(declaration.Tools)
+		target.tools = slices.Compact(declaration.Tools)
+	default:
+		target.value = arguments.Canonical()
 	}
-	return slices.Compact(slices.Sorted(slices.Values(input.Tools))), nil
+	return target, nil
 }

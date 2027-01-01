@@ -265,11 +265,7 @@ func (r *RuntimePolicy) CheckSource(ctx context.Context, decided tool.Identity) 
 }
 
 func (r *RuntimePolicy) PrepareRule(ctx context.Context, req approval.RememberRequest) (approval.RuleReview, error) {
-	value, err := req.Tool.Ref.ApprovalSubject(req.Arguments)
-	if err != nil {
-		return approval.RuleReview{}, err
-	}
-	candidate, err := req.Rule(newStamp(), r.InvocationSubject(req.Tool.Ref, req.WorkspaceID, value))
+	candidate, err := req.Rule(newStamp(), r.InvocationSubject(req.Tool.Ref, req.WorkspaceID, req.Input.Subject()))
 	if err != nil {
 		return approval.RuleReview{}, err
 	}

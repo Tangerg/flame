@@ -151,7 +151,12 @@ func (h *handler) approvalAnswer(ctx context.Context, row sessions.RequestRow, a
 		edit = captured.EditedArguments
 		scope = captured.Scope
 	} else {
-		response.ProposalDigest = proposal(row, row.Request.Approval.Arguments).Digest
+		prompt := row.Request.Approval
+		target, err := prompt.Tool.Ref.ApprovalTarget(prompt.Arguments)
+		if err != nil {
+			return response, err
+		}
+		response.ProposalDigest = proposal(row, target).Digest
 	}
 	verdict, err := approval.Resolve(approval.Decision(answer.Decision), scope, edit, strings.TrimSpace(answer.Reason))
 	if err != nil {
