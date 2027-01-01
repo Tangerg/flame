@@ -200,8 +200,8 @@ export function ReviewNoteEditor({
   isPending?: boolean;
   /** It cannot be saved yet, though more can be written. */
   disabled?: boolean;
-  /** Asked when the editor appears, as for a note. */
-  takesFocus(): boolean;
+  /** Asked when the editor appears, as for a note. The review then shows it. */
+  takesFocus(editor: HTMLElement): boolean;
   onTextChange(text: string): void;
   onSave(text: string): void;
   onCancel(): void;
@@ -214,15 +214,10 @@ export function ReviewNoteEditor({
   const unsavable = disabled || isPending || !written.trim();
 
   useLayoutEffect(() => {
-    if (!appears.current()) return;
-    const input = field.current;
-    input?.focus({ preventScroll: true });
-    input?.setSelectionRange(input.value.length, input.value.length);
-    // The renderer makes room for the note once it knows its height.
-    const frame = requestAnimationFrame(() =>
-      form.current?.scrollIntoView({ block: "nearest" }),
-    );
-    return () => cancelAnimationFrame(frame);
+    if (!appears.current(form.current!)) return;
+    const input = field.current!;
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(input.value.length, input.value.length);
   }, []);
 
   function save() {

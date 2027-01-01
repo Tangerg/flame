@@ -15,7 +15,10 @@ export type OverlayFocus =
 export interface OverlayProps {
   open?: boolean;
   onOpenChange?(open: boolean): void;
-  /** Once it has come in or gone out. */
+  /**
+   * Once it has come in, or has gone out and let go of the page. What runs then
+   * can take the focus, which otherwise goes to `finalFocus`.
+   */
   onOpenChangeComplete?(open: boolean): void;
 }
 

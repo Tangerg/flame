@@ -1,13 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
-import { useLayoutEffect, useState, type ReactNode, type Ref } from "react";
-import {
-  CodeActions,
-  CodeBody,
-  CodeCaption,
-  CodeFrame,
-  onResize,
-  type ArrivingCode,
-} from "@flame/ui";
+import type { ReactNode, Ref } from "react";
+import { CodeActions, CodeBody, CodeCaption, CodeFrame, type ArrivingCode } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { edge, prose, room, space } from "@flame/ui/tokens.stylex";
 import { artifactMargin } from "@/ui/atoms/artifact-frame";
@@ -52,32 +45,6 @@ const styles = stylex.create({
   },
 });
 
-// A capped block would otherwise stream its newest lines below its fold.
-// The reader releases the tail by scrolling away from it.
-function useStreamTail(live: boolean) {
-  const [body, setBody] = useState<HTMLDivElement | null>(null);
-  useLayoutEffect(() => {
-    const content = body?.firstElementChild;
-    if (!live || !body || !content) return;
-    let pinned = true;
-    const follow = () => {
-      if (pinned) body.scrollTop = body.scrollHeight;
-    };
-    const release = () => {
-      pinned = body.scrollHeight - body.clientHeight - body.scrollTop <= 1;
-    };
-    const stop = onResize([content], () => follow);
-    body.addEventListener("scroll", release, { passive: true });
-    return () => {
-      stop();
-      body.removeEventListener("scroll", release);
-      // The last line comes in with the end.
-      follow();
-    };
-  }, [live, body]);
-  return setBody;
-}
-
 /** The words of the code that are still coming in. */
 function arrivingCode({
   arrivals,
@@ -104,7 +71,6 @@ export function CodeArtifact({
 }: Props) {
   const labels = useCodeActionLabels();
   const t = useT();
-  const followTail = useStreamTail(stream !== undefined);
   const isPreview = preview !== undefined;
   const plainOutput = !isPreview && (lang === "text" || lang === "plaintext" || lang === "txt");
   const commands = {
@@ -120,10 +86,11 @@ export function CodeArtifact({
     </div>
   ) : (
     <CodeBody
-      ref={stream ? followTail : sourceBodyRef}
+      ref={sourceBodyRef}
       label={scrollLabel ?? t(plainOutput ? "message.code.textContent" : "message.code.content")}
       language={plainOutput ? "text" : lang === "svg" ? "xml" : lang}
       arriving={stream && arrivingCode(stream)}
+      followsEnd={stream !== undefined}
     >
       {code}
     </CodeBody>

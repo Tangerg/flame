@@ -20,6 +20,7 @@ import {
 } from "../code-actions";
 import { CopyButton } from "../basic/copy-button";
 import { copyReaderSelection, selectAllInReader } from "../reader-selection";
+import { onResize } from "../resize";
 import { trackHorizontalScroll } from "../basic/scroll-region";
 import { ScrollFrame } from "../basic/scroll-frame";
 import { useSharedRef } from "../shared-ref";
@@ -306,12 +307,34 @@ export function CodeCaption({
   );
 }
 
+/** Keeps the last line in view until the reader scrolls away from it. */
+function followEnd(viewport: HTMLElement, source: HTMLElement): () => void {
+  let pinned = true;
+  const follow = () => {
+    if (pinned) viewport.scrollTop = viewport.scrollHeight;
+  };
+  const notice = () => {
+    const below =
+      viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop;
+    pinned = below <= 1;
+  };
+  const stop = onResize([source], () => follow);
+  viewport.addEventListener("scroll", notice, { passive: true });
+  return () => {
+    stop();
+    viewport.removeEventListener("scroll", notice);
+    // The last line comes in with the end.
+    follow();
+  };
+}
+
 export function CodeBody({
   children,
   label,
   language = "text",
   firstLine,
   arriving,
+  followsEnd = false,
   ref,
 }: {
   children: string;
@@ -321,6 +344,11 @@ export function CodeBody({
   firstLine?: number;
   /** The end of source that is still being written. */
   arriving?: ArrivingCode;
+  /**
+   * Keeps the last line in view while more comes in, until the reader scrolls
+   * away from it.
+   */
+  followsEnd?: boolean;
   ref?: Ref<HTMLDivElement>;
 }) {
   const wrapped = useCodeWrap();
@@ -331,6 +359,9 @@ export function CodeBody({
     if (wrapped || !body) return;
     return trackHorizontalScroll(body);
   }, [wrapped]);
+  useLayoutEffect(() => {
+    if (followsEnd) return followEnd(viewport.current!, source.current!);
+  }, [followsEnd]);
   return (
     <ScrollFrame
       ref={useSharedRef(viewport, ref)}

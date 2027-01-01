@@ -1,7 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useId } from "react";
 import { FileResult, RecordExcerpt, RecordSummary, RecordTime, vocab } from "@flame/ui";
-import { color, space, type } from "@flame/ui/tokens.stylex";
 import { useAgent } from "@/features/agent/public/agent";
 import {
   isBlankSession,
@@ -33,14 +31,6 @@ const FILE_MATCHES = 60;
 const FILE_ROWS = 12;
 const RECENT_SESSIONS = 5;
 const styles = stylex.create({
-  notice: {
-    display: "grid",
-    gap: space.s0_5,
-    paddingInline: space.s2,
-    // The status region stays mounted so its updates are announced; it takes room only when it speaks.
-    paddingBlockEnd: { default: 0, ":has(> :not(:empty))": space.s2 },
-    color: color.muted,
-  },
   place: { display: "block", minWidth: 0 },
 });
 
@@ -51,7 +41,6 @@ export function useWorkbenchSearch(open: boolean, query: string) {
   const workspace = useWorkspace();
   const agent = useAgent();
   const { messages } = useNotifications();
-  const descriptionId = useId();
   const { connection } = runtime;
   const process = useRuntimeProcess();
   const available = useRuntimeCommandsAvailable();
@@ -201,7 +190,14 @@ export function useWorkbenchSearch(open: boolean, query: string) {
           : undefined;
 
   return {
-    descriptionId,
+    description: !workspaceId && term ? t("workbenchSearch.noWorkspace") : undefined,
+    status:
+      outcomes ??
+      (pending
+        ? t("common.loading")
+        : found.incomplete
+          ? t("workbenchSearch.messagesIncomplete")
+          : undefined),
     pending,
     unavailable: !available || !!outcomes,
     sessions: {
@@ -211,18 +207,5 @@ export function useWorkbenchSearch(open: boolean, query: string) {
     },
     files: { id: "files", label: t("workbenchSearch.files"), items: fileItems },
     messages: { id: "messages", label: t("workbenchSearch.messages"), items: messageItems },
-    notice: (
-      <div {...stylex.props(styles.notice, type.uiXs)}>
-        {!workspaceId && term && <div id={descriptionId}>{t("workbenchSearch.noWorkspace")}</div>}
-        <div role="status">
-          {outcomes ??
-            (pending
-              ? t("common.loading")
-              : found.incomplete
-                ? t("workbenchSearch.messagesIncomplete")
-                : null)}
-        </div>
-      </div>
-    ),
   };
 }

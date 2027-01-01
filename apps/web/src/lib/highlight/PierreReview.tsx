@@ -326,6 +326,15 @@ export function PierreReview({
           view.scrollTo({ type: "item", id: path, align: "start", behavior: "instant" });
         }
       },
+      // The view makes room for a part once its own observer has seen the size, and the
+      // browser tells this younger one right after it.
+      show(part) {
+        const drawn = new ResizeObserver(() => {
+          drawn.disconnect();
+          part.scrollIntoView({ block: "nearest" });
+        });
+        drawn.observe(part);
+      },
       focus: () => focusReader(reader.current),
       find: () => viewer.current?.openSearch({ mode: "find" }),
       position: () => ({ anchor: viewer.current?.captureScrollAnchor() }),
@@ -384,10 +393,9 @@ export function PierreReview({
             { item }: { item: Item | { id: string; type: "file"; fileDiff?: undefined } },
           ) => {
             if (item.type === "diff") select.current?.(item.id, pickedLines(item.fileDiff, range));
-            // The view selects what was picked once this returns.
-            queueMicrotask(() => viewer.current?.clearSelectedLines());
           }
         : undefined,
+      onLineSelected: () => viewer.current?.clearSelectedLines(),
       onPostRender: (
         node: HTMLElement,
         instance: unknown,

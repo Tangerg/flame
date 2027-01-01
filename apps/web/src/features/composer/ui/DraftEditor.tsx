@@ -75,10 +75,10 @@ const theme = { paragraph: stylex.props(styles.paragraph).className };
 
 export interface DraftEditorHandle {
   editText(id: string, text: string): void;
+  /** Puts the caret after the text. */
   moveTextToEditor(id: string, text: string): void;
   removeText(id: string): void;
   captureFocusReturn(): (() => void) | null;
-  focusEnd(): void;
 }
 
 interface DraftInput {
@@ -185,8 +185,10 @@ function Input({ ref, currentDraft, onChange, onKey, onAddImages, acceptsImages 
           editor,
           currentDraft().editText(id, text, () => crypto.randomUUID()),
         ),
-      moveTextToEditor: (id, text) =>
-        restoreEditor(editor, currentDraft().moveTextToEditor(id, text)),
+      moveTextToEditor: (id, text) => {
+        restoreEditor(editor, currentDraft().moveTextToEditor(id, text));
+        restoreEditorFocus(editor, "end");
+      },
       removeText: (id) => restoreEditor(editor, currentDraft().removeAttachment(id)),
       captureFocusReturn: () => {
         const root = editor.getRootElement();
@@ -196,7 +198,6 @@ function Input({ ref, currentDraft, onChange, onKey, onAddImages, acceptsImages 
           if (editor.getRootElement() === root) restoreEditorFocus(editor, range);
         };
       },
-      focusEnd: () => restoreEditorFocus(editor, "end"),
     }),
     [editor, currentDraft],
   );

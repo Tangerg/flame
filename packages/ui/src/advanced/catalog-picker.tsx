@@ -6,7 +6,6 @@ import {
   type ReactNode,
   type RefObject,
   useCallback,
-  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -18,6 +17,7 @@ import { Button } from "../basic/button";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { handoffFocus } from "../focus";
 import { isImeKey } from "../keyboard";
+import { onFirstSize } from "../resize";
 import { optionItem } from "../basic/option-item.styles";
 import { Popover } from "../basic/popover";
 import { popup } from "../basic/popup.stylex";
@@ -333,7 +333,7 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
       )
     : undefined;
   const listId = useId();
-  const listRef = useRef<HTMLDivElement>(null);
+  const [list, setList] = useState<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const releaseActions = useCallback((footer: HTMLDivElement | null) => {
     if (footer) return () => void handoffFocus(footer, searchRef.current);
@@ -384,7 +384,7 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
     }
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       const place = event.key === "ArrowDown" ? "first" : "last";
-      if (focusGridListRow(listRef.current, place)) event.preventDefault();
+      if (focusGridListRow(list, place)) event.preventDefault();
     }
     if (event.key === "Enter") {
       event.preventDefault();
@@ -405,15 +405,13 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
     }
     wasShowingDetails.current = open && showingDetails;
   }, [open, showingDetails]);
-  useEffect(() => {
-    if (!open || searching) return;
-    const frame = requestAnimationFrame(() =>
-      listRef.current
-        ?.querySelector("[data-current]")
-        ?.scrollIntoView({ block: "nearest" }),
-    );
-    return () => cancelAnimationFrame(frame);
-  }, [open, searching, sections]);
+  useLayoutEffect(() => {
+    if (!open || !list || searching) return;
+    return onFirstSize(list, () => () => {
+      const choice = list.querySelector("[data-current]");
+      choice?.scrollIntoView({ block: "nearest" });
+    });
+  }, [open, list, searching, sections]);
 
   const renderItem = (item: Item, grouped = false) => (
     <GridList.Row
@@ -530,7 +528,7 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
             {feedback}
           </div>
           <GridList
-            ref={listRef}
+            ref={setList}
             id={listId}
             aria-label={label}
             onEscape={() => changeOpen(false)}

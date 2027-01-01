@@ -1,12 +1,13 @@
 import { ChevronUp, CircleCheck, ListChecks } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { useEffect, useRef, type RefObject } from "react";
+import { useLayoutEffect, useRef, type RefObject } from "react";
 import { Button } from "../basic/button";
 import { Icon } from "../basic/font-scale";
 import { Popover } from "../basic/popover";
 import { popup } from "../basic/popup.stylex";
 import { ReadingBlock } from "../basic/reading-block";
-import { Steps, type StepsProps } from "./steps";
+import { currentStep, Steps, type StepsProps } from "./steps";
+import { onFirstSize } from "../resize";
 import { vocab } from "../vocabulary";
 import { color, leading, room, space, type, weight } from "../tokens.stylex";
 
@@ -50,9 +51,7 @@ export function StepSummary({ items, labels }: StepSummaryProps) {
   const total = items.length;
   if (!total) return null;
   const done = items.filter(({ status }) => status === "completed").length;
-  const active = items.findIndex(({ status }) => status === "in_progress");
-  const index =
-    active < 0 ? items.findIndex(({ status }) => status === "pending") : active;
+  const index = currentStep(items);
   const complete = labels.complete(done, total);
   const description = items[index]?.description.trim();
   const progress = index < 0 ? complete : labels.progress(index + 1, total);
@@ -93,7 +92,6 @@ export function StepSummary({ items, labels }: StepSummaryProps) {
             items={items}
             label={complete}
             statusLabel={labels.status}
-            index={index}
           />
         </Popover.Content>
       </Popover>
@@ -106,31 +104,27 @@ function StepReader({
   label,
   statusLabel,
   ref,
-  index,
 }: Pick<StepsProps, "items" | "statusLabel"> & {
   label: string;
-  index: number;
   ref: RefObject<HTMLDivElement | null>;
 }) {
-  const list = useRef<HTMLOListElement>(null);
-  const opened = useRef(index);
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      const step = list.current?.children[opened.current];
-      if (!(step instanceof HTMLElement)) return;
-      const port = ref.current;
-      if (port) {
-        port.scrollTop =
-          step.offsetTop -
-          Math.max(0, (port.clientHeight - step.offsetHeight) / 2);
-      }
+  const current = useRef<HTMLLIElement>(null);
+  useLayoutEffect(() => {
+    const port = ref.current!;
+    return onFirstSize(port, () => {
+      const step = current.current;
+      if (!step) return;
+      const above = Math.max(0, (port.clientHeight - step.offsetHeight) / 2);
+      const top = step.offsetTop - above;
+      return () => {
+        port.scrollTop = top;
+      };
     });
-    return () => cancelAnimationFrame(frame);
   }, [ref]);
   return (
     <ReadingBlock ref={ref} label={label} focusMode="always">
       <div {...stylex.props(styles.steps)}>
-        <Steps ref={list} items={items} statusLabel={statusLabel} />
+        <Steps currentRef={current} items={items} statusLabel={statusLabel} />
       </div>
     </ReadingBlock>
   );

@@ -48,6 +48,12 @@ for (const file of sources) {
       ],
     ],
   });
+  // Such a call throws as soon as a page loads the module.
+  const [left] = result.code.match(/\bstylex\.(?!props\b)[\w.]+\(/) ?? [];
+  if (left) {
+    const name = path.relative(root, file);
+    throw new Error(`${name}: ${left}…) has to stand inside stylex.create`);
+  }
   rules.push(...(result.metadata.stylex ?? []));
   const target = path.join(
     root,

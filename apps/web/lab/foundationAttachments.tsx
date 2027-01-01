@@ -173,13 +173,13 @@ export function TextAttachmentExample({ variant, locale, observe }: LabExamplePr
         observe("remove");
       }}
       onMove={(value) => {
-        setDraft([draft, value].filter(Boolean).join("\n"));
-        setText(null);
-        observe("move");
-      }}
-      focusAfterMove={() => {
+        flushSync(() => {
+          setDraft([draft, value].filter(Boolean).join("\n"));
+          setText(null);
+        });
         focus();
         caretToEnd(field.current);
+        observe("move");
       }}
     />
   );

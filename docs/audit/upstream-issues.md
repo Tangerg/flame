@@ -327,6 +327,34 @@ to the paths and sides of the comparison. Recheck the library with a chmod
 on the path above and a regular file replaced by a symlink when its parser
 accepts file identity separately from the patch.
 
+## Pierre Diffs room for a new note
+
+`CodeView` of `@pierre/diffs` 1.7.3 contains the layout of what it draws and sets
+the height to scroll through by itself, once its `ResizeObserver` has told it of a
+taller file. A note that has just become an editor at the end of a review has no
+room to scroll into before that, and the view does not tell when it has.
+
+`show` of the [review](../../apps/web/src/lib/highlight/PierreReview.tsx) waits in
+an observer of its own. Browsers call observers in the order in which they were
+made, so the height is set by then, and the editor stands in view in the first
+frame that shows it. Remove the observer when the view can scroll to a note or
+tells that it has measured one. Check a note under the last line of the last file
+in a window so low that the review scrolls.
+
+## Legend List boxes around rows
+
+`@legendapp/list` 3.10.0 takes a class for the element around everything that
+scrolls, and none for the boxes in it. It writes styles on these itself: a
+`min-width` that it measured while a hidden list came back, which keeps rows from
+wrapping in a narrower window, and paint containment, which cuts off card edges
+and focus rings at the border of a row.
+
+Flame takes the [boxes](../../packages/ui/src/advanced/reading-list.css) as the
+children of that element and theirs. It overrides both styles there, and
+[moves the boxes](../../packages/ui/src/advanced/reading-end.ts) for what arrives
+at the end. Name the boxes instead when the list takes a class for them, and drop
+each override when the list no longer writes that style.
+
 ## Legend List wheel listeners
 
 The web list of `@legendapp/list` 3.10.0 replaces its passive `wheel` listener with

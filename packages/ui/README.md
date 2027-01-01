@@ -708,9 +708,14 @@ a short list of actions, or `picker` when choosing needs its own dialog.
 With no alternatives, only the main action appears. Set `pending` to `"primary"`
 or `"menu"` to mark the choice that is running and block both buttons. A menu
 returns focus to its trigger only if another control has not taken it. At the
-foot of a page set `menuPlacement` to `"top end"`. For paged searches, place
-the controls in the `footer` of `SearchOverlay`. Its `query.ref` can receive
-focus after changing pages.
+foot of a page set `menuPlacement` to `"top end"`.
+
+Use `SearchOverlay` to go somewhere or to run something by its name. Say in
+`description` what the search covers, and in `status` how far it has come or
+what it missed, which is announced. A choice runs once the overlay has left and
+the focus is back, so it can open a dialog or take the focus itself. For paged
+searches, place the controls in the `footer`. `query.ref` can receive focus
+after changing pages.
 
 Use `SuggestionPopup` when typing inside an existing editor offers a
 completion. The editor owns the query, keyboard, composition and insertion.
@@ -1069,7 +1074,8 @@ Give `ReviewNoteEditor` the draft in `text` and the last saved note in
 including after reopening a file. Keep the draft with its line until the save
 is confirmed or the reader cancels. Call `view.focusNote(id)` before opening
 a note or editor, and pass `takesFocus={view.takesFocus(id)}` to both. That
-request applies once, even if a long file renders the note several times.
+request applies once, even if a long file renders the note several times, and
+brings an editor into view.
 
 Use `RatingBar` for an immediate rating with a separate comment action.
 Pass the accepted value and the pending value separately. The bar keeps
@@ -1251,8 +1257,8 @@ name in its accessible label. Its owner returns focus after removal.
 Use `TextAttachment` for an editable block of text. It keeps changes
 private until Save or Move. Return the selection from a pointer press
 with `captureFocusReturn`. Keyboard activation returns to the attachment.
-Move puts the text into the containing editor and calls `focusAfterMove`
-as the dialog releases focus. Give the tray a stable ID across edits.
+`onMove` runs once the dialog has left. Put the text into the containing editor
+there and give it the focus. Give the tray a stable ID across edits.
 Use `textAttachmentLabel(text, labels)` to announce the same name and
 size or to distinguish duplicates with a prefix. For a quoted passage,
 `firstLineLabel(text, limit)` keeps the first nonblank line and counts
@@ -1579,9 +1585,10 @@ while the pointer or the keyboard is in it. For more in one frame, compose
 caption, give the actions to the frame itself with `actions`. The frame is a card
 of its own. For source alone, `plane="source"` leaves out the edge, and inside
 another card `plane="canvas"` sets the frame off from it. A `bounded` frame
-scrolls what does not fit the height that its place gives to source. `quiet`
-actions in a caption show only on approach too, for a frame in the middle of a
-text.
+scrolls what does not fit the height that its place gives to source. With
+`followsEnd` its `CodeBody` keeps the last line in view while source is being
+written, until the reader scrolls away from it. `quiet` actions in a caption
+show only on approach too, for a frame in the middle of a text.
 
 Source stands there in the ink of the text at once, also while it is being
 written. Its colors come from the host: `openSyntax` of `CodeHighlightProvider`
@@ -1939,7 +1946,8 @@ context menu with its own interaction model.
   such as one of a `Tooltip` around one of a `Dropdown`. The control keeps its
   own `ref`, which also reaches it through that of the trigger.
 - Every overlay takes `open` and reports the change in `onOpenChange`.
-  `onOpenChangeComplete` follows once it has come in or gone out. `initialFocus`
+  `onOpenChangeComplete` follows once it has come in or gone out. Run there what
+  takes the focus itself or opens another dialog. `initialFocus`
   and `finalFocus` name where the focus goes, or a function that is asked at
   that moment. When something else has taken the focus meanwhile, it stays there.
   Give a button that opens a dialog `aria-haspopup="dialog"`, which also lets it
@@ -2080,6 +2088,10 @@ a name of its own:
   more with `vocab.ground`, and the rest of the content paints none.
 - What a part takes from the text around it is a constant such as `prose.step`.
 - What code has to find in the page is a function such as `closestPanelBody`.
+- What a style waits for, around its element or within it, comes from a
+  `.stylex.ts` file of the component that shows it. That is a marker for
+  `stylex.when`, such as `draftEditor`, or a constant such as `noticeMark.box`
+  for a place that `when` has no word for.
 - What stands over the page spreads `overlayMark` on its element, so that
   `shownOverlays` and `overlayOf` know it.
 
@@ -2088,10 +2100,6 @@ once several files share them. CSS for what a component does not render itself,
 such as the elements of a text, stands in the folder of its owner.
 [`document.css`](src/document.css) is for the page as a whole.
 
-- What a style waits for, around its element or within it, comes from a
-  `.stylex.ts` file of the component that shows it. That is a marker for
-  `stylex.when`, such as `draftEditor`, or a constant such as `noticeMark.box`
-  for a place that `when` has no word for.
 A change of state should make the browser style only what it changes. In a
 window that shows a long conversation, the rest is what makes a pointer lag.
 

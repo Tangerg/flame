@@ -74,9 +74,10 @@ export function useReviewView({
     },
     fold,
     focusNote,
-    takesFocus: (id: string) => () => {
+    takesFocus: (id: string) => (editor?: HTMLElement) => {
       if (id !== pendingNote.current) return false;
       pendingNote.current = undefined;
+      if (editor) reader.current?.show(editor);
       return true;
     },
     bookmark(): ReviewBookmark {
