@@ -63,7 +63,7 @@ func (s *SessionStore) TraceRunsAndCalls(ctx context.Context, f sessions.Traject
 	})
 }
 
-func (s *SessionStore) ExportRunsAndCalls(ctx context.Context, id identity.SessionID, children bool, dst sessions.TrajectoryExport) error {
+func (s *SessionStore) ExportRunsAndCalls(ctx context.Context, id identity.SessionID, children bool, view sessions.CallView, dst sessions.TrajectoryExport) error {
 	roots := `WHERE r.session_id = ?`
 	if !children {
 		roots += " AND r." + rootRunPredicate
@@ -76,7 +76,7 @@ func (s *SessionStore) ExportRunsAndCalls(ctx context.Context, id identity.Sessi
 	calls, args := trajectorySelection(sessions.TrajectoryFilter{SessionID: id, IncludeChildren: children})
 	// Sort only row IDs in admission order. A sort of whole exchanges
 	// copies every request and response into SQLite's temporary storage.
-	query := selectModelCall + ` WHERE m.seq IN (SELECT seq FROM visible_model_calls` + calls + `) ORDER BY m.seq`
+	query := selectModelCall(view) + ` WHERE m.seq IN (SELECT seq FROM visible_model_calls` + calls + `) ORDER BY m.seq`
 	return s.db.eachRow(ctx, query, args, func(row scanRow) error {
 		call, err := scanModelCall(row)
 		if err != nil {

@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -36,7 +35,7 @@ func (h *handler) GetModelCall(ctx context.Context, in protocol.GetModelCallRequ
 	if err := modelcall.ValidateID(in.CallID); err != nil {
 		return nil, protocol.InvalidParameters(err)
 	}
-	call, found, err := h.Queries.ModelCall(ctx, sessionID, in.HistoryID, in.CallID)
+	call, found, err := h.Queries.ModelCall(ctx, sessionID, in.HistoryID, in.CallID, sessions.CallExchange)
 	if err != nil {
 		return nil, wireItemScopeError(err)
 	}
@@ -51,27 +50,23 @@ func presentModelCall(ctx context.Context, key protocol.SessionKey, call session
 		SessionKey: key, ID: call.ID, RunID: call.RunID.String(),
 		Kind: modelCallKinds.mustWire(call.Kind), Use: protocol.ModelUse(call.Use), Origin: protocol.CallOrigin(call.Origin),
 		Requested: presentSessionModel(call.Selection), Served: call.ServedModel,
-		State: modelCallStates.mustWire(call.State), StartedAt: call.StartedAt, EndedAt: call.FinishedAt,
+		State: modelCallStates.mustWire(call.State), StartedAt: call.StartedAt, EndedAt: call.FinishedAt, Failure: call.Failure,
 		Tokens: presentReportedTokens(call.Usage), Cost: presentCost(call.Cost),
 	}
 	if call.FirstOutput != nil {
 		out.FirstOutputMS = new(call.FirstOutput.Milliseconds())
 	}
-	if _, delegated := operation.ActorFrom(ctx); delegated {
-		return out, nil
-	}
-	out.Failure = call.Failure
-	if call.Kind != modelcall.Chat {
+	if call.Request == nil {
 		return out, nil
 	}
 	source := exchangeSource{SessionKey: key, CallID: call.ID}
 	var err error
-	if out.Request, err = referExchange(ctx, source, call.Exchange, reference); err != nil {
+	if out.Request, err = referExchange(ctx, source, call, reference); err != nil {
 		return nil, err
 	}
-	if call.Exchange.Response.String() != "" {
+	if call.Response != nil {
 		source.Response = true
-		if out.Response, err = referExchange(ctx, source, call.Exchange, reference); err != nil {
+		if out.Response, err = referExchange(ctx, source, call, reference); err != nil {
 			return nil, err
 		}
 	}

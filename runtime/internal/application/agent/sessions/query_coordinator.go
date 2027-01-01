@@ -38,7 +38,7 @@ type querySessionReader interface {
 	CheckHistory(context.Context, identity.SessionID, string) error
 	TrajectoryExportSize(context.Context, identity.SessionID) (records, bytes int64, err error)
 	TraceRunsAndCalls(context.Context, TrajectoryFilter, TrajectoryList) error
-	ExportRunsAndCalls(context.Context, identity.SessionID, bool, TrajectoryExport) error
+	ExportRunsAndCalls(context.Context, identity.SessionID, bool, CallView, TrajectoryExport) error
 	Exists(ctx context.Context, sessionID identity.SessionID) (bool, error)
 }
 

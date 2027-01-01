@@ -139,13 +139,6 @@ func EmbeddingResponse(response *embedding.Response) (Response, error) {
 func (r Response) ServedModel() string { return r.servedModel }
 func (r Response) Usage() *chat.Usage  { return r.usage }
 
-// Exchange is what a call sent and what came back. It belongs to the history of
-// its Session and goes with it; the Record stays.
-type Exchange struct {
-	Request  framevalue.JSON
-	Response framevalue.JSON
-}
-
 type validated interface{ Validate() error }
 
 func capture[V validated](value V) (framevalue.JSON, error) {

@@ -2,7 +2,6 @@ package execution
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"math"
@@ -57,17 +56,13 @@ func (s *SessionContextReader) Measure(ctx context.Context, id identity.SessionI
 	next, scale := make(contextWeights), 1.0
 	var reserved *int64
 	if found {
-		var request chat.Request
-		if err := json.Unmarshal([]byte(last.Exchange.Request.String()), &request); err != nil {
-			return sessions.ContextEstimate{}, fmt.Errorf("execution: read model call %q: %w", last.ID, err)
-		}
 		sent := make(contextWeights)
-		sent.addConversation(next.addSurroundings(&request))
+		sent.addConversation(next.addSurroundings(last.Request))
 		if last.Usage != nil && last.Usage.InputTokens > 0 {
 			scale = float64(last.Usage.InputTokens) / float64(next.total()+sent.total())
 		}
 		if last.Selection.Provider() == selection.Provider() && last.Selection.Model() == selection.Model() {
-			reserved = request.Options.MaxOutputTokens
+			reserved = last.Request.Options.MaxOutputTokens
 		}
 	}
 	next.addConversation(view.Messages())
