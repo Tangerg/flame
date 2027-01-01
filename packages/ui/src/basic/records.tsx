@@ -24,7 +24,12 @@ import { Icon, type IconGlyph } from "./font-scale";
 import { recordRow } from "./record-row.styles";
 import { RowEnd, type RowEndProps } from "./row-end";
 import { useSharedRef } from "../shared-ref";
-import { bequeathFocus, recordControl, recordList } from "./record-focus";
+import {
+  bequeathFocus,
+  namedRecord,
+  recordControl,
+  recordList,
+} from "./record-focus";
 import { SurfaceContext } from "../surface-context";
 import type { Tone } from "../tone";
 import { toneInk } from "../tone-ink";
@@ -517,7 +522,7 @@ export function RecordButton({
       {...props}
       ref={target}
       {...recordControl}
-      data-record-id={recordId}
+      {...namedRecord(recordId)}
       data-focus-inset=""
       {...stylex.props(
         isRow ? row : [recordRow.subject, recordRow.cover, controlStyles.cover],

@@ -1,3 +1,5 @@
+import { isProseTitle } from "../basic/prose";
+import { isNumericCell } from "../basic/prose-table";
 import { onResize, type Measure, type Write } from "../resize";
 import {
   hasScrollRange,
@@ -57,16 +59,13 @@ export const FITS: TableLayout = { share: SHOWS_ALL, fit: FREE, rows: null };
 /** Whether values name its columns, such as hours or years, all but the first. */
 function isSeries(table: HTMLTableElement) {
   const cells = [...(table.tHead?.rows[0]?.cells ?? [])];
-  return (
-    cells.length > 2 &&
-    cells.slice(1).every((cell) => cell.hasAttribute("data-numeric"))
-  );
+  return cells.length > 2 && cells.slice(1).every(isNumericCell);
 }
 
 /** The title right above a table shares its line with the actions of the table. */
 function titleAbove(frame: HTMLElement) {
   const before = frame.previousElementSibling;
-  return before?.matches("[data-prose] > [data-prose-level]") ? before : null;
+  return before && isProseTitle(before) ? before : null;
 }
 
 /** In a narrower column, a table keeps the width of its words and scrolls. */

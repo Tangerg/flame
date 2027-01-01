@@ -1,3 +1,9 @@
+import {
+  closestScrollPort,
+  isScrollPort,
+  pinsHeader,
+} from "../basic/scroll-frame";
+
 type Edges = { left: number; right: number; top: number; bottom: number };
 
 const CLIPPING_OVERFLOW = new Set(["auto", "scroll", "hidden", "clip"]);
@@ -50,13 +56,13 @@ function clipEdges(element: Element, visible = false): Edges {
   };
   // The fade shrinks to zero at a physical edge. Keep the full scroll
   // padding for placement, but don't exclude a readable first or last line.
-  if (visible && element.hasAttribute("data-reading-scroll")) {
+  if (visible && isScrollPort(element)) {
     const width = element.scrollWidth - element.clientWidth;
     const x = element.scrollLeft + (style.direction === "rtl" ? width : 0);
     const y = element.scrollTop;
     clip.left = Math.min(clip.left, left + Math.max(0, x));
     clip.right = Math.max(clip.right, right - Math.max(0, width - x));
-    if (!element.hasAttribute("data-pinned-header")) {
+    if (!pinsHeader(element)) {
       clip.top = Math.min(clip.top, top + Math.max(0, y));
     }
     clip.bottom = Math.max(
@@ -110,11 +116,9 @@ export function readingRangeLayout(range: Range, scrollport: HTMLElement) {
   const header = source?.closest("thead");
   const pinned =
     header && getComputedStyle(header).position === "sticky"
-      ? header.closest("[data-reading-scroll]")
+      ? closestScrollPort(header)
       : undefined;
-  const inner = clips.find(
-    (clip) => clip !== scrollport && clip.hasAttribute("data-reading-scroll"),
-  );
+  const inner = clips.find((clip) => clip !== scrollport && isScrollPort(clip));
   const cell = source?.closest("td, th");
   const table = cell?.closest("table");
   const label = cell?.parentElement?.firstElementChild;

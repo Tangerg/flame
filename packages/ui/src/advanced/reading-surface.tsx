@@ -4,6 +4,12 @@ import {
   type Ref,
   type SyntheticEvent,
 } from "react";
+import { isInProse } from "../basic/prose";
+import {
+  closestScrollPort,
+  isScrollPort,
+  scrollPortsIn,
+} from "../basic/scroll-frame";
 import { useContentVisible } from "../content-visibility";
 import { readingViewport, type ReadingListHandle } from "./reading-end";
 import { readingRow } from "./reading-list";
@@ -21,8 +27,7 @@ interface Props extends Omit<ReadingSurfaceProps, "ref"> {
   visible: boolean;
 }
 
-const BLOCKS =
-  "[data-prose] :is(p,h1,h2,h3,h4,h5,h6,li,pre,figure,table,[data-reading-scroll]):not([data-reading-scroll] *)";
+const BLOCKS = "p,h1,h2,h3,h4,h5,h6,li,pre,figure,table";
 
 interface BlockAnchor {
   node: HTMLElement;
@@ -41,6 +46,34 @@ interface PresentationSnapshot {
   width: number;
 }
 
+/**
+ * The first part of a text between two heights. What scrolls by itself is one
+ * part.
+ */
+function firstPart(
+  viewport: HTMLElement,
+  start: number,
+  end: number,
+): HTMLElement | undefined {
+  const isShown = (node: HTMLElement) => {
+    const { height, top, bottom } = node.getBoundingClientRect();
+    return (
+      height > 0 &&
+      bottom > start &&
+      top < end &&
+      isInProse(node) &&
+      !node.closest("[hidden], [inert]")
+    );
+  };
+  const port = scrollPortsIn(viewport).find(isShown);
+  const block = [...viewport.querySelectorAll<HTMLElement>(BLOCKS)].find(
+    (node) => isShown(node) && !closestScrollPort(node),
+  );
+  if (!port || !block) return port ?? block;
+  const order = block.compareDocumentPosition(port);
+  return order & Node.DOCUMENT_POSITION_PRECEDING ? port : block;
+}
+
 function captureAnchor(
   reader: ReadingListHandle,
   viewport: HTMLElement,
@@ -49,54 +82,45 @@ function captureAnchor(
   // Anchor the first readable line, outside the list's fading edge.
   const start =
     view.top + (parseFloat(getComputedStyle(viewport).scrollPaddingTop) || 0);
-  const blocks = viewport.querySelectorAll<HTMLElement>(BLOCKS);
-  for (const node of blocks) {
-    const bounds = node.getBoundingClientRect();
-    if (
-      !bounds.height ||
-      bounds.bottom <= start ||
-      bounds.top >= view.bottom ||
-      node.closest("[hidden], [inert]")
-    ) {
-      continue;
-    }
-
-    let top = Math.max(bounds.top, start);
-    let line: BlockAnchor["line"] = null;
-    // A table above the reading line can extend through the rest of a turn
-    // behind its clip. Its own reader keeps the row, the list keeps the frame.
-    if (bounds.top < start && !node.hasAttribute("data-reading-scroll")) {
-      const caret = node.ownerDocument.caretRangeFromPoint?.(
-        Math.max(bounds.left, view.left) + 2,
-        Math.min(bounds.bottom - 1, start + 3),
-      );
-      if (
-        caret &&
-        caret.startContainer instanceof Text &&
-        node.contains(caret.startContainer)
-      ) {
-        const rect = caret.getBoundingClientRect();
-        if (rect.height && rect.bottom >= start) {
-          line = { text: caret.startContainer, offset: caret.startOffset };
-          top = rect.top;
-        }
-      }
-    }
-
-    const key = readingRow(reader, node)?.key;
-    return {
-      block: {
-        node,
-        line,
-        portion: (top - bounds.top) / bounds.height,
-        viewportOffset: top - view.top,
-      },
-      row: reader.anchorVisibleContent({ key, hold: false }),
-    };
+  const node = firstPart(viewport, start, view.bottom);
+  if (!node) {
+    const row = reader.anchorVisibleContent({ hold: false });
+    return row ? { block: null, row } : null;
   }
 
-  const row = reader.anchorVisibleContent({ hold: false });
-  return row ? { block: null, row } : null;
+  const bounds = node.getBoundingClientRect();
+  let top = Math.max(bounds.top, start);
+  let line: BlockAnchor["line"] = null;
+  // A table above the reading line can extend through the rest of a turn
+  // behind its clip. Its own reader keeps the row, the list keeps the frame.
+  if (bounds.top < start && !isScrollPort(node)) {
+    const caret = node.ownerDocument.caretRangeFromPoint?.(
+      Math.max(bounds.left, view.left) + 2,
+      Math.min(bounds.bottom - 1, start + 3),
+    );
+    if (
+      caret &&
+      caret.startContainer instanceof Text &&
+      node.contains(caret.startContainer)
+    ) {
+      const rect = caret.getBoundingClientRect();
+      if (rect.height && rect.bottom >= start) {
+        line = { text: caret.startContainer, offset: caret.startOffset };
+        top = rect.top;
+      }
+    }
+  }
+
+  const key = readingRow(reader, node)?.key;
+  return {
+    block: {
+      node,
+      line,
+      portion: (top - bounds.top) / bounds.height,
+      viewportOffset: top - view.top,
+    },
+    row: reader.anchorVisibleContent({ key, hold: false }),
+  };
 }
 
 function blockTop(

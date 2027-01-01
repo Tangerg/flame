@@ -15,7 +15,7 @@ import {
   useDialogButtonFocus,
 } from "../focus";
 import {
-  FORM_FIELD_CONTROL,
+  firstFieldControl,
   refusedControl,
   submitFromAnywhere,
 } from "../basic/form-attempt";
@@ -143,7 +143,7 @@ export function FormDialog({
     ) {
       return last;
     }
-    const field = body.current?.querySelector<HTMLElement>(FORM_FIELD_CONTROL);
+    const field = firstFieldControl(body.current);
     if (field instanceof HTMLInputElement) field.select();
     if (field instanceof HTMLTextAreaElement) {
       // Start a long document in the same place as its preview.

@@ -38,8 +38,8 @@ export interface InputGroupProps extends Omit<
 }
 
 /**
- * A text field with an icon or a button inside its edge. `className` and `style`
- * place the whole field; everything else is the input's.
+ * A text field with an icon or a button inside its edge. `className` and
+ * `style` place the whole field; everything else is the input's.
  */
 export function InputGroup({
   glyph,

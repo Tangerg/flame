@@ -13,9 +13,7 @@ import {
 } from "../tokens.stylex";
 
 const open = '[aria-haspopup][aria-expanded="true"]';
-const icon = ':where(*) svg:not([data-slot="spinner"] svg)';
-const softIcon =
-  ':where(*) svg:not([data-ink="full"], [data-slot="spinner"] svg)';
+const icon = ":where(*) svg";
 
 // An open menu inserts focus guards among the buttons.
 const first = ":nth-child(1 of :not([data-base-ui-focus-guard]))";
@@ -59,9 +57,9 @@ const styles = stylex.create({
       [icon]: {
         marginInline: `calc(-1 * ${space.s0_5})`,
         pointerEvents: "none",
+        // Beside its label a glyph would look bolder than the words.
+        opacity: 0.8,
       },
-      // Beside its label a glyph would look bolder than the words.
-      [softIcon]: { opacity: 0.8 },
     },
   },
   xs: {

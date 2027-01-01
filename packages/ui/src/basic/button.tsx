@@ -32,6 +32,10 @@ export interface ButtonProps extends ButtonPrimitiveProps, ButtonLook {
   "data-pressed"?: string | boolean;
 }
 
+export function isButton(element: Element): boolean {
+  return element.matches('[data-slot="button"]');
+}
+
 export function Button({
   className,
   isIconOnly,

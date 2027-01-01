@@ -50,7 +50,13 @@ import { type } from "../tokens.stylex";
 import { tabStyles as styles } from "./view-tabs.styles";
 import { Tooltip } from "../basic/tooltip";
 import { ViewMenu, type ViewOption } from "./view-menu";
-import { activeViewTab, revealActiveTab, ViewTabStrip } from "./view-tab-strip";
+import {
+  activeTabIn,
+  closestTabViewport,
+  revealActiveTab,
+  stripTab,
+  ViewTabStrip,
+} from "./view-tab-strip";
 import { vocab } from "../vocabulary";
 
 export interface ViewTab extends ViewOption {
@@ -67,9 +73,12 @@ interface Selection {
   onValueChange?(id: string): void;
 }
 
-/** The id of the tab that an element stands in. */
-export function closestViewTab(element: Element): string | undefined {
-  return element.closest<HTMLElement>("[data-view-tab]")?.dataset.viewTab;
+/**
+ * The control of the active tab, asked from any element in the same `ViewTabs`.
+ */
+export function activeViewTab(element: Element | null): HTMLElement | null {
+  const tabs = element?.closest('[data-slot="view-tabs"]');
+  return tabs ? activeTabIn(tabs) : null;
 }
 
 export interface ViewTabsProps
@@ -150,7 +159,9 @@ const sortBounds = [
   RestrictToElement.configure({
     element: ({ source, activatorEvent }) =>
       activatorEvent instanceof PointerEvent
-        ? (source?.element?.closest('[data-slot="view-tab-viewport"]') ?? null)
+        ? source?.element
+          ? closestTabViewport(source.element)
+          : null
         : null,
   }),
 ];
@@ -189,9 +200,7 @@ function SortableTabRow({
     <div
       ref={ref}
       role="presentation"
-      data-active={selected ? "" : undefined}
-      data-view-tab={tab.id}
-      data-dragging={isDragSource ? "" : undefined}
+      {...stripTab(tab.id, { isActive: selected, isDragged: isDragSource })}
       onMouseDownCapture={(event) => {
         if (event.button === 1) event.preventDefault();
       }}
@@ -207,6 +216,8 @@ function SortableTabRow({
         Boolean(tab.display) && styles.qualifiedTab,
         tab.file?.pinned && styles.pinnedTab,
         tab.isBeside && styles.besideTab,
+        selected && styles.activeTab,
+        isDragSource && styles.draggedTab,
       )}
     >
       <ContextMenu.Trigger>

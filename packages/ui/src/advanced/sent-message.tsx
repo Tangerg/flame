@@ -17,6 +17,7 @@ import { SentMessageRow } from "./message-actions";
 import { draftPlace } from "./draft.stylex";
 import { closestReadingViewport } from "./reading-end";
 import { registerReadingFold } from "./reading-fold";
+import { readingAction, readingPreview } from "./reading-text";
 import { onResize } from "../resize";
 import { themeTiming } from "../theme-motion";
 import { color, leading, motion, radius, space, type } from "../tokens.stylex";
@@ -248,7 +249,7 @@ function MessageBody({
   const folded = !expanded;
   return (
     <>
-      {folded && hasPreview && <div data-reading-preview="">{preview}</div>}
+      {folded && hasPreview && <div {...readingPreview}>{preview}</div>}
       <div
         ref={frame}
         aria-hidden={(folded && hasPreview) || undefined}
@@ -273,7 +274,7 @@ function MessageBody({
         <div {...stylex.props(styles.toggle)}>
           <ButtonPrimitive
             ref={toggle}
-            data-slot="message-toggle"
+            {...readingAction}
             {...stylex.props(styles.action, type.uiMd)}
             aria-expanded={expanded}
             aria-controls={frameId}

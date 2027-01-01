@@ -14,6 +14,7 @@ import { Search } from "@flame/icons/react";
 import { Icon } from "../basic/font-scale";
 import { Autocomplete } from "../basic/autocomplete";
 import { Modal } from "../basic/modal";
+import { noticeMark } from "../basic/notice.stylex";
 import { optionItem } from "../basic/option-item.styles";
 import { ScrollShadow } from "../basic/scroll-shadow";
 import { controlStyles } from "../control.styles";
@@ -63,7 +64,7 @@ const styles = stylex.create({
     gap: space.s1,
     paddingBlockEnd: {
       default: 0,
-      ":has(> [data-slot='notice'])": space.s1,
+      [`:has(> ${noticeMark.box})`]: space.s1,
     },
   },
   // Its name is closer to its own rows than to the group before.

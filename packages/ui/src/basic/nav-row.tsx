@@ -45,6 +45,13 @@ import { vocab } from "../vocabulary";
 const MENU_OPEN =
   ":is([aria-haspopup][aria-expanded=true], :has([aria-haspopup][aria-expanded=true]), [data-popup-open] [data-approach])";
 
+const ROW = '[data-slot="nav-row"]';
+
+/** The rows of a navigation within an element. */
+export function navRowsIn(element: Element): HTMLButtonElement[] {
+  return [...element.querySelectorAll<HTMLButtonElement>(ROW)];
+}
+
 const rowStyles = stylex.create({
   held: {
     [room.rowInk]: { default: null, [MENU_OPEN]: color.foreground },
@@ -90,7 +97,6 @@ const rowStyles = stylex.create({
   tracked: {
     backgroundColor: {
       default: room.rowFill,
-      ":not([data-active]):has(> [data-slot=item-highlight])": "transparent",
       ":hover:not(:disabled, [aria-disabled=true], [data-disabled], [data-active])":
         "transparent",
       ":focus-visible:where(:not([data-active]))": surface.hover,
@@ -98,6 +104,14 @@ const rowStyles = stylex.create({
     },
     position: "relative",
     isolation: "isolate",
+  },
+  // The highlight of the track is its fill.
+  highlighted: {
+    backgroundColor: {
+      default: "transparent",
+      ":focus-visible:where(:not([data-active]))": surface.hover,
+      ":is([data-active])": surface.current,
+    },
   },
   stacked: {
     height: "auto",
@@ -375,9 +389,7 @@ export function NavRow({
     if (
       !preview &&
       !clipped &&
-      labelRef.current
-        ?.closest('[data-slot="nav-row"]')
-        ?.matches(":hover, :focus-visible")
+      labelRef.current?.closest(ROW)?.matches(":hover, :focus-visible")
     ) {
       tooltip.current?.close();
     }
@@ -392,7 +404,8 @@ export function NavRow({
     tone === "faint" && rowStyles.faint,
     tone === "failed" && rowStyles.failed,
     active === "repeated" && rowStyles.repeated,
-    track ? rowStyles.tracked : null,
+    track && rowStyles.tracked,
+    track?.hovered && rowStyles.highlighted,
     !wrapped && rowStyles.held,
   );
   const button = (

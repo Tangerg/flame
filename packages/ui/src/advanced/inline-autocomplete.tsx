@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import { Fragment, useRef, type ReactNode } from "react";
 import { Autocomplete } from "../basic/autocomplete";
+import { noticeMark } from "../basic/notice.stylex";
 import { optionItem } from "../basic/option-item.styles";
 import type { FilterBarProps } from "./filter-bar";
 import { useSharedRef } from "../shared-ref";
@@ -20,7 +21,7 @@ import { vocab } from "../vocabulary";
 const gutter = "var(--density-navigation-gutter)";
 
 // A card has an edge of its own, which lines up with the field's.
-const HOLDS_NOTICE = ":has(> [data-slot='notice'])";
+const HOLDS_NOTICE = `:has(> ${noticeMark.box})`;
 
 const styles = stylex.create({
   header: {

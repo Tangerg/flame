@@ -97,6 +97,17 @@ export function ZoomControls({ labels }: { labels: ImageViewportLabels }) {
   );
 }
 
+/**
+ * Whether an event comes from a surface, whose keys move and zoom what it
+ * shows.
+ */
+export function isZoomTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    target.closest('[data-slot="zoom-surface"]') !== null
+  );
+}
+
 type SurfaceProps = {
   label: string;
   children: ReactNode;
@@ -119,7 +130,7 @@ export function ZoomSurface(props: SurfaceProps) {
     role: "region",
     "aria-label": props.label,
     "aria-keyshortcuts": "ArrowUp ArrowDown ArrowLeft ArrowRight",
-    "data-slot": image ? "image-camera" : "figure-camera",
+    "data-slot": "zoom-surface",
     "data-focus-inset": "",
   } as const;
   useImperativeHandle(

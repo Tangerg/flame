@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, type Key, type ReactNode } from "react";
 import { Button } from "../basic/button";
 import { Icon } from "../basic/font-scale";
 import { firstEditableControl } from "../basic/form-attempt";
+import { formMark } from "../basic/form-attempt.stylex";
 import { layout } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 
@@ -25,7 +26,7 @@ const styles = stylex.create({
     listStyleType: "none",
     gap: {
       default: layout.labelGap,
-      ":has([data-slot='form-field'])": layout.sectionGap,
+      [`:has(${formMark.field})`]: layout.sectionGap,
     },
   },
   pairs: { gap: { default: layout.controlGap, [stacked]: layout.fieldGap } },

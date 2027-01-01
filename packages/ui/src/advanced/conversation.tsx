@@ -10,11 +10,12 @@ import {
 import { LatestButton } from "./latest-button";
 import { ReadingList, useReadingState } from "./reading-list";
 import { useScrollbarRoom } from "./reading-scrollbar";
+import { noticeMark } from "../basic/notice.stylex";
 import { Retained } from "../basic/retained";
 import { Skeleton, SkeletonGroup } from "../basic/skeleton";
 import { layout, leading, radius, space, type } from "../tokens.stylex";
 
-const holdsNotice = ":has(> [data-slot='notice'])";
+const holdsNotice = `:has(> ${noticeMark.box})`;
 
 const styles = stylex.create({
   fill: {

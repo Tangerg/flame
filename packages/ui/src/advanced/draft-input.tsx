@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import type { Ref } from "react";
 import { isImeKey } from "../keyboard";
-import { draftPlace } from "./draft.stylex";
+import { draftEditor, draftPlace } from "./draft.stylex";
 import { color, layout, leading, space, type } from "../tokens.stylex";
 
 // Its first line stands level with the buttons beside it.
@@ -46,6 +46,13 @@ export interface DraftInputProps {
   ref?: Ref<HTMLTextAreaElement>;
 }
 
+/** The field that a draft within an element is written in. */
+export function draftInputIn(element: Element): HTMLTextAreaElement | null {
+  return element.querySelector<HTMLTextAreaElement>(
+    '[data-slot="draft-input"]',
+  );
+}
+
 export function DraftInput({
   label,
   onValueChange,
@@ -77,6 +84,7 @@ export function DraftInput({
         styles.field,
         inline ? styles.inline : styles.block,
         type.uiMd,
+        draftEditor,
       )}
     />
   );

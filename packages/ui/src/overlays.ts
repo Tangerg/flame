@@ -3,8 +3,8 @@ import { isConcealed } from "./focus";
 const OVERLAY = "data-overlay";
 
 /**
- * Marks the element of what stands over the page. A `dialog` has the focus until
- * it closes, and a `menu` gives it back with the choice made there.
+ * Marks the element of what stands over the page. A `dialog` has the focus
+ * until it closes, and a `menu` gives it back with the choice made there.
  */
 export function overlayMark(kind: "dialog" | "menu") {
   return { [OVERLAY]: kind };

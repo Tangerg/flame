@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { Fragment, use, useRef, type ComponentProps } from "react";
 import { WholeCodeContext } from "../code-actions";
 import { CopyButton } from "./copy-button";
+import { noticeMark } from "./notice.stylex";
 import { ReadingBlock } from "./reading-block";
 import {
   color,
@@ -15,7 +16,7 @@ import {
 } from "../tokens.stylex";
 import { WELL_SURFACE } from "./well-surface";
 
-const NOTICE = ":is([data-slot='notice'] *)";
+const NOTICE = `:is(${noticeMark.box} *)`;
 
 const styles = stylex.create({
   inline: {

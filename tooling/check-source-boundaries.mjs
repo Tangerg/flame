@@ -306,6 +306,29 @@ const setVariables = (text) =>
     /["'`](--[a-z][\w-]*)["'`]\]?\s*:|setProperty\(\s*["'`](--[a-z][\w-]*)/g,
   );
 
+// A component is the files of its name, and a module that no other component uses is a part of it.
+const users = new Map();
+for (const [id, imports] of graph) {
+  if (id === entry) continue;
+  for (const dependency of imports) {
+    if (!users.has(dependency)) users.set(dependency, new Set());
+    users.get(dependency).add(id);
+  }
+}
+const components = new Map();
+function componentOf(file) {
+  const known = components.get(file);
+  if (known) return known;
+  const name = file.replace(/(?:\.(?:styles|stylex))?\.(?:tsx?|css)$/, "");
+  const [only, ...others] = new Set(
+    Array.from(users.get(file) ?? [], componentOf),
+  );
+  const isPart = only && others.length === 0 && !existsSync(`${name}.tsx`);
+  const component = isPart ? only : name;
+  components.set(file, component);
+  return component;
+}
+
 const markLevels = new Map();
 for (const [file, text] of uiTexts) {
   for (const mark of givenMarks(text)) {
@@ -455,8 +478,38 @@ for (const [file, text] of productTexts) {
   }
 }
 
-// The file that sets a mark also answers for it, with a function for what others ask about the
-// page. Only `lib/highlight` knows what Pierre draws.
+// Who sets a mark also answers for it, with a function for what others ask about the page. In the
+// library a style can wait for it by a constant or a marker of the owner's `.stylex.ts`. Only style
+// sheets, which set the type of whole texts, name the marks of other components.
+const setters = new Map();
+for (const [file, text] of uiTexts) {
+  for (const name of [...givenMarks(text), ...givenAttributes(text)]) {
+    if (!setters.has(name)) setters.set(name, new Set());
+    setters.get(name).add(componentOf(file));
+  }
+}
+const publicAttributes = new Set(
+  uiTexts
+    .filter(([file]) => uiLevels[uiLevel(file)] === ".")
+    .flatMap(([, text]) => [
+      ...soughtAttributes(text),
+      ...givenAttributes(text),
+    ]),
+);
+for (const [file, text] of uiTexts) {
+  if (file.endsWith(".css") || uiLevels[uiLevel(file)] === ".") continue;
+  for (const name of [...soughtMarks(text), ...soughtAttributes(text)]) {
+    const owners = setters.get(name);
+    if (!owners || owners.has(componentOf(file))) continue;
+    if (!publicAttributes.has(name)) {
+      crossings.push(
+        `${relative(root, file)}: ask the component that sets ${name}`,
+      );
+    }
+  }
+}
+
+// Only `lib/highlight` knows what Pierre draws.
 const exportedMark =
   /^export const (\w+)[^=\n]*=\s*(["'`])(?:(?!\2).)*\bdata-[a-z]/gm;
 for (const [file, text] of productTexts) {
@@ -468,8 +521,12 @@ for (const [file, text] of productTexts) {
       crossings.push(`${path}: ask the file that sets ${name}`);
     }
   }
+}
+for (const [file, text] of [...uiTexts, ...productTexts]) {
   for (const name of names(text, exportedMark)) {
-    crossings.push(`${path}: ${name} gives away a mark, not an answer`);
+    crossings.push(
+      `${relative(root, file)}: ${name} gives away a mark, not an answer`,
+    );
   }
 }
 if (crossings.length > 0) throw new Error(crossings.join("\n"));

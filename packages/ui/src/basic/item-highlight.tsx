@@ -55,6 +55,11 @@ export function HoverTrack({ children }: { children: ReactNode }) {
   );
 }
 
+/** The track that an element stands in. */
+export function closestHoverTrack(element: Element): HTMLElement | null {
+  return element.closest<HTMLElement>('[data-slot="hover-track"]');
+}
+
 interface HoverTrackItem {
   layoutId: string;
   hovered: boolean;

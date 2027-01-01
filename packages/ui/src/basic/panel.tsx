@@ -16,8 +16,10 @@ import { useContentVisible } from "../content-visibility";
 import { focusBar, focusBarAlong } from "../focus-bar";
 import { HeadingLevel, useHeadingTag } from "../heading-level";
 import { Metadata } from "./metadata";
+import { noticeMark } from "./notice.stylex";
 import { NoticeFocus } from "../notice-focus";
 import { PanelBodyLayout } from "./panel-body-layout";
+import { recordMark } from "./records.stylex";
 import { useSharedRef } from "../shared-ref";
 import { SurfaceContext } from "../surface-context";
 import { BODY, usePlaceIn, ViewsContext } from "../view-places";
@@ -162,7 +164,7 @@ const styles = stylex.create({
     // Without a notice it takes no room.
     display: {
       default: "contents",
-      ":has(> [data-slot='notice'])": "grid",
+      [`:has(> ${noticeMark.box})`]: "grid",
     },
     minWidth: 0,
     minHeight: 0,
@@ -217,7 +219,7 @@ const styles = stylex.create({
     // clear of the fill of the first one.
     marginBlockEnd: {
       default: null,
-      ':has(+ [data-slot="record-list"])': `max(${space.s1} - ${layout.contentGap}, -1 * ${layout.rowPadding})`,
+      [`:has(+ ${recordMark.list})`]: `max(${space.s1} - ${layout.contentGap}, -1 * ${layout.rowPadding})`,
     },
   },
   sectionCopy: {
@@ -250,8 +252,18 @@ export type PanelDensity = "compact" | "page";
 
 const PanelHostContext = createContext<PanelDensity | null>(null);
 
+/** The panel that an element stands in. */
+export function closestPanel(element: Element): HTMLElement | null {
+  return element.closest<HTMLElement>('[data-slot="panel"]');
+}
+
 export function closestPanelBody(element: Element): HTMLElement | null {
   return element.closest<HTMLElement>('[data-slot="panel-body"]');
+}
+
+/** The body of a panel, if it can take the focus. */
+export function focusablePanelBody(panel: Element): HTMLElement | null {
+  return panel.querySelector<HTMLElement>('[data-slot="panel-body"][tabindex]');
 }
 
 export function usePanelHostDensity(): PanelDensity | null {

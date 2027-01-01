@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import type { ReactNode, Ref } from "react";
 import { Field } from "../basic/field";
 import { FormField } from "./form";
+import { formMark } from "../basic/form-attempt.stylex";
 import { Input, TextArea } from "../basic/text-field";
 import { color, type } from "../tokens.stylex";
 
@@ -15,7 +16,7 @@ const styles = stylex.create({
     color: color.muted,
     visibility: {
       default: "hidden",
-      ':is([data-slot="form-field"]:focus-within [data-text-limit])': "visible",
+      [`:is(${formMark.field}:focus-within *)`]: "visible",
     },
   },
 });
@@ -72,7 +73,6 @@ export function LimitedTextField({
         <>
           <span
             aria-hidden
-            data-text-limit=""
             dir="ltr"
             {...stylex.props(styles.count, type.uiXs, !full && styles.quiet)}
           >

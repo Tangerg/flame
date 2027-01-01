@@ -14,7 +14,7 @@ import { ButtonPrimitive } from "../basic/button-primitive";
 import { Disclosure } from "../basic/disclosure";
 import { ContentVisibility } from "../content-visibility";
 import { controlStyles } from "../control.styles";
-import { closestReadingViewport } from "./reading-end";
+import { closestReadingViewport, leftBelow } from "./reading-end";
 import { registerReadingFold } from "./reading-fold";
 import { themeTiming } from "../theme-motion";
 import { color, space, type } from "../tokens.stylex";
@@ -98,10 +98,7 @@ function resize({ box, open, covered, running }: Resize): Animation[] {
   const cut = Math.max(0, view.top - top);
   const seen = Math.min(height, view.bottom - top) - cut;
   if (seen <= 1) return [];
-  const below =
-    reader && !reader.closest("[data-fills-below]")
-      ? reader.scrollHeight - reader.clientHeight - reader.scrollTop
-      : seen;
+  const below = (reader && leftBelow(reader)) ?? seen;
   const room = Math.max(0, below - (height - cut - seen));
   const travel = reader ? Math.max(0, reader.scrollTop - cut) : 0;
   const start = offset - covered - cut;

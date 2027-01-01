@@ -2066,10 +2066,11 @@ starts in an effect. A [compiler](../../sdk/typescript/build/README.md#react-com
 keeps what they compute, so they cache nothing by hand to save work.
 
 A component keeps its marks and the variables behind its styles to itself, its
-`data-slot` names as well as other `data-` attributes. A level knows only the
-marks of its own and of those below. The files at the root define the few that
-callers set, such as `data-copyable`. Give others what they need under a name of
-its own:
+`data-slot` names as well as other `data-` attributes. No other component names
+them. Only style sheets do, which set the type of whole texts, and they know no
+more than their own level and those below. The files at the root define the few
+marks that callers set, such as `data-copyable`. Give others what they need under
+a name of its own:
 
 - A choice of the caller is a prop with named values.
 - What a place gives to the parts in it is a token of
@@ -2087,6 +2088,10 @@ once several files share them. CSS for what a component does not render itself,
 such as the elements of a text, stands in the folder of its owner.
 [`document.css`](src/document.css) is for the page as a whole.
 
+- What a style waits for, around its element or within it, comes from a
+  `.stylex.ts` file of the component that shows it. That is a marker for
+  `stylex.when`, such as `draftEditor`, or a constant such as `noticeMark.box`
+  for a place that `when` has no word for.
 A change of state should make the browser style only what it changes. In a
 window that shows a long conversation, the rest is what makes a pointer lag.
 

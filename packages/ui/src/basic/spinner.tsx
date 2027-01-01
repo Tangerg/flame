@@ -18,6 +18,8 @@ const styles = stylex.create({
       animationIterationCount: "infinite",
     },
   },
+  // In a button it is no icon beside the words.
+  ring: { marginInline: 0, opacity: 1 },
 });
 const sizes = stylex.create({
   xs: {
@@ -67,7 +69,7 @@ export function Spinner({
       <svg
         aria-hidden
         viewBox="0 0 24 24"
-        {...stylex.props(isDelayed && vocab.appearLate)}
+        {...stylex.props(styles.ring, isDelayed && vocab.appearLate)}
       >
         <defs>
           <linearGradient

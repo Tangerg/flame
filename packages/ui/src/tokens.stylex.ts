@@ -152,8 +152,9 @@ export const edge = stylex.defineVars({
 
 /** What a text gives to a figure that stands in it. */
 export const prose = stylex.defineConsts({
-  // The step of its rhythm, a quarter of the size of its type.
-  step: "var(--prose-space)",
+  // The step of its rhythm, a quarter of the size of its type. Outside a text
+  // it is that of the page.
+  step: "var(--prose-space, var(--spacing))",
 });
 
 /** What a place gives to the parts in it. */

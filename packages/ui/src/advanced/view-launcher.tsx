@@ -2,7 +2,7 @@ import { Ellipsis } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import type { KeyboardEvent, Ref } from "react";
 import { rowByKey } from "../keyboard";
-import { NavRow } from "../basic/nav-row";
+import { NavRow, navRowsIn } from "../basic/nav-row";
 import { layout, space } from "../tokens.stylex";
 import { vocab } from "../vocabulary";
 import { ViewMenu, type ViewGroup } from "./view-menu";
@@ -30,9 +30,7 @@ const styles = stylex.create({
 });
 
 function moveFocus(event: KeyboardEvent<HTMLElement>) {
-  const rows = Array.from(
-    event.currentTarget.querySelectorAll<HTMLElement>('[data-slot="nav-row"]'),
-  );
+  const rows = navRowsIn(event.currentTarget);
   const at = rows.findIndex((row) => row === event.target);
   const next = at < 0 ? undefined : rowByKey(event, at, rows.length);
   if (next === undefined) return;

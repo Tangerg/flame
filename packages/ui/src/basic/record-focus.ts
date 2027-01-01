@@ -1,5 +1,6 @@
 import { useMemo, useRef } from "react";
 import { availableFocusTarget } from "../focus";
+import { closestPanel, focusablePanelBody } from "./panel";
 
 /** Whether the focus is nowhere, around a place or in the panel of it. */
 export function isReaderAt(place: HTMLElement): boolean {
@@ -7,7 +8,7 @@ export function isReaderAt(place: HTMLElement): boolean {
   return (
     !activeElement ||
     activeElement.contains(place) ||
-    Boolean(place.closest('[data-slot="panel"]')?.contains(activeElement))
+    Boolean(closestPanel(place)?.contains(activeElement))
   );
 }
 
@@ -29,6 +30,11 @@ export const recordList = { [LIST]: "" };
 /** Marks the button that stands for a record as a whole. */
 export const recordControl = { [CONTROL]: "" };
 
+/** Names a record, for `recordRow` to find it. */
+export const namedRecord = (id: string | undefined) => ({
+  "data-record-id": id,
+});
+
 export function recordRow(list: ParentNode, id: string) {
   return list.querySelector<HTMLButtonElement>(
     `[data-record-id="${CSS.escape(id)}"]`,
@@ -37,9 +43,8 @@ export function recordRow(list: ParentNode, id: string) {
 
 /** The region around an element, or the body of the panel that it controls. */
 export function focusRegion(element: HTMLElement) {
-  const body = element
-    .closest('[data-slot="panel"]')
-    ?.querySelector<HTMLElement>('[data-slot="panel-body"][tabindex]');
+  const panel = closestPanel(element);
+  const body = panel && focusablePanelBody(panel);
   return body && !body.contains(element)
     ? body
     : element.parentElement?.closest<HTMLElement>("[tabindex]");

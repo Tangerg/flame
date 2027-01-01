@@ -242,6 +242,18 @@ function SelectedTabIndicator({
   );
 }
 
+/** How the indicator moves among some tabs, while it does. */
+export function indicatorSlide(tabs: Element): CSSTransition | undefined {
+  return tabs
+    .querySelector('[data-slot="tabs-indicator"]')
+    ?.getAnimations()
+    .find(
+      (animation): animation is CSSTransition =>
+        animation instanceof CSSTransition &&
+        animation.transitionProperty === "translate",
+    );
+}
+
 function indicatorPosition(
   element: HTMLSpanElement,
   list: HTMLElement,

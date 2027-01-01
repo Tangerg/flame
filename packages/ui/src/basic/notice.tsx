@@ -25,8 +25,9 @@ import {
 import { Button, type ButtonProps } from "./button";
 import { buttonClassName } from "./button.styles";
 import { Icon, type IconGlyph } from "./font-scale";
+import { recordMark } from "./records.stylex";
 
-const UNDER_ITS_RECORD = ":is([data-slot='record-list'] > *)";
+const UNDER_ITS_RECORD = `:is(${recordMark.list} > *)`;
 
 const line = "1.5rem";
 

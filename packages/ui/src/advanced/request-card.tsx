@@ -217,6 +217,7 @@ export function RequestCard({
   const card = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const subject = useRef<HTMLDivElement>(null);
   const editing = useRef<HTMLElement | null>(null);
   const [isFolded, setFolded] = useState(false);
   const [opening, setOpening] = useState<{ origin: Element | null }>();
@@ -272,7 +273,7 @@ export function RequestCard({
         field.focus();
         return;
       }
-      region.querySelector("[data-reading-scroll]")?.scrollTo({ top: 0 });
+      subject.current?.scrollTo({ top: 0 });
       const target =
         region.querySelector<HTMLElement>(
           '[aria-checked="true"]:not(:disabled)',
@@ -397,6 +398,7 @@ export function RequestCard({
             )}
             {children && (
               <ScrollFrame
+                ref={subject}
                 contentElement={<div {...stylex.props(styles.subject)} />}
                 {...stylex.props(styles.scroller)}
               >

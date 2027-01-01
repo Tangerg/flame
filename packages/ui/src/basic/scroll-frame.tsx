@@ -437,6 +437,30 @@ function trackPassing(viewport: HTMLElement) {
   };
 }
 
+const PORT = "[data-scroll-port]";
+
+/** What scrolls in the frames within an element. */
+export function scrollPortsIn(element: Element): HTMLElement[] {
+  return [...element.querySelectorAll<HTMLElement>(PORT)];
+}
+
+/** What scrolls in the frame that an element stands in. */
+export function closestScrollPort(element: Element): HTMLElement | null {
+  return element.closest<HTMLElement>(PORT);
+}
+
+export function isScrollPort(element: Element): boolean {
+  return element.matches(PORT);
+}
+
+/**
+ * Whether the headings of a table stay in view there, so that its upper edge
+ * never fades.
+ */
+export function pinsHeader(port: Element): boolean {
+  return port.hasAttribute("data-pinned-header");
+}
+
 export interface ScrollFrameProps extends ComponentPropsWithRef<"div"> {
   /** Names it as a region for as long as the Tab key reaches it. */
   label?: string;
@@ -535,7 +559,7 @@ export function ScrollFrame({
         tabIndex={isStop ? 0 : -1}
         {...viewport}
         ref={useSharedRef(viewportRef, ref)}
-        data-reading-scroll=""
+        data-scroll-port=""
         data-pinned-header={pinnedHeader ? "" : undefined}
         data-scrolls-across={across < 1 ? "" : undefined}
         data-scrolls-down={down < 1 ? "" : undefined}

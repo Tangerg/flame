@@ -1,5 +1,5 @@
 import { useRef, type ReactElement, type ReactNode } from "react";
-import { firstEditableControl, FORM_FIELD_CONTROL } from "./form-attempt";
+import { firstEditableControl } from "./form-attempt";
 import { Modal, type ModalContainerProps } from "./modal";
 import type { OverlayFocus } from "./overlay";
 
@@ -42,7 +42,7 @@ export function ContentDialog({
           initialFocus={(by) =>
             by === "touch"
               ? popup.current
-              : (firstEditableControl(popup.current, FORM_FIELD_CONTROL) ??
+              : (firstEditableControl(popup.current, { inField: true }) ??
                 popup.current)
           }
           finalFocus={finalFocus}

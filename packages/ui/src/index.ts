@@ -872,9 +872,9 @@ export {
   type ViewOption,
 } from "./advanced/view-menu";
 export { ViewSwitcher } from "./advanced/view-switcher";
-export { activeViewTab } from "./advanced/view-tab-strip";
+export { closestViewTab } from "./advanced/view-tab-strip";
 export {
-  closestViewTab,
+  activeViewTab,
   ViewTabs,
   type ViewTabsProps,
   type ViewTab,

@@ -8,27 +8,23 @@ import {
   type ReactNode,
 } from "react";
 import { availableFocusTarget, takeFreeFocus, useFocusExit } from "../focus";
-import { NavRow, type NavRowProps } from "../basic/nav-row";
+import { closestHoverTrack } from "../basic/item-highlight";
+import { NavRow, navRowsIn, type NavRowProps } from "../basic/nav-row";
 import { focusRegion, recordList, reveal } from "../basic/record-focus";
 import { themeTransition } from "../theme-motion";
 import { vocab } from "../vocabulary";
 
 const styles = stylex.create({ item: { minWidth: 0, userSelect: "none" } });
 
-const ROW = '[data-slot="nav-row"]';
 function findRow(scope: HTMLElement, id: string) {
-  const rows = scope.querySelectorAll<HTMLButtonElement>(
-    `[data-nav-id="${CSS.escape(id)}"] ${ROW}`,
-  );
-  return [...rows].find(availableFocusTarget);
+  const items = scope.querySelectorAll(`[data-nav-id="${CSS.escape(id)}"]`);
+  return [...items].flatMap(navRowsIn).find(availableFocusTarget);
 }
 
 /** The focus of an item that goes moves to its new place or its neighbor. */
 function followItem(item: HTMLDivElement | null) {
   if (!item) return;
-  const scope =
-    item.closest<HTMLElement>('[data-slot="hover-track"]') ??
-    item.parentElement;
+  const scope = closestHoverTrack(item) ?? item.parentElement;
   return () => {
     const id = item.dataset.navId;
     if (
@@ -43,8 +39,7 @@ function followItem(item: HTMLDivElement | null) {
     const region = focusRegion(scope);
     requestAnimationFrame(() => {
       if (item.isConnected) return;
-      const next =
-        findRow(scope, id) ?? neighbor?.querySelector<HTMLButtonElement>(ROW);
+      const next = findRow(scope, id) ?? (neighbor && navRowsIn(neighbor)[0]);
       if (next && takeFreeFocus(next)) {
         reveal(next);
       } else {
@@ -98,10 +93,8 @@ export function NavList<Item extends { id: string }>({
     awaited.current = [];
   }, [expanded]);
   const toggleExit = useFocusExit(() => {
-    const rows = list.current?.querySelectorAll<HTMLButtonElement>(ROW);
-    if (rows) {
-      [...rows].findLast(availableFocusTarget)?.focus({ preventScroll: true });
-    }
+    const rows = list.current ? navRowsIn(list.current) : [];
+    rows.findLast(availableFocusTarget)?.focus({ preventScroll: true });
   });
   return (
     <div {...stylex.props(vocab.column)}>

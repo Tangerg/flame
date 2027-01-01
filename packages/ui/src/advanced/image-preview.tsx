@@ -12,7 +12,7 @@ import { ChevronLeft, ChevronRight, X } from "@flame/icons/react";
 import { Button } from "../basic/button";
 import { useFocusReturn } from "../basic/record-focus";
 import type { ImageSource, ImageViewportLabels } from "../image-view";
-import { ImageViewport, isImageCameraTarget } from "./image-viewport";
+import { ImageViewport } from "./image-viewport";
 import { isImeKey } from "../keyboard";
 import { LightboxDialog, type LightboxDialogProps } from "./lightbox-dialog";
 import { Notice } from "../basic/notice";
@@ -20,6 +20,7 @@ import { ScrollRegion } from "../basic/scroll-region";
 import { radius, space, surface, type } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 import { Icon, type IconGlyph } from "../basic/font-scale";
+import { isZoomTarget } from "./zoom-surface";
 
 export interface ImagePreviewLabels extends ImageViewportLabels {
   close: string;
@@ -176,7 +177,7 @@ export function ImageGallery({
       event.ctrlKey ||
       event.shiftKey ||
       isImeKey(event.nativeEvent) ||
-      isImageCameraTarget(event.target) ||
+      isZoomTarget(event.target) ||
       ((event.key === "Home" || event.key === "End") &&
         event.target instanceof HTMLElement &&
         event.target.scrollHeight > event.target.clientHeight)
