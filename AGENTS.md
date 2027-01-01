@@ -67,6 +67,16 @@ of clear behavior and lower overall complexity.
 - Ownership is a property of the fact, not of the layer. A single implementation still deserves a boundary
   when it owns a necessary guarantee; a boundary that owns nothing is a forwarding layer.
 
+### Layering and abstraction leaks
+
+- Keep source dependencies acyclic. Use only the public contracts of permitted lower layers and peers.
+  Never depend on a higher layer, even through a type-only import or a re-export.
+- Compose tasks from complete operations. Keep task-specific policy with the caller. A shared operation
+  must enforce its own guarantees without knowing which features call it.
+- Treat reliance on private structure, names, ordering, or timing as a dependency. If an implementation
+  change preserves the contract but breaks a caller, remove the assumption or make the required guarantee
+  explicit at its owner.
+
 ### Readability and state (Zen of Python)
 
 - Use the host language's idioms. Prefer explicit dependencies, flat control flow, readable spacing, and
@@ -142,8 +152,12 @@ Respect known scale and resource limits during design.
   precise; do not rewrite policy during unrelated coding work.
 - Enforce mechanical requirements through formatters, linters, hooks, and CI rather than repeated prose. Never
   weaken instructions or checks to excuse a noncompliant change.
+
 ## Project-specific rules
 
 Rules that apply only to this repository live in [`PROJECT_RULES.md`](PROJECT_RULES.md).
+When changing dependencies or public contracts, apply the
+[layering principles](DESIGN_PHILOSOPHY.md#layering-and-public-contracts) and
+[check for abstraction leaks](REFACTORING.md#repair-an-abstraction-leak).
 
 @./PROJECT_RULES.md

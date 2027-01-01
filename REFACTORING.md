@@ -32,7 +32,19 @@ Merge ownerless or forwarding-only packages into their real owner. A package spl
 
 Move an invariant onto the Domain type that owns the value or transition. Make construction validate the complete initial state, keep mutation private, and replace caller-side field conditionals with intention-revealing methods. Move I/O ordering and cross-aggregate consistency into an Application use case. Keep SDKs, SQL, filesystems, processes, transports, and terminal frameworks outside those inner policies.
 
-Do not introduce a wrapper to break a cycle or preserve the former shape. Reconsider the dependency direction and move the consumer interface to the consuming package.
+## Repair an abstraction leak
+
+Hold the [public contract](DESIGN_PHILOSOPHY.md#layering-and-public-contracts) fixed and check both directions. Could the owner change its private representation without editing callers? Could another caller use the same guarantee without adding a special case to the owner?
+
+| Symptom | Repair |
+| --- | --- |
+| A lower layer imports a caller, even just for a type. | Move composition to the layer that knows both sides. If control must flow back, let the lower layer declare the callback or port it needs. Supply the implementation during composition. |
+| A caller infers an outcome from private fields or undocumented ordering or timing. | Ask the owner for the outcome or a completion signal. Drop the assumption if the task never needed that guarantee. |
+| Callers repeat a sequence to preserve an invariant. | Expose the complete operation at the owner. Keep the validation, failure handling and cleanup required by that guarantee together. |
+| A shared operation has a switch for each consuming feature. | Move the choice to the caller. Pass the value the operation needs or compose existing operations there. |
+| Callers parse vendor error messages. | Translate failures once at the adapter. Preserve the cause and expose the categories callers need to distinguish. |
+
+Do not introduce a wrapper to break a cycle or preserve the former shape. If an upstream limitation forces a workaround, isolate it at the adapter and record the affected contract and removal condition in the [open issue list](docs/audit/upstream-issues.md).
 
 ## Replace completely
 
@@ -51,6 +63,6 @@ Prefer responsibility-named files inside a cohesive package. Use a context names
 - Graphical client changes require the frontend check pipeline, plugin disposal, connection replacement, and surviving feature-consumer tests. Native host behavior requires verification on its supported platform.
 - Lifecycle changes require deterministic cancellation and shutdown tests.
 - Goal, Plan, steer, compaction, long-context, long-execution, restart, and recovery changes require focused end-to-end lifecycle coverage.
-- Structural changes require surviving consumer tests and dependency-direction checks.
+- Structural changes require surviving consumer tests and [dependency-direction checks](docs/architecture/workspace.md#dependency-direction). Enforce new import restrictions in the existing checks. Verify behavioral guarantees, including failures, through the public contract.
 
 After each batch, search for retired symbols and paths, run the focused check, run proportionate module checks, inspect the complete diff, and verify that no unrelated path is staged.

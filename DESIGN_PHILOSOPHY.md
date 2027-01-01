@@ -34,10 +34,34 @@ around that decision. A wire record can carry the result as plain data. When a
 caller needs several fields to reconstruct a decision, move the question back
 to its owner.
 
-The same principle applies to dependencies. Start with concrete collaborators.
-A consumer declares a narrow port when it needs to isolate an effect or depend
-on a capability implemented outside its package. A boundary is useful even
-with one implementation when it protects authority, lifetime or translation.
+## Layering and public contracts
+
+A layer is defined by what it may know. The layer that knows the task
+chooses which operations to combine. Move a guarantee down when the lower
+layer can express it in its own terms and enforce it for every caller.
+Follow the [allowed dependencies](docs/architecture/workspace.md#dependency-direction)
+and use the owner's public contract directly where permitted. An intermediate
+layer earns its place by protecting a guarantee.
+
+A public method can still leak its implementation. Returning an internal
+handle so callers can finish the work makes them learn its lifetime and
+failure rules. Expose the complete operation and accept the choices that
+belong to the caller. State when the work is complete and what a failure
+means.
+
+Leaks run both ways. Suppose a store lists all revisions with their version
+numbers but promises no ordering. A caller that treats the first entry as
+current can break when the store changes its index. If the store decides
+which revision is current, ask it for that revision. Conversely, adding a
+report mode to the store makes it depend on one report's requirements.
+The report can sort the revisions by version itself.
+
+Source dependencies and runtime calls can point in different directions.
+Start with concrete collaborators. When Application needs an external effect,
+it declares the narrow port it needs. An adapter implements that port and
+Bootstrap supplies the adapter. Application can call it without importing the
+adapter or exposing its vendor types. Even one implementation can justify
+this boundary when it protects authority, lifetime or translation.
 
 ## One execution path
 
