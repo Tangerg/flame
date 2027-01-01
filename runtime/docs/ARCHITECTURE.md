@@ -285,10 +285,11 @@ Segment, including proposals answered without dispatch.
 
 A completed Tool attempt owns one exact model result and its publication
 digest. The invocation and its Item settle together. Only one attempt per
-logical call can publish, even across resumed Segments. The last result
-of a complete round adds the ordered feedback to the conversation. Until
-then, terminal recovery uses results attached to the current source
-message. A summary can omit that message without losing the receipt.
+logical call can publish, even across resumed Segments. Each message records
+its call count at insertion. The conversation store reads the response
+and its exact results together once the round is complete. Only the root's
+end can close a partial round, supplying a reason for each missing result.
+A summary can omit that message without losing the receipt.
 
 ### Session history ownership
 

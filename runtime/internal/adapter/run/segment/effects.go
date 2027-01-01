@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -70,7 +71,6 @@ type RunStore interface {
 	TerminalizeEvent(ctx context.Context, r run.Run, segmentID identity.SegmentID, commitID runs.CommitID) error
 	RecordProjectBackground(context.Context, run.Draft, project.BackgroundSource) error
 	ResultPublicationCommitted(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, segmentID identity.SegmentID, receipt runs.ResultReceipt) (bool, error)
-	runs.ToolResultPublications
 	RunCommitCommitted(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, segmentID identity.SegmentID, commitID runs.CommitID) (bool, error)
 }
 
@@ -83,7 +83,7 @@ type Transactor func(ctx context.Context, fn func(context.Context) error) error
 type BindingTransactor func(context.Context, string, runs.ExecutorCheckpoint, func(context.Context) error) error
 
 type conversationStore interface {
-	Last(ctx context.Context, sessionID identity.SessionID) (chat.Message, bool, error)
+	ToolFeedback(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, missing conversation.UnansweredReply) ([]chat.Message, error)
 	Write(ctx context.Context, sessionID identity.SessionID, messages ...chat.Message) error
 	Count(ctx context.Context, sessionID identity.SessionID) (int, error)
 }

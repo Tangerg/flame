@@ -407,6 +407,14 @@ func (i Item) Kind() ItemKind                { return i.body.Kind() }
 
 func (i Item) Body() Body { return i.body.clone() }
 
+func (i Item) ToolFailure() (tool.Failure, bool) {
+	call, ok := i.body.(ToolCallBody)
+	if !ok || call.Failure == nil {
+		return tool.Failure{}, false
+	}
+	return *call.Failure, true
+}
+
 func (i Item) ToolCall() (ToolCallBody, bool) {
 	call, ok := i.body.(ToolCallBody)
 	if !ok {

@@ -49,27 +49,13 @@ func (e *Effects) applyCommit(ctx context.Context, commit runs.EventCommit) erro
 // closeToolRound answers the newest response with the result that settles its
 // last call, or with what its root Run leaves behind.
 func (e *Effects) closeToolRound(ctx context.Context, commit runs.EventCommit) error {
-	_, published := commit.ResultReceipt()
-	ends := commit.EndsRun() && commit.Run.Lineage().IsRoot()
-	if !published && !ends {
+	missing := commit.TerminalToolReply()
+	if _, published := commit.ResultReceipt(); !published && missing == nil {
 		return nil
 	}
-	newest, found, err := e.conversation.Last(ctx, commit.SessionID)
+	closure, err := e.conversation.ToolFeedback(ctx, commit.SessionID, commit.RunID, missing)
 	if err != nil {
-		return fmt.Errorf("segment: read the newest message: %w", err)
-	}
-	if !found {
-		return nil
-	}
-	var closure []chat.Message
-	if ends {
-		ending, _ := commit.Run.Ending()
-		closure, err = runs.TerminalConversation(ctx, e.runState, commit.SessionID, commit.RunID, newest, ending, commit.UnansweredToolCalls())
-	} else {
-		closure, err = runs.SettledToolRound(ctx, e.runState, commit.SessionID, commit.RunID, newest)
-	}
-	if err != nil {
-		return err
+		return fmt.Errorf("segment: read tool feedback: %w", err)
 	}
 	return e.appendConversation(ctx, commit.SessionID, closure)
 }

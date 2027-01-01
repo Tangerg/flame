@@ -63,27 +63,3 @@ func (r *RunStore) ResultPublicationCommitted(ctx context.Context, sessionID ide
 		return true, nil
 	})
 }
-
-func (r *RunStore) UnpublishedToolResults(ctx context.Context, sessionID identity.SessionID, runID identity.RunID) ([]chat.ToolResult, error) {
-	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]chat.ToolResult, error) {
-		rows, err := r.db.connection(ctx).QueryContext(ctx, `SELECT model_result FROM tool_invocations
-			WHERE session_id = ?1 AND run_id = ?2 AND source_message_seq = (SELECT max(seq) FROM messages WHERE session_id = ?1)
-			ORDER BY call_id`, sessionID, runID)
-		if err != nil {
-			return nil, fmt.Errorf("persistence: read unpublished tool results: %w", err)
-		}
-		defer rows.Close()
-		var results []chat.ToolResult
-		for rows.Next() {
-			var result chat.ToolResult
-			if err := rows.Scan(modelResult.Into(&result)); err != nil {
-				return nil, fmt.Errorf("persistence: read unpublished tool result: %w", err)
-			}
-			if err := result.Validate(); err != nil {
-				return nil, fmt.Errorf("persistence: stored unpublished tool result: %w", err)
-			}
-			results = append(results, result)
-		}
-		return results, rows.Err()
-	})
-}
