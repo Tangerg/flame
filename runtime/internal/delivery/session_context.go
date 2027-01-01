@@ -5,14 +5,8 @@ import (
 	"strconv"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-	"github.com/Tangerg/flame/sdk/go/identity"
-	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
-
-type sessionContexts interface {
-	Measure(context.Context, identity.SessionID, flamemodel.Selection) (sessions.ContextEstimate, error)
-}
 
 var contextKinds = wireVocabulary[sessions.ContextKind, protocol.ContextKind]{
 	{sessions.ContextInstructions, protocol.ContextInstructions},
@@ -30,18 +24,13 @@ func (h *handler) GetSessionContext(ctx context.Context, in protocol.GetSessionR
 	if err != nil {
 		return nil, err
 	}
-	info, err := h.Sessions.Info(ctx, id)
+	estimate, err := h.Queries.MeasureContext(ctx, id, h.Sessions.DefaultModelSelection())
 	if err != nil {
 		return nil, wireSessionError(err)
 	}
-	selection := info.Session.Defaults().EffectiveModel(h.Sessions.DefaultModelSelection())
-	estimate, err := h.SessionContexts.Measure(ctx, id, selection)
-	if err != nil {
-		return nil, err
-	}
 	out := &protocol.SessionContext{
-		SessionKey: protocol.SessionKey{SessionID: in.SessionID, HistoryID: info.HistoryID},
-		Model:      presentSessionModel(selection), Parts: make([]protocol.ContextPart, len(estimate.Parts)),
+		SessionKey: protocol.SessionKey{SessionID: in.SessionID, HistoryID: estimate.HistoryID},
+		Model:      presentSessionModel(estimate.Model), Parts: make([]protocol.ContextPart, len(estimate.Parts)),
 	}
 	for index, part := range estimate.Parts {
 		out.Parts[index] = protocol.ContextPart{Kind: contextKinds.mustWire(part.Kind), Tokens: strconv.FormatInt(part.Tokens, 10)}

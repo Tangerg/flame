@@ -175,12 +175,12 @@ func (s *ModelCallStore) Get(ctx context.Context, sessionID identity.SessionID, 
 	return s.find(ctx, view, `session_id=? AND id=?`, sessionID, id)
 }
 
-// LastInteraction is the last request of the Session's own Runs whose size is
-// known. A Session that has no answer yet gives the one it is waiting for.
-func (s *ModelCallStore) LastInteraction(ctx context.Context, sessionID identity.SessionID) (sessions.ModelCall, bool, error) {
-	return s.find(ctx, sessions.CallRequest, `seq = (SELECT seq FROM visible_model_calls WHERE session_id = ? AND use = ? AND kind = ?
-		AND run_id IN (SELECT run_id FROM runs WHERE `+rootRunPredicate+`)
-		ORDER BY input_tokens IS NULL, seq DESC LIMIT 1)`, sessionID, flamemodel.Interaction, modelcall.Chat)
+// A token count can calibrate only the request that produced it.
+func (s *ModelCallStore) LastAnsweredInteraction(ctx context.Context, sessionID identity.SessionID) (sessions.ModelCall, bool, error) {
+	return s.find(ctx, sessions.CallRequest, `seq = (SELECT MAX(c.seq)
+		FROM visible_model_calls c JOIN runs r ON r.run_id = c.run_id
+		WHERE c.session_id = ? AND c.use = ? AND c.kind = ? AND c.response IS NOT NULL
+		AND r.`+rootRunPredicate+`)`, sessionID, flamemodel.Interaction, modelcall.Chat)
 }
 
 func (s *ModelCallStore) find(ctx context.Context, view sessions.CallView, selection string, args ...any) (sessions.ModelCall, bool, error) {

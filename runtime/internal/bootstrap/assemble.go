@@ -164,7 +164,6 @@ func buildAssemblyCore(
 				Store:                  cfg.stores.Idempotency,
 				Sessions:               sessionCoordinator,
 				SessionShells:          execution.tools.tools.Shells,
-				SessionContexts:        execution.contexts,
 				MCP:                    mcpCoordinator,
 				Plugins:                pluginCoordinator,
 				PluginBindings:         coordinators.bindings,

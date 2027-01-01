@@ -72,6 +72,7 @@ func (view CallView) forCaller(ctx context.Context) CallView {
 }
 
 type modelCallReader interface {
+	LastAnsweredInteraction(context.Context, identity.SessionID) (ModelCall, bool, error)
 	Get(context.Context, identity.SessionID, string, CallView) (ModelCall, bool, error)
 	Usage(ctx context.Context, filter UsageFilter, offset, limit int) (UsageSnapshot, []UsageBucket, error)
 }

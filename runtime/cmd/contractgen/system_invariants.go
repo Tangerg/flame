@@ -71,6 +71,10 @@ func systemInvariants() []invariantEntry {
 		Why:        "A change names every record that is new or was revised and never takes one away. A change may repeat, and an earlier page may join at any time. Replacing the history ends the watch.",
 		Boundaries: []string{"sessions.watch", "sessions.snapshot", "items.list"},
 	}, {
+		Key:        "context_measures_one_history",
+		Why:        "The history ID, selected model, conversation and last answered root request come from one Session snapshot. Only the input count for that request can calibrate the estimate. Until the first answer only the conversation contributes.",
+		Boundaries: []string{"sessions.context", boundarySessionsImport, boundarySessionsRollback},
+	}, {
 		Key:        "assistant_preview_is_first_block_prefix",
 		Why:        "An assistant text preview appends a contiguous UTF-8 prefix of the first visible answer block. Interleaved blocks arrive with the committed Item. No text preview is sent when that first block is media.",
 		Boundaries: []string{"sessions.watch", "items.list"},

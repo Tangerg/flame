@@ -129,6 +129,16 @@ func TestProviderFailureTerminalizesRunAndReleasesSession(t *testing.T) {
 		t.Fatalf("provider-failed Run = %+v, want rate_limited with 1s minimum retry", failedRun)
 	}
 
+	estimate, err := api.query[*protocol.SessionContext](ctx, "sessions.context", protocol.GetSessionRequest{SessionID: session.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, part := range estimate.Parts {
+		if part.Kind == protocol.ContextInstructions || part.Kind == protocol.ContextTools {
+			t.Fatalf("a refusal without an answer supplied context: %+v", estimate.Parts)
+		}
+	}
+
 	followUp, followUpEvents, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "continue"}}, nil)
 	if err != nil {
 		t.Fatal(err)
