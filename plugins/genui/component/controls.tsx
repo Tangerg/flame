@@ -227,7 +227,7 @@ export const controls = {
             flexGrow: external ? undefined : props.weight,
             height: "fit-content",
           }}
-          size={props.variant === "primary" && !remove ? "md" : "sm"}
+          size={list ? "sm" : "md"}
           aria-describedby={failure ? id : undefined}
           onClick={activate}
           variant={
