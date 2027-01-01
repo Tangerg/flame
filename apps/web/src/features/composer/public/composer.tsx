@@ -3,6 +3,7 @@ import type { ComposerStatePort } from "@/features/composer/application/state";
 export type {
   ComposerDraftRecovery,
   ComposerStatePort as ComposerAccess,
+  MessageDraft,
 } from "@/features/composer/application/state";
 const ComposerContext = createContext<ComposerStatePort | null>(null);
 export function ComposerProvider({

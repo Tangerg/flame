@@ -12,8 +12,8 @@ import {
   RecordGroup,
   RecordHeading,
 } from "@flame/ui";
-import type { InstalledPackage, PackageOperations } from "@/features/plugins/adapters/packages";
-import type { PluginCommandOutcome } from "@/features/plugins/adapters/pendingPluginCommands";
+import type { InstalledPackage, PackageOperations } from "@/features/plugins/application/packages";
+import type { PluginCommandOutcome } from "@/features/plugins/application/pendingPluginCommands";
 import { useLocale, useT, type Translate } from "@/lib/i18n/index";
 import { localizedText } from "@flame/component-sdk";
 import { failureText } from "@/lib/rpcErrors";

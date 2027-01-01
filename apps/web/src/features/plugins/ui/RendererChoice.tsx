@@ -1,9 +1,9 @@
 import { Select, SkeletonText } from "@flame/ui";
 import type { ReactNode } from "react";
-import { useInstalledPlugins } from "@/features/plugins/context";
+import { useInstalledPlugins } from "@/features/plugins/application/installedPluginsContext";
 import { useLocale, useT, labelText, type Label } from "@/lib/i18n/index";
 import { localizedText } from "@flame/component-sdk";
-import type { PresentationKind } from "@/features/plugins/adapters/presentationPreferences";
+import type { PresentationKind } from "@/features/plugins/application/packages";
 
 interface Renderer {
   id: string;

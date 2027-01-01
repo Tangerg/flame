@@ -9,8 +9,8 @@ import {
 } from "@flame/ui/typography";
 import { useT } from "@/lib/i18n/index";
 import { systemFonts } from "@/features/theme/application/preferences/systemFonts";
-import { DEFAULT_CODE_FONT } from "@/features/theme/kit/appearance";
-import { fontStack } from "@/features/theme/kit/fontStack";
+import { DEFAULT_CODE_FONT } from "@/features/theme/domain/appearance";
+import { fontStack } from "@/features/theme/domain/fontStack";
 import { useAppearance, useAppearanceEdit } from "@/features/theme/public/appearance";
 import { useTheme } from "@/features/theme/public/theme";
 import { APPEARANCE_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";

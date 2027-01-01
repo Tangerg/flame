@@ -10,12 +10,11 @@ import {
 import { useResendAvailable } from "@/features/agent/public/input";
 import type { Message } from "@/features/agent/public/sessionView";
 import { resendEditedMessage } from "@/features/chat/message-actions/public/messageActions";
-import { useComposer } from "@/features/composer/public/composer";
+import { type MessageDraft, useComposer } from "@/features/composer/public/composer";
 import {
   ComposerAttachments,
   DraftEditor,
   type DraftEditorHandle,
-  type MessageDraft,
 } from "@/features/composer/public/draftEditor";
 import { useSelectedModelSelection } from "@/features/composer/public/selectedModel";
 import { runtimeCapability } from "@/features/connection/public/capabilities";

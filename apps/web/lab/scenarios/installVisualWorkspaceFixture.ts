@@ -6,7 +6,7 @@ import { isCancelledError, type Query } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import webPackageContent from "../../package.json?raw";
 import type { NotificationLevel } from "@/features/notifications/public/types";
-import { packageScopedId } from "@/features/plugins/adapters/packages";
+import { packageScopedId } from "@/features/plugins/application/packages";
 import { InstalledComponent } from "@/features/plugins/ui/InstalledComponent";
 import { InstalledCustomThemeEditor } from "@/features/plugins/ui/InstalledCustomThemeEditor";
 import { FileBrowser } from "../../../../plugins/file-browser/component/component";

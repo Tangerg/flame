@@ -1,9 +1,8 @@
 import { useSyncExternalStore } from "react";
+import type { PresentationKind } from "@/features/plugins/application/packages";
 import { tupleKey } from "@/lib/tupleKey";
 
 const storagePrefix = "flame.presentation-preferences.by-runtime-store:";
-
-export type PresentationKind = "file" | "tool" | "assistantBlock" | "effect";
 
 function preferenceKey(namespace: string, kind: PresentationKind, target: string): string {
   return storagePrefix + tupleKey(namespace, kind, target);

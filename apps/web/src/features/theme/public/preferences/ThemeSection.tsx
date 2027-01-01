@@ -1,4 +1,4 @@
-import { SYSTEM_THEME } from "@/features/theme/kit/appearance";
+import { SYSTEM_THEME } from "@/features/theme/domain/appearance";
 import type { Scheme } from "@/lib/appearance";
 import type { ColorThemeSpec } from "@/features/theme/public/types";
 import { ThemeChoice } from "@flame/ui";
@@ -10,7 +10,7 @@ import {
   useAppearance,
   useAppearanceEdit,
 } from "@/features/theme/public/appearance";
-import { solidFill } from "@/features/theme/kit/scale";
+import { solidFill } from "@/features/theme/domain/scale";
 import { APPEARANCE_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
 
 // A theme paints over its scheme's built-in theme, the one the System choice paints.

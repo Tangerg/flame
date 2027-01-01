@@ -30,7 +30,7 @@ import {
   soleFileBrowser,
   type WorkspaceViewSpec,
 } from "@/features/workspace/public/views";
-import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
+import { shellStyles as sh } from "./shellStyles";
 import type { InspectionFocus } from "./workspacePresentation";
 
 // Below this the lines beside the tree get too short to read.

@@ -2,12 +2,12 @@ import { useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Facts, FormField, Notice, Select, type SelectOption } from "@flame/ui";
 import type { PluginError } from "@/extensions/errors";
-import { usePluginCatalog, type PackageOperations } from "@/features/plugins/adapters/packages";
+import { usePluginCatalog, type PackageOperations } from "@/features/plugins/application/packages";
 import {
   DISTRIBUTION,
   followedCatalog,
   followUpdates,
-} from "@/features/plugins/adapters/pluginTasks";
+} from "@/features/plugins/application/pluginTasks";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { failureText } from "@/lib/rpcErrors";
 import { PluginErrors } from "./PluginErrors";

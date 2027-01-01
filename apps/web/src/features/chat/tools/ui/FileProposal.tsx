@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { LiteralBlock, LiteralChange, vocab } from "@flame/ui";
 import { type as typeStep } from "@flame/ui/tokens.stylex";
+import { requestedReplacement } from "@/features/agent/public/messagePresentation";
 import type { Translate } from "@/lib/i18n/index";
 
 export function changeLabels(t: Translate) {
@@ -9,15 +10,6 @@ export function changeLabels(t: Translate) {
     revised: t("approval.edit.after"),
     empty: t("approval.edit.empty"),
   };
-}
-
-export function readReplacement(args: Record<string, unknown>) {
-  return typeof args.old_string === "string" &&
-    args.old_string &&
-    typeof args.new_string === "string" &&
-    (args.replace_all === undefined || typeof args.replace_all === "boolean")
-    ? { before: args.old_string, after: args.new_string, all: args.replace_all === true }
-    : undefined;
 }
 
 export function originalFileProposal(
@@ -38,7 +30,7 @@ export function originalFileProposal(
   ) {
     return;
   }
-  const change = readReplacement(args);
+  const change = requestedReplacement(args);
   if (!change) return;
   return (
     <>

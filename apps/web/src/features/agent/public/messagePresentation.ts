@@ -14,6 +14,7 @@ export {
   type FileChange,
   recordedPath,
   requestedFileChanges,
+  requestedReplacement,
   toolFileChanges,
 } from "@/features/agent/presentation/fileChanges";
 export {

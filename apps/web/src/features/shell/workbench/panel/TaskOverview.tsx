@@ -41,11 +41,8 @@ import { useActiveGoalMaterial } from "@/features/goal/public/goals";
 import { useRendererTitle } from "@/features/plugins/public/renderers";
 import type { CommandMenuAction } from "@/features/command/public/commands";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
-import {
-  openShellOutput,
-  ShellStopButton,
-  useRunningShells,
-} from "@/features/shells/public/shells";
+import { openShellOutput, useRunningShells } from "@/features/shells/public/shells";
+import { ShellStopButton } from "@/features/shells/public/shellStopButton";
 import {
   openWorkspaceSubagentRun,
   selectWorkspaceChat,

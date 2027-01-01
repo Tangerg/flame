@@ -42,7 +42,7 @@ import {
 } from "@/features/workspace/public/views";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { useDockWidth } from "@/features/workspace/public/sidebarDrawer";
-import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
+import { shellStyles as sh } from "./shellStyles";
 import { useT } from "@/lib/i18n/index";
 import { useStartupHold } from "@/lib/startup";
 import { fileIconGlyph, iconGlyph } from "@/ui/icons/index";

@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react";
-import type { SystemNotifier } from "@/features/notifications/systemNotifier";
+import type { SystemNotifier } from "@/features/notifications/application/systemNotifier";
 import type { NotificationFeed } from "./notifications";
 export interface NotificationAccess {
   readonly notifier: SystemNotifier;

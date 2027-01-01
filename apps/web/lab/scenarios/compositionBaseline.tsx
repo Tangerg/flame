@@ -16,7 +16,7 @@ import { RuntimeConnectionGeneration, RuntimeProcess } from "@/features/connecti
 import { ComponentModules } from "@/features/plugins/adapters/componentModules";
 import { ComponentCompositions } from "@/features/plugins/ui/ComponentCompositions";
 import { RenderingComponent } from "@/features/plugins/ui/InstalledComponent";
-import { PACKAGES_KEY } from "@/features/plugins/adapters/packages";
+import { PACKAGES_KEY } from "@/features/plugins/application/packages";
 import { COMPOSITION_SAMPLES } from "./compositionFixtureStates";
 import { createCompositionTransport } from "./compositionTransport";
 import { VISUAL_RUNTIME_PROCESS } from "./agentFixtureFacts";

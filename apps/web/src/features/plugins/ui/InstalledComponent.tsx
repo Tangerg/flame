@@ -46,7 +46,11 @@ import { useOptionalWorkspace, type WorkspaceAccess } from "@/features/workspace
 import { WorkspaceFolderContext } from "@/features/workspace/public/fileBrowser";
 import { rememberWorkspaceViewReload } from "@/features/workspace/public/viewReloadFocus";
 import { captureWorkspaceFiles } from "@/features/plugins/adapters/componentWorkspace";
-import { configurationId, packageId, packageScopedId } from "@/features/plugins/adapters/packages";
+import {
+  configurationId,
+  packageId,
+  packageScopedId,
+} from "@/features/plugins/application/packages";
 import { settingsPaneForIntent } from "@/features/settings/public/intent";
 import { PLUGINS_PANE } from "@/features/settings/public/paneIDs";
 import {

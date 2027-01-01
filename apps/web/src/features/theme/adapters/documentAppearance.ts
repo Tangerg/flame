@@ -6,14 +6,14 @@ import {
   type ColorThemeId,
   SYSTEM_THEME,
   type UiDensity,
-} from "@/features/theme/kit/appearance";
+} from "@/features/theme/domain/appearance";
 import type { AppearancePublisher } from "@/lib/appearance";
-import { fontStack } from "@/features/theme/kit/fontStack";
-import { paperTextureImage } from "@/features/theme/kit/paperTexture";
+import { fontStack } from "@/features/theme/domain/fontStack";
+import { paperTextureImage } from "@/features/theme/domain/paperTexture";
 import { COLOR_THEME } from "@/features/theme/public/extensionPoints";
 import { contributionsTo } from "@/extensions/kernel";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
-import { depthStep } from "@/features/theme/kit/tokens";
+import { depthStep } from "@/features/theme/domain/tokens";
 import { resolveThemeScheme } from "@/features/theme/application/themeScheme";
 import type { SystemAppearance } from "@/features/theme/application/systemAppearance";
 import { forgetThemePaint, rememberThemePaint } from "./themePaint";

@@ -55,7 +55,7 @@ import {
   installedWorkspaceViewTitle,
   releaseID,
   packageScopedId,
-} from "@/features/plugins/adapters/packages";
+} from "@/features/plugins/application/packages";
 
 type ComponentEntry = PluginClientComponent;
 

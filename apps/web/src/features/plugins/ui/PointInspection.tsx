@@ -24,7 +24,7 @@ import {
   type InstalledPackage,
   type PackageOperations,
   releaseID,
-} from "@/features/plugins/adapters/packages";
+} from "@/features/plugins/application/packages";
 type Read = {
   operations: PackageOperations;
   accepted?: { request: ResolvePluginPointRequest; bindings: PluginPointValue[] };

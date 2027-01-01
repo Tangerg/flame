@@ -88,11 +88,68 @@ function importsOnly(filename, source) {
   return [...imports].map((id) => `import ${JSON.stringify(id)};`).join("\n");
 }
 
-const featureRoot = resolve(root, "apps/web/src/features") + sep;
+const webSource = resolve(root, "apps/web/src") + sep;
+const featureRoot = webSource + "features" + sep;
 function featurePath(id) {
   return id.startsWith(featureRoot)
     ? id.slice(featureRoot.length).split(sep, 2)
     : [];
+}
+
+// The folders of the app from the lowest up. Those of one level know nothing of each other.
+const webLevels = [
+  ["foundation", "styles"],
+  ["lib"],
+  ["ui", "platform"],
+  ["extensions"],
+  ["features"],
+  ["pages"],
+  ["app"],
+];
+function webPlace(id) {
+  if (!id.startsWith(webSource)) return undefined;
+  const [folder, file] = id.slice(webSource.length).split(sep, 2);
+  // The files beside the folders start the app.
+  if (file === undefined) return { folder: ".", level: webLevels.length };
+  const level = webLevels.findIndex((folders) => folders.includes(folder));
+  if (level < 0) throw new Error(`${relative(root, id)}: unknown Web level`);
+  return { folder, level };
+}
+
+// Inside a feature, what draws is above what decides, and so are the files that put it together.
+const featureLevels = {
+  domain: 0,
+  application: 1,
+  presentation: 2,
+  adapters: 2,
+};
+const drawing = 3;
+const graph = new Map();
+const reached = new Map();
+function featureLevel(id) {
+  if (!id.startsWith(featureRoot)) return -1;
+  if (reached.has(id)) return reached.get(id);
+  const [feature, ...folders] = id
+    .slice(featureRoot.length)
+    .split(sep)
+    .slice(0, -1);
+  const folder = folders.find(
+    (name) => name === "public" || name in featureLevels,
+  );
+  let level = featureLevels[folder] ?? drawing;
+  if (folder === "public") {
+    const imports = graph.get(id) ?? [];
+    const levels = imports.map((next) => {
+      const below = featureLevel(next);
+      return below === drawing || featurePath(next)[0] === feature ? below : -1;
+    });
+    level =
+      id.endsWith(".tsx") && imports.includes(uiIndex)
+        ? drawing
+        : Math.max(-1, ...levels);
+  }
+  reached.set(id, level);
+  return level;
 }
 
 const entry = "\0flame-source-graph";
@@ -129,11 +186,22 @@ const bundle = await rolldown({
         if (id === entry) return entry;
       },
       moduleParsed({ id, importedIds }) {
+        graph.set(id, importedIds);
         const level = id === uiIndex ? undefined : uiLevel(id);
         for (const dependency of importedIds) {
           if (uiLevel(dependency) > level) {
             throw new Error(
               `UI level above its own: ${relative(root, id)} -> ${relative(root, dependency)}`,
+            );
+          }
+        }
+        const place = webPlace(id);
+        for (const dependency of place ? importedIds : []) {
+          const other = webPlace(dependency);
+          if (!other || other.folder === place.folder) continue;
+          if (other.level >= place.level) {
+            throw new Error(
+              `Web level not below its own: ${relative(root, id)} -> ${relative(root, dependency)}`,
             );
           }
         }
@@ -168,6 +236,22 @@ try {
   await bundle.generate();
 } finally {
   await bundle.close();
+}
+
+for (const [id, imports] of graph) {
+  const level = featureLevel(id);
+  if (level < 0 || level === drawing) continue;
+  const [owner, area] = featurePath(id);
+  if (area === "public") continue;
+  for (const dependency of imports) {
+    const other = featureLevel(dependency);
+    const isOwn = featurePath(dependency)[0] === owner;
+    if (other === drawing || (isOwn && other > level)) {
+      throw new Error(
+        `feature level above its own: ${relative(root, id)} -> ${relative(root, dependency)}`,
+      );
+    }
+  }
 }
 
 // The marks of the library's parts and the variables behind its styles are its own. Others use
@@ -391,5 +475,5 @@ for (const [file, text] of productTexts) {
 if (crossings.length > 0) throw new Error(crossings.join("\n"));
 
 console.log(
-  `Checked module cycles, UI levels, the insides of @flame/ui and Web feature boundaries in ${authored.length} authored files.`,
+  `Checked module cycles, the levels of the Web app and of @flame/ui, and what each keeps to itself in ${authored.length} authored files.`,
 );

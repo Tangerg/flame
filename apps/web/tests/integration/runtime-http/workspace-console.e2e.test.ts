@@ -1,4 +1,4 @@
-import { installationTarget, operationBinding } from "@/features/plugins/adapters/packages";
+import { installationTarget, operationBinding } from "@/features/plugins/application/packages";
 import { createServer } from "node:http";
 import { realpath } from "node:fs/promises";
 import { beforeAll, describe, expect, it, onTestFinished } from "vitest";

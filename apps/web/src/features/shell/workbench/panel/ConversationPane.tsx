@@ -25,7 +25,7 @@ import { SessionIdentity } from "@/features/shell/workbench/panel/SessionIdentit
 import { WorkspaceWindowHeader } from "@/features/shell/workbench/panel/WorkspaceWindowHeader";
 import { useT } from "@/lib/i18n/index";
 import { useStartupHold } from "@/lib/startup";
-import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
+import { shellStyles as sh } from "./shellStyles";
 
 interface ConversationContentProps {
   runtime: RuntimePresence;

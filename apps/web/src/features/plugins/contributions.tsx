@@ -20,8 +20,8 @@ import { reportPluginError } from "@/extensions/errors";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { createLocaleReconciler } from "@/features/i18n/public/locales";
 import type { RuntimeProcess, RuntimeStream } from "@/features/connection/public/services";
-import { TrackedCommands } from "@/features/plugins/adapters/trackedCommands";
-import { PendingPluginCommands } from "@/features/plugins/adapters/pendingPluginCommands";
+import { TrackedCommands } from "@/features/plugins/application/trackedCommands";
+import { PendingPluginCommands } from "@/features/plugins/application/pendingPluginCommands";
 import {
   type InstalledPackage,
   BACKENDS_KEY,
@@ -38,7 +38,7 @@ import {
   PROVIDERS_KEY,
   RELEASE_KEY,
   REQUIREMENTS_KEY,
-} from "@/features/plugins/adapters/packages";
+} from "@/features/plugins/application/packages";
 import { contributeComponent, contributeThemes, localeSources } from "./contributionKinds";
 
 interface PackageHost {

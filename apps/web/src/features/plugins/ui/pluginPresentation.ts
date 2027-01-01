@@ -4,9 +4,9 @@ import type {
   PluginLabel,
   Release,
 } from "@flame/runtime-client/wire";
-import { type InstalledPackage, packageScopedId } from "@/features/plugins/adapters/packages";
-import type { PackageChoice } from "@/features/plugins/adapters/packageSource";
-import { DISTRIBUTION } from "@/features/plugins/adapters/pluginTasks";
+import { type InstalledPackage, packageScopedId } from "@/features/plugins/application/packages";
+import type { PackageChoice } from "@/features/plugins/application/packageSource";
+import { DISTRIBUTION } from "@/features/plugins/application/pluginTasks";
 import { localizedText } from "@flame/component-sdk";
 
 /** A release that waits to take the place of the one in use. */

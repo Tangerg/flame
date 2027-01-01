@@ -1,5 +1,5 @@
 import type { AccentSpec } from "@/features/theme/public/types";
-import { DEFAULT_ACCENT } from "@/features/theme/kit/appearance";
+import { DEFAULT_ACCENT } from "@/features/theme/domain/appearance";
 import { definePlugin } from "@/extensions/definePlugin";
 import { ACCENT } from "@/features/theme/public/extensionPoints";
 const DEFAULT_ACCENTS: AccentSpec[] = [

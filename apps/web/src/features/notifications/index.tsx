@@ -3,7 +3,7 @@ import { definePlugin } from "@/extensions/definePlugin";
 import { NotificationsBadge } from "@/features/notifications/ui/NotificationsBadge";
 import { READY_HANDLER } from "@/extensions/lifecycle";
 import type { NotificationOwner } from "./adapters/notifications";
-import { SYSTEM_NOTIFICATIONS_PLUGIN } from "./systemNotificationRouting";
+import { SYSTEM_NOTIFICATIONS_PLUGIN } from "@/features/notifications/application/systemNotificationRouting";
 
 export const statusNotifications = definePlugin({
   name: "flame.builtin.status-notifications",

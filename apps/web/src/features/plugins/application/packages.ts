@@ -1,7 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { ComponentModules } from "./componentModules";
 import type { PendingPluginCommands } from "./pendingPluginCommands";
-import { createPresentationPreferences } from "./presentationPreferences";
 import type { TrackedCommands } from "./trackedCommands";
 import { create } from "zustand";
 import { createDataQuery, createParameterizedDataQuery } from "@/extensions/dataQuery";
@@ -151,25 +149,40 @@ export type PackageRealizationSettlement =
     }
   | { readonly installations?: undefined; readonly failure: PackageRealizationFailure };
 
+export type PresentationKind = "file" | "tool" | "assistantBlock" | "effect";
+
+/** What the person chose where several plugins offer to show the same. */
+interface PresentationPreferences {
+  useChoices(kind: PresentationKind): {
+    read(target: string): string | null;
+    choose(target: string, id: string | null): void;
+  };
+}
+
+/** The panels of this window, which go on only after a reload once they lost their Runtime. */
+interface WindowPanels {
+  readonly reload: () => Promise<void>;
+  readonly reloadRequired: () => boolean;
+  readonly subscribeReloadRequired: (listener: () => void) => () => void;
+  readonly report: (error: unknown) => void;
+}
+
 export function createInstalledPackageState(
-  useStoreNamespace: () => string | null,
-  modules: Pick<
-    ComponentModules,
-    "reload" | "reloadRequired" | "report" | "subscribeReloadRequired"
-  >,
+  presentationPreferences: PresentationPreferences,
+  panels: WindowPanels,
 ) {
-  const reload = () => void modules.reload().catch(modules.report);
+  const reload = () => void panels.reload().catch(panels.report);
   const useState = create<{
     operations: PackageOperations | null;
     settlement: PackageRealizationSettlement | null;
   }>(() => ({ operations: null, settlement: null }));
   return {
-    presentationPreferences: createPresentationPreferences(useStoreNamespace),
+    presentationPreferences,
     useOperations: () => useState((state) => state.operations),
     useSettlement: () => useState((state) => state.settlement),
     /** Reloads the window, once its panels cannot go on without that. */
     useReload: () =>
-      useSyncExternalStore(modules.subscribeReloadRequired, modules.reloadRequired)
+      useSyncExternalStore(panels.subscribeReloadRequired, panels.reloadRequired)
         ? reload
         : undefined,
     captureOperations: () => useState.getState().operations,

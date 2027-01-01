@@ -1,8 +1,4 @@
-export {
-  originalFileProposal,
-  readReplacement,
-  changeLabels,
-} from "@/features/chat/tools/ui/FileProposal";
+export { changeLabels } from "@/features/chat/tools/ui/FileProposal";
 export { ToolCard } from "@/features/chat/tools/ui/ToolCard";
 export { ToolGroup } from "@/features/chat/tools/ui/ToolGroup";
 export { ThinkingLine } from "@/features/chat/tools/ui/ThinkingLine";

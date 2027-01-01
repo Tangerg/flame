@@ -10,11 +10,11 @@ import {
   type CallPluginRequest,
   type PluginOutput,
 } from "@flame/runtime-client/wire";
-import { PendingPluginCommands } from "@/features/plugins/adapters/pendingPluginCommands";
+import { PendingPluginCommands } from "@/features/plugins/application/pendingPluginCommands";
 import { METHODS } from "../../../../../plugins/schedules/component/methods";
 import { bindScheduleOperations } from "../../../../../plugins/schedules/component/scheduleCommands";
 import type { RunNowV2Output } from "../../../../../plugins/schedules/package/io.github.tangerg.flame/contracts/methods.generated";
-import { operationBinding } from "@/features/plugins/adapters/packages";
+import { operationBinding } from "@/features/plugins/application/packages";
 import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 import { within } from "./observation";
 

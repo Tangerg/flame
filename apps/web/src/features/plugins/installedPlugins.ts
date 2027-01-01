@@ -6,9 +6,16 @@ import type { WorkbenchContext } from "@flame/component-sdk";
 import type { PluginContext } from "@/extensions/definePlugin";
 import { reportPluginError } from "@/extensions/errors";
 import type { RuntimeStream } from "@/features/connection/public/services";
-import { registerPackageContributions } from "@/features/plugins/contributions";
-import { ComponentModules, type OpenBrowserRealmClient } from "./componentModules";
-import { createInstalledPackageState, INSTALLED_PLUGIN_LOADER } from "./packages";
+import { registerPackageContributions } from "./contributions";
+import {
+  ComponentModules,
+  type OpenBrowserRealmClient,
+} from "@/features/plugins/adapters/componentModules";
+import { createPresentationPreferences } from "@/features/plugins/adapters/presentationPreferences";
+import {
+  createInstalledPackageState,
+  INSTALLED_PLUGIN_LOADER,
+} from "@/features/plugins/application/packages";
 import type { ReactNode } from "react";
 
 interface InstalledPluginConnection {
@@ -25,7 +32,10 @@ export function createInstalledPlugins(
   wrap: (children: ReactNode) => ReactNode = (children) => children,
 ) {
   const modules = new ComponentModules(connection.openBrowserRealmClient, wrap);
-  const access = createInstalledPackageState(connection.useStoreNamespace, modules);
+  const access = createInstalledPackageState(
+    createPresentationPreferences(connection.useStoreNamespace),
+    modules,
+  );
   let withdraw: (() => Promise<void>) | undefined;
   let disposal: Promise<void> | undefined;
   return {

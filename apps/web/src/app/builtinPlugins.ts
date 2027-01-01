@@ -2,7 +2,7 @@ import type { NotificationFeed } from "@/features/notifications/public/notificat
 import type { Goals } from "@/features/goal/application/goals";
 import type { Theme } from "@/features/theme/adapters/theme";
 import type { NotificationOwner } from "@/features/notifications/adapters/notifications";
-import type { InstalledPluginsOwner } from "@/features/plugins/adapters/installedPlugins";
+import type { InstalledPluginsOwner } from "@/features/plugins/installedPlugins";
 import type { AgentOwner } from "@/features/agent/adapters/agent";
 import type { ComposerOwner } from "@/features/composer/adapters/composerStatePorts";
 import type { WorkspaceOwner } from "@/features/workspace/adapters/workspace";

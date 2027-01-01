@@ -2,7 +2,7 @@ import { readArchive, readMarkdown, reviewRestore, restoreArchive } from "./tran
 
 import { parseJSON, stringifyJSON, type JSONValue } from "@frame/sdk/json";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { releaseID } from "@/features/plugins/adapters/packages";
+import { releaseID } from "@/features/plugins/application/packages";
 import { createShells } from "@/features/shells/adapters/runtimeShells";
 import { ShellLog } from "@/features/shells/application/shellLog";
 import { openComponentRealm } from "./componentRealm";

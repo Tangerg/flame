@@ -14,7 +14,7 @@ installed component still has work to finish.
 | What did a Session commit? | [Agent](src/features/agent/adapters/agent.ts) owns the client projection, command bindings, interrupt coordination and stream lifetimes. |
 | What is the user writing? | [Composer](src/features/composer/adapters/composerStatePorts.ts) captures the draft, ordered attachments, editor selection and delivery intent. |
 | Which material is visible? | [Navigation](src/lib/navigation.ts) defines the URL. [Workspace](src/features/workspace/adapters/workspace.ts) manages tabs, readers, inspections and local actions. |
-| What can an installed component do? | [Installed plugins](src/features/plugins/adapters/installedPlugins.ts) bind the [Component SDK](../../sdk/typescript/component/README.md) to a release and a live connection. |
+| What can an installed component do? | [Installed plugins](src/features/plugins/installedPlugins.ts) bind the [Component SDK](../../sdk/typescript/component/README.md) to a release and a live connection. |
 | How does it look? | [Web design](DESIGN.md) describes product interactions. [Shared UI](../../packages/ui/README.md) supplies controls and [icons](../../packages/icons/README.md) supply drawings. |
 
 Cross-feature code imports the owner's `public/` surface. Pass a narrow capability
@@ -22,6 +22,15 @@ to commands and expose the same instance through hooks. Keep deterministic
 decisions in the domain and I/O in adapters. The shell composes product surfaces.
 The [extension host](src/extensions/) handles registration, lifetime and
 lookup independently of the shell.
+
+Source points down, and a type or a re-export counts like any other import. From
+the top the folders are `app`, `pages`, `features`, `extensions`, then `ui` and
+`platform`, then `lib` and `foundation`. Inside a feature what draws is at the
+top, with the files that put the feature together. Below it stand `adapters` and
+`presentation`, then `application`, then `domain`. When `application` needs an
+effect, it declares what it needs and the feature's own composition hands it in.
+A file in `public/` offers either what a feature knows or what it draws, so that
+code below the UI of another one can use the first without the second.
 
 A mark on an element has one owner as well. The file that sets a `data-`
 attribute exports what to spread on the element and a function for each question

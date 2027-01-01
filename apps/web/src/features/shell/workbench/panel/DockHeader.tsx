@@ -15,7 +15,7 @@ import { AgentSurfaceHeader, retainDraftFocus } from "@/ui/agent/index";
 import { useComposer } from "@/features/composer/public/composer";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useT } from "@/lib/i18n/index";
-import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
+import { shellStyles as sh } from "./shellStyles";
 
 export function DockHeader({
   tabs,

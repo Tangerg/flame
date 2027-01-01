@@ -1,6 +1,6 @@
 import { shownOverlays } from "@flame/ui";
 import type { NotificationFeed } from "@/features/notifications/public/notifications";
-import type { InstalledPluginsOwner } from "@/features/plugins/adapters/installedPlugins";
+import type { InstalledPluginsOwner } from "@/features/plugins/installedPlugins";
 import { t } from "@/lib/i18n/index";
 
 export function prepareWindowExit(

@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react";
-import type { InstalledPackageState } from "@/features/plugins/adapters/packages";
+import type { InstalledPackageState } from "./packages";
 const InstalledPluginsContext = createContext<InstalledPackageState | null>(null);
 export function InstalledPluginsProvider({
   value,

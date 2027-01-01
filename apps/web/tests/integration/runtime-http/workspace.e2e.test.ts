@@ -1,4 +1,4 @@
-import { releaseID } from "@/features/plugins/adapters/packages";
+import { releaseID } from "@/features/plugins/application/packages";
 import { openComponentRealm } from "./componentRealm";
 import { faultUnaryResponse, lookupKey } from "./transportFaults";
 import { openWebSession } from "./webSessionFixture";

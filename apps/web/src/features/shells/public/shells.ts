@@ -8,4 +8,3 @@ export {
   useSessionShell,
   type SessionShell,
 } from "@/features/shells/application/sessionShells";
-export { ShellStopButton } from "@/features/shells/ui/ShellStopButton";

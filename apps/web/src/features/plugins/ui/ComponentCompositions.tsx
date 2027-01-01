@@ -17,7 +17,7 @@ import {
   operationBinding,
   usePackages,
   packageId,
-} from "@/features/plugins/adapters/packages";
+} from "@/features/plugins/application/packages";
 import {
   ComponentModules,
   type HostedComponent,

@@ -5,7 +5,8 @@ import {
   renderMessageBlocks,
   type RowSteps,
 } from "@/features/chat/message/ui/BlockRenderer";
-import { SteerInputStatus, type TranscriptRow } from "@/features/agent/public/conversation";
+import type { TranscriptRow } from "@/features/agent/public/conversation";
+import { SteerInputStatus } from "@/features/agent/public/steerInputStatus";
 import type { TurnChange } from "@/features/chat/message/application/turnChanges";
 import {
   memo,

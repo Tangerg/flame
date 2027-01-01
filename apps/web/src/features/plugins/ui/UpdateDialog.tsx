@@ -1,15 +1,15 @@
 import { useState } from "react";
 import { Facts, FormDialog, Metadata, Notice, SkeletonText, type FormDialogProps } from "@flame/ui";
-import { usePluginRelease, type PackageOperations } from "@/features/plugins/adapters/packages";
-import type { PackageChoice } from "@/features/plugins/adapters/packageSource";
+import { usePluginRelease, type PackageOperations } from "@/features/plugins/application/packages";
+import type { PackageChoice } from "@/features/plugins/application/packageSource";
 import {
   acceptRelease,
   discardRelease,
   DISTRIBUTION,
   settingsAfter,
   stageRelease,
-} from "@/features/plugins/adapters/pluginTasks";
-import type { CommandState } from "@/features/plugins/adapters/trackedCommands";
+} from "@/features/plugins/application/pluginTasks";
+import type { CommandState } from "@/features/plugins/application/trackedCommands";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { failureText } from "@/lib/rpcErrors";
 import { CommandNotice } from "./CommandNotice";

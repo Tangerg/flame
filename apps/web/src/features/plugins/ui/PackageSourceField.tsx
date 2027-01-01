@@ -1,8 +1,8 @@
 import type { CatalogEntry } from "@flame/runtime-client/wire";
 import { ImportField, FormField, Notice, Select } from "@flame/ui";
-import { usePluginCatalog } from "@/features/plugins/adapters/packages";
-import type { PackageChoice } from "@/features/plugins/adapters/packageSource";
-import { DISTRIBUTION } from "@/features/plugins/adapters/pluginTasks";
+import { usePluginCatalog } from "@/features/plugins/application/packages";
+import type { PackageChoice } from "@/features/plugins/application/packageSource";
+import { DISTRIBUTION } from "@/features/plugins/application/pluginTasks";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { failureText } from "@/lib/rpcErrors";
 import { tupleKey } from "@/lib/tupleKey";

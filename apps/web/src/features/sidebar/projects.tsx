@@ -21,11 +21,8 @@ import {
   groupSignal,
 } from "@/features/navigation/public/workIndex";
 import { useSidebar } from "@/features/sidebar/ui/SidebarProvider";
-import {
-  ProjectNameDialog,
-  useProjects,
-  useProjectsAccess,
-} from "@/features/projects/public/projects";
+import { ProjectNameDialog } from "@/features/projects/public/projectNameDialog";
+import { useProjects, useProjectsAccess } from "@/features/projects/public/projects";
 import { definePlugin } from "@/extensions/definePlugin";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 

@@ -1,4 +1,4 @@
-import { SYSTEM_THEME } from "@/features/theme/kit/appearance";
+import { SYSTEM_THEME } from "@/features/theme/domain/appearance";
 import type { Scheme } from "@/lib/appearance";
 import { COLOR_THEME } from "@/features/theme/public/extensionPoints";
 import { lookupExtensionByKey, lookupExtensionPoint } from "@/extensions/selectors/extensions";

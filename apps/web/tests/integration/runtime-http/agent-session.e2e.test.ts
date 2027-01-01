@@ -21,8 +21,8 @@ import { buildTranscriptRows } from "@/features/agent/application/conversation/t
 import { ProblemPresentation } from "@/features/agent/application/view/problemPresentation";
 import type { AgentAccess } from "@/features/agent/public/agent";
 import { DraftContent } from "@/features/composer/domain/draft";
-import { createSystemNotifier } from "@/features/notifications/systemNotifier";
-import { startSystemNotificationRouting } from "@/features/notifications/systemNotificationRouting";
+import { createSystemNotifier } from "@/features/notifications/application/systemNotifier";
+import { startSystemNotificationRouting } from "@/features/notifications/application/systemNotificationRouting";
 import { createProviderGate, longTaskReads } from "./fakeProvider";
 import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 import { faultUnaryResponse } from "./transportFaults";

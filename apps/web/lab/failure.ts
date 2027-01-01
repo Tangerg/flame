@@ -2,8 +2,8 @@ import * as stylex from "@stylexjs/stylex";
 import type { CSSProperties } from "react";
 import { color, surface } from "@flame/ui/tokens.stylex";
 import { typeScaleVariables } from "@flame/ui/typography";
-import { defaultAppearance } from "@/features/theme/kit/appearance";
-import { paletteThemeContribution, type PaletteTheme } from "@/features/theme/kit/palette";
+import { defaultAppearance } from "@/features/theme/domain/appearance";
+import { paletteThemeContribution, type PaletteTheme } from "@/features/theme/domain/palette";
 import { addressURL, readAppearance } from "./address";
 
 export const FAILURE_TITLE_ID = "lab-failure-title";

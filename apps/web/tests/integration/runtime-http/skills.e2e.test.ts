@@ -1,4 +1,4 @@
-import { installationTarget } from "@/features/plugins/adapters/packages";
+import { installationTarget } from "@/features/plugins/application/packages";
 import { mkdir, readFile, rename, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

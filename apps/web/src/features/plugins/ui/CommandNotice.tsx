@@ -1,6 +1,6 @@
 import { isErrorType } from "@flame/runtime-client";
 import { Notice, type NoticeAction, type NoticeDismissal } from "@flame/ui";
-import type { CommandState } from "@/features/plugins/adapters/trackedCommands";
+import type { CommandState } from "@/features/plugins/application/trackedCommands";
 import { useT } from "@/lib/i18n/index";
 import { failureText } from "@/lib/rpcErrors";
 

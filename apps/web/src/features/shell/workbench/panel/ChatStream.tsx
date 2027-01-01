@@ -38,7 +38,7 @@ import {
   useTranscriptReveal,
 } from "@/ui/agent/transcript-reader";
 import { useNotifications } from "@/features/notifications/public/notifier";
-import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
+import { shellStyles as sh } from "./shellStyles";
 import { useT } from "@/lib/i18n/index";
 import { useStartupHold } from "@/lib/startup";
 import { useSeen } from "@/ui/atoms/use-seen";

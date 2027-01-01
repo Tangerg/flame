@@ -11,6 +11,5 @@ export {
   useProjects,
   type ProjectSummary,
 } from "@/features/projects/application/projectQueries";
-export { ProjectNameDialog } from "@/features/projects/ui/ProjectNameDialog";
 export { useShownProjectHome } from "@/features/projects/application/openProjectHome";
 export { useActiveSessionProject } from "@/features/projects/application/activeSessionProject";

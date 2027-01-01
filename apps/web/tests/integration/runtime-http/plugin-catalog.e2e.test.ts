@@ -18,21 +18,21 @@ import { contributionsTo } from "@/extensions/kernel";
 import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
 import { RUNTIME_SERVER_SCOPE, RUNTIME_STREAM } from "@/features/connection/public/services";
 import { createInstalledPluginLoader } from "@/features/plugins";
-import { createInstalledPlugins } from "@/features/plugins/adapters/installedPlugins";
+import { createInstalledPlugins } from "@/features/plugins/installedPlugins";
 import {
   PACKAGES_KEY,
   type PackageOperations,
   PROVIDERS_KEY,
   installationTarget,
   packageScopedId,
-} from "@/features/plugins/adapters/packages";
+} from "@/features/plugins/application/packages";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
 import {
   acceptRelease,
   discardRelease,
   setPluginEnabled,
   stageRelease,
-} from "@/features/plugins/adapters/pluginTasks";
+} from "@/features/plugins/application/pluginTasks";
 import { createAppearanceStore } from "@/features/theme/adapters/appearanceStore";
 import { createWorkspaceEventsPlugin } from "@/features/workspace/events";
 import { createWorkspace } from "@/features/workspace/adapters/workspace";

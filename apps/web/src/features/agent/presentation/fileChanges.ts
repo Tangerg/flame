@@ -43,6 +43,17 @@ export function requestedFileChanges(
   return name === "edit" && typeof args.path === "string" ? [replacedText(args.path, args)] : [];
 }
 
+/** The texts that an edit would exchange, as its arguments hold them. */
+export function requestedReplacement(args: Record<string, unknown>) {
+  const { old_string: before, new_string: after, replace_all: all } = args;
+  return typeof before === "string" &&
+    before &&
+    typeof after === "string" &&
+    (all === undefined || typeof all === "boolean")
+    ? { before, after, all: all === true }
+    : undefined;
+}
+
 function replacedText(path: string, args: Record<string, unknown>, times = 1): FileChange {
   const change: FileChange = { path, status: "modified" };
   const { old_string: before, new_string: after } = args;

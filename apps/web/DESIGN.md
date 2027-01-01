@@ -6,7 +6,7 @@ with their draft intact. Browser and Wails use the same layout.
 
 | Decision | Source |
 | --- | --- |
-| Theme colors, readable ink and contrast | [Scale](src/features/theme/kit/scale.ts) and [palette](src/features/theme/kit/palette.ts) |
+| Theme colors, readable ink and contrast | [Scale](src/features/theme/domain/scale.ts) and [palette](src/features/theme/domain/palette.ts) |
 | Type, spacing, density, shapes and motion | [Theme of Flame UI](../../packages/ui/src/theme.css) |
 | Planes of the window, its bar, the reading margin and the end of a conversation | [Shell](src/ui/agent/shell.stylex.ts) |
 | Shared fields, actions, menus and documents | [Flame UI](../../packages/ui/README.md) |

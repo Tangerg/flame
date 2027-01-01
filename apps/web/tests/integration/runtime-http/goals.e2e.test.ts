@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { asRunId, asSessionId, RpcError } from "@flame/runtime-client";
 import { createProviderGate } from "./fakeProvider";
 import { awaitRun, watchGoal, within, sessionKey, answerText, waitingSet } from "./observation";
-import { installationTarget } from "@/features/plugins/adapters/packages";
+import { installationTarget } from "@/features/plugins/application/packages";
 import { useRuntimeFixture } from "./fixture";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {

@@ -1,6 +1,6 @@
 import type { ContributionScope } from "@/extensions/definePlugin";
 import { COLOR_THEME } from "@/features/theme/public/extensionPoints";
-import { paletteThemeContribution, type PaletteTheme } from "@/features/theme/kit/palette";
+import { paletteThemeContribution, type PaletteTheme } from "@/features/theme/domain/palette";
 import type { AppearancePreferencePort } from "./appearancePreference";
 export function contributePaletteTheme(
   preference: AppearancePreferencePort,

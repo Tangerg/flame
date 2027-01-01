@@ -2,7 +2,7 @@ import type { ComponentType } from "react";
 import { FormField, Select } from "@flame/ui";
 import { defineExtensionPoint } from "@/extensions/contracts";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
-import { useInstalledPlugins } from "@/features/plugins/context";
+import { useInstalledPlugins } from "@/features/plugins/application/installedPluginsContext";
 import { useT } from "@/lib/i18n/index";
 
 interface SharedEffect {
