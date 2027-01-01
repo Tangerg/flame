@@ -287,6 +287,10 @@ func projectToolResult(call *conversation.ToolCall) error {
 		call.Output = scriptOutput(result)
 		return nil
 	}
+	if fields, ok := writtenFields(call.ResultJSON); ok {
+		call.Output = fields
+		return nil
+	}
 	// Unrecognized results retain their original JSON for inspection.
 	output, err := formattedJSON(call.ResultJSON)
 	if err != nil {
@@ -294,6 +298,36 @@ func projectToolResult(call *conversation.ToolCall) error {
 	}
 	call.Output = output
 	return nil
+}
+
+// writtenFields lists the fields of an object that holds a text of several
+// lines, such as a screen or a page. JSON keeps such a text on one line.
+func writtenFields(encoded []byte) (string, bool) {
+	decoder := jsontext.NewDecoder(bytes.NewReader(encoded))
+	if token, err := decoder.ReadToken(); err != nil || token.Kind() != jsontext.KindBeginObject {
+		return "", false
+	}
+	var facts, texts []string
+	for decoder.PeekKind() != jsontext.KindEndObject {
+		var name, text string
+		if json.UnmarshalDecode(decoder, &name) != nil {
+			return "", false
+		}
+		value, err := decoder.ReadValue()
+		if err != nil {
+			return "", false
+		}
+		if value.Kind() != jsontext.KindString || json.Unmarshal(value, &text) != nil {
+			text = value.String()
+		}
+		text = strings.TrimRight(text, "\n")
+		if strings.Contains(text, "\n") {
+			texts = append(texts, "\n"+name+":\n"+text)
+		} else {
+			facts = append(facts, name+": "+text)
+		}
+	}
+	return strings.TrimSpace(strings.Join(append(facts, texts...), "\n")), len(texts) > 0
 }
 
 func scriptOutput(result builtin.ScriptResult) string {
