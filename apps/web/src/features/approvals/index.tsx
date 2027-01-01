@@ -18,7 +18,7 @@ export default definePlugin({
       searchFields: Object.values(APPROVAL_FIELDS),
       icon: "shield-check",
       group: "agent",
-      order: 1,
+      order: 2,
       component: ApprovalsPane,
     });
   },
