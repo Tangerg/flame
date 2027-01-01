@@ -91,7 +91,7 @@ func (w *itemWindow) place(ctx context.Context, item protocol.Item, size int) er
 		if err != nil {
 			return err
 		}
-		ref, err := w.handler.itemReference(ctx, item.SessionKey, item.ID, completeBodyPart, data, "application/json", "")
+		ref, err := w.handler.itemReference(ctx, item.SessionKey, item.ID, completeBodyPart, protocol.Content{Purpose: protocol.ContentResult, MediaType: "application/json"}, data)
 		if err != nil {
 			return err
 		}

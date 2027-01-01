@@ -7,11 +7,12 @@ import {
   type ToolCall,
 } from "@/features/agent/public/sessionView";
 import type { AgentSessionSnapshot } from "@/features/agent/application/runtimeGateway";
+import { mediaPart, type RecordedMedia } from "./recordedMedia";
 import { projectToolCall } from "./toolProjection";
 
 function messageBlocks(
   blocks: Block[],
-  media: AgentSessionSnapshot["media"],
+  media: RecordedMedia,
   itemId: string,
   status: BlockStatus,
   assistant?: Item,
@@ -37,11 +38,8 @@ function messageBlocks(
       case "link":
         return { kind: "reference", label: block.label, text: block.url, itemId };
       case "image":
-      case "attachment": {
-        const part = media.get(block.content.ref);
-        if (!part) throw new Error("message attachment is missing");
-        return { ...part, itemId };
-      }
+      case "attachment":
+        return { ...mediaPart(media, block), itemId };
       case "restricted":
         return { kind: "restricted", part: "reference", itemId };
     }
@@ -139,7 +137,9 @@ export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): Age
         break;
       }
       case "tool": {
-        const call = projectToolCall(item, body, (shellId) => commands.get(shellId));
+        const call = projectToolCall(item, body, snapshot.media, (shellId) =>
+          commands.get(shellId),
+        );
         if (call.command && call.outputPage?.shellId) {
           commands.set(call.outputPage.shellId, call.command);
         }

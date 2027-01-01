@@ -1,9 +1,11 @@
 import { decodeToolResult } from "@flame/runtime-client";
 import type { Item, ItemBody } from "@flame/runtime-client/wire";
 import { BUILTIN_TOOLS } from "@/foundation/protocolValues.generated";
+import type { MediaPart } from "@/features/agent/public/contentBlock";
 import type { ToolCall } from "@/features/agent/public/sessionView";
 import { builtinToolName } from "@/features/agent/domain/toolCategory";
 import { isJSONObject } from "@frame/sdk/json";
+import { mediaPart, type RecordedMedia } from "./recordedMedia";
 
 type ToolPresentation = Pick<ToolCall, "name" | "category" | "source" | "changes"> & {
   arguments: Record<string, unknown>;
@@ -148,14 +150,22 @@ function readFields(result: Record<string, unknown> | undefined): Partial<ToolCa
 function resultFields(
   body: Extract<ItemBody, { type: "tool" }>,
   shape: ToolCall["resultShape"],
+  media: RecordedMedia,
 ): Partial<ToolCall> {
   const result = body.structured;
   if (result === undefined) {
+    const texts: string[] = [];
+    const attachments: MediaPart[] = [];
+    for (const block of body.result ?? []) {
+      if (block.kind === "text" || block.kind === "excerpt") {
+        texts.push(block.text);
+      } else if (block.kind === "image" || block.kind === "attachment") {
+        attachments.push(mediaPart(media, block));
+      }
+    }
     return {
-      result: body.result
-        ?.filter((part) => part.kind === "text" || part.kind === "excerpt")
-        .map((part) => part.text)
-        .join(""),
+      ...(texts.length ? { result: texts.join("\n") } : {}),
+      ...(attachments.length ? { attachments } : {}),
     };
   }
   switch (shape) {
@@ -190,11 +200,12 @@ function resultFields(
 export function projectToolCall(
   item: Item,
   body: Extract<ItemBody, { type: "tool" }>,
+  media: RecordedMedia,
   commandOf: (shellId: string) => string | undefined,
 ): ToolCall {
   const { tool: source, title, problem } = body;
   const presentation = source.origin === "builtin" ? BUILTIN_TOOLS[source.name] : undefined;
-  const fields = resultFields(body, presentation?.resultShape);
+  const fields = resultFields(body, presentation?.resultShape, media);
   const submitted = asRecord(body.arguments) ?? {};
   const editedArgs = asRecord(body.editedArguments);
   const args = editedArgs ?? submitted;

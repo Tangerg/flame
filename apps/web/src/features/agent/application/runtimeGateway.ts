@@ -27,6 +27,7 @@ import type {
   ObservedSession,
 } from "@/features/agent/public/sessionView";
 import type { RunAdmission } from "@flame/runtime-client";
+import type { RecordedMedia } from "@/features/agent/application/session/recordedMedia";
 import type { AgentSessionSummary } from "@/features/agent/application/session/sessionQueries";
 
 export type { RollbackScope };
@@ -42,7 +43,7 @@ export interface AgentSessionSnapshot {
   runs: readonly AgentRunView[];
   /** Messages that a Run accepted and that are not in the history. */
   inputs: readonly InputRecord[];
-  media: ReadonlyMap<string, Exclude<DraftPart, { kind: "text" }>>;
+  media: RecordedMedia;
   beforeItems?: string;
   requests: readonly Request[];
   start: Action;

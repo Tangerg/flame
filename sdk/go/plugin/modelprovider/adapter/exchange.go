@@ -31,15 +31,22 @@ func (c Catalog) admit(request interface{ Validate() error }, connection modelpr
 	return profile, to, nil
 }
 
-func (c Catalog) chat(ctx context.Context, request modelprovider.ChatRequest) (chat.Streamer, error) {
+// chat opens the client for request and returns what to send with it.
+func (c Catalog) chat(ctx context.Context, request *modelprovider.ChatRequest) (chat.Streamer, *chat.Request, error) {
 	profile, to, err := c.admit(request, request.Connection)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	if _, err := profile.Profile.ChatModel(request.Request.Options.Model); err != nil {
-		return nil, invalidInput("model provider: unavailable model")
+	model := request.Request.Options.Model
+	if _, err := profile.Profile.ChatModel(model); err != nil {
+		return nil, nil, invalidInput("model provider: unavailable model")
 	}
-	return profile.Chat(ctx, to, request.Request.Options)
+	sent := &request.Request
+	if profile.ToolMedia == nil || !profile.ToolMedia(model) {
+		sent = textResults(sent)
+	}
+	client, err := profile.Chat(ctx, to, sent.Options)
+	return client, sent, err
 }
 
 func invalidInput(message string) error {
@@ -51,20 +58,20 @@ func exchange(ctx context.Context, client chat.Streamer, request *chat.Request) 
 }
 
 func (c Catalog) stream(ctx context.Context, _ string, request modelprovider.ChatRequest, send frame.Send[chat.ResponseDelta]) (modelprovider.StreamReceipt, error) {
-	client, err := c.chat(ctx, request)
+	client, sent, err := c.chat(ctx, &request)
 	if _, refused := frame.RefusalOf(err); refused {
 		return modelprovider.StreamReceipt{}, err
 	}
 	if err != nil {
 		return modelprovider.NewStreamReceipt(nil, failure(err))
 	}
-	return pluginsdk.ForwardModelStream(ctx, exchange(ctx, client, &request.Request), send, func(response *chat.Response, cause error) (modelprovider.StreamReceipt, error) {
+	return pluginsdk.ForwardModelStream(ctx, exchange(ctx, client, sent), send, func(response *chat.Response, cause error) (modelprovider.StreamReceipt, error) {
 		return modelprovider.NewStreamReceipt(response, failure(cause))
 	})
 }
 
 func (c Catalog) count(ctx context.Context, request modelprovider.ChatRequest) (modelprovider.TokenCount, error) {
-	client, err := c.chat(ctx, request)
+	client, sent, err := c.chat(ctx, &request)
 	if _, refused := frame.RefusalOf(err); refused {
 		return modelprovider.TokenCount{}, err
 	}
@@ -75,7 +82,7 @@ func (c Catalog) count(ctx context.Context, request modelprovider.ChatRequest) (
 	if !offered {
 		return modelprovider.TokenCount{}, invalidInput("model provider: token counting is not offered")
 	}
-	count, err := counter.CountInputTokens(ctx, &request.Request)
+	count, err := counter.CountInputTokens(ctx, sent)
 	if err == nil && count < 0 {
 		err = errors.New("model provider: negative input count")
 	}

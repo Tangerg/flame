@@ -446,9 +446,9 @@ requests an indeterminate progress bar.
   user input with images (`input:1`), assistant output with images
   (`output:1`), or successful named tool (`tool:capture:1`). Only applied
   input and settled items in the originating Session, history and Run are
-  eligible. For tools the recorded portable content must include inline
-  media bytes. The component reads recorded evidence through the captured
-  client, including deferred bodies. Replaying an answer may reread evidence
+  eligible. A tool must have returned the image itself, not a link to it. The
+  component reads recorded evidence through the captured client, including
+  deferred bodies. Replaying an answer may reread evidence
   but never calls a tool. Accepted raster types are PNG, JPEG and WebP.
   Both the encoded image bytes and decoded RGBA size are limited to 64 MiB.
   Invalid or unavailable images leave the description in the answer.

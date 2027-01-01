@@ -8,6 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -29,17 +30,14 @@ type itemSource struct {
 	Digest string `json:"digest"`
 }
 
-func (h *handler) itemReference(ctx context.Context, key protocol.SessionKey, id string, part int, data []byte, mediaType, name string) (*protocol.Content, error) {
-	digest := protocol.ContentDigest(data)
-	token, err := h.signReference(ctx, itemContentPrefix, itemSource{SessionKey: key, ItemID: id, Part: part, Digest: digest})
+func (h *handler) itemReference(ctx context.Context, key protocol.SessionKey, id string, part int, meta protocol.Content, data []byte) (*protocol.Content, error) {
+	meta.SHA256, meta.Bytes = protocol.ContentDigest(data), strconv.Itoa(len(data))
+	var err error
+	meta.Ref, err = h.signReference(ctx, itemContentPrefix, itemSource{SessionKey: key, ItemID: id, Part: part, Digest: meta.SHA256})
 	if err != nil {
 		return nil, err
 	}
-	purpose := protocol.ContentResult
-	if part >= 0 {
-		purpose = protocol.ContentAttachment
-	}
-	return &protocol.Content{Ref: token, SHA256: digest, Bytes: strconv.Itoa(len(data)), Purpose: purpose, MediaType: mediaType, Name: name}, nil
+	return &meta, nil
 }
 
 func (h *handler) readItemContent(ctx context.Context, ref string) (operation.StagedContent, error) {
@@ -64,7 +62,13 @@ func (h *handler) readItemContent(ctx context.Context, ref string) (operation.St
 		}
 		return empty, err
 	}
+	call, called := item.ToolCall()
 	switch {
+	case called && source.Part >= toolResultPart:
+		var recorded bool
+		if value.Data, value.MediaType, recorded = recordedResult(call.Invocation.Result, source.Part); !recorded {
+			return empty, protocol.ErrContentGone
+		}
 	case source.Part >= 0:
 		var blocks []transcript.ContentBlock
 		if found {
@@ -93,12 +97,6 @@ func (h *handler) readItemContent(ctx context.Context, ref string) (operation.St
 		}
 		value.Purpose = string(protocol.ContentAttachment)
 		value.Data, value.MediaType, value.Name = block.Bytes, block.MediaType, block.Name
-	case found && source.Part == toolResultPart:
-		call, ok := item.ToolCall()
-		if !ok || call.Invocation.Result == nil {
-			return empty, protocol.ErrContentGone
-		}
-		value.Data, value.MediaType = toolResultBytes(*call.Invocation.Result)
 	case found && source.Part == completeBodyPart:
 		presented, err := h.items().publicItem(ctx, item)
 		if err != nil {
@@ -116,4 +114,21 @@ func (h *handler) readItemContent(ctx context.Context, ref string) (operation.St
 		return empty, protocol.ErrContentGone
 	}
 	return value, nil
+}
+
+// recordedResult is a whole result or the one part of it that a reference names.
+func recordedResult(result *tool.Result, part int) (data []byte, mediaType string, recorded bool) {
+	if result == nil {
+		return nil, "", false
+	}
+	if part == toolResultPart {
+		data, mediaType = toolResultBytes(*result)
+		return data, mediaType, true
+	}
+	parts := result.Content()
+	if part >= len(parts) {
+		return nil, "", false
+	}
+	data, mediaType = resultPartBytes(parts[part])
+	return data, mediaType, true
 }

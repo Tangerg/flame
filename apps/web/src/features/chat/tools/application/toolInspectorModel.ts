@@ -21,7 +21,7 @@ export function hasToolArguments(tool: Pick<ToolCall, "args">): boolean {
 
 /** Preserve literal output when rendering a live preview or a settled receipt. */
 export function toolInspectorModel(
-  tool: Pick<ToolCall, "args" | "result" | "status" | "lines" | "readWithoutLines">,
+  tool: Pick<ToolCall, "args" | "result" | "status" | "lines" | "readWithoutLines" | "attachments">,
 ): ToolInspectorModel {
   const args = hasToolArguments(tool) ? { text: prettyJSON(tool.args), isJson: true } : emptyBody();
   const result =
@@ -30,7 +30,7 @@ export function toolInspectorModel(
       : typeof tool.result === "string"
         ? { text: tool.result, isJson: false }
         : { text: prettyJSON(tool.result), isJson: true };
-  if (result.text || tool.status !== "ok") return { args, result };
+  if (result.text || tool.attachments || tool.status !== "ok") return { args, result };
   if (tool.readWithoutLines === "past-end") {
     return { args, result, emptyResult: "toolInspector.readPastEnd" };
   }

@@ -21,6 +21,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/models/catalog"
 )
 
 const (
@@ -134,13 +135,15 @@ func (m *travelModel) respond(_ context.Context, request *chat.Request) (*chat.R
 	return toolCallResponse(deferredToolCall(request, id, chat.ToolCall{ID: id, Name: name, Arguments: `{}`})), nil
 }
 
-func openTravelRuntime(t *testing.T, remote *sdk.Server) (*poMCPRuntime, *assemblyConfig, *travelModel) {
+// openTravelRuntime connects remote. A model without facts is one that nobody
+// published.
+func openTravelRuntime(t *testing.T, remote *sdk.Server, facts *catalog.Model) (*poMCPRuntime, *assemblyConfig, *travelModel) {
 	t.Helper()
 	transport := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return remote }, nil))
 	t.Cleanup(transport.Close)
 	model := &travelModel{}
 	cfg := testRuntimeConfig(t)
-	cfg.modelProviders = scriptedProviders{model: chat.ModelFunc(model.respond)}
+	cfg.modelProviders = scriptedProviders{model: chat.ModelFunc(model.respond), facts: facts}
 	cfg.approvalMode = approval.ModeYolo
 	runtime := poMCPOpen(t, cfg)
 	installExternalConnector(runtime)
@@ -167,7 +170,7 @@ func (r *poMCPRuntime) requireCompleted(runID string) {
 func TestAnMCPServerAsksTheUserAndGoesOnWithTheAnswer(t *testing.T) {
 	for name, remote := range travelAgency() {
 		t.Run(name, func(t *testing.T) {
-			runtime, _, model := openTravelRuntime(t, remote)
+			runtime, _, model := openTravelRuntime(t, remote, nil)
 			sessionID := runtime.travelSession("trip")
 			runID := runtime.runText(sessionID, "Book a hotel.", fixtureCommandKey("book"))
 			asked := runtime.pendingRequest(runID, protocol.RequestQuestion)
@@ -231,7 +234,7 @@ func TestAnMCPCallEndsUnfinishedWhenItsServerIsGoneBeforeTheAnswer(t *testing.T)
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			runtime, cfg, model := openTravelRuntime(t, travelAgency()["earlier protocol"])
+			runtime, cfg, model := openTravelRuntime(t, travelAgency()["earlier protocol"], nil)
 			runID := runtime.runText(runtime.travelSession("trip"), "Book a hotel.", fixtureCommandKey("book"))
 			asked := runtime.pendingRequest(runID, protocol.RequestQuestion)
 			runtime = lose(runtime, cfg)
@@ -258,7 +261,7 @@ func TestStoppingARunEndsTheMCPCallThatWaitsForTheUser(t *testing.T) {
 		if ctx.Err() != nil {
 			close(ended)
 		}
-	}))
+	}), nil)
 	runID := runtime.runText(runtime.travelSession("trip"), "Book a hotel.", fixtureCommandKey("book"))
 	runtime.pendingRequest(runID, protocol.RequestQuestion)
 	runtime.must(delivery.RunsCancel, cancelRequest(t, runtime.api, runID, ""), fixtureCommandKey("stop"))
@@ -270,7 +273,7 @@ func TestAnMCPServerThatIsTurnedOffHearsThatItCannotAsk(t *testing.T) {
 	runtime, _, model := openTravelRuntime(t, hesitantAgency(func(context.Context) {
 		close(called)
 		<-ask
-	}, func(context.Context) {}))
+	}, func(context.Context) {}), nil)
 	run := runtime.startText(runtime.travelSession("trip"), "Book a hotel.", fixtureCommandKey("book"))
 	waitForSignal(t, called, "the call")
 	turnedOff := make(chan struct{})
@@ -289,7 +292,7 @@ func TestAnMCPServerThatIsTurnedOffHearsThatItCannotAsk(t *testing.T) {
 }
 
 func TestAnMCPQuestionThatCouldBelongToTwoSessionsReachesNeither(t *testing.T) {
-	runtime, _, model := openTravelRuntime(t, hesitantAgency(together(2), together(2)))
+	runtime, _, model := openTravelRuntime(t, hesitantAgency(together(2), together(2)), nil)
 	first := runtime.startText(runtime.travelSession("first"), "Book a hotel.", fixtureCommandKey("book-first"))
 	second := runtime.startText(runtime.travelSession("second"), "Book a hotel.", fixtureCommandKey("book-second"))
 	for _, watch := range []*sessionObservation{first, second} {

@@ -26,6 +26,9 @@ export type DraftPart =
   | { kind: "reference"; label: string; text: string }
   | { kind: "image"; mime: string; data: string; label?: string };
 
+/** What an item holds beside its text. */
+export type MediaPart = Exclude<DraftPart, { kind: "text" }>;
+
 export interface AssistantTextSource {
   readonly sessionId: string;
   readonly historyId: string;

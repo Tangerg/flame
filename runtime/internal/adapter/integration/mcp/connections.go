@@ -154,7 +154,7 @@ func newClient(
 		ElicitationHandler:     elicit,
 		MultiRoundTrip:         &sdk.MultiRoundTripOptions{Disabled: true},
 	})
-	client.AddSendingMiddleware(markUnanswered)
+	client.AddSendingMiddleware(spellLinks, markUnanswered)
 	return client
 }
 

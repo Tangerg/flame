@@ -180,6 +180,19 @@ rule.
 Remove this entry when Scope accepts the replacement. Change
 `TestLongRunWritesNoSummaryThatMakesNoRoom` so that it expects one summary.
 
+## Scope media in Tool results
+
+The Chat Completions and Mistral clients of Scope v0.88.0 refuse a request with
+media in the result of a Tool, also for a model that reads pictures. The Gemini
+client sends them to every model, but models before Gemini 3 answer with an error.
+The result stays in the history, so each later request fails in the same way.
+
+The [provider adapter](../../sdk/go/plugin/modelprovider/adapter/tool_media.go)
+moves the pictures into a user message after the results for the providers that do
+not declare `ToolMedia`. Remove it with that declaration when the clients do this
+themselves. To check, let a Tool return a picture to a model of an OpenAI-compatible
+endpoint and to `gemini-2.5-pro`, and send another message afterwards.
+
 ## LibreOfficeKit workbook import on macOS
 
 The macOS x64 worker in `@deepseek-ai/libreoffice-kit-darwin-x64` 0.2.4

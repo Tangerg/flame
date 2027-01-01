@@ -14,11 +14,16 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/scope/core/content"
+	"github.com/Tangerg/scope/core/media"
 )
 
 type itemProjection struct {
-	reference func(context.Context, protocol.SessionKey, string, int, []byte, string, string) (*protocol.Content, error)
+	// reference addresses data, one part of an item. meta gives its purpose, media
+	// type and name.
+	reference func(ctx context.Context, key protocol.SessionKey, itemID string, part int, meta protocol.Content, data []byte) (*protocol.Content, error)
 	children  bool
 }
 
@@ -32,7 +37,7 @@ func (p itemProjection) blocks(ctx context.Context, key protocol.SessionKey, id 
 		case transcript.TextContent:
 			blocks = append(blocks, protocol.Block{Kind: protocol.BlockText, Text: part.Text})
 		case transcript.ImageContent, transcript.AttachmentContent:
-			ref, err := p.reference(ctx, key, id, index, part.Bytes, part.MediaType, part.Name)
+			ref, err := p.reference(ctx, key, id, index, protocol.Content{Purpose: protocol.ContentAttachment, MediaType: part.MediaType, Name: part.Name}, part.Bytes)
 			if err != nil {
 				return nil, err
 			}
@@ -236,11 +241,24 @@ func toolTarget(ref tool.Ref, name string, args tool.Arguments) string {
 	return name
 }
 
+const (
+	inlineResultBytes = 32 << 10
+	textMediaType     = "text/plain; charset=utf-8"
+)
+
 func toolResultBytes(result tool.Result) ([]byte, string) {
 	if result.IsText() {
-		return []byte(result.Any().(string)), "text/plain; charset=utf-8"
+		return []byte(result.Any().(string)), textMediaType
 	}
 	return []byte(result.Canonical()), "application/json"
+}
+
+// resultPartBytes is empty for media that a Tool only points to.
+func resultPartBytes(part content.Block) ([]byte, string) {
+	if part.Media == nil {
+		return []byte(part.Text), textMediaType
+	}
+	return part.Media.Source.Bytes, cmp.Or(part.Media.MIME, "application/octet-stream")
 }
 
 func excerpt(data []byte, limit int) string {
@@ -252,21 +270,50 @@ func excerpt(data []byte, limit int) string {
 }
 
 func (p itemProjection) resultContent(ctx context.Context, key protocol.SessionKey, id string, result tool.Result) ([]protocol.Block, jsontext.Value, *protocol.Content, error) {
-	data, mediaType := toolResultBytes(result)
-	if len(data) <= 32<<10 {
-		if result.IsText() {
-			return []protocol.Block{{Kind: protocol.BlockText, Text: string(data)}}, nil, nil, nil
+	if parts := result.Content(); parts != nil {
+		blocks := make([]protocol.Block, len(parts))
+		for index, part := range parts {
+			var err error
+			if blocks[index], err = p.resultPart(ctx, key, id, index, part); err != nil {
+				return nil, nil, nil, err
+			}
 		}
+		return blocks, nil, nil, nil
+	}
+	data, mediaType := toolResultBytes(result)
+	if result.IsText() {
+		block, err := p.resultText(ctx, key, id, toolResultPart, data)
+		return []protocol.Block{block}, nil, nil, err
+	}
+	if len(data) <= inlineResultBytes {
 		return []protocol.Block{}, jsontext.Value(data), nil, nil
 	}
-	ref, err := p.reference(ctx, key, id, toolResultPart, data, mediaType, "")
-	if err != nil {
-		return nil, nil, nil, err
+	ref, err := p.reference(ctx, key, id, toolResultPart, protocol.Content{Purpose: protocol.ContentResult, MediaType: mediaType}, data)
+	return []protocol.Block{}, nil, ref, err
+}
+
+func (p itemProjection) resultPart(ctx context.Context, key protocol.SessionKey, id string, index int, part content.Block) (protocol.Block, error) {
+	data, mediaType := resultPartBytes(part)
+	if part.Media == nil {
+		return p.resultText(ctx, key, id, index, data)
 	}
-	if result.IsText() {
-		return []protocol.Block{{Kind: protocol.BlockExcerpt, Text: excerpt(data, 1024), Content: ref}}, nil, nil, nil
+	if part.Media.Source.Kind != media.SourceBytes {
+		return protocol.Block{Kind: protocol.BlockText, Text: flamemodel.DescribeMedia(part.Media)}, nil
 	}
-	return []protocol.Block{}, nil, ref, nil
+	kind := protocol.BlockAttachment
+	if part.Media.Type().TopLevel() == media.TopLevelImage {
+		kind = protocol.BlockImage
+	}
+	ref, err := p.reference(ctx, key, id, index, protocol.Content{Purpose: protocol.ContentResult, MediaType: mediaType}, data)
+	return protocol.Block{Kind: kind, Content: ref, Label: part.Media.Name}, err
+}
+
+func (p itemProjection) resultText(ctx context.Context, key protocol.SessionKey, id string, part int, text []byte) (protocol.Block, error) {
+	if len(text) <= inlineResultBytes {
+		return protocol.Block{Kind: protocol.BlockText, Text: string(text)}, nil
+	}
+	ref, err := p.reference(ctx, key, id, part, protocol.Content{Purpose: protocol.ContentResult, MediaType: textMediaType}, text)
+	return protocol.Block{Kind: protocol.BlockExcerpt, Text: excerpt(text, 1024), Content: ref}, err
 }
 
 func (h *handler) resultRecord(ctx context.Context, row sessions.ItemRecord) (protocol.ResultRecord, error) {

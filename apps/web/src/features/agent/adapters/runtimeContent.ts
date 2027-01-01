@@ -11,6 +11,7 @@ import {
   attachmentBytes,
   savedAttachment,
   type DraftPart,
+  type MediaPart,
 } from "@/features/agent/public/contentBlock";
 
 function attachmentName(label: string) {
@@ -101,9 +102,6 @@ async function resolveBody(client: FlameClient, item: Item, signal?: AbortSignal
   }
   return body === item.body ? item : { ...item, body };
 }
-
-/** A draft part backed by retained content. */
-export type MediaPart = Exclude<DraftPart, { kind: "text" }>;
 
 async function readMedia(
   client: FlameClient,

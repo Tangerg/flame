@@ -24,3 +24,7 @@ pricing retain their core owners.
 Runtime's model adapter admits choices against the released Scope model
 catalog. Host role configuration, physical endpoint evidence and
 execution token-limit policy retain their existing owners.
+
+`ReplaceResultMedia` and `DescribeMedia` put text in place of the media in Tool
+results that a model or its API does not read. Runtime and the provider adapters
+share them, so a model reads the same words from both.

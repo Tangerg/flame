@@ -33,6 +33,9 @@ type Definition struct {
 	Discover func(context.Context, Client) ([]string, error)
 	// Verify must prove access using this connection. A nil probe never sends a request.
 	Verify func(context.Context, Client) error
+	// ToolMedia reports whether the protocol carries media in the results of Tools
+	// to a model. Without it pictures follow the results as input.
+	ToolMedia func(model string) bool
 }
 
 func (d Definition) WithEmbedding(defaultModel string, build BuildEmbedding) Definition {
