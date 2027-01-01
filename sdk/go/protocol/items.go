@@ -129,6 +129,7 @@ type ListItemsRequest struct {
 	SessionKey
 	PageQuery
 	ItemReadWindow
+	AfterOrdinal    string     `json:"afterOrdinal,omitempty"`
 	RunID           string     `json:"runId,omitempty"`
 	Kind            []ItemKind `json:"kind,omitempty"`
 	Order           ItemOrder  `json:"order,omitempty"`

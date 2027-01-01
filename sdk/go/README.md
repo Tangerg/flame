@@ -137,6 +137,9 @@ reads report `protocol.ErrContentGone` for an unavailable reference.
   Only follow the Run in that history.
 - `GetModelRole` returns the selection version that `SetModelRole` requires.
   A nil `Model` clears a role and advances the version.
+- Set `ListItemsRequest.AfterOrdinal` to the last Item's `Ordinal` to read only
+  later Items in that history. Keep the bound when paging in either order.
+  Use `WatchSession` for changes to Items already read.
 - Follow each page's opaque cursor with the same query and filters, even
   when the page is empty. On `protocol.ErrCursorInvalid`, discard the
   partial result and request the first page again. A `protocol.List[T]`

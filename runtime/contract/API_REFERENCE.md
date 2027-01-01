@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.94ba5ff754b15e9d63d3f4dfff8b1e8c591ce19baf9e0a07e5d0c64a47a69343` · 136 methods
+Protocol `flame.rpc.cc96151572bb9f3fb2d6a077eed21b113b12326fadfab827e691d2b5f8a16b88` · 136 methods
 
 ## Methods
 
@@ -553,6 +553,7 @@ TypeScript validator from this single registry projection.
 | `ListItemsRequest` | `runId` | `nonEmpty` |
 | `ListItemsRequest` | `runId` | `identity` |
 | `ListItemsRequest` | `runId` | `maxLength(256)` |
+| `ListItemsRequest` | `afterOrdinal` | `pattern("^(0|[1-9][0-9]*)$")` |
 | `ResultOriginsRequest` | `invocationIds` | `nonEmptyItems` |
 | `ResultOriginsRequest` | `invocationIds` | `maxItems(500)` |
 | `ResultOriginsRequest` | `invocationIds` | `identityItems` |

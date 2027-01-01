@@ -2428,6 +2428,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     workspaceId: allOf([text(), minLength(1)]),
   }, ["directory", "workspaceId"]),
   ListItemsRequest: object({
+    afterOrdinal: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
     cursor: allOf([text(), maxLength(65536)]),
     historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     includeChildren: flag(),

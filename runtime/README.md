@@ -549,6 +549,11 @@ Session and history IDs from `info.card.session`. Continue `items.next` with
 `items.list` in descending order and the original `includeChildren` choice.
 `itemLimit` and `itemBytes` bound a page.
 
+For new items in the same history, set `items.list`'s `afterOrdinal` to the
+decimal ordinal of the last item already read. Either order returns only items
+with larger ordinals. Keep the same bound on every page. Use `sessions.watch`
+to follow revisions to earlier items.
+
 To follow one turn, pass its `rootRunId` to `sessions.snapshot` or
 `sessions.watch`. History, queued inputs and previews then cover that Run
 and, by default, its descendants. Pass `includeChildren: false` for the root's

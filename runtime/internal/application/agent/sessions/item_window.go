@@ -204,6 +204,9 @@ func (c *QueryCoordinator) readItems(ctx context.Context, f ItemFilter, cursor s
 	kinds := slices.Clone(f.Kinds)
 	slices.Sort(kinds)
 	scope := []string{f.SessionID.String(), f.HistoryID, f.RunID.String(), strconv.FormatBool(f.IncludeChildren), f.Order.String(), strings.Join(kinds, ",")}
+	if f.Beyond != 0 {
+		scope = append(scope, strconv.FormatInt(f.Beyond, 10))
+	}
 	results := !f.ResultsOf.IsZero()
 	if results {
 		namespace = "items.results"

@@ -109,6 +109,9 @@ acknowledgement, notifications and refusals against the dispatched request.
   `RpcProtocolError`.
   Open a new watch after a lost stream or a `historyChanged` reset. Clear the
   view on deletion or loss of access.
+- To read only newer Items, pass the last Item's decimal `ordinal` as
+  `afterOrdinal` to `items.list` in the same history. The bound applies in
+  either order. Use `sessions.watch` for changes to earlier Items.
 - A transport sends each event as the `params` of a `<method>.event`
   notification. For example, `sessions.watch.event` carries exactly one of
   `change`, `reset`, `preview` or `previewEnd`. The generated event types

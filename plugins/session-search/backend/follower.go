@@ -195,13 +195,15 @@ func (f *follower) read(ctx context.Context, card protocol.SessionCard) error {
 // said returns the messages after the ordinal. A message can still change until
 // its Run has finished.
 func (f *follower) said(ctx context.Context, key protocol.SessionKey, after int64) ([]history.Said, error) {
+	request := protocol.ListItemsRequest{
+		SessionKey: key, AfterOrdinal: strconv.FormatInt(after, 10),
+		Kind: []protocol.ItemKind{protocol.ItemUser, protocol.ItemAssistant}, Order: protocol.ItemOrderDesc, IncludeChildren: new(false),
+	}
 	var said []history.Said
 	var pages pagination.Traversal
 	for done := false; !done; done = pages.Cursor() == "" {
-		page, err := f.setup.Runtime.ListItems(ctx, protocol.ListItemsRequest{
-			SessionKey: key, PageQuery: protocol.PageQuery{Cursor: pages.Cursor()},
-			Kind: []protocol.ItemKind{protocol.ItemUser, protocol.ItemAssistant}, Order: protocol.ItemOrderDesc, IncludeChildren: new(false),
-		})
+		request.Cursor = pages.Cursor()
+		page, err := f.setup.Runtime.ListItems(ctx, request)
 		if err != nil {
 			return nil, err
 		}
@@ -210,15 +212,12 @@ func (f *follower) said(ctx context.Context, key protocol.SessionKey, after int6
 			finished[run.ID] = run.Status == protocol.RunStatusFinished
 		}
 		for _, item := range page.Data {
+			if !finished[item.RunID] {
+				continue
+			}
 			ordinal, err := strconv.ParseInt(item.Ordinal, 10, 64)
 			if err != nil {
 				return nil, fmt.Errorf("the ordinal of %s: %w", item.ID, err)
-			}
-			if ordinal <= after {
-				return said, nil
-			}
-			if !finished[item.RunID] {
-				continue
 			}
 			message := history.Message{ItemID: item.ID, Ordinal: ordinal, Author: item.Kind, SentAt: item.CreatedAt}
 			if visible := message.Visible(messageText(item)); strings.TrimSpace(visible) != "" {

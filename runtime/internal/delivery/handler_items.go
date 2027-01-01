@@ -5,6 +5,7 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"strconv"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
@@ -205,6 +206,12 @@ func (h *handler) ListItems(ctx context.Context, in protocol.ListItemsRequest) (
 	f, err := itemFilter(in.SessionKey, in.RunID, in.IncludeChildren, in.Order)
 	if err != nil {
 		return nil, err
+	}
+	if in.AfterOrdinal != "" {
+		f.Beyond, err = strconv.ParseInt(in.AfterOrdinal, 10, 64)
+		if err != nil {
+			return nil, protocol.ErrInvalidParams
+		}
 	}
 	for _, kind := range in.Kind {
 		f.Kinds = append(f.Kinds, string(kind))

@@ -44,7 +44,10 @@ func registerItemConditions(s *Shapes) {
 		{When: whenPresent("content"), Forbidden: []string{"structured"}},
 	}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ItemReadWindow](), Constraints: []FieldConstraint{{Field: "itemBytes", Kind: ConstraintPositive}}})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListItemsRequest](), Constraints: resourceIDs("runId")})
+	s.valueConstraint(FieldConstraintSpec{
+		GoType:      typeOf[protocol.ListItemsRequest](),
+		Constraints: append(resourceIDs("runId"), wideField("afterOrdinal")),
+	})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ResultOriginsRequest](), Constraints: []FieldConstraint{
 		{Field: "invocationIds", Kind: ConstraintNonEmptyItems},
 		{Field: "invocationIds", Kind: ConstraintMaxItems, Limit: pagination.MaximumPageSize},

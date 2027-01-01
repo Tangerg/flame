@@ -746,6 +746,11 @@ func (l ListItemsRequest) validateWire(object wireObject) []FieldError {
 			maxLength("runId", l.RunID, 256),
 		)
 	}
+	if object.present("afterOrdinal") {
+		violations.add(
+			textPattern("afterOrdinal", l.AfterOrdinal, wirePattern4),
+		)
+	}
 	violations.add(
 		nonEmptyText("sessionId", l.SessionID),
 		identifier("sessionId", l.SessionID),
