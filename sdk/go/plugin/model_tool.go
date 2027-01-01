@@ -14,6 +14,7 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/jsonschema"
+	"github.com/Tangerg/scope/jsonschema/jsoncodec"
 )
 
 // ToolConfig is what a Tool is called. The model chooses it by Name and
@@ -157,15 +158,12 @@ func (t modelTool[P, R]) decode(invocation toolcontract.Invocation) (P, error) {
 	if t.input == nil {
 		return t.signature.Decode(invocation)
 	}
-	var input P
 	wire, err := t.input.toWire([]byte(invocation.Arguments()))
 	if err != nil {
-		return input, err
+		var zero P
+		return zero, err
 	}
-	if err := json.Unmarshal(wire, &input, json.RejectUnknownMembers(true)); err != nil {
-		return input, fmt.Errorf("plugin: decode tool arguments: %w", err)
-	}
-	return input, nil
+	return jsoncodec.Unmarshal[P](wire)
 }
 
 func (t queryTool[P, R]) Call(ctx context.Context, invocation toolcontract.Invocation) (toolcontract.Result, error) {

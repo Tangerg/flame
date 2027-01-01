@@ -223,8 +223,10 @@ that the backend's data may have changed. A query sends no such notification.
 Give the Tool a stable `Name`, a short action `Title` for people and a
 `Description` whose first line explains when to use it. The model
 sees arguments and results in snake_case. Published wire types keep their
-camelCase keys. A result of Scope's type `tool.Output` reaches the model as the text
-and files it holds. `Prepared.Tools` and `ToolSummary` become the `tools` export.
+camelCase keys. The projection preserves map keys. As in Scope, numbers
+decoded into `any` are `json.Number` values with their original spelling.
+A result of Scope's type `tool.Output` reaches the model as the text and files
+it holds. `Prepared.Tools` and `ToolSummary` become the `tools` export.
 
 Return ordinary errors. A refusal rejects the call, and any other error of a
 query is a failure whose text the model reads, including a cancellation. After
