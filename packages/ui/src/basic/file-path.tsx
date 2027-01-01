@@ -9,14 +9,18 @@ import { Tooltip } from "./tooltip";
 import { vocab } from "../vocabulary";
 
 const styles = stylex.create({
-  root: { display: "flex", minWidth: 0, alignItems: "baseline" },
+  root: {
+    display: "flex",
+    minWidth: 0,
+    alignItems: "baseline",
+    overflowX: "clip",
+  },
   wrapped: { minWidth: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
   muted: { color: room.folderInk },
   folder: {
     minWidth: "min(1em, 20%)",
     maxWidth: "max-content",
     flex: 1,
-    textAlign: "left",
   },
   slash: { flexShrink: 0 },
   name: { minWidth: 0, flexShrink: 1 },
@@ -75,11 +79,10 @@ function CompactPath({ path }: { path: string }) {
     <>
       {folder && (
         <span
-          dir="rtl"
           data-file-path-part=""
-          {...stylex.props(styles.folder, styles.muted, vocab.truncate)}
+          {...stylex.props(styles.folder, styles.muted, vocab.truncateStart)}
         >
-          <bdi dir="ltr">{folder}</bdi>
+          {folder}
         </span>
       )}
       {path.includes("/") && (

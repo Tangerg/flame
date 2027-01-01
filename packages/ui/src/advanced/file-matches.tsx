@@ -36,9 +36,7 @@ const styles = stylex.create({
   },
   code: { display: "flex", minWidth: 0, whiteSpace: "pre" },
   fragment: { overflow: "hidden", textOverflow: "ellipsis" },
-  preserveTrailingSpace: {
-    "::after": { content: '""', display: "inline-block" },
-  },
+  lead: { whiteSpace: "pre" },
   first: { flexShrink: 0, maxWidth: "100%" },
   found: {
     color: color.foreground,
@@ -132,10 +130,11 @@ function MatchedText({ text, words }: { text: string; words?: RegExp }) {
   return (
     <span dir="ltr" {...stylex.props(styles.code)}>
       {first && lead && (
-        <span dir="rtl" data-match-text="" {...stylex.props(styles.fragment)}>
-          <bdi dir="ltr" {...stylex.props(styles.preserveTrailingSpace)}>
-            {lead}
-          </bdi>
+        <span
+          data-match-text=""
+          {...stylex.props(vocab.truncateStart, styles.lead)}
+        >
+          {lead}
         </span>
       )}
       {first && (

@@ -126,14 +126,13 @@ const styles = stylex.create({
     flexShrink: 1_000_000,
     minWidth: 0,
     color: color.muted,
-    textAlign: "left",
   },
   previous: { flexShrink: 10, minWidth: 0, color: color.muted },
   renamed: { flexShrink: 1 },
   // Two names take precedence over a fragment of their shared folder.
   sharedFolder: { flex: 1, containerType: "inline-size" },
   sharedFolderText: {
-    display: { default: "inline", "@container (width < 3.5rem)": "none" },
+    display: { default: "block", "@container (width < 3.5rem)": "none" },
   },
   // Until approached they leave their room to the path.
   tools: {
@@ -215,21 +214,21 @@ export function ReviewPath({
         </bdi>
         {folder && (
           <span
-            dir="rtl"
-            data-file-path-part=""
             {...stylex.props(
               styles.folder,
               sameFolder && styles.sharedFolder,
               type.uiSm,
-              vocab.truncate,
             )}
           >
-            <bdi
-              dir="ltr"
-              {...stylex.props(sameFolder && styles.sharedFolderText)}
+            <span
+              data-file-path-part=""
+              {...stylex.props(
+                vocab.truncateStart,
+                sameFolder && styles.sharedFolderText,
+              )}
             >
               {folder}
-            </bdi>
+            </span>
           </span>
         )}
         {status && (

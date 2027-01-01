@@ -25,7 +25,6 @@ const styles = stylex.create({
     color: color.muted,
     fontSize: "0.925em",
     fontWeight: weight.regular,
-    textAlign: "left",
   },
 });
 
@@ -62,10 +61,9 @@ export function FileName({
         <span
           data-file-path-part=""
           aria-hidden="true"
-          dir="rtl"
-          {...stylex.props(styles.folder, vocab.truncate)}
+          {...stylex.props(styles.folder, vocab.truncateStart)}
         >
-          <bdi dir="ltr">{location}</bdi>
+          {location}
         </span>
       )}
     </span>

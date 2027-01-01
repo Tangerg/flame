@@ -1970,6 +1970,10 @@ context menu with its own interaction model.
   be read.
 - A paragraph breaks its lines the way its language needs. A sentence in any
   other element takes `vocab.sentence` for that, and sets no `textWrap`.
+- A text on one line loses its end with `vocab.truncate`. One whose end matters
+  most, such as a folder before its file, loses its start with
+  `vocab.truncateStart` and holds the words themselves, without an element
+  around them.
 - Respect reduced motion even for hover and selection highlights.
 
 ## Add a component

@@ -303,10 +303,13 @@ function RowLabel({
           >
             {note && (
               <span
-                dir="rtl"
-                {...stylex.props(rowStyles.note, type.uiXs, vocab.truncate)}
+                {...stylex.props(
+                  rowStyles.note,
+                  type.uiXs,
+                  vocab.truncateStart,
+                )}
               >
-                <bdi dir="auto">{note}</bdi>
+                {note}
               </span>
             )}
             {trailing && (

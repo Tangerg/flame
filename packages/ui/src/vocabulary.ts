@@ -64,6 +64,18 @@ export const vocab = stylex.create({
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   },
+  // Loses its start instead, but still reads from left to right. The marks for
+  // that stand beside the text: WebKit draws the ellipsis over an element in it.
+  truncateStart: {
+    display: "block",
+    direction: "rtl",
+    overflow: "hidden",
+    textAlign: "left",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    "::before": { content: '"\\2066"' },
+    "::after": { content: '"\\2069\\200f"' },
+  },
   wrapText: { whiteSpace: "pre-wrap", overflowWrap: "break-word" },
   sentence: { textWrap: "var(--sentence-wrap)" },
   figures: { fontVariantNumeric: "tabular-nums" },
