@@ -14,6 +14,35 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 )
 
+func TestHistoryPageStopsBeforeAnUnreadableEarlierItem(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("FLAME_HOME", home)
+	ctx := t.Context()
+	_, api, _ := openProtocolRuntime(t, newReplyStub("Latest reply"))
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+		SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home), Title: "Reopen history"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Opening"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	awaitBoundary(t, events, "completed reply")
+	execRuntimeSQL(t, home, `UPDATE session_inputs SET blocks='[]'`)
+
+	request := protocol.ListItemsRequest{SessionKey: session.Key(), ItemReadWindow: protocol.ItemReadWindow{ItemBytes: new(1)}}
+	page, err := api.query[*protocol.ItemPage](ctx, "items.list", request)
+	if err != nil || len(page.Data) != 1 || page.Data[0].Kind != protocol.ItemAssistant || page.NextCursor == "" {
+		t.Fatalf("reopen the latest reply: %+v, %v", page, err)
+	}
+	request.Cursor = page.NextCursor
+	if _, err := api.query[*protocol.ItemPage](ctx, "items.list", request); !errors.Is(err, protocol.ErrInternal) {
+		t.Fatalf("read the damaged opening: %v", err)
+	}
+}
+
 func TestSessionSnapshotReopensHistoryWithinAnItemWindow(t *testing.T) {
 	workspace := t.TempDir()
 	t.Setenv("FLAME_HOME", workspace)

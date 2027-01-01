@@ -76,7 +76,7 @@ type WaitingRoot struct {
 }
 
 // ViewRequest asks for a session at one point. Without a position the read
-// opens a page, which ends at Limit or at the first item that Consume refuses.
+// opens a page, which ends at Limit or when Consume closes the page.
 // With a position it reads what changed since then. Include takes the items
 // outside the page: older ones that can still change, and changed ones.
 type ViewRequest struct {
@@ -162,12 +162,12 @@ func (r *viewRead) open(ctx context.Context, history ItemFilter) (string, error)
 		// A Goal can stop before it publishes its first Item.
 		r.members = append(r.members, root.ID())
 	}
-	next, err := r.coordinator.readItems(ctx, history, "", r.request.Limit, func(row ItemRecord) (bool, error) {
-		accepted, err := r.request.Consume(row)
-		if accepted {
+	next, err := r.coordinator.readItems(ctx, history, "", r.request.Limit, func(row ItemRecord) (ItemStep, error) {
+		step, err := r.request.Consume(row)
+		if step != LeaveItem && err == nil {
 			r.show(row)
 		}
-		return accepted, err
+		return step, err
 	})
 	if err != nil || next.cursor == "" {
 		return "", err
@@ -239,9 +239,9 @@ func (r *viewRead) readRequests(ctx context.Context) error {
 }
 
 func (r *viewRead) include(ctx context.Context, filter ItemFilter, before ItemPosition) error {
-	_, err := r.coordinator.transcript.WalkItems(ctx, filter, before, UnlimitedItems, func(row ItemRecord) (bool, error) {
+	_, err := r.coordinator.transcript.WalkItems(ctx, filter, before, UnlimitedItems, func(row ItemRecord) (ItemStep, error) {
 		r.show(row)
-		return true, r.request.Include(row)
+		return TakeItem, r.request.Include(row)
 	})
 	return err
 }

@@ -178,15 +178,15 @@ func (t *TranscriptStore) walkItems(ctx context.Context, columns string, f sessi
 		if err != nil {
 			return sessions.ItemPosition{}, err
 		}
-		accepted, err := visit(row)
+		step, err := visit(row)
 		if err != nil {
 			return sessions.ItemPosition{}, err
 		}
-		if !accepted {
-			if count == 0 {
-				return sessions.ItemPosition{}, sessions.ErrItemExceedsWindow
-			}
+		switch step {
+		case sessions.LeaveItem:
 			return last, nil
+		case sessions.TakeLastItem:
+			limit = count + 1
 		}
 		last = row.Position
 	}

@@ -37,9 +37,9 @@ func (s *SessionStores) ReadExport(ctx context.Context, id identity.SessionID, h
 			return err
 		}
 		filter := sessions.ItemFilter{SessionID: id, HistoryID: history, IncludeChildren: true, Order: transcript.OldestFirst}
-		_, err = s.transcript.walkItems(ctx, storedTranscriptColumns+", NULL", filter, sessions.ItemPosition{}, sessions.UnlimitedItems, func(row sessions.ItemRecord) (bool, error) {
+		_, err = s.transcript.walkItems(ctx, storedTranscriptColumns+", NULL", filter, sessions.ItemPosition{}, sessions.UnlimitedItems, func(row sessions.ItemRecord) (sessions.ItemStep, error) {
 			out.Items = append(out.Items, row)
-			return true, nil
+			return sessions.TakeItem, nil
 		})
 		return err
 	})
