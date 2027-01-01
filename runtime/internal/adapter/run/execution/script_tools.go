@@ -125,14 +125,14 @@ func scriptFailure(err error) (codemode.Settlement, toolcontract.Output, toolcon
 }
 
 func scriptSuccess(output toolcontract.Output) codemode.Settlement {
+	if len(output.Details) > 0 {
+		return codemode.Settlement{Status: builtin.ScriptCallSucceeded, Value: jsontext.Value(output.Details)}
+	}
 	var value jsontext.Value
 	var err error
-	switch text, textual := output.Text(); {
-	case len(output.Details) > 0:
-		value = jsontext.Value(output.Details)
-	case textual:
+	if text, ok := output.Text(); ok {
 		value, err = json.Marshal(text)
-	default:
+	} else {
 		value, err = json.Marshal(output.Content)
 	}
 	if err != nil {

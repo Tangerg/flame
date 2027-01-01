@@ -1,5 +1,7 @@
 package builtin
 
+import "encoding/json/jsontext"
+
 type CommandResult struct {
 	Output   string             `json:"output"`
 	ExitCode *int               `json:"exitCode,omitzero"`
@@ -89,13 +91,14 @@ func (ScriptStatus) JSONSchemaEnum() []string {
 	}
 }
 
-// ScriptCall records one Tool call a script requested.
+// ScriptCall records one Tool call a script requested. Keep nested values as
+// JSON so numbers stay exact and a delivered null differs from no result.
 type ScriptCall struct {
-	Tool      string           `json:"tool"`
-	Arguments map[string]any   `json:"arguments,omitzero"`
-	Status    ScriptCallStatus `json:"status"`
-	Error     string           `json:"error,omitempty"`
-	Result    any              `json:"result,omitzero"`
+	Tool      string                    `json:"tool"`
+	Arguments map[string]jsontext.Value `json:"arguments,omitzero"`
+	Status    ScriptCallStatus          `json:"status"`
+	Error     string                    `json:"error,omitempty"`
+	Result    jsontext.Value            `json:"result,omitzero"`
 	// OmittedBytes is the size of a succeeded call's result that the script
 	// never received; every result the script received is in Result.
 	OmittedBytes int `json:"omittedBytes,omitzero"`

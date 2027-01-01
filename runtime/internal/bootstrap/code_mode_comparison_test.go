@@ -115,13 +115,18 @@ func TestCodeModeMatchesDirectReadsAcrossWorkspaceAndKnowledgeBase(t *testing.T)
 			t.Fatalf("retained child evidence: %s, %v", encoded, err)
 		}
 		for _, call := range evidence.Calls {
-			expected, field := file, "content"
-			if call.Tool == provider.readName {
-				expected, field = material, "text"
+			var read struct {
+				Content string `json:"content"`
+				Text    string `json:"text"`
 			}
-			values, ok := call.Result.(map[string]any)
-			if !ok || strings.TrimSpace(fmt.Sprint(values[field])) != strings.TrimSpace(expected) ||
-				call.Status != builtin.ScriptCallSucceeded {
+			if err := json.Unmarshal(call.Result, &read); err != nil {
+				t.Fatalf("decode %s result: %v", call.Tool, err)
+			}
+			got, expected := read.Content, file
+			if call.Tool == provider.readName {
+				got, expected = read.Text, material
+			}
+			if strings.TrimSpace(got) != strings.TrimSpace(expected) || call.Status != builtin.ScriptCallSucceeded {
 				t.Fatalf("child read lost its original evidence: %s %s", call.Tool, call.Status)
 			}
 		}

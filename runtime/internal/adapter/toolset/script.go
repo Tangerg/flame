@@ -172,6 +172,7 @@ func (h *scriptHost) result(outcome codemode.Outcome) (builtin.ScriptResult, err
 	for index := range h.calls {
 		size = max(size, index+1)
 	}
+	result.Calls = make([]builtin.ScriptCall, 0, size)
 	received := 0
 	for index := range size {
 		var observed codemode.Observation
@@ -189,28 +190,30 @@ func (h *scriptHost) result(outcome codemode.Outcome) (builtin.ScriptResult, err
 		if request.Tool == "" {
 			continue
 		}
-		call := builtin.ScriptCall{Tool: request.Tool, Status: builtin.ScriptCallNotDispatched}
-		if requested, err := tool.ParseArguments(request.Arguments); err == nil {
-			call.Arguments = requested.Map()
-		}
-		if attempt != nil {
+		call := builtin.ScriptCall{Tool: request.Tool}
+		var effective *tool.Arguments
+		switch {
+		case attempt == nil:
+			call.Status = builtin.ScriptCallNotDispatched
+		case attempt.settled == nil:
 			call.Status = builtin.ScriptCallUnconfirmed
-			if settled := attempt.settled; settled != nil {
-				call.Status = settled.Settlement.Status
-				call.Error = settled.Settlement.Message
-				if settled.Arguments != nil {
-					call.Arguments = settled.Arguments.Map()
-				}
-				if call.Status == builtin.ScriptCallSucceeded {
-					value := settled.Settlement.Value
-					if observed.Received {
-						call.Result = value
-						received += len(value)
-					} else {
-						call.OmittedBytes = len(value) + settled.Settlement.OmittedBytes
-					}
+		default:
+			effective = attempt.settled.Arguments
+			settlement := attempt.settled.Settlement
+			call.Status, call.Error = settlement.Status, settlement.Message
+			if settlement.Status == builtin.ScriptCallSucceeded {
+				if observed.Received {
+					call.Result = settlement.Value
+					received += len(call.Result)
+				} else {
+					call.OmittedBytes = len(settlement.Value) + settlement.OmittedBytes
 				}
 			}
+		}
+		if effective != nil {
+			call.Arguments = effective.Fields()
+		} else if args, err := tool.ParseArguments(request.Arguments); err == nil {
+			call.Arguments = args.Fields()
 		}
 		if observed.Received && call.Result == nil {
 			return builtin.ScriptResult{}, errors.New("script: engine reported an unconfirmed result")

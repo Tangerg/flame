@@ -119,7 +119,7 @@ func recordedScriptResult(t *testing.T, ctx context.Context, api *protocolFixtur
 		t.Fatalf("run %s has no run_script item", runID)
 	}
 	var result builtin.ScriptResult
-	if err := json.Unmarshal(generatedJSON(t, items.Data[index].Body.Structured).Bytes(), &result); err != nil {
+	if err := json.Unmarshal(items.Data[index].Body.Structured, &result); err != nil {
 		t.Fatal(err)
 	}
 	return result
@@ -128,14 +128,21 @@ func recordedScriptResult(t *testing.T, ctx context.Context, api *protocolFixtur
 func TestRunScriptPreservesExactNumbersFromAnInstalledTool(t *testing.T) {
 	r := openCallingRuntime(t, approval.ModeYolo)
 	activateWorkflow(r.poMCPRuntime, filepath.Join(firstPartyPackages, "code-mode"), "script-engine", codemode.Reference, "code-mode")
-	r.installTool(testsupport.Must(pluginsdk.NewQueryTool(fixtureTool, func(context.Context, valueInput) (toolcontract.Output, error) {
-		return toolcontract.NewJSONOutput([]byte(`{"ids":[9007199254740992,9007199254740993],"amounts":[0.10,0.10000000000000001,25e-1,1e-400]}`))
+	const exact = `{"amounts":[0.10,0.10000000000000001,25e-1,1e-400],"ids":[9007199254740992,9007199254740993]}`
+	r.installTool(testsupport.Must(pluginsdk.NewQueryTool(fixtureTool, func(_ context.Context, input valueInput) (toolcontract.Output, error) {
+		if input.Value == "missing" {
+			return toolcontract.NewJSONOutput([]byte("null"))
+		}
+		return toolcontract.NewJSONOutput([]byte(exact))
 	})), nil)
 	name := r.calls[0].Name
 	r.calls[0] = chat.ToolCall{Name: string(builtin.RunScript), Arguments: generatedJSON(t, builtin.ScriptArguments{
 		Summary: "Read IDs and amounts",
 		Tools:   []string{name},
-		Script:  fmt.Sprintf(`const row = await tools[%q]({value: "events"}); return [row.ids, row.amounts];`, name),
+		Script: fmt.Sprintf(`
+const row = await tools[%[1]q]({value: "events"});
+if (await tools[%[1]q]({value: "missing"}) !== null) throw new Error("expected null");
+return [row.ids, row.amounts];`, name),
 	}).String()}
 	run := r.start()
 	run.end()
@@ -143,6 +150,9 @@ func TestRunScriptPreservesExactNumbersFromAnInstalledTool(t *testing.T) {
 	const want = `[[9007199254740992,"9007199254740993"],[0.1,"0.10000000000000001",2.5,"1e-400"]]`
 	if result.Status != builtin.ScriptCompleted || result.Output != want {
 		t.Fatalf("script result = %+v, want %s", result, want)
+	}
+	if len(result.Calls) != 2 || string(result.Calls[0].Result) != exact || string(result.Calls[1].Result) != "null" {
+		t.Fatalf("recorded results lost the original values: %s", generatedJSON(t, result.Calls))
 	}
 }
 

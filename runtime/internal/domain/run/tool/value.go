@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/content"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
@@ -66,9 +65,9 @@ func (a Arguments) Canonical() string {
 
 func (a Arguments) Equal(other Arguments) bool { return a.Canonical() == other.Canonical() }
 
-func (a Arguments) Map() map[string]any {
-	var value map[string]any
-	if err := json.Unmarshal([]byte(a.Canonical()), &value, exactNumbers); err != nil {
+func (a Arguments) Fields() map[string]jsontext.Value {
+	var value map[string]jsontext.Value
+	if err := json.Unmarshal([]byte(a.Canonical()), &value); err != nil {
 		panic(fmt.Sprintf("tool: corrupt Arguments invariant: %v", err))
 	}
 	return value
@@ -138,5 +137,3 @@ func (r *Result) UnmarshalJSONFrom(decoder *jsontext.Decoder) error {
 	*r = value
 	return nil
 }
-
-var exactNumbers = framevalue.Numbers()
