@@ -320,7 +320,10 @@ started itself opens from there and leads back there. List the subagents of a
 Session newest first, each with the beginning of what it came to.
 
 Copy a settled message from its source. A block action copies only that block.
-A selection copies visible text. Follow the [UI selection rules](../../packages/ui/README.md#interaction-and-appearance).
+A selection copies and quotes an answer as it reads, with the numbers of its
+lists, the boxes of its tasks and the table's columns. A formula is taken whole,
+as TeX. Code keeps its own lines. Words from inside one item stand alone. Follow
+the [UI selection rules](../../packages/ui/README.md#interaction-and-appearance).
 Check cross-message selection in the native WebKit host. Controls, gutters
 and paragraph gaps must stay clear. Keep actions reachable by keyboard and
 touch without shifting adjacent text. Editing or regenerating waits for the

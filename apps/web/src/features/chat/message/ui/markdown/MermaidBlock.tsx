@@ -27,6 +27,7 @@ import { useStartupHold } from "@/lib/startup";
 import { clsx } from "clsx";
 import { space } from "@flame/ui/tokens.stylex";
 import { artifactMargin } from "@/ui/atoms/artifact-frame";
+import { copiedAsCode, notCopied } from "@/ui/atoms/excerpt";
 import { useStepResize } from "@/ui/atoms/use-step-resize";
 import { knownDiagramSize } from "./diagramSize";
 import {
@@ -133,12 +134,7 @@ export function MermaidBlock({ code, isWriting = false }: { code: string; isWrit
 
   if (isAwaited && isPending) {
     return (
-      <div
-        ref={frameRef}
-        data-markdown-copy="code-block"
-        data-markdown-copy-text={fencedCode}
-        {...stylex.props(artifactMargin)}
-      >
+      <div ref={frameRef} {...copiedAsCode(fencedCode)} {...stylex.props(artifactMargin)}>
         <ActivityLine
           active={!away}
           icon={iconGlyph("workflow")}
@@ -156,8 +152,7 @@ export function MermaidBlock({ code, isWriting = false }: { code: string; isWrit
         portalFocus.current = currentTarget.contains(target) ? null : target;
       }}
       aria-busy={isPending || undefined}
-      data-markdown-copy="code-block"
-      data-markdown-copy-text={fencedCode}
+      {...copiedAsCode(fencedCode)}
       {...stylex.props(artifactMargin)}
     >
       <FigureFrame
@@ -166,7 +161,7 @@ export function MermaidBlock({ code, isWriting = false }: { code: string; isWrit
         stageRef={stage}
         actions={
           <CodeActions
-            data-markdown-copy="exclude"
+            {...notCopied}
             code={fencedCode}
             labels={{ ...labels, copy: t("message.mermaid.copy") }}
             wrappable={false}

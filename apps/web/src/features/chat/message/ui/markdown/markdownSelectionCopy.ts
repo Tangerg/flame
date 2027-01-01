@@ -1,128 +1,20 @@
-import { clipboardCode, readingTextPresentation } from "@flame/ui";
-import { MARKDOWN_SELECTOR } from "../messageContent";
+import {
+  excerptHTML,
+  excerptText,
+  isOfCode,
+  isOfMarkdown,
+  selectedExcerpt,
+} from "@/ui/atoms/excerpt";
 
-const COPY_ATTR = "data-markdown-copy";
-
-const COPY_TEXT_ATTR = "data-markdown-copy-text";
-
-const COPY_SELECTOR = `[${COPY_ATTR}]`;
-
-const EXCLUDED_SELECTOR = `[${COPY_ATTR}="exclude"], [aria-hidden="true"]`;
-
-const BLOCK_ELEMENTS = new Set([
-  "BLOCKQUOTE",
-  "DIV",
-  "H1",
-  "H2",
-  "H3",
-  "H4",
-  "H5",
-  "H6",
-  "LI",
-  "P",
-  "PRE",
-]);
-
-interface MarkdownClipboardPayload {
-  plainText: string;
-  htmlText: string;
-}
-
-function closestCopyElement(node: Node): Element | null {
-  const element = node instanceof Element ? node : node.parentElement;
-  return element?.closest(COPY_SELECTOR) ?? null;
-}
-
-function textFromNode(node: Node): string {
-  if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
-  if (!(node instanceof Element)) return "";
-
-  if (node.tagName === "TABLE") {
-    return Array.from(node.querySelectorAll("tr"))
-      .map((row) =>
-        Array.from(row.children)
-          .filter((cell) => cell.tagName === "TH" || cell.tagName === "TD")
-          .map((cell) => Array.from(cell.childNodes).map(textFromNode).join("").trim())
-          .join("\t"),
-      )
-      .join("\n");
-  }
-  if (node.tagName === "BR") return "\n";
-
-  const text = Array.from(node.childNodes).map(textFromNode).join("");
-  return BLOCK_ELEMENTS.has(node.tagName) ? `${text}\n` : text;
-}
-
-function sanitizeFragment(fragment: DocumentFragment): void {
-  for (const element of fragment.querySelectorAll("*")) {
-    if (element.matches(EXCLUDED_SELECTOR) || readingTextPresentation(element)) element.remove();
-  }
-  for (const block of Array.from(fragment.querySelectorAll(`[${COPY_ATTR}="code-block"]`))) {
-    block.replaceWith(clipboardCode(block.getAttribute(COPY_TEXT_ATTR) ?? block.textContent));
-  }
-  for (const mention of fragment.querySelectorAll(`[${COPY_ATTR}="file-mention"]`)) {
-    mention.replaceWith(mention.getAttribute(COPY_TEXT_ATTR) ?? mention.textContent ?? "");
-  }
-}
-
-function markdownSelectionPayload(
-  root: HTMLElement,
-  selection: Selection,
-): MarkdownClipboardPayload | null {
-  const range = selection.getRangeAt(0);
-  if (!root.contains(range.startContainer) || !root.contains(range.endContainer)) return null;
-
-  const startBlock = closestCopyElement(range.startContainer);
-  const endBlock = closestCopyElement(range.endContainer);
-  let fileMention: Element | null = null;
-  if (startBlock && startBlock === endBlock && root.contains(startBlock)) {
-    const kind = startBlock.getAttribute(COPY_ATTR);
-    if (kind === "exclude") return null;
-    if (kind === "code-block") {
-      const plainText = startBlock.getAttribute(COPY_TEXT_ATTR);
-      // Code copies what is selected of it.
-      if (plainText === null) return null;
-      return { plainText, htmlText: clipboardCode(plainText).outerHTML };
-    }
-    if (kind === "file-mention") fileMention = startBlock;
-  }
-
-  const fragment = range.cloneContents();
-  // cloneContents omits the common ancestor. Restore only the table structure
-  // around a multi-cell selection so both TSV and rich paste retain the grid.
-  let ancestor: Node | null = range.commonAncestorContainer;
-  while (
-    ancestor instanceof HTMLTableRowElement ||
-    ancestor instanceof HTMLTableSectionElement ||
-    ancestor instanceof HTMLTableElement
-  ) {
-    const wrapper = root.ownerDocument.createElement(ancestor.localName);
-    wrapper.append(fragment);
-    fragment.append(wrapper);
-    ancestor = ancestor.parentNode;
-  }
-  if (fileMention) fragment.replaceChildren(fileMention.cloneNode(true));
-  sanitizeFragment(fragment);
-  const plainText = Array.from(fragment.childNodes).map(textFromNode).join("").trim();
-  if (!plainText) return null;
-  const wrapper = root.ownerDocument.createElement("div");
-  wrapper.append(fragment.cloneNode(true));
-  return { plainText, htmlText: wrapper.innerHTML };
-}
-
+/** Copies what is selected of an answer as it reads, for plain and for rich text. */
 export function installMarkdownCopy(document: Document): () => void {
   const onCopy = (event: ClipboardEvent) => {
     if (event.defaultPrevented || !event.clipboardData) return;
     const selection = document.getSelection();
-    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return;
-    const start = selection.getRangeAt(0).startContainer;
-    const element = start instanceof Element ? start : start.parentElement;
-    const root = element?.closest<HTMLElement>(MARKDOWN_SELECTOR);
-    if (!root) return;
-    const payload = markdownSelectionPayload(root, selection);
-    if (!payload) return;
-    event.clipboardData.setData("text/html", payload.htmlText);
-    event.clipboardData.setData("text/plain", payload.plainText);
+    const excerpt = selection && selectedExcerpt(selection);
+    if (!excerpt || !isOfMarkdown(excerpt) || isOfCode(excerpt)) return;
+    event.clipboardData.setData("text/html", excerptHTML(excerpt));
+    event.clipboardData.setData("text/plain", excerptText(excerpt));
     event.preventDefault();
   };
   document.addEventListener("copy", onCopy, true);

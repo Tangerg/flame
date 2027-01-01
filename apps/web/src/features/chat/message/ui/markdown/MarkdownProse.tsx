@@ -1,6 +1,6 @@
 import type { PropsWithChildren } from "react";
 import { isHanText, Prose, type ProseProps } from "@flame/ui";
-import { MARKDOWN_ROOT } from "../messageContent";
+import { MARKDOWN_ROOT } from "@/ui/atoms/excerpt";
 
 export function MarkdownProse({
   children,

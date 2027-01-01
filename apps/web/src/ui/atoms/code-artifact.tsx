@@ -12,6 +12,7 @@ import { useT } from "@/lib/i18n/index";
 import { edge, prose, space } from "@flame/ui/tokens.stylex";
 import { artifactFrame } from "@/ui/atoms/artifact-frame";
 import { useCodeActionLabels } from "@/ui/atoms/codeActionLabels";
+import { copiedAsCode, notCopied } from "@/ui/atoms/excerpt";
 import { StreamText } from "@/ui/atoms/stream-text";
 import type { RevealedText } from "@/ui/atoms/stream-reveal";
 interface Props {
@@ -106,7 +107,7 @@ export function CodeArtifact({
   const isPreview = preview !== undefined;
   const plainOutput = !isPreview && (lang === "text" || lang === "plaintext" || lang === "txt");
   const commands = {
-    "data-markdown-copy": "exclude",
+    ...notCopied,
     code,
     copyable,
     labels: plainOutput ? { ...labels, copy: t("message.code.copyText") } : labels,
@@ -135,9 +136,8 @@ export function CodeArtifact({
       tabIndex={-1}
       aria-busy={stream ? true : undefined}
       data-variant={isPreview ? "preview" : "code"}
-      data-markdown-copy="code-block"
       // A preview does not show its source.
-      data-markdown-copy-text={isPreview ? code : undefined}
+      {...copiedAsCode(isPreview ? code : undefined)}
       styles={[
         artifactFrame.frame,
         !isPreview && ARTIFACT_SURFACE.source,

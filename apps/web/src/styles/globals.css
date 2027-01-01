@@ -107,7 +107,7 @@ body,
   --wails-draggable: no-drag;
 }
 
-[data-markdown-copy="exclude"] {
+[data-copy="none"] {
   -webkit-user-select: none;
   user-select: none;
 }

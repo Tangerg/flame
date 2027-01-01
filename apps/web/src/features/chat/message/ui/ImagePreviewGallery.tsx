@@ -5,7 +5,8 @@ import { useT } from "@/lib/i18n/index";
 import { imageGalleryLabels } from "@/ui/imageLabels";
 import { useCommandAction } from "@/features/command/public/commandAction";
 import { useMessageSave } from "@/features/chat/public/messageSave";
-import { MARKDOWN_SELECTOR, MESSAGE_CONTENT_SELECTOR } from "./messageContent";
+import { MARKDOWN_SELECTOR } from "@/ui/atoms/excerpt";
+import { MESSAGE_CONTENT_SELECTOR } from "./messageContent";
 
 const PREVIEW_TRIGGER_ATTR = "data-message-image-preview-trigger";
 

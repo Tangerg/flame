@@ -47,6 +47,7 @@ import { MarkdownMath } from "@/features/chat/message/ui/markdown/MarkdownMath";
 import { MermaidBlock } from "@/features/chat/message/ui/markdown/MermaidBlock";
 import { SvgArtifact } from "@/features/chat/message/ui/markdown/SvgArtifact";
 import { artifactMargin } from "@/ui/atoms/artifact-frame";
+import { notCopied } from "@/ui/atoms/excerpt";
 import { StreamText } from "@/ui/atoms/stream-text";
 import type { RevealedText } from "@/ui/atoms/stream-reveal";
 
@@ -397,7 +398,7 @@ function MarkdownLink({
       target={leaves ? "_blank" : undefined}
       rel={leaves ? "noopener noreferrer" : undefined}
       title={title}
-      data-markdown-copy={Object.hasOwn(props, "data-footnote-backref") ? "exclude" : undefined}
+      {...(Object.hasOwn(props, "data-footnote-backref") && notCopied)}
     >
       {label}
     </a>
