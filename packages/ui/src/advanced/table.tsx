@@ -48,7 +48,6 @@ const styles = stylex.create({
     minWidth: 0,
     maxWidth: "100%",
     overscrollBehavior: "contain auto",
-    paddingBlockEnd: frame.railRoom,
     // WebKit can paint past overflow at a fractional sticky-header edge.
     clipPath: "inset(0)",
   },
@@ -337,6 +336,7 @@ function TableRoot({
         label={label}
         pinnedHeader
         pinnedStart
+        railBelow
         {...stylex.props(
           styles.viewport,
           layout === "controls" && styles.controls,

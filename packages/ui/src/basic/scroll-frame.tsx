@@ -119,7 +119,6 @@ const styles = stylex.create({
     "--frame-start": inlineEdge,
     "--frame-end": inlineEdge,
     "--frame-top": blockEdge,
-    [told.railRoom]: { default: "0px", [scrollsAcross]: railWidth },
     [told.cover]: {
       default: "transparent",
       [scrolledAcross]: room.ground,
@@ -163,6 +162,8 @@ const styles = stylex.create({
   pinnedHeader: { "--frame-top": "0px" },
   pinnedStart: { "--frame-start": "0px" },
   wholeColumns: { "--frame-end": "0px" },
+  // A variable would have everything in the frame styled again when it begins to scroll.
+  railBelow: { paddingBlockEnd: { default: null, [scrollsAcross]: railWidth } },
   // Without it the last row in view would lie under the lower rail.
   strip: {
     borderBlockEndWidth: railWidth,
@@ -450,6 +451,8 @@ export interface ScrollFrameProps extends ComponentPropsWithRef<"div"> {
   pinnedStart?: boolean;
   /** Set while it scrolls by whole columns, so that none is cut off at its end. */
   wholeColumns?: boolean;
+  /** Set for content that reaches its lower edge. The lower rail then stands below it. */
+  railBelow?: boolean;
   /** How much of its content it shows, where its owner has measured that. */
   share?: ScrollShare;
   /**
@@ -471,6 +474,7 @@ export function ScrollFrame({
   pinnedHeader,
   pinnedStart,
   wholeColumns,
+  railBelow,
   share,
   endRoom,
   ref,
@@ -508,6 +512,7 @@ export function ScrollFrame({
     pinnedHeader && styles.pinnedHeader,
     pinnedStart && styles.pinnedStart,
     wholeColumns && styles.wholeColumns,
+    railBelow && styles.railBelow,
     endRoom !== undefined && both && styles.strip,
   );
   const content = useRender({

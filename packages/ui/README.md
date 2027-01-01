@@ -1828,6 +1828,8 @@ stay in view. The frame measures them and keeps clear of them whatever a search
 or the keyboard brings into view. Set `wholeColumns` when each step of its
 scroll ends on a column. A `ProseTable` pins the same parts with `pinnedHeader`
 and `pinnedColumn`.
+Set `railBelow` for content that reaches its lower edge, such as a drawing. The
+lower rail then stands below it, as it does below text that ends with a margin.
 Pass the reading direction as `dir` when it differs from the interface.
 This keeps the scroll thumb and viewport moving in the same direction.
 An owner that measures its own content, as `TableReader` does, says how much of
