@@ -7,7 +7,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-func (s HistorySnapshot) ValidateToolResults() error {
+func (s HistorySnapshot) validateToolResults() error {
 	owners := make(map[transcript.ToolResultID]identity.ItemID, len(s.ToolResults))
 	for index, blob := range s.ToolResults {
 		if err := blob.Validate(); err != nil {

@@ -230,20 +230,21 @@ func (t *TranscriptStore) UnknownOutcomes(ctx context.Context, sessionID identit
 
 // Select positions first so SQLite can use the Run index without sorting
 // payloads or loading inputs and tool results past the cut.
-func (t *TranscriptStore) forkTranscript(ctx context.Context, id identity.SessionID, through int64) ([]transcript.Item, []transcript.ToolResultBlob, error) {
+func (t *TranscriptStore) forkTranscript(ctx context.Context, id identity.SessionID, through int64, inputs []sessions.InputRecord) ([]transcript.Item, []transcript.ToolResultBlob, error) {
+	admissions := indexForkInputs(inputs)
 	var items []transcript.Item
 	var bodies []transcript.ToolResultBlob
-	err := t.db.eachRow(ctx, `SELECT `+storedTranscriptColumns+`, b.body, b.created_at_ns `+storedTranscriptFrom+`
+	err := t.db.eachRow(ctx, `SELECT `+itemColumns+`, b.body, b.created_at_ns `+itemFrom+`
    WHERE h.seq IN (SELECT item.seq FROM runs r JOIN history_items item ON item.run_id=r.run_id
      WHERE r.session_id=? AND r.seq<=?)
    ORDER BY h.seq`, []any{id, through}, func(row scanRow) error {
 		var stored storedTranscriptRow
 		var body sql.NullString
 		var created sql.NullInt64
-		if err := row.Scan(append(stored.fields(), &body, &created)...); err != nil {
+		if err := row.Scan(append(stored.itemFields(), &body, &created)...); err != nil {
 			return fmt.Errorf("persistence: read fork item %q: %w", stored.ItemID, err)
 		}
-		item, err := stored.restore()
+		item, err := admissions.restore(stored)
 		if err != nil {
 			return err
 		}

@@ -203,8 +203,6 @@ func (s State) Snapshot() Snapshot {
 	return Snapshot{Document: s.Document(), Revision: s.revision.Value(), UpdatedAt: s.updatedAt}
 }
 
-func (v Version) IsUnwritten() bool { return !v.committed }
-
 func (v Version) Revision() (uint64, bool) { return v.revision.Value(), v.committed }
 
 func (v Version) AdvancesTo(next State) error {

@@ -52,7 +52,7 @@ func (s HistorySnapshot) validateHistory() error {
 			return fmt.Errorf("snapshot child run %q: %w", r.ID(), err)
 		}
 	}
-	return s.ValidateToolResults()
+	return s.validateToolResults()
 }
 
 func (s HistorySnapshot) validateRuns() (map[identity.RunID]*HistoryRun, error) {

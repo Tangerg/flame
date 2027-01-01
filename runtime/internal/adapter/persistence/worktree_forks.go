@@ -122,11 +122,11 @@ func (s *SessionStores) PublishWorktreeFork(ctx context.Context, intent sessions
 		}
 		payload := refusal
 		if len(refusal) == 0 {
-			history, plan, err := draft.restore(bound)
+			material, plan, err := draft.restore(bound)
 			if err != nil {
 				return err
 			}
-			entry, err := s.insertFork(ctx, history, draft.PlanBoundaries, plan)
+			entry, err := s.insertFork(ctx, material, plan)
 			if err != nil {
 				return err
 			}
@@ -134,7 +134,7 @@ func (s *SessionStores) PublishWorktreeFork(ctx context.Context, intent sessions
 			if err != nil {
 				return err
 			}
-			publication = &sessions.ForkPublication{History: history, HasPlan: plan != nil}
+			publication = &sessions.ForkPublication{History: material.HistorySnapshot, HasPlan: plan != nil}
 		}
 		_, err = s.replay.Complete(ctx, operation.ReplayRecord{
 			Key: intent.Receipt.Key, Fingerprint: intent.Receipt.Fingerprint, Payload: payload,

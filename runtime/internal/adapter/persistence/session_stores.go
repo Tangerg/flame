@@ -152,7 +152,7 @@ func (s *SessionStores) ApplyFork(ctx context.Context, fork sessions.ForkPlan) (
 		if err := s.requireForkParent(ctx, fork); err != nil {
 			return sessions.CatalogEntry{}, err
 		}
-		return s.insertFork(ctx, fork.History(), fork.PlanBoundaries(), fork.PlanReplacement())
+		return s.insertFork(ctx, fork.Material(), fork.PlanReplacement())
 	})
 }
 
@@ -167,7 +167,8 @@ func (s *SessionStores) requireForkParent(ctx context.Context, fork sessions.For
 	return nil
 }
 
-func (s *SessionStores) insertFork(ctx context.Context, snapshot sessions.HistorySnapshot, boundaries []sessions.RunPlanBoundary, replacement *plan.Replacement) (sessions.CatalogEntry, error) {
+func (s *SessionStores) insertFork(ctx context.Context, material sessions.ForkMaterial, replacement *plan.Replacement) (sessions.CatalogEntry, error) {
+	snapshot := material.HistorySnapshot
 	child := snapshot.Session
 	if err := s.sessions.Insert(ctx, child); err != nil {
 		if isPrimaryKeyViolation(err) {
@@ -184,7 +185,7 @@ func (s *SessionStores) insertFork(ctx context.Context, snapshot sessions.Histor
 	if err := s.restoreRuns(ctx, snapshot); err != nil {
 		return sessions.CatalogEntry{}, err
 	}
-	if err := s.plan.RestoreBoundaries(ctx, boundaries); err != nil {
+	if err := s.plan.RestoreBoundaries(ctx, material.PlanBoundaries); err != nil {
 		return sessions.CatalogEntry{}, err
 	}
 	if err := s.restoreInputs(ctx, snapshot.Session.ID(), snapshot.Inputs); err != nil {
