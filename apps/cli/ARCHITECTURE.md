@@ -16,6 +16,8 @@ resolves the product root and local connection defaults.
 | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | [Cobra commands](internal/delivery/cmd)            | Parse command input, select output and exit status, and keep diagnostics separate from machine-readable stdout. |
 | [Terminal](internal/delivery/terminal)             | Route input to the visible target, edit drafts, review decisions and present the current conversation.          |
+| [Reading](internal/delivery/reading)               | Lay out documents, prose, code and the page that shows them while they grow, on Oolong alone.                   |
+| [Controls](internal/delivery/control)              | Present dialogs, pickers, forms, decision sheets, notices and key hints in one look.                            |
 | [Agent Client Protocol](internal/delivery/acp)     | Translate editor sessions, turns, permissions and cancellation over stdio.                                      |
 | [Runtime binding](internal/adapter/runtimebinding) | Negotiate capabilities, translate protocol values and failures, and own HTTP and stream lifetimes.              |
 
@@ -23,6 +25,10 @@ Application workflows declare the Runtime capabilities they use. Domain types
 own local decisions such as queue order and how to present a tool result.
 Use public protocol types directly when they already express the needed value.
 Keep Cobra, Viper and Oolong at their delivery or adapter edges.
+Terminal presentation is layered: Oolong supplies general widgets, the reading
+and control parts build what Flame needs on them, and the terminal decides what
+to show. Controls use reading, and neither imports anything else of Flame, so
+every screen gets one style and a change stays in one place. `tooling/check-boundaries.mjs` keeps this direction.
 
 ## From draft to accepted command
 
@@ -205,7 +211,7 @@ editor. If the user has already written a draft, keep the input in history.
   Runtime waits for the previous execution to release its Session. If a
   competing Run wins admission, the dashboard observes that Run before
   dispatching again. Other refusals keep the prompt for review.
-- [Pickers](internal/delivery/terminal/picker.go) use the rows drawn by
+- [Pickers](internal/delivery/control/picker.go) use the rows drawn by
   Oolong in the current frame to display the visible range and the actions
   available on the selected row. An action resolves its target with
   `PresentedCurrent` against the frame the user saw. Scrolling a list
@@ -261,7 +267,7 @@ editor. If the user has already written a draft, keep the input in history.
   its natural row count still covers the full draft. Only a visible editor
   with overflow takes the wheel. Its marker uses the same Oolong scroll
   controller and fits in the padding, keeping the text width stable as
-  the draft grows. Each [draft viewport](internal/delivery/terminal/draft_viewport.go)
+  the draft grows. Each [editor view](internal/delivery/control/editor.go)
   keeps the revision and geometry of its last full editor frame. The
   shell and dashboard measure the available rows before painting. On
   resize or when a warning takes space, the editor uses Oolong's caret
@@ -275,6 +281,8 @@ editor. If the user has already written a draft, keep the input in history.
   If a query occupies that border or the editor has no border, the
   confirmation can use spare cells between the Run state and its controls.
   The composer checks a stop reminder against the Run it described on each paint.
+  Above the shell, the [key hints](internal/delivery/control/hints.go) of the
+  layer in front give way to a reminder to repeat a key.
   Clearing a draft can still be acknowledged after that Run ends, even
   if a queued prompt has already started a new one.
   [Inline suggestions](internal/delivery/terminal/prompt_suggestion.go)
@@ -300,6 +308,16 @@ editor. If the user has already written a draft, keep the input in history.
   rows for drawing and text selection. Its measured height separates clicks
   on the fold from clicks on the output. Search and whole-entry copies
   wrap shortened lines without changing the disclosure state.
+  The [reading page](internal/delivery/reading/page.go) decides
+  before each frame how many rows the conversation fills. Oolong keeps the
+  scroll position. The page draws the transcript in fewer rows than the
+  window has and leaves the rest free, so the end of a short turn can stand
+  above the bottom. While the reader follows the end, rows that fold on their
+  own leave their space free instead of pulling the text down. A fold that the
+  reader closes brings earlier rows back if it would leave the window empty.
+  A streamed reply takes the view along until its start reaches the upper
+  third. Every scroll command goes through the page, because only it knows
+  about the free rows.
   The transcript paints before the header and composer so the pinned
   prompt and remaining row count come from the same visible window.
   Opening the reader preserves the selected entry without scrolling the
@@ -309,22 +327,29 @@ editor. If the user has already written a draft, keep the input in history.
   In the full reply, each top-level Markdown block has its own Oolong
   text coordinates. Rewrapping a table can change its projected text
   without invalidating a selection or a match in the next code block.
-  The conversation and reader use the same [Markdown layout](internal/delivery/terminal/reader_markdown.go).
-  A top-level grid that splits cell values across padded rows can use
-  Oolong's labeled records instead. For submitted prompts and
-  [CJK prose](internal/delivery/terminal/prose.go), Unicode line breaks
+  A block that names what follows it, such as a Markdown heading or the title of
+  a changed file, says so itself. The reader [steps between them](internal/delivery/terminal/reader_headings.go)
+  and keeps no second outline.
+  The conversation and reader show the same [document](internal/delivery/reading/markdown.go).
+  A [table](internal/delivery/reading/tables.go) that is wider than the page
+  takes its cells from a layout without wraps and fits the columns itself, at
+  any depth. For submitted prompts and
+  [CJK prose](internal/delivery/reading/prose.go), Unicode line breaks
   are candidates at Oolong cluster boundaries. The resulting rows carry
   the text and spacing for both drawing and selection. Within lists and
   quotations the original document still draws the margin on each line
   and the full width of code blocks. This keeps markers out of copied
   text. A stream can reuse complete sections within Oolong's shared row
   prefix at the same width.
-  While a reply streams, the rendered view holds a possible fence marker
-  at the end of the text and waits for code before showing a new top-level
-  code block. A final update releases any remaining literal text even when
-  no more bytes arrive. The same Markdown projection labels top-level
-  `<language> render` fences as interactive blocks. The source reader and
-  machine output retain the complete answer.
+  Oolong is given a [projection of the source](internal/delivery/reading/source.go):
+  formulas and emphasis in the forms that it reads, a label for a top-level
+  `<language> render` fence, and in a live reply only the marks, table rows,
+  formulas and code blocks that are certain. Finished lines are projected
+  once. A final update releases any remaining literal text even when no more
+  bytes arrive. The source reader and machine output retain the complete
+  answer. A [diagram](internal/delivery/reading/diagram.go) or
+  [equation](internal/delivery/reading/equation.go) draws itself for each
+  width and falls back to its source where it does not fit.
   Oolong accepts navigation while a scan is pending and keeps a revealed
   match in view on resize until the reader scrolls away. During a rescan
   the previous count and visible highlights can be painted together for
@@ -398,7 +423,7 @@ editor. If the user has already written a draft, keep the input in history.
   approval form holds the choice, feedback and argument override until
   submission. The heading shortcut selects a one-time answer through the
   displayed form after checking the field identity and revision. The
-  [decision sheet](internal/delivery/terminal/decision_sheet.go) binds
+  [decision sheet](internal/delivery/control/sheet.go) binds
   its clickable hints to the displayed form and the revisions of its
   controls, including the editor for feedback or a custom answer. The
   primary action keeps the decision it would submit in view. The return

@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/fuzzy"
@@ -130,7 +132,7 @@ func promptSearchSource(message authoring.Message) string {
 			source.WriteByte('\n')
 		}
 		source.WriteByte('@')
-		source.WriteString(statusLineText(file.Name))
+		source.WriteString(reading.OneLine(file.Name))
 	}
 	return source.String()
 }
@@ -146,7 +148,7 @@ func (p *promptView) previewPrompt(message authoring.Message, query string, widt
 		return nil
 	}
 	// Replacing each LF with one space keeps match offsets in the original lines.
-	match, _ := fuzzy.Score(query, withoutCapitals(strings.ReplaceAll(source, "\n", " ")))
+	match, _ := fuzzy.Score(query, control.WithoutCapitals(strings.ReplaceAll(source, "\n", " ")))
 	start := 0
 	if len(match.At) != 0 {
 		// A fuzzy match may start in the body and finish several files later.
@@ -171,26 +173,26 @@ func (p *promptView) previewPrompt(message authoring.Message, query string, widt
 		if start < len(message.Text) && multiline {
 			prefix = text.Of(fmt.Sprintf("%d  ", number), p.theme.Subtle)
 		}
-		room := max(width-previewInset(p.theme.Glyphs)-prefix.Width(), 1)
+		room := max(width-control.PreviewInset(p.theme.Glyphs)-prefix.Width(), 1)
 		if len(offsets) > 0 {
 			if column := body.ColumnOf(offsets[len(offsets)-1]); column >= room {
 				from := body.OffsetAt(column - room/3)
 				body = append(text.Of(ellipsis, p.theme.Muted), body.Slice(from, len(line))...)
 			}
 		}
-		for i, row := range body.Preview(room, defaultPreviewRows-len(rows), ellipsis) {
+		for i, row := range body.Preview(room, control.PreviewRows-len(rows), ellipsis) {
 			if i == 1 {
 				prefix = text.Of(strings.Repeat(" ", prefix.Width()), p.theme.Subtle)
 			}
 			rows = append(rows, append(prefix, row...))
 		}
-		if len(rows) >= defaultPreviewRows {
+		if len(rows) >= control.PreviewRows {
 			break
 		}
 		number++
 		start += len(line) + 1
 	}
-	return previewLines(rows, p.theme.Glyphs)
+	return control.PreviewLines(rows, p.theme.Glyphs)
 }
 
 func (p *promptView) historyPanel() scene.Element {
@@ -205,7 +207,7 @@ func (p *promptView) historyPanel() scene.Element {
 				return
 			}
 			frame.Fill(frame.Bounds(), grid.Style{})
-			box := kit.Box{Theme: quietFrame(p.theme), Frame: kit.Frame{Border: topRule, Title: " Prompt history ", Padding: layout.Symmetric(0, 1)}}
+			box := kit.Box{Theme: control.QuietFrame(p.theme), Frame: kit.Frame{Border: topRule, Title: " Prompt history ", Padding: layout.Symmetric(0, 1)}}
 			inner := box.Draw(frame.View)
 			w, h := inner.Size()
 			if w <= 0 || h <= 0 {
@@ -227,7 +229,7 @@ func (p *promptView) historyPanel() scene.Element {
 				if start+i == total-offset {
 					marker, style = p.theme.Glyphs.Marker+" ", p.theme.Accent
 				}
-				text.Of(marker+statusLineText(promptSummary(message)), style).Truncate(w, p.theme.Glyphs.Ellipsis).Draw(inner, 0, i)
+				text.Of(marker+reading.OneLine(promptSummary(message)), style).Truncate(w, p.theme.Glyphs.Ellipsis).Draw(inner, 0, i)
 				message, _ = cursor.Forward()
 			}
 			shown.Stage(frame, panel{p.composer.recall, rows})

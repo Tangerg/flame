@@ -23,7 +23,7 @@ type inlineImage struct {
 }
 
 func (t *transcriptView) presentImage(image conversation.InlineImage) grid.Drawable {
-	visual := kit.Image{Alt: inlineImageLabel(image), Theme: t.theme}
+	visual := kit.Image{Alt: inlineImageLabel(image), Theme: t.Theme}
 	cell, ok := t.media.runtime.Images().LiveCell()
 	if !ok {
 		return visual
@@ -39,7 +39,7 @@ func (t *transcriptView) prepareImage(id base.BlockID, pending *inlineImage) {
 	pending.data = nil
 	finish := func(err error) {
 		if err != nil {
-			entry.content = presentError(t.theme, fmt.Sprintf("%s: %v", label, err))
+			entry.content = presentError(t.Theme, fmt.Sprintf("%s: %v", label, err))
 		}
 		t.projectEntry(id)
 	}

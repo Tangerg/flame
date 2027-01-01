@@ -3,6 +3,7 @@ package terminal
 import (
 	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -29,7 +30,7 @@ func (a *app) handleKey(key input.Key) bool {
 		a.disarmConfirmation(key, "")
 	}
 	switch {
-	case a.stack.hasModal():
+	case a.stack.HasModal():
 		return false
 	case a.shell.TranscriptFocused():
 		return a.handleTranscriptKey(key)
@@ -44,7 +45,7 @@ func (a *app) matchConfiguredAction(key input.Key) (matched, handled bool) {
 		keys = a.keys.reading
 	}
 	route := a.stack.Element()
-	if a.stack.hasModal() {
+	if a.stack.HasModal() {
 		keys = a.keys.global
 		if sheet := a.prompts.sheet(); sheet != nil && sheet.Foreground() {
 			keys, route = a.keys.decision, sheet.Element()
@@ -90,7 +91,7 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 			a.search.dismiss()
 			return true
 		}
-		if a.reviewReader.cancel() || a.reader.cancel() || a.stack.leaveDialog() {
+		if a.reviewReader.cancel() || a.reader.cancel() || a.stack.LeaveDialog() {
 			return true
 		}
 		if a.sessions.dashboardOpen() {
@@ -114,7 +115,7 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 		}
 		return true
 	}
-	if a.stack.hasModal() {
+	if a.stack.HasModal() {
 		if sheet := a.prompts.sheet(); sheet != nil && sheet.Foreground() {
 			return a.handleDecisionAction(action)
 		}
@@ -281,19 +282,20 @@ func (a *app) handleTranscriptAction(action keymap.Action) bool {
 }
 
 func (a *app) disarmConfirmation(event input.Event, action keymap.Action) {
+	now := time.Now()
 	switch event := event.(type) {
 	case input.Key:
 		if !event.Down() {
 			return
 		}
 		a.prompt.clearNotice()
-		if (a.confirmation.Armed(confirmClearDraft) || a.confirmation.Armed(confirmTimeline)) && action == base.Dismiss {
+		if (a.confirmation.Armed(confirmClearDraft, now) || a.confirmation.Armed(confirmTimeline, now)) && action == base.Dismiss {
 			return
 		}
-		if a.confirmation.Armed(confirmNewSession) && action == newSession {
+		if a.confirmation.Armed(confirmNewSession, now) && action == newSession {
 			return
 		}
-		if a.confirmation.Armed(confirmQuit) && action == quitApp {
+		if a.confirmation.Armed(confirmQuit, now) && action == quitApp {
 			return
 		}
 	case input.Paste:
@@ -303,6 +305,9 @@ func (a *app) disarmConfirmation(event input.Event, action keymap.Action) {
 		}
 	default:
 		return
+	}
+	if a.confirmation.Armed(confirmQuit, now) {
+		a.stack.Element().Invalidate()
 	}
 	a.confirmation.Reset()
 }
@@ -361,17 +366,28 @@ func (a *app) handleEscape() bool {
 		return true
 	}
 	if err := a.composer.stashPrompt(); err != nil {
-		a.status.warn(err.Error())
+		a.status.Warn(err.Error())
 	}
 	return true
 }
 
 func (a *app) handleQuit() {
-	if !a.confirmation.Confirm(confirmQuit, time.Now()) {
-		a.prompt.flash("repeat "+formatKeyBindings(a.keys.application, quitApp, " or ")+" to quit", confirmQuit.window())
-		return
+	switch {
+	case a.confirmation.Confirm(confirmQuit, time.Now()):
+		a.loop.Quit()
+	case a.stack.HasModal():
+		a.stack.Element().Invalidate()
+		a.after(confirmQuit.window(), a.stack.Element().Invalidate)
+	default:
+		a.prompt.flash(a.repeatToQuit(), confirmQuit.window())
 	}
-	a.loop.Quit()
+}
+
+func (a *app) repeatToQuit() string {
+	if !a.confirmation.Armed(confirmQuit, time.Now()) {
+		return ""
+	}
+	return "repeat " + formatKeyBindings(a.keys.application, quitApp, " or ") + " to quit"
 }
 
 func (a *app) handleCancelGesture() {
@@ -388,7 +404,7 @@ func (a *app) handleCancelGesture() {
 	}
 	message, err := a.composer.message()
 	if err != nil {
-		a.status.warn(err.Error())
+		a.status.Warn(err.Error())
 		return
 	}
 	if !message.IsEmpty() {
@@ -396,7 +412,7 @@ func (a *app) handleCancelGesture() {
 			warnFailed(a.status, "clear the draft", err)
 			return
 		}
-		a.prompt.showNotice(a.cancelHint(true), noticeReadingTime)
+		a.prompt.showNotice(a.cancelHint(true), control.NoticeTime)
 		return
 	}
 	a.runs.cancel()
@@ -406,7 +422,7 @@ func (a *app) handleCancelGesture() {
 func (a *app) cancelHint(cleared bool) promptNotice {
 	run := a.runs.session.runID()
 	keys := formatKeyBindings(a.keys.application, cancelRun, " or ")
-	key := firstKey(a.keys.application, cancelRun)
+	key := control.FirstKey(a.keys.application, cancelRun)
 	title := func(room int) string {
 		active := key != "" && a.offersStop() && a.runs.session.runID() == run
 		switch {
@@ -416,13 +432,13 @@ func (a *app) cancelHint(cleared bool) promptNotice {
 			if active {
 				full += " · repeat " + keys + " to stop"
 			}
-			return fitPromptLabel(room, full, label, "cleared", "empty")
+			return control.FitLabel(room, full, label, "cleared", "empty")
 		case !active:
 			return ""
 		case a.cancelClearsDraft():
-			return fitPromptLabel(room, "use "+keys+" to clear draft, repeat to stop", key+" clears draft", key+" clear")
+			return control.FitLabel(room, "use "+keys+" to clear draft, repeat to stop", key+" clears draft", key+" clear")
 		default:
-			return fitPromptLabel(room, "use "+keys+" to stop", key+" stop")
+			return control.FitLabel(room, "use "+keys+" to stop", key+" stop")
 		}
 	}
 	return promptNotice{title: title}
@@ -476,7 +492,7 @@ func (a *app) handleSessionAction(action keymap.Action) bool {
 		return true
 	case voiceInput:
 		if err := a.startVoice(); err != nil {
-			a.status.warn(err.Error())
+			a.status.Warn(err.Error())
 		}
 		return true
 	case approvalMode:
@@ -524,7 +540,7 @@ func (a *app) toggleMultiline() {
 	p := a.prompt
 	send, newline := p.keys.Keys(sendPrompt), p.keys.Keys(insertNewline)
 	if len(send) == 0 || len(newline) == 0 {
-		a.status.warn("bind both send and newline to use multiline mode")
+		a.status.Warn("bind both send and newline to use multiline mode")
 		return
 	}
 	p.keys.Rebind(sendPrompt, newline...)
@@ -534,12 +550,12 @@ func (a *app) toggleMultiline() {
 	if p.multiline {
 		label = "Multiline on"
 	}
-	label += " · " + firstKey(p.keys, sendPrompt) + " to send"
+	label += " · " + control.FirstKey(p.keys, sendPrompt) + " to send"
 	// A visible draft already shows the new mode and send key. Keep a
 	// second explanation out of the space used by the last reply.
 	switch {
 	case densityForShell(a.loop.Size()).usesMinimalPrompt():
-		a.status.tell(label)
+		a.status.Tell(label)
 	case p.composer.Controller().Empty() || p.transcript.Focused() || p.interrupts.parked():
 		a.flashPrompt(label)
 	default:
@@ -550,7 +566,7 @@ func (a *app) toggleMultiline() {
 func (a *app) steerDraft() {
 	current := a.runs.session
 	if current.waiting() {
-		a.status.warn("the agent is waiting for your answer, " + firstKey(a.keys.application, sendPrompt) + " queues this message")
+		a.status.Warn("the agent is waiting for your answer, " + control.FirstKey(a.keys.application, sendPrompt) + " queues this message")
 		return
 	}
 	if current.steerCondition() == "" {
@@ -560,11 +576,11 @@ func (a *app) steerDraft() {
 	}
 	message, err := a.composer.message()
 	if err != nil {
-		a.status.warn(err.Error())
+		a.status.Warn(err.Error())
 		return
 	}
 	if _, _, command := a.commands.parse(message.Text); command || !message.HasTextInput() {
-		a.status.warn("write an instruction to steer the running turn")
+		a.status.Warn("write an instruction to steer the running turn")
 		return
 	}
 	a.runCommand("steer", message.Text, func() {})
@@ -588,12 +604,12 @@ func (a *app) handlePromptAction(action keymap.Action) bool {
 	}
 	if action == stashPrompt {
 		if err := a.composer.toggleStash(); err != nil {
-			a.status.warn(err.Error())
+			a.status.Warn(err.Error())
 		}
 		return true
 	}
 	if err := a.composer.editExternally(); err != nil {
-		a.status.warn(err.Error())
+		a.status.Warn(err.Error())
 	}
 	return true
 }

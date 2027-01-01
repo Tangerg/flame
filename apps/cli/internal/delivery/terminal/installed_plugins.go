@@ -27,13 +27,13 @@ func (p *pluginScreens) checkCommand(args string) error {
 		func(_ struct{}, err error) {
 			command := "the plugin command " + string(id)
 			if open, ok := errors.AsType[*journal.Unanswered](err); ok {
-				p.warn(command + " is still not confirmed: " + open.Cause.Error())
+				p.Warn(command + " is still not confirmed: " + open.Cause.Error())
 				return
 			}
 			if err != nil {
-				p.warn(command + ": " + err.Error())
+				p.Warn(command + ": " + err.Error())
 			} else {
-				p.tell("confirmed " + command)
+				p.Tell("confirmed " + command)
 			}
 			p.reader.reload()
 		},
@@ -77,7 +77,7 @@ func (p *pluginScreens) RestartPlugin(argument string) error {
 				warnFailed(p, "restart "+named, err)
 				return
 			}
-			p.tell(named + " is restarting")
+			p.Tell(named + " is restarting")
 		},
 	) {
 		return pluginRestartOperation.busy()

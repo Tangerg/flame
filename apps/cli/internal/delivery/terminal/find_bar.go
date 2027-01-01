@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
@@ -22,7 +24,7 @@ type findConfig struct {
 	clipboard base.Clipboard
 	target    func() (*readingSearch, *base.Transcript)
 	accept    func()
-	notices   notices
+	notices   control.Notices
 	reader    *base.Layers
 	bounds    func(image.Point) image.Rectangle
 }
@@ -37,19 +39,25 @@ type findBar struct {
 	footer  scene.Snapshot[footerControls]
 }
 
-func newFindBar(stack *workspaceScene, theme kit.Theme, config findConfig) *findBar {
+func newFindBar(stack *control.Stack, theme kit.Theme, config findConfig) *findBar {
 	editor := kit.NewEditor(kit.EditorConfig{
 		Behavior: base.EditorConfig{SingleLine: true, Placeholder: "Search text", Clipboard: config.clipboard},
 		Scope:    theme.Scope(), Prompt: kit.Glyphs.Prompt,
 	})
 	p := &findBar{field: editor.Controller(), config: config}
 	footer := scene.NewElement(scene.ElementConfig{
-		Paint:  func(frame scene.Frame) { p.drawFooter(frame, theme) },
+		Paint: func(frame scene.Frame) {
+			if stack.DrawRepeat(frame.View, p.bar.FocusedWithin()) {
+				p.footer.Stage(frame, footerControls{})
+				return
+			}
+			p.drawFooter(frame, theme)
+		},
 		Handle: p.click,
 	})
 	body := scene.NewGroup(scene.GroupConfig{
 		Axis:    layout.Down,
-		Element: scene.ElementConfig{Shortcut: onKey(p.handleKey)},
+		Element: scene.ElementConfig{Shortcut: control.OnKey(p.handleKey)},
 		Items: []scene.Item{
 			{Element: editor.Element(), Size: layout.Fixed(1)},
 			{Element: footer, Size: layout.Fixed(1)},
@@ -57,14 +65,14 @@ func newFindBar(stack *workspaceScene, theme kit.Theme, config findConfig) *find
 	})
 	var columns int
 	panel := kit.NewPanel(kit.PanelConfig{
-		Scope: quietFrame(theme).Scope(), Content: body.Element(),
+		Scope: control.QuietFrame(theme).Scope(), Content: body.Element(),
 		Frame: kit.Frame{Padding: layout.Symmetric(0, 1)},
 		Title: func() string { return p.heading(columns-4, theme) },
 	}).Element()
 	p.layers = config.reader
 	if p.layers == nil {
 		// The reader already supplies the global shortcuts.
-		p.layers, panel = stack.Layers, stack.layer(panel)
+		p.layers, panel = stack.Layers, stack.Keyed(panel)
 	}
 	// A local query can start in the same input batch as its shortcut. Keep
 	// it in the current layer so keys and bracketed pastes reach one editor.
@@ -199,16 +207,16 @@ func (s *readingSearch) countWidth() int {
 
 // Keep the controls still while edits change the number of matches.
 func (b *findBar) compact(width int) bool {
-	needed := text.Width(shortNoMatches+"esc") + controlGap
+	needed := text.Width(shortNoMatches+"esc") + control.HintGap
 	if review := b.prompts.shortcut(); review.dialog != nil {
-		needed += text.Width("tab "+review.label) + controlGap
+		needed += text.Width("tab "+review.label) + control.HintGap
 	}
 	return width < needed
 }
 
 func (b *findBar) heading(width int, theme kit.Theme) string {
 	if !b.compact(width) {
-		return fitPromptLabel(width, " "+b.config.title+" ", " Find ")
+		return control.FitLabel(width, " "+b.config.title+" ", " Find ")
 	}
 	search, _ := b.config.target()
 	if search.Query() == "" {
@@ -221,32 +229,32 @@ func (b *findBar) heading(width int, theme kit.Theme) string {
 	case search.display != nil:
 		count, _ = search.display.position(0)
 	}
-	return fitPromptLabel(width, " Find  "+count+" ", " Find "+count+" ", "Find "+count, count)
+	return control.FitLabel(width, " Find  "+count+" ", " Find "+count+" ", "Find "+count, count)
 }
 
 func (b *findBar) drawFooter(frame scene.Frame, theme kit.Theme) {
 	search, _ := b.config.target()
 	shown := footerControls{query: search.Query(), review: b.prompts.shortcut()}
 
-	keep := keyHint{key: "enter", label: "keep", action: base.Submit}
-	cancel := keyHint{key: "esc", label: "cancel", action: base.Cancel}
+	keep := control.Hint{Key: "enter", Label: "keep", Action: base.Submit}
+	cancel := control.Hint{Key: "esc", Label: "cancel", Action: base.Cancel}
 
 	if w, _ := frame.Size(); b.compact(w) {
-		width := shown.review.draw(frame.View, theme, text.Width(cancel.key), &shown.controls)
-		if cancel.line(theme).Width() > width {
-			cancel.label = ""
+		width := shown.review.draw(frame.View, theme, text.Width(cancel.Key), &shown.controls)
+		if cancel.Line(theme).Width() > width {
+			cancel.Label = ""
 		}
 		keys := frame.View.Sub(grid.Area(0, 0, width, 1))
-		shown.controls = append(shown.controls, drawKeyHints(keys, theme, []keyHint{cancel}, keyHint{}, controlGap)...)
+		shown.controls = append(shown.controls, control.DrawHints(keys, theme, []control.Hint{cancel}, control.Hint{}, control.HintGap)...)
 		b.footer.Stage(frame, shown)
 		return
 	}
 	// Leave space for a count before deciding whether to show both actions.
 	needed := search.countWidth()
-	width := shown.review.draw(frame.View, theme, needed+1+text.Width(cancel.key), &shown.controls)
-	edge := width - cancel.line(theme).Width()
-	keepWidth := keep.line(theme).Width() + controlGap
-	room := edge - controlGap
+	width := shown.review.draw(frame.View, theme, needed+1+text.Width(cancel.Key), &shown.controls)
+	edge := width - cancel.Line(theme).Width()
+	keepWidth := keep.Line(theme).Width() + control.HintGap
+	room := edge - control.HintGap
 	if room-keepWidth >= needed {
 		room -= keepWidth
 	}
@@ -259,7 +267,7 @@ func (b *findBar) drawFooter(frame scene.Frame, theme kit.Theme) {
 			status = theme.Glyphs.Ellipsis
 		}
 	case search.problem != nil:
-		status, style = "could not search: "+statusLineText(search.problem.Error()), theme.Danger
+		status, style = "could not search: "+reading.OneLine(search.problem.Error()), theme.Danger
 	case search.Query() != "":
 		status, matches = search.display.position(room)
 		if matches == 0 {
@@ -269,29 +277,29 @@ func (b *findBar) drawFooter(frame scene.Frame, theme kit.Theme) {
 
 	// A large count can need the space of either label. Keep Esc reachable.
 	line := text.Of(status, style)
-	if needed+controlGap > edge {
-		cancel.label = ""
-		edge = width - cancel.line(theme).Width()
+	if needed+control.HintGap > edge {
+		cancel.Label = ""
+		edge = width - cancel.Line(theme).Width()
 	}
-	gap := min(controlGap, max(1, edge-needed))
+	gap := min(control.HintGap, max(1, edge-needed))
 	used := line.Truncate(max(0, edge-gap), theme.Glyphs.Ellipsis).Draw(frame.View, 0, 0)
 
 	// Stay in place as the count changes. Offer both directions together.
-	cancelX := max(0, min(edge, max(text.Width(noMatchLabel), used)+controlGap+keepWidth))
+	cancelX := max(0, min(edge, max(text.Width(noMatchLabel), used)+control.HintGap+keepWidth))
 	x := cancelX
-	hints := []keyHint{cancel}
-	if cancelX-keepWidth >= max(needed, used)+controlGap {
+	hints := []control.Hint{cancel}
+	if cancelX-keepWidth >= max(needed, used)+control.HintGap {
 		x = cancelX - keepWidth
-		hints = []keyHint{keep, cancel}
-		prev := keyHint{key: theme.Glyphs.Ascending, label: "prev", action: previousMatch}
-		next := keyHint{key: theme.Glyphs.Descending, label: "next", action: nextMatch}
-		if matches > 1 && prev.line(theme).Width()+next.line(theme).Width()+2*controlGap <= edge-cancelX {
+		hints = []control.Hint{keep, cancel}
+		prev := control.Hint{Key: theme.Glyphs.Ascending, Label: "prev", Action: previousMatch}
+		next := control.Hint{Key: theme.Glyphs.Descending, Label: "next", Action: nextMatch}
+		if matches > 1 && prev.Line(theme).Width()+next.Line(theme).Width()+2*control.HintGap <= edge-cancelX {
 			hints = append(hints, prev, next)
 		}
 	}
-	for _, control := range drawKeyHints(frame.View.Sub(grid.Area(x, 0, width-x, 1)), theme, hints, keyHint{}, controlGap) {
-		control.area = control.area.Add(image.Pt(x, 0))
-		shown.controls = append(shown.controls, control)
+	for _, key := range control.DrawHints(frame.View.Sub(grid.Area(x, 0, width-x, 1)), theme, hints, control.Hint{}, control.HintGap) {
+		key.Area = key.Area.Add(image.Pt(x, 0))
+		shown.controls = append(shown.controls, key)
 	}
 	b.footer.Stage(frame, shown)
 }

@@ -11,7 +11,9 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/localfile"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -26,35 +28,35 @@ type workspaceChoice struct {
 }
 
 func workspaceName(reference string) string {
-	return statusLineText(path.Base(strings.ReplaceAll(reference, "\\", "/")))
+	return reading.OneLine(path.Base(strings.ReplaceAll(reference, "\\", "/")))
 }
 
 const workspaceColumn = 22
 
 func (a *app) buildWorkspacePicker() {
-	a.workspaceChoices = newPickerDialog(pickerDialogConfig[workspaceChoice]{
-		stack: a.stack, title: "Workspaces", verb: always[workspaceChoice]("choose"),
-		pickerConfig: pickerConfig[workspaceChoice]{
-			placeholder: "search recent workspaces", column: workspaceColumn,
-			label: func(choice workspaceChoice) string { return workspaceName(choice.workspace.Path) },
-			detail: func(choice workspaceChoice) string {
+	a.workspaceChoices = control.NewPickerDialog(control.PickerDialogConfig[workspaceChoice]{
+		Stack: a.stack, Title: "Workspaces", Verb: control.Always[workspaceChoice]("choose"),
+		PickerConfig: control.PickerConfig[workspaceChoice]{
+			Placeholder: "search recent workspaces", Column: workspaceColumn,
+			Label: func(choice workspaceChoice) string { return workspaceName(choice.workspace.Path) },
+			Detail: func(choice workspaceChoice) string {
 				if !choice.available {
 					return "missing" + format.Separator + choice.workspace.Path
 				}
 				return choice.workspace.Path
 			},
-			aside: func(choice workspaceChoice) text.Line { return text.Line{{Text: choice.sessions}} },
-			indicator: func(choice workspaceChoice) text.Line {
-				return chosenMark(a.stack.theme, choice.current)
+			Aside: func(choice workspaceChoice) text.Line { return text.Line{{Text: choice.sessions}} },
+			Indicator: func(choice workspaceChoice) text.Line {
+				return chosenMark(a.stack.Theme, choice.current)
 			},
-			choose: func(choice workspaceChoice) { a.lifecycle.chooseWorkspaceChoice(choice) },
+			Choose: func(choice workspaceChoice) { a.lifecycle.chooseWorkspaceChoice(choice) },
 		},
 	})
 }
 
 func (l *sessionLifecycle) chooseWorkspaceChoice(choice workspaceChoice) {
 	if !choice.available {
-		l.sessions.warn("the workspace is missing: " + choice.workspace.Path)
+		l.sessions.Warn("the workspace is missing: " + choice.workspace.Path)
 		return
 	}
 	if l.sessions.dashboardOpen() {
@@ -114,13 +116,13 @@ func (a *app) chooseAgentWorkspace(d *agentDashboard, location string) error {
 		}
 		switch {
 		case errors.Is(err, protocol.ErrWorkspaceUnavailable):
-			d.notices.warn(err.Error())
+			d.notices.Warn(err.Error())
 		case err != nil:
 			warnFailed(d.notices, "find the workspace", err)
 		case !resolved.IsAvailable():
-			d.notices.warn("the workspace is missing: " + location)
+			d.notices.Warn("the workspace is missing: " + location)
 		case d.target != target || d.targetWorkspace() != root:
-			d.notices.warn("the chosen agent has changed, choose the workspace again")
+			d.notices.Warn("the chosen agent has changed, choose the workspace again")
 		default:
 			d.dispatchIn(resolved.Path)
 		}
@@ -156,11 +158,11 @@ func (l *sessionLifecycle) loadWorkspaceChoices() {
 				return
 			}
 			if len(choices) == 0 {
-				l.sessions.tell("there are no known workspaces")
+				l.sessions.Tell("there are no known workspaces")
 				return
 			}
-			l.sessions.tell("")
-			l.workspaceChoices.show(choices)
+			l.sessions.Tell("")
+			l.workspaceChoices.Show(choices)
 		},
 	)
 }
@@ -214,7 +216,7 @@ func (l *sessionLifecycle) RelocateSession(typed string) error {
 		return err
 	}
 	if directory == l.session.Workspace.Path {
-		l.status.tell("the session is already in " + directory)
+		l.status.Tell("the session is already in " + directory)
 		return nil
 	}
 	target := l.session.Session()
@@ -224,7 +226,7 @@ func (l *sessionLifecycle) RelocateSession(typed string) error {
 			SessionID: target.ID, Version: target.Version, Workspace: &directory,
 		})
 	}, func(protocol.Session) error {
-		l.status.tell(words.done)
+		l.status.Tell(words.done)
 		return nil
 	})
 	return nil

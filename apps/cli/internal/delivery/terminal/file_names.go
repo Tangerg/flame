@@ -9,9 +9,10 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/oolong/ui/core/fuzzy"
+	"github.com/dustin/go-humanize"
 )
 
 // fileFolder is where a search for files starts: a workspace of Runtime, or the
@@ -109,7 +110,7 @@ func (n *namedFiles) limit() string {
 	if n == nil || !n.more {
 		return ""
 	}
-	return "the nearest " + format.Thousands(int64(len(n.files))) + " files"
+	return "the nearest " + humanize.Comma(int64(len(n.files))) + " files"
 }
 
 func (n *namedFiles) has(name namedFile) bool {
@@ -139,7 +140,7 @@ const hiddenFar = 1 << 16
 
 func newNamedFile(path string) namedFile {
 	above := strings.TrimSuffix(path, "/")
-	file := namedFile{path: path, folded: withoutCapitals(path), name: strings.LastIndexByte(above, '/') + 1, far: strings.Count(above, "/")}
+	file := namedFile{path: path, folded: control.WithoutCapitals(path), name: strings.LastIndexByte(above, '/') + 1, far: strings.Count(above, "/")}
 	if strings.HasPrefix(path, ".") || strings.Contains(path, "/.") {
 		file.far += hiddenFar
 	}

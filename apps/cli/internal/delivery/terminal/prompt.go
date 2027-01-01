@@ -3,11 +3,11 @@ package terminal
 import (
 	"fmt"
 	"image"
-	"slices"
-	"strings"
 	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
@@ -169,15 +169,6 @@ func (p *promptView) SetOptions(options authoring.RunOptions, missingProvider st
 	p.model, p.missing = composerModel(options, missingProvider), missingProvider
 }
 
-func fitPromptLabel(room int, options ...string) string {
-	for _, label := range options {
-		if text.Width(label) <= room {
-			return label
-		}
-	}
-	return ""
-}
-
 type promptNotice struct {
 	title           func(int) string
 	modelChanged    bool
@@ -191,13 +182,13 @@ func (n promptNotice) readingLabel(position string, room int) string {
 		line = n.detail
 	}
 	if position == "" {
-		return fitPromptLabel(room, line)
+		return control.FitLabel(room, line)
 	}
 	if line == "" {
-		return fitPromptLabel(room, "Reading "+position, position)
+		return control.FitLabel(room, "Reading "+position, position)
 	}
 	both := position + format.Separator + line
-	return fitPromptLabel(room, "Reading "+both, both, position+" "+line, line, position)
+	return control.FitLabel(room, "Reading "+both, both, position+" "+line, line, position)
 }
 
 func (p *promptView) flash(label string, duration time.Duration) {
@@ -245,7 +236,7 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 		if label != "" {
 			area := grid.Area(editor.Max.X, 0, width-editor.Max.X, 1)
 			frame.Text(area.Min.X, 0, label, reviewShortcutStyle(p.theme))
-			footer.controls = append(footer.controls, footerControl{action: openReview, area: area})
+			footer.controls = append(footer.controls, control.Target{Action: openReview, Area: area})
 			staged.Set(footer)
 		}
 		return
@@ -254,7 +245,7 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 	box.Theme.Surface = grid.Style{}
 	if p.Element().FocusedWithin() {
 		box.Title = pendingKeySequenceHint(p.keys, p.pending.Keys())
-		box.Theme.Border = quietFrame(p.theme).Accent
+		box.Theme.Border = control.QuietFrame(p.theme).Accent
 	}
 	if box.Title == "" && p.notice.title != nil {
 		// Two border cells and a space flank each end of the title.
@@ -318,7 +309,7 @@ func (p *promptView) reviewKey() input.Chord {
 func (p *promptView) reviewLabel(review reviewShortcut, room int) string {
 	var key string
 	if p.transcript.Focused() {
-		key = firstKey(p.transcript.keys, transcriptPrompt, p.reading)
+		key = control.FirstKey(p.transcript.keys, transcriptPrompt, p.reading)
 	} else if chord := p.reviewKey(); chord.Code != 0 {
 		key = chord.String()
 	}
@@ -341,24 +332,10 @@ func (p *promptView) editorArea(space image.Point, review reviewShortcut) (image
 	return image.Rectangle{Max: space}, label
 }
 
-type footerControl struct {
-	action keymap.Action
-	area   image.Rectangle
-}
-
-func controlAt(controls []footerControl, pos image.Point) keymap.Action {
-	for _, control := range controls {
-		if pos.In(control.area) {
-			return control.action
-		}
-	}
-	return ""
-}
-
 type footerControls struct {
 	review   reviewShortcut
 	query    string
-	controls []footerControl
+	controls []control.Target
 }
 
 // footerTarget has only what its action depends on, because a click during a write
@@ -370,7 +347,7 @@ type footerTarget struct {
 }
 
 func (f footerControls) at(pos image.Point) footerTarget {
-	target := footerTarget{action: controlAt(f.controls, pos)}
+	target := footerTarget{action: control.ActionAt(f.controls, pos)}
 	switch {
 	case target.action == openReview:
 		target.review = f.review
@@ -437,14 +414,14 @@ func (p *promptView) drawSearchControls(query string, width int, below string, a
 	const prefix = "Find "
 	suffix := "  " + position
 	if available := room - text.Width(prefix+suffix); available > 0 {
-		line := text.Of(statusLineText(query), p.theme.Text)
+		line := text.Of(reading.OneLine(query), p.theme.Text)
 		label = prefix + line.Truncate(min(width/3, available), p.theme.Glyphs.Ellipsis).String() + suffix
 	}
 	add(searchTranscript, label, p.theme.Accent)
 	if matches > 1 {
 		// Once a search is kept the arrows belong to the editor or transcript.
 		room -= text.Width(label)
-		prevKey, nextKey := firstKey(p.keys, previousMatch), firstKey(p.keys, nextMatch)
+		prevKey, nextKey := control.FirstKey(p.keys, previousMatch), control.FirstKey(p.keys, nextMatch)
 		prev, next := prevKey+" prev", nextKey+" next"
 		switch {
 		case prevKey != "" && nextKey != "" && text.Width(prev+next)+2*gap <= room:
@@ -477,7 +454,7 @@ func (p *promptView) attachmentControl(count, width int) string {
 	if label == "" {
 		return ""
 	}
-	if key := firstKey(p.keys, manageAttachments); key != "" {
+	if key := control.FirstKey(p.keys, manageAttachments); key != "" {
 		guide := label + format.Separator + key + " manage"
 		if text.Width(guide+format.Separator+p.model.full) <= width {
 			return guide
@@ -503,7 +480,7 @@ func (p *promptView) drawFooter(frame scene.Frame, title, position string, foote
 		}
 		area := grid.Area(edge.Min.X, edge.Min.Y, line.Width(), 1)
 		line.Draw(frame.View, area.Min.X, area.Min.Y)
-		footer.controls = append(footer.controls, footerControl{action: action, area: area})
+		footer.controls = append(footer.controls, control.Target{Action: action, Area: area})
 		edge.Min.X = area.Max.X + 1
 		return true
 	}
@@ -531,14 +508,14 @@ func (p *promptView) drawFooter(frame scene.Frame, title, position string, foote
 	}
 	if parked {
 		if t.Focused() && footer.query == "" {
-			footer.controls = append(footer.controls, footerControl{action: openReview, area: grid.Area(0, 0, width, 1)})
+			footer.controls = append(footer.controls, control.Target{Action: openReview, Area: grid.Area(0, 0, width, 1)})
 		}
 		add(&bottom, openReview, p.reviewLabel(footer.review, bottom.Dx()-2), reviewShortcutStyle(p.theme))
 	}
 	if below != "" {
 		count := below + " below"
 		label := count
-		if key := firstKey(p.keys, scrollBottom); key != "" {
+		if key := control.FirstKey(p.keys, scrollBottom); key != "" {
 			label += "  " + key
 		}
 		latest := p.theme.Glyphs.Descending + " latest"
@@ -546,7 +523,7 @@ func (p *promptView) drawFooter(frame scene.Frame, title, position string, foote
 		if position != "" {
 			space = top.Max.X - inset - text.Width("Reading "+position) - 3
 		}
-		label = fitPromptLabel(space-2, label, count, below)
+		label = control.FitLabel(space-2, label, count, below)
 		if x := top.Max.X - text.Width(label) - 2; !parked && label != "" && x >= top.Min.X {
 			end := top
 			end.Min.X = x
@@ -599,7 +576,7 @@ func (p *promptView) drawFooter(frame scene.Frame, title, position string, foote
 	return footer
 }
 
-func (p *promptView) drawRunOptions(view grid.View, area image.Rectangle, label, model string) []footerControl {
+func (p *promptView) drawRunOptions(view grid.View, area image.Rectangle, label, model string) []control.Target {
 	style := p.theme.Muted
 	switch p.approvals.current.selected() {
 	case planMode, string(protocol.ApprovalModeAuto):
@@ -626,9 +603,9 @@ func (p *promptView) drawRunOptions(view grid.View, area image.Rectangle, label,
 	line = append(line, text.Of(" ", style)...)
 	x := area.Max.X - line.Width()
 	line.Draw(view, x, area.Min.Y)
-	controls := []footerControl{{action: approvalMode, area: grid.Area(x, area.Min.Y, mode.Width()+1, 1)}}
+	controls := []control.Target{{Action: approvalMode, Area: grid.Area(x, area.Min.Y, mode.Width()+1, 1)}}
 	if model != "" {
-		controls = append(controls, footerControl{action: chooseModel, area: image.Rect(x+mode.Width()+separator.Width(), area.Min.Y, area.Max.X, area.Min.Y+1)})
+		controls = append(controls, control.Target{Action: chooseModel, Area: image.Rect(x+mode.Width()+separator.Width(), area.Min.Y, area.Max.X, area.Min.Y+1)})
 	}
 	return controls
 }
@@ -731,58 +708,8 @@ func (p *promptView) handleFooter(event scene.Event) scene.EventResult {
 	return event.Result(true)
 }
 
-func firstKey(keys *keymap.Map, action keymap.Action, earlier ...*keymap.Map) string {
-	if bindings := keys.KeysAfter(action, earlier...); len(bindings) > 0 {
-		return bindings[0].String()
-	}
-	return ""
-}
-
-// quietFrame lets a frame with the keyboard focus only come forward a little.
-// The accent color is for a decision that is waiting, and the caret already
-// shows where typing goes.
-func quietFrame(theme kit.Theme) kit.Theme {
-	theme.Accent = theme.Border
-	theme.Accent.FG = theme.Border.FG.Blend(theme.Muted.FG, 0.4)
-	return theme
-}
-
 func topRule(g kit.Glyphs) kit.Border {
 	return kit.Border{Top: g.Horizontal, TopLeft: g.Horizontal, TopRight: g.Horizontal}
-}
-
-// keyHint names what a key does next. One with an action also answers a click.
-type keyHint struct {
-	key, label string
-	action     keymap.Action
-	awaits     bool
-	optional   bool     // Show only if space remains after the current actions.
-	captions   []string // Expand a guide key after fitting the actions on its left.
-}
-
-func optionalKey(key, label string, action keymap.Action) keyHint {
-	if key == "" {
-		return keyHint{}
-	}
-	return keyHint{key: key, label: label, action: action, optional: true}
-}
-
-// line puts the key ahead of its label and both behind the text around them.
-func (h keyHint) line(theme kit.Theme) text.Line {
-	if h.awaits {
-		return text.Of(strings.TrimSpace(h.key+" "+h.label), theme.Accent)
-	}
-	if h.key == "" {
-		return text.Of(h.label, theme.Muted)
-	}
-	key := theme.Muted
-	if !h.optional {
-		key.Attr |= grid.Bold
-	}
-	if h.label == "" {
-		return text.Of(h.key, key)
-	}
-	return append(text.Of(h.key, key), text.Of(" "+h.label, theme.Subtle)...)
 }
 
 // promptHints is the row under the composer as it was drawn. Its reading actions
@@ -790,134 +717,51 @@ func (h keyHint) line(theme kit.Theme) text.Line {
 type promptHints struct {
 	entry    *transcriptEntry
 	guide    keymap.Action
-	controls []footerControl
+	controls []control.Target
 }
 
 func (p *promptView) drawHints(view grid.View) promptHints {
 	width, _ := view.Size()
 	hints, guide := p.contextHints(width)
-	gap := controlGap
-	if width >= compactShellColumns {
+	gap := control.HintGap
+	if width >= control.CompactColumns {
 		gap += 2
 	}
-	shown := promptHints{guide: guide.action, controls: drawKeyHints(view, p.theme, hints, guide, gap)}
+	shown := promptHints{guide: guide.Action, controls: control.DrawHints(view, p.theme, hints, guide, gap)}
 	if t := p.transcript; t.Focused() {
 		shown.entry = t.entries[t.selectedID()]
 	}
 	return shown
 }
 
-func (p *promptView) sessionHint() keyHint {
+func (p *promptView) sessionHint() control.Hint {
 	if waiting := p.waitingBehind(); waiting > 0 {
-		return keyHint{key: firstKey(p.keys, showDashboard), label: countedNoun(waiting, "session") + " waiting", action: showDashboard, awaits: true}
+		return control.Hint{Key: control.FirstKey(p.keys, showDashboard), Label: countedNoun(waiting, "session") + " waiting", Action: showDashboard, Awaits: true}
 	}
 	t := p.transcript
 	if p.interrupts.parked() || t.search.Query() != "" || t.selection.Active() || t.Focused() && p.actions().active {
-		return keyHint{}
+		return control.Hint{}
 	}
-	return optionalKey(firstKey(p.keys, showShortcuts), "shortcuts", showShortcuts)
-}
-
-// controlGap sets facts and keys on one row apart without a divider.
-const controlGap = 4
-
-func (h keyHint) draw(view grid.View, theme kit.Theme, x int, controls *[]footerControl) int {
-	used := h.line(theme).Draw(view, x, 0)
-	if h.action != "" {
-		*controls = append(*controls, footerControl{action: h.action, area: grid.Area(x, 0, used, 1)})
-	}
-	return used
-}
-
-// Leave room for the way back after the primary action. Other keys fill the
-// row in order, including when remapped. A guide without a key is a note.
-func drawKeyHints(view grid.View, theme kit.Theme, hints []keyHint, guide keyHint, gap int) []footerControl {
-	width, height := view.Size()
-	if height == 0 {
-		return nil
-	}
-	left, right := 0, width
-	var controls []footerControl
-	hints = slices.DeleteFunc(hints, func(hint keyHint) bool { return hint.key == "" || text.Width(hint.key) > width })
-	guideX := width - guide.line(theme).Width()
-	guideGap := gap
-	switch {
-	case len(hints) == 0:
-		guideGap = 0
-	case !guide.optional && guideX < width:
-		// Preserve the primary action. A guide may come closer than two adjacent actions.
-		if space := guideX - hints[0].line(theme).Width(); space > 0 {
-			guideGap = min(gap, controlGap/2, space)
-			right = guideX - guideGap
-		}
-	}
-	for i, hint := range hints {
-		x := left
-		if i == 0 {
-			if hint.line(theme).Width() > width {
-				hint.label = ""
-			}
-		} else {
-			x += gap
-			if x+hint.line(theme).Width() > right {
-				continue
-			}
-		}
-		left = x + hint.draw(view, theme, x, &controls)
-	}
-	if left+guideGap <= guideX && guideX < width {
-		if len(guide.captions) > 0 {
-			guide.label = fitPromptLabel(guideX-left-guideGap-1, guide.captions...)
-			guideX = width - guide.line(theme).Width()
-		}
-		guide.draw(view, theme, guideX, &controls)
-	}
-	return controls
-}
-
-// keyHintRow shows what the keys do next. A click on a hint with an action
-// runs it. The last hint can reserve space for the way back.
-func keyHintRow(theme kit.Theme, hints func(int) ([]keyHint, keyHint), act func(keymap.Action)) scene.ElementConfig {
-	var shown scene.Snapshot[[]footerControl]
-	return scene.ElementConfig{
-		Paint: func(frame scene.Frame) {
-			keys, last := hints(frame.Bounds().Dx())
-			shown.Stage(frame, drawKeyHints(frame.View, theme, keys, last, controlGap))
-		},
-		Handle: func(event scene.Event) scene.EventResult {
-			mouse, ok := event.Input().(input.Mouse)
-			if !ok || !mouse.Presses(input.ButtonLeft) {
-				return event.Result(false)
-			}
-			action, _ := event.Read(&shown, func(controls []footerControl) keymap.Action {
-				return controlAt(controls, mouse.Pos)
-			})
-			if action == "" {
-				return event.Result(false)
-			}
-			act(action)
-			return event.Result(true)
-		},
-	}
+	return control.OptionalHint(control.FirstKey(p.keys, showShortcuts), "shortcuts", showShortcuts)
 }
 
 // readingHints leads with what only the selected entry offers. The shortcut
 // list has every other action, so this row stays short.
-func (p *promptView) readingHints() []keyHint {
+func (p *promptView) readingHints() []control.Hint {
 	t := p.transcript
-	var hints []keyHint
+	var hints []control.Hint
 	read := func(action keymap.Action, label string) {
-		hints = append(hints, keyHint{key: firstKey(t.keys, action, p.reading), label: label, action: action})
+		hints = append(hints, control.Hint{Key: control.FirstKey(t.keys, action, p.reading), Label: label, Action: action})
 	}
-	if firstKey(t.keys, toggleFolds, p.reading) != "" {
-		hints = append(hints, keyHint{key: "VIM", label: "j/k move"})
+	if control.FirstKey(t.keys, toggleFolds, p.reading) != "" {
+		hints = append(hints, control.Hint{Key: "VIM", Label: "j/k move"})
 	}
 	parked, selecting, searching := p.interrupts.parked(), t.selection.Active(), t.search.Query() != ""
 	switch {
 	case !parked:
 		read(transcriptPrompt, "prompt")
 	case !searching && !selecting:
-		hints = append(hints, keyHint{key: firstKey(p.keys, base.Dismiss), label: "draft"})
+		hints = append(hints, control.Hint{Key: control.FirstKey(p.keys, base.Dismiss), Label: "draft"})
 	}
 	if t.selectedID() == 0 {
 		return hints
@@ -934,7 +778,7 @@ func (p *promptView) readingHints() []keyHint {
 	}
 	if !searching {
 		switch t.selectedDisclosure() {
-		case disclosureCollapsed:
+		case disclosureCollapsed, disclosureListed:
 			read(base.Expand, "expand")
 		case disclosureExpanded:
 			// Nobody folds away the answer they came to read.
@@ -949,32 +793,32 @@ func (p *promptView) readingHints() []keyHint {
 	return hints
 }
 
-func (c *promptCompletion) selectionHints(width int, escape keymap.Action) ([]keyHint, keyHint) {
-	replace := keyHint{key: firstKey(c.keys, sendPrompt), label: "replace with newline", action: replaceSelection}
-	dismiss := keyHint{key: firstKey(c.keys, escape), label: "deselect", action: base.Dismiss}
-	if replace.line(c.theme).Width()+controlGap+dismiss.line(c.theme).Width() > width {
-		replace.label = "newline"
+func (c *promptCompletion) selectionHints(width int, escape keymap.Action) ([]control.Hint, control.Hint) {
+	replace := control.Hint{Key: control.FirstKey(c.keys, sendPrompt), Label: "replace with newline", Action: replaceSelection}
+	dismiss := control.Hint{Key: control.FirstKey(c.keys, escape), Label: "deselect", Action: base.Dismiss}
+	if replace.Line(c.theme).Width()+control.HintGap+dismiss.Line(c.theme).Width() > width {
+		replace.Label = "newline"
 	}
-	if replace.line(c.theme).Width()+2+dismiss.line(c.theme).Width() > width {
-		dismiss.label = ""
+	if replace.Line(c.theme).Width()+2+dismiss.Line(c.theme).Width() > width {
+		dismiss.Label = ""
 	}
 	keys := c.editor.Controller().Bindings().Map()
-	copyHint := keyHint{key: firstKey(keys, base.Copy, c.keys), label: "copy", action: base.Copy}
-	return []keyHint{replace, copyHint}, dismiss
+	copyHint := control.Hint{Key: control.FirstKey(keys, base.Copy, c.keys), Label: "copy", Action: base.Copy}
+	return []control.Hint{replace, copyHint}, dismiss
 }
 
 // The far end of the row normally opens the guide. While previewing or
 // selecting, reserve that space for the way back even on a narrow screen.
-func (p *promptView) contextHints(width int) ([]keyHint, keyHint) {
+func (p *promptView) contextHints(width int) ([]control.Hint, control.Hint) {
 	t := p.transcript
 	if t.Focused() {
 		return p.readingHints(), p.sessionHint()
 	}
 	if !p.Element().FocusedWithin() {
-		return nil, keyHint{}
+		return nil, control.Hint{}
 	}
-	key := func(binding keymap.Action, label string) keyHint {
-		return keyHint{key: firstKey(p.keys, binding), label: label}
+	key := func(binding keymap.Action, label string) control.Hint {
+		return control.Hint{Key: control.FirstKey(p.keys, binding), Label: label}
 	}
 	editor := p.composer.Controller()
 	if _, _, selected := editor.Selection(); selected {
@@ -984,13 +828,13 @@ func (p *promptView) contextHints(width int) ([]keyHint, keyHint) {
 		return p.completion.hints(), key(base.Dismiss, "dismiss")
 	}
 	if p.composer.popup.Pending() {
-		return []keyHint{key(base.Dismiss, "dismiss")}, findingFiles
+		return []control.Hint{key(base.Dismiss, "dismiss")}, findingFiles
 	}
-	var hints []keyHint
+	var hints []control.Hint
 	action := func(binding keymap.Action, label string) { hints = append(hints, key(binding, label)) }
 	message, err := p.composer.message()
 	if err != nil {
-		return []keyHint{{label: statusLineText(err.Error())}}, p.sessionHint()
+		return []control.Hint{{Label: reading.OneLine(err.Error())}}, p.sessionHint()
 	}
 	empty, hasInput := message.IsEmpty(), message.HasInput()
 	name, argument, command := p.completion.commands.parse(message.Text)
@@ -1017,8 +861,8 @@ func (p *promptView) contextHints(width int) ([]keyHint, keyHint) {
 	}
 	if p.pasteCollapsed() {
 		keys := editor.Bindings().Map()
-		hints = append(hints, keyHint{key: firstKey(keys, base.MoveRight, p.keys), label: "expand"})
-		return hints, optionalKey(firstKey(keys, base.Undo, p.keys), "undo paste", "")
+		hints = append(hints, control.Hint{Key: control.FirstKey(keys, base.MoveRight, p.keys), Label: "expand"})
+		return hints, control.OptionalHint(control.FirstKey(keys, base.Undo, p.keys), "undo paste", "")
 	}
 	if p.composer.recall != nil {
 		if p.composer.stashEditor() == editor {
@@ -1046,13 +890,13 @@ func (p *promptView) contextHints(width int) ([]keyHint, keyHint) {
 		action(stashPrompt, "restore")
 	case !actions.active && !actions.preparing && t.content.Len() > 0:
 		if actions.unanswered && p.recallsLastTurn() {
-			hints = append(hints, keyHint{key: "up", label: "reuse prompt"})
+			hints = append(hints, control.Hint{Key: "up", Label: "reuse prompt"})
 		}
-		hints = append(hints, keyHint{key: firstKey(p.focus, base.FocusNext, p.keys), label: "read"})
+		hints = append(hints, control.Hint{Key: control.FirstKey(p.focus, base.FocusNext, p.keys), Label: "read"})
 	}
 	guide := p.sessionHint()
-	if guide.optional && actions.active && hasInput {
-		guide = keyHint{}
+	if guide.Optional && actions.active && hasInput {
+		guide = control.Hint{}
 	}
 	return hints, guide
 }

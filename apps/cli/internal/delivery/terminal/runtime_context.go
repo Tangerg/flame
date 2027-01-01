@@ -108,7 +108,7 @@ func (c *contextScreens) Compact(direction string) error {
 				warnFailed(c, "compact the context", err)
 				return
 			}
-			c.tell("")
+			c.Tell("")
 		},
 	) {
 		return compactionOperation.busy()

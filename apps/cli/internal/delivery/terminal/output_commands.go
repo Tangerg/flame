@@ -5,10 +5,11 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (a *app) copyLastAssistant(key protocol.SessionKey, to notices) error {
+func (a *app) copyLastAssistant(key protocol.SessionKey, to control.Notices) error {
 	const action = "copy the last reply"
 	started := a.tasks.session(sessionOutputOperation,
 		func(ctx context.Context) (string, error) {
@@ -31,7 +32,7 @@ func (a *app) copyLastAssistant(key protocol.SessionKey, to notices) error {
 				warnFailed(to, action, err)
 				return
 			}
-			to.tell("copied the last reply")
+			to.Tell("copied the last reply")
 		},
 	)
 	if !started {

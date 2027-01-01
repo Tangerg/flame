@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -22,30 +23,30 @@ const (
 )
 
 func (w *workspaceScreens) buildFileList() {
-	w.files = newPickerDialog(pickerDialogConfig[protocol.FileEntry]{
-		stack: w.stack, title: "Files", stays: true, steady: true, dismissed: w.forgetChoice,
-		verb: func(entry protocol.FileEntry) string {
+	w.files = control.NewPickerDialog(control.PickerDialogConfig[protocol.FileEntry]{
+		Stack: w.stack, Title: "Files", Stays: true, Steady: true, Dismissed: w.forgetChoice,
+		Verb: func(entry protocol.FileEntry) string {
 			if entry.Kind == protocol.FileEntryDirectory {
 				return "open"
 			}
 			return "read"
 		},
-		pickerConfig: pickerConfig[protocol.FileEntry]{
-			placeholder: "search files", paths: true,
-			source: w.findFiles,
-			key:    func(entry protocol.FileEntry) string { return entry.Path },
-			label:  func(entry protocol.FileEntry) string { return text.Printable(w.fileName(entry)) },
-			aside:  func(entry protocol.FileEntry) text.Line { return text.Line{{Text: fileFacts(entry)}} },
-			matched: func(entry protocol.FileEntry) ([]int, []int) {
-				return newNamedFile(text.Printable(w.fileName(entry))).matched(w.files.picker.Query().Text()), nil
+		PickerConfig: control.PickerConfig[protocol.FileEntry]{
+			Placeholder: "search files", Paths: true,
+			Source: w.findFiles,
+			Key:    func(entry protocol.FileEntry) string { return entry.Path },
+			Label:  func(entry protocol.FileEntry) string { return text.Printable(w.fileName(entry)) },
+			Aside:  func(entry protocol.FileEntry) text.Line { return text.Line{{Text: fileFacts(entry)}} },
+			Matched: func(entry protocol.FileEntry) ([]int, []int) {
+				return newNamedFile(text.Printable(w.fileName(entry))).matched(w.files.Picker.Query().Text()), nil
 			},
-			empty: func() string {
+			Empty: func() string {
 				if w.listed.Narrowed() {
 					return ""
 				}
-				return w.names.absence(w.files.picker.Query().Text())
+				return w.names.absence(w.files.Picker.Query().Text())
 			},
-			choose: w.chooseFile,
+			Choose: w.chooseFile,
 		},
 	})
 }
@@ -60,8 +61,8 @@ func (w *workspaceScreens) findFiles(_ context.Context, query string, deliver fu
 	below := &namedFiles{}
 	if !w.listed.Narrowed() {
 		below = w.names.search(fileFolder{workspace: w.listed.Workspace, path: w.listed.Path}, func() {
-			if w.files.picker.Query().Text() != "" {
-				w.files.refresh()
+			if w.files.Picker.Query().Text() != "" {
+				w.files.Refresh()
 			}
 		})
 	}
@@ -135,7 +136,7 @@ func fileFacts(entry protocol.FileEntry) string {
 			size = humanize.IBytes(bytes)
 		}
 	}
-	return fmt.Sprintf("%*s%*s", fileSizeColumns, size, columnGap+fileAgeColumns, compactRelativeAge(entry.ModifiedAt))
+	return fmt.Sprintf("%*s%*s", fileSizeColumns, size, control.ColumnGap+fileAgeColumns, compactRelativeAge(entry.ModifiedAt))
 }
 
 func (w *workspaceScreens) BrowseWorkspace(root, argument string) error {
@@ -152,19 +153,19 @@ func (w *workspaceScreens) chooseFile(entry protocol.FileEntry) {
 	folder.Path = entry.Path
 	switch entry.Kind {
 	case protocol.FileEntryFile:
-		w.readFile(folder.Workspace, filePlace{path: entry.Path, version: entry.Version}, w.files.dialog)
+		w.readFile(folder.Workspace, filePlace{path: entry.Path, version: entry.Version}, w.files.Dialog)
 	case protocol.FileEntrySymlink:
 		// The list describes the link. Only Runtime knows what it leads to.
-		w.listFiles(folder, w.files.dialog, func() {
-			w.readFile(folder.Workspace, filePlace{path: entry.Path}, w.files.dialog)
+		w.listFiles(folder, w.files.Dialog, func() {
+			w.readFile(folder.Workspace, filePlace{path: entry.Path}, w.files.Dialog)
 		})
 	default:
-		w.listFiles(folder, w.files.dialog, nil)
+		w.listFiles(folder, w.files.Dialog, nil)
 	}
 }
 
 // listFiles shows a folder, or runs otherwise when there is no folder to show.
-func (w *workspaceScreens) listFiles(request workspace.FilesRequest, place notices, otherwise func()) {
+func (w *workspaceScreens) listFiles(request workspace.FilesRequest, place control.Notices, otherwise func()) {
 	subject := subjectOf("the files", " in ", request.Path)
 	w.tasks.announcing(place, "loading "+subject).session(workspaceQueryOperation,
 		func(ctx context.Context) (workspace.FileListing, error) { return w.service.Files(ctx, request) },
@@ -191,11 +192,11 @@ func (w *workspaceScreens) showFiles(request workspace.FilesRequest, listing wor
 	// The folder that people come from is where they go on.
 	current = max(current, slices.IndexFunc(entries, func(entry protocol.FileEntry) bool { return entry.Path == left }))
 	w.listed, w.entries = request, entries
-	w.files.dialog.SetTitle(filesTitle(request))
-	w.files.search()
-	w.files.picker.List().Select(current)
+	w.files.Dialog.SetTitle(filesTitle(request))
+	w.files.Search()
+	w.files.Picker.List().Select(current)
 	if listing.More {
-		w.files.dialog.warn("there are more than these " + format.Thousands(int64(len(listing.Entries))) + " files")
+		w.files.Dialog.Warn("there are more than these " + humanize.Comma(int64(len(listing.Entries))) + " files")
 	}
 }
 
@@ -229,7 +230,7 @@ func (w *workspaceScreens) ReadWorkspaceFile(root, argument string) error {
 	return nil
 }
 
-func (w *workspaceScreens) readFile(root string, place filePlace, list *dialogFrame) {
+func (w *workspaceScreens) readFile(root string, place filePlace, list *control.Dialog) {
 	w.reader.show(&readerQuery{subject: place.path, list: list, read: func(ctx context.Context) (readerDocument, error) {
 		request := workspace.ReadRequest{Workspace: root, Path: place.path, Version: place.version}
 		if place.line > 0 {
@@ -243,7 +244,7 @@ func (w *workspaceScreens) readFile(root string, place filePlace, list *dialogFr
 		var absence string
 		switch {
 		case content.FirstLine == 0:
-			absence = "Line " + format.Thousands(int64(max(place.line, 1))) + " is too long to show here."
+			absence = "Line " + humanize.Comma(int64(max(place.line, 1))) + " is too long to show here."
 		case content.FirstLine == 1 && content.Text == "" && !content.More:
 			absence = "This file has no text."
 		}
@@ -266,7 +267,7 @@ func fileWindow(content workspace.FileContent) string {
 	if content.FirstLine == 1 && !content.More {
 		return countedNoun(last, "line")
 	}
-	window := "lines " + format.Thousands(int64(content.FirstLine)) + "–" + format.Thousands(int64(last))
+	window := "lines " + humanize.Comma(int64(content.FirstLine)) + "–" + humanize.Comma(int64(last))
 	if content.More {
 		window += format.Separator + "more with /read " + content.Path + ":" + strconv.Itoa(last+1)
 	}

@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -25,7 +26,7 @@ type steerDesk struct {
 	options   func() authoring.RunOptions
 	away      func(string, error)
 
-	notices notices
+	notices control.Notices
 	report  func(workbenchConcern, error)
 }
 
@@ -60,7 +61,7 @@ func (s *steerDesk) steerRun(instruction string) error {
 				err = s.send(workbench.NewSteer(s.runtime.NewCommand(), target, message, options, attachments), source.Message)
 			}
 			if err != nil {
-				s.notices.warn("not sent: " + err.Error())
+				s.notices.Warn("not sent: " + err.Error())
 			}
 		},
 	) {
@@ -106,7 +107,7 @@ func (s *steerDesk) settle(steer workbench.PendingSteer, admitted protocol.RunAd
 	id := steer.Target.SessionID
 	if errors.Is(err, mutation.ErrOutcomeUnknown) {
 		if id == s.session.Info.ID {
-			s.notices.warn("it is not known whether the run got your message: " + err.Error())
+			s.notices.Warn("it is not known whether the run got your message: " + err.Error())
 		} else {
 			s.away(id, err)
 		}
@@ -222,15 +223,15 @@ func (s *steerDesk) finish(result workbench.SteerSettlement) error {
 		if combineErr != nil {
 			warnUncombinedSteers(s.notices, combineErr)
 		} else if draft != nil {
-			s.notices.tell("the agent did not read your last message, it is in the history")
+			s.notices.Tell("the agent did not read your last message, it is in the history")
 		}
 	}
 	s.runs.syncQueue()
 	return nil
 }
 
-func warnUncombinedSteers(to notices, err error) {
-	to.warn("unread instructions are in the input history (" + err.Error() + ")")
+func warnUncombinedSteers(to control.Notices, err error) {
+	to.Warn("unread instructions are in the input history (" + err.Error() + ")")
 }
 
 func (s *steerDesk) present() {

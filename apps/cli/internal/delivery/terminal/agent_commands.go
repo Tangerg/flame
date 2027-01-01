@@ -63,15 +63,15 @@ func (a *app) sharedAgentCommands(d *agentDashboard) map[string]agentCommand {
 			a.toggleVimMode()
 			d.vim = a.settings.UI.VimMode
 			if d.vim {
-				d.notices.tell("Vim mode on · j/k move · i reply")
+				d.notices.Tell("Vim mode on · j/k move · i reply")
 			} else {
-				d.notices.tell("Vim mode off")
+				d.notices.Tell("Vim mode off")
 			}
 			return nil
 		}},
 		"attach": {stage: func(argument string, accept func()) error {
 			if path := strings.TrimSpace(argument); path != "" {
-				return d.editor.attachPath(path, accept, d.notices.tell)
+				return d.editor.attachPath(path, accept, d.notices.Tell)
 			}
 			accept()
 			return a.chooseAgentAttachment(d)
@@ -82,9 +82,9 @@ func (a *app) sharedAgentCommands(d *agentDashboard) map[string]agentCommand {
 				return err
 			}
 			if name == "" {
-				d.notices.tell("removed all attachments")
+				d.notices.Tell("removed all attachments")
 			} else {
-				d.notices.tell("detached " + attachmentLabel(name))
+				d.notices.Tell("detached " + attachmentLabel(name))
 			}
 			return nil
 		}},
@@ -123,10 +123,10 @@ func (a *app) registerAgentCommands(d *agentDashboard) error {
 		}
 	}
 	d.runCommand = func(name, argument string, accept func()) {
-		d.notices.tell("")
+		d.notices.Tell("")
 		command, err := d.commands.invocation(name, argument, a)
 		if err != nil {
-			d.notices.warn(err.Error())
+			d.notices.Warn(err.Error())
 			return
 		}
 		command.run(argument, accept)
@@ -219,12 +219,12 @@ func (a *app) showAgentPalette(d *agentDashboard) {
 	current := a.agentDraftCurrent(d)
 	palette := a.newCommandPalette("Agent commands", &d.commands, func(item base.Candidate) {
 		if !current() {
-			d.notices.warn("another agent is selected now, open the commands again")
+			d.notices.Warn("another agent is selected now, open the commands again")
 			return
 		}
 		name := item.Text
 		if err := d.commands.refusal(name, a); err != nil {
-			d.notices.warn(err.Error())
+			d.notices.Warn(err.Error())
 			return
 		}
 		if !d.commands.arguments(name).Required() {
@@ -233,11 +233,11 @@ func (a *app) showAgentPalette(d *agentDashboard) {
 		}
 		message, err := d.editor.message()
 		if err != nil {
-			d.notices.warn(err.Error())
+			d.notices.Warn(err.Error())
 			return
 		}
 		if message.Text != "" {
-			d.notices.warn("finish the current draft before you use /" + name)
+			d.notices.Warn("finish the current draft before you use /" + name)
 			return
 		}
 		if !d.focusEditor() {
@@ -245,6 +245,6 @@ func (a *app) showAgentPalette(d *agentDashboard) {
 		}
 		d.editor.Controller().Insert("/" + name + " ")
 	})
-	d.inputDialog = palette.dialog
-	palette.search()
+	d.inputDialog = palette.Dialog
+	palette.Search()
 }

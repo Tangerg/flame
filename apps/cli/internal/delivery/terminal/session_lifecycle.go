@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -45,7 +46,7 @@ type sessionLifecycle struct {
 	reader           *readerSurface
 	confirm          *confirmPrompt
 	sessions         *sessionBrowser
-	workspaceChoices *pickerDialog[workspaceChoice]
+	workspaceChoices *control.PickerDialog[workspaceChoice]
 }
 
 func (l *sessionLifecycle) NewSession() {
@@ -98,7 +99,7 @@ func (l *sessionLifecycle) switchSession(id string) {
 		return
 	}
 	if err := l.sessions.checkAgentTransfer(id); err != nil {
-		l.status.warn(err.Error())
+		l.status.Warn(err.Error())
 		return
 	}
 	if l.beginSessionChange("open the session", attachSession) {
@@ -227,7 +228,7 @@ func (l *sessionLifecycle) installSnapshot(snapshot conversation.View) error {
 	}
 	l.install(installation)
 	if l.session.change != nil && !l.session.busy() {
-		l.status.tell(l.session.change.acknowledgement())
+		l.status.Tell(l.session.change.acknowledgement())
 	}
 	var notices []string
 	if recovery := installation.authoring.Rollback; recovery != nil {
@@ -237,7 +238,7 @@ func (l *sessionLifecycle) installSnapshot(snapshot conversation.View) error {
 		notices = append(notices, fmt.Sprintf("discarded %s from the deleted session", countedNoun(discarded, "queued prompt")))
 	}
 	if len(notices) != 0 {
-		l.status.tell(strings.Join(notices, format.Separator))
+		l.status.Tell(strings.Join(notices, format.Separator))
 	}
 	return nil
 }

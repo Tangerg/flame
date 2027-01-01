@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
@@ -80,24 +81,24 @@ func (p *interruptPrompts) approvalKey(key input.Key) bool {
 }
 
 // approvalHints names the keys that act on the verdict in force.
-func (p *interruptPrompts) approvalHints() []keyHint {
-	var hints []keyHint
+func (p *interruptPrompts) approvalHints() []control.Hint {
+	var hints []control.Hint
 	if choice := p.approvalPane.choice; choice.Element().Focused() {
 		if choice.switchable() {
-			hints = append(hints, keyHint{key: "left/right", label: "scope", action: switchScope})
+			hints = append(hints, control.Hint{Key: "left/right", Label: "scope", Action: switchScope})
 		}
 		if p.approvalOverride != nil {
-			hints = append(hints, keyHint{key: "ctrl+r", label: "restore original", action: restoreArguments})
+			hints = append(hints, control.Hint{Key: "ctrl+r", Label: "restore original", Action: restoreArguments})
 		}
 	}
 	if p.approvalPane.scrolls {
-		hints = append(hints, scrollHint)
+		hints = append(hints, control.ScrollHint)
 	}
 	return append(hints, p.detailsHint())
 }
 
-func (p *interruptPrompts) detailsHint() keyHint {
-	return keyHint{key: firstKey(p.keys, reviewDetails), label: "details", action: reviewDetails}
+func (p *interruptPrompts) detailsHint() control.Hint {
+	return control.Hint{Key: control.FirstKey(p.keys, reviewDetails), Label: "details", Action: reviewDetails}
 }
 
 // act does what a clicked key hint names.
@@ -142,15 +143,15 @@ func (p *interruptPrompts) questionKey(question *questionForm, key input.Key) bo
 	return false
 }
 
-func (p *interruptPrompts) questionHints(review *questionnaire, form *questionForm) []keyHint {
-	var hints []keyHint
+func (p *interruptPrompts) questionHints(review *questionnaire, form *questionForm) []control.Hint {
+	var hints []control.Hint
 	if form.multiple != nil && form.choosing() {
-		hints = append(hints, keyHint{key: "space", label: "toggle"})
+		hints = append(hints, control.Hint{Key: "space", Label: "toggle"})
 	}
 	if asked, ok := review.request.(conversation.Question); ok && !review.asksConsent() {
-		hints = append(hints, keyHint{key: firstKey(p.shell.prompt.keys, cancelRun), label: "decline", action: cancelRun, optional: asked.Asker == nil})
+		hints = append(hints, control.Hint{Key: control.FirstKey(p.shell.prompt.keys, cancelRun), Label: "decline", Action: cancelRun, Optional: asked.Asker == nil})
 	}
-	return append(append(hints, form.pane.hints()...), p.detailsHint())
+	return append(append(hints, form.pane.Hints()...), p.detailsHint())
 }
 
 // optionNumber is the option a digit names, counting from zero. Naming one only
@@ -163,7 +164,7 @@ func optionNumber(key input.Key) (int, bool) {
 	return int(typed[0] - '1'), true
 }
 
-func chooseNumber(options choiceRows, index int) {
+func chooseNumber(options control.Options, index int) {
 	if index < options.Len() {
 		options.Select(index)
 		// The user may have scrolled the option already chosen out of sight.
@@ -183,7 +184,7 @@ func (p *interruptPrompts) focusWords(words *base.Editor) bool {
 // one. Text that a request has no place for goes on in the draft: the request
 // can come up while the user writes one message after another, and the Enter
 // that ends a message must not decide it.
-func (p *interruptPrompts) write(dialog *base.Dialog, choices *wordedChoices, event input.Event) bool {
+func (p *interruptPrompts) write(dialog *control.Sheet, choices *control.Choices, event input.Event) bool {
 	key, typed := event.(input.Key)
 	paste, pasted := event.(input.Paste)
 	if !pasted && (!typed || !key.Down() || strings.TrimSpace(key.Typed()) == "") {
@@ -191,15 +192,15 @@ func (p *interruptPrompts) write(dialog *base.Dialog, choices *wordedChoices, ev
 	}
 	draft := p.shell.prompt
 	switch {
-	case choices != nil && choices.takesWords():
-		if !p.focusWords(choices.words) {
+	case choices != nil && choices.TakesWords():
+		if !p.focusWords(choices.Words) {
 			return false
 		}
 		if pasted {
-			choices.words.Insert(text.SingleLine(paste.Text))
+			choices.Words.Insert(text.SingleLine(paste.Text))
 			return true
 		}
-		return choices.words.Bindings().Handle(key)
+		return choices.Words.Bindings().Handle(key)
 	case p.leaveReview != nil:
 		return false
 	}
@@ -216,10 +217,10 @@ func (p *interruptPrompts) write(dialog *base.Dialog, choices *wordedChoices, ev
 }
 
 // leaveWords lets the arrows go on through the choices from the words of one.
-func (p *interruptPrompts) leaveWords(choices *wordedChoices, key input.Key) bool {
+func (p *interruptPrompts) leaveWords(choices *control.Choices, key input.Key) bool {
 	step := 0
 	switch {
-	case choices == nil || choices.words == nil || !choices.words.Element().Focused():
+	case choices == nil || choices.Words == nil || !choices.Words.Element().Focused():
 		return false
 	case key.Is(input.Up, 0):
 		step = -1
@@ -228,7 +229,7 @@ func (p *interruptPrompts) leaveWords(choices *wordedChoices, key input.Key) boo
 	default:
 		return false
 	}
-	if err := choices.choiceRows.Element().RequestFocus(); err != nil {
+	if err := choices.Options.Element().RequestFocus(); err != nil {
 		warnFailed(p.notices, "focus the choices", err)
 		return true
 	}
@@ -260,15 +261,8 @@ func (p *interruptPrompts) showReviewDetails() {
 	}
 	review := p.questionnaire
 	body := p.questionContent(review)
-	for index, option := range review.options() {
-		if index == 0 {
-			body = append(body, kit.Gap(1))
-		}
-		number := text.Of(numberedLabel(index, ""), p.theme.Muted)
-		body = append(body, newMarkedText(number, option.label, p.theme.Text))
-		if option.description != "" {
-			body = append(body, kit.Indent{Body: kit.NewParagraph(option.description, p.theme.Muted), Left: number.Width()})
-		}
+	if options := offeredOptions(p.Theme, review.options()); len(options) > 0 {
+		body = append(append(body, kit.Gap(1)), options...)
 	}
 	p.reader.open(&p.details, readerDocument{Title: review.Title(), body: body, prose: true})
 }

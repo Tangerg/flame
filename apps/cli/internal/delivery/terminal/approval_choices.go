@@ -3,6 +3,7 @@ package terminal
 import (
 	"slices"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
@@ -14,7 +15,7 @@ import (
 // and feedback goes with a denial.
 type approvalChoices struct {
 	*base.List[approvalAction]
-	rows     *wordedChoices
+	rows     *control.Choices
 	approval *conversation.Approval
 	edited   bool
 	scope    int
@@ -33,7 +34,7 @@ func newApprovalChoices(
 		Items: options, Keys: keys, Look: theme,
 		Row: func(view base.RowView, row base.Row[approvalAction]) {
 			width, _ := view.Size()
-			view = c.rows.labelView(view, row.At)
+			view = c.rows.LabelView(view, row.At)
 			style, mark := view.Band(row.Selected), theme.Glyphs.Free
 			if row.Selected {
 				mark = theme.Glyphs.Taken
@@ -48,12 +49,12 @@ func newApprovalChoices(
 		},
 	}})
 	c.Select(slices.Index(options, initial))
-	c.rows = &wordedChoices{choiceRows: c.List, words: feedback, wordsRow: c.feedbackRow, label: func(row, _ int) int {
+	c.rows = &control.Choices{Options: c.List, Words: feedback, WordsRow: c.feedbackRow, Label: func(row, _ int) int {
 		option, _ := c.At(row)
 		verdict, scope := option.label(c.edited)
 		return text.Width(theme.Glyphs.Taken + " " + numberedLabel(row, verdict) + scope)
 	}}
-	c.rows.mount(theme)
+	c.rows.Mount(theme)
 	return c
 }
 
@@ -71,7 +72,7 @@ func (c *approvalChoices) caption(row, width int, mark string) (verdict, scope s
 			numbered = numbered && text.Width(prefix+label) <= width
 		}
 	}
-	if column, shown := c.rows.wordsColumn(row, width); shown {
+	if column, shown := c.rows.WordsColumn(row, width); shown {
 		width = column - 1
 	}
 	if whole && text.Width(prefix+verdict+scope) <= width {
@@ -88,7 +89,7 @@ func (c *approvalChoices) scopeLabel(width int, mark string) string {
 	if action.remember == "" {
 		return ""
 	}
-	if _, scope := c.caption(c.Selected(), width, mark); scope != "" && c.rows.shows(c.Selected()) {
+	if _, scope := c.caption(c.Selected(), width, mark); scope != "" && c.rows.Shows(c.Selected()) {
 		return ""
 	}
 	if span := " " + rememberedSpan(action.remember) + " "; text.Width(span) <= width {
@@ -103,7 +104,7 @@ func (c *approvalChoices) feedbackRow() int {
 	if c.action().decision == protocol.DecisionDeny {
 		return c.Selected()
 	}
-	if c.rows.words.Empty() {
+	if c.rows.Words.Empty() {
 		return -1
 	}
 	return slices.Index(c.Items(), approvalAction{decision: protocol.DecisionDeny})

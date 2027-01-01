@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -36,7 +37,7 @@ func (q *queueDrawer) rows() int {
 }
 
 func (q *queueDrawer) box() kit.Box {
-	return kit.Box{Theme: quietFrame(q.theme), Frame: kit.Frame{Padding: layout.Symmetric(0, 1), Title: " " + q.title() + " "}}
+	return kit.Box{Theme: control.QuietFrame(q.theme), Frame: kit.Frame{Padding: layout.Symmetric(0, 1), Title: " " + q.title() + " "}}
 }
 
 func (q *queueDrawer) draw(frame scene.Frame) {
@@ -61,22 +62,22 @@ func (q *queueDrawer) title() string {
 	return title
 }
 
-func (q *queueDrawer) keyHints() []keyHint {
+func (q *queueDrawer) keyHints() []control.Hint {
 	keys := q.keys.list
 	if q.Editing() {
 		keys = q.keys.editor
 	}
-	hint := func(action keymap.Action, label string) keyHint {
-		return keyHint{key: firstKey(keys, action), label: label, action: action}
+	hint := func(action keymap.Action, label string) control.Hint {
+		return control.Hint{Key: control.FirstKey(keys, action), Label: label, Action: action}
 	}
 	if q.Editing() {
-		return []keyHint{
+		return []control.Hint{
 			hint(sendPrompt, "save"), hint(insertNewline, "newline"), hint(queueSend, "send now"), hint(base.Cancel, "discard"),
 		}
 	}
 	reorder := hint(queueLater, "reorder")
-	reorder.key, reorder.action = joinKeys(reorder.key, firstKey(keys, queueEarlier)), ""
-	return []keyHint{
+	reorder.Key, reorder.Action = joinKeys(reorder.Key, control.FirstKey(keys, queueEarlier)), ""
+	return []control.Hint{
 		hint(queueEdit, "edit"), hint(queueSend, "send now"), hint(queueRemove, "remove"), reorder, hint(base.Close, "close"),
 	}
 }
@@ -98,7 +99,7 @@ func (q *queueDrawer) drawPrompt(view base.RowView, row base.Row[workbench.Waiti
 	if width >= 40 && (hovered || view.Pressed()) {
 		right = q.drawActions(view, right, style)
 	}
-	left := previewInset(q.theme.Glyphs)
+	left := control.PreviewInset(q.theme.Glyphs)
 	left += view.Text(left, 0, number, style.Merge(q.theme.Muted))
 	kit.Split{
 		Start: text.Of(cleanQueueText(messageLabel(row.Item.Message)), style), End: text.Of(hiddenLines(row.Item.Message), style.Merge(q.theme.Muted)),

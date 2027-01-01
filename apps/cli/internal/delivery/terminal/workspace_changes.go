@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -41,36 +42,36 @@ func (c changeChoice) path() string {
 }
 
 func (w *workspaceScreens) buildChangeList() {
-	w.changes = newPickerDialog(pickerDialogConfig[changeChoice]{
-		stack: w.stack, title: "Workspace changes", verb: always[changeChoice]("read diff"), stays: true, dismissed: w.forgetChoice,
-		pickerConfig: pickerConfig[changeChoice]{
-			placeholder: "search changed files", paths: true,
-			key: changeChoice.path,
-			label: func(files changeChoice) string {
+	w.changes = control.NewPickerDialog(control.PickerDialogConfig[changeChoice]{
+		Stack: w.stack, Title: "Workspace changes", Verb: control.Always[changeChoice]("read diff"), Stays: true, Dismissed: w.forgetChoice,
+		PickerConfig: control.PickerConfig[changeChoice]{
+			Placeholder: "search changed files", Paths: true,
+			Key: changeChoice.path,
+			Label: func(files changeChoice) string {
 				if len(files) > 1 {
 					return "All " + countedNoun(len(files), "file")
 				}
 				return changeName(files[0].Change)
 			},
-			detail: func(files changeChoice) string {
+			Detail: func(files changeChoice) string {
 				if len(files) > 1 {
 					return ""
 				}
 				return changeNote(files[0].Change)
 			},
-			aside: func(files changeChoice) text.Line {
-				return changeColumns(w.theme, files, w.changes.picker.List().Items()[0])
+			Aside: func(files changeChoice) text.Line {
+				return changeColumns(w.theme, files, w.changes.Picker.List().Items()[0])
 			},
-			empty: func() string {
-				if w.changes.picker.List().Len() > 0 {
+			Empty: func() string {
+				if w.changes.Picker.List().Len() > 0 {
 					return ""
 				}
 				return "Nothing has changed"
 			},
-			choose: func(files changeChoice) {
+			Choose: func(files changeChoice) {
 				w.showDiff(workspace.DiffRequest{
 					Workspace: w.changed, Path: files.path(), Mode: protocol.CompareAll, Format: protocol.DiffFormatRows,
-				}, w.changes.dialog)
+				}, w.changes.Dialog)
 			},
 		},
 	})
@@ -86,10 +87,10 @@ func (w *workspaceScreens) ShowWorkspaceChanges(path string) {
 			case err != nil:
 				warnFailed(w, readWorkspaceChanges, err)
 			case len(changes) == 0:
-				w.tell("nothing has changed in this workspace")
+				w.Tell("nothing has changed in this workspace")
 			default:
 				w.changed = path
-				w.changes.show(changeChoices(changedFiles(changes)))
+				w.changes.Show(changeChoices(changedFiles(changes)))
 			}
 		})
 }
@@ -97,6 +98,6 @@ func (w *workspaceScreens) ShowWorkspaceChanges(path string) {
 // followChanges keeps the list current, also while one of its diffs is read.
 func (w *workspaceScreens) followChanges(files []workspace.FileDiff) {
 	if w.changed == w.session.Workspace.Path {
-		w.changes.picker.List().SetItems(changeChoices(files))
+		w.changes.Picker.List().SetItems(changeChoices(files))
 	}
 }

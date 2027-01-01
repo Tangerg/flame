@@ -133,7 +133,7 @@ func startApp(
 		notices = append(notices, problem.Error())
 	}
 	active.announceStartup(notices...)
-	if cfg.Dashboard && !active.stack.hasModal() {
+	if cfg.Dashboard && !active.stack.HasModal() {
 		active.showDashboard()
 	}
 	return active, nil
@@ -236,8 +236,8 @@ func (a *app) announceStartup(notices ...string) {
 	switch len(notices) {
 	case 0:
 	case 1:
-		a.status.tell(notices[0])
+		a.status.Tell(notices[0])
 	default:
-		a.transcript.Append(newNoteBlock(a.transcript.theme, "startup", strings.Join(notices, "\n"), a.transcript.theme.Text))
+		a.transcript.Append(newNoteBlock(a.transcript.Theme, "startup", strings.Join(notices, "\n"), a.transcript.Theme.Text))
 	}
 }

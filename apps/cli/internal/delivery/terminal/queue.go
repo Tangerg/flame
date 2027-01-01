@@ -7,7 +7,9 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -97,7 +99,7 @@ func (a *app) queuePanel() scene.Element {
 	return scene.NewElement(scene.ElementConfig{
 		Measure: layout.MeasureRows(a.queueView.HeightForWidth),
 		Paint: func(frame scene.Frame) {
-			rows := a.queueView.draw(frame.View, keyHint{key: firstKey(a.keys.application, manageQueue), label: "manage"})
+			rows := a.queueView.draw(frame.View, control.Hint{Key: control.FirstKey(a.keys.application, manageQueue), Label: "manage"})
 			shown.Stage(frame, queueFrame{a.session.context, rows})
 		},
 		Handle: func(event scene.Event) scene.EventResult {
@@ -130,7 +132,7 @@ func (a *app) queuePanel() scene.Element {
 
 // draw lists what the agent reads next, in that order. A single row names the
 // first of it.
-func (q *queueView) draw(view grid.View, manage keyHint) []queueRow {
+func (q *queueView) draw(view grid.View, manage control.Hint) []queueRow {
 	full, height := view.Size()
 	waiting := q.prompts.Waiting
 	if full < queueMinWidth || height <= 0 {
@@ -138,17 +140,17 @@ func (q *queueView) draw(view grid.View, manage keyHint) []queueRow {
 	}
 	top := min(q.steeringRows(), height-1)
 	width := full
-	if len(waiting) > 0 && manage.key != "" {
-		hint := manage.line(q.theme)
+	if len(waiting) > 0 && manage.Key != "" {
+		hint := manage.Line(q.theme)
 		hint.Draw(view, width-hint.Width(), top)
-		width -= hint.Width() + controlGap
+		width -= hint.Width() + control.HintGap
 	}
 	count := text.Of(fmt.Sprintf("%d queued", len(waiting)), q.theme.Strong)
 	if len(q.steering) > 0 {
 		room := full
 		if top == 0 && len(waiting) > 0 {
 			count.Draw(view, width-count.Width(), 0)
-			room = width - count.Width() - controlGap
+			room = width - count.Width() - control.HintGap
 		}
 		x := text.Of(q.steeringLabel(), q.theme.Strong).Draw(view, 0, 0) + 2
 		messageLine(q.theme, q.steering[len(q.steering)-1], room-x).Draw(view, x, 0)
@@ -172,7 +174,7 @@ func (q *queueView) draw(view grid.View, manage keyHint) []queueRow {
 }
 
 func messageLine(theme kit.Theme, message authoring.Message, width int) text.Line {
-	return text.Of(statusLineText(messageLabel(message)), theme.Muted).Truncate(max(width, 1), theme.Glyphs.Ellipsis)
+	return text.Of(reading.OneLine(messageLabel(message)), theme.Muted).Truncate(max(width, 1), theme.Glyphs.Ellipsis)
 }
 
 func messageLabel(message authoring.Message) string {

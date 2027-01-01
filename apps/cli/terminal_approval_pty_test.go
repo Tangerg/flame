@@ -107,7 +107,7 @@ func TestInteractiveApprovalLeavesTheQueuedPasteForTheNextTurn(t *testing.T) {
 	writeTerminalInput(t, s, "\t")
 	waitForVisibleTerminalText(t, s, "╭─ Approve ", "printf original", "esc back")
 	writeTerminalInput(t, s, "\r")
-	waitForVisibleTerminalText(t, s, "item 你好", "enter send", "next!")
+	waitForVisibleTerminalText(t, s, "Checklist", "completed", "enter send", "next!")
 	writeTerminalInput(t, s, " turn")
 	waitForVisibleTerminalText(t, s, "next turn!")
 	snapshot := readPTYSession(t, connection)
@@ -141,7 +141,7 @@ func TestInteractiveApprovalDoesNotTakeTheNextMessage(t *testing.T) {
 	writeTerminalInput(t, s, "\t")
 	waitForVisibleTerminalText(t, s, "╭─ Approve ", "● 1. Allow once")
 	writeTerminalInput(t, s, "\r")
-	waitForVisibleTerminalText(t, s, "item 你好", "for later", "enter send")
+	waitForVisibleTerminalText(t, s, "Checklist", "completed", "for later", "enter send")
 	snapshot := readPTYSession(t, connection)
 	messages := submittedUserTexts(snapshot)
 	if len(snapshot.Items.Runs) != 2 || len(snapshot.Interrupts) != 0 || !slices.Equal(messages, []string{prompt, next}) {
@@ -194,6 +194,29 @@ func TestInteractiveQuestionWaitsWhileAnotherSessionIsOpen(t *testing.T) {
 		t.Fatalf("answers given before and after the other session = %+v", answered.Transcript())
 	}
 	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveWaitingQuestionReadsAsItsChoices(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 108, Rows: 34}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "exercise the question branch\r")
+	waitForVisibleTerminalText(t, session, "╭─ Question ", "Describe intent", "esc read chat")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "waiting for your input", "tab question")
+	for _, view := range []struct{ open, shown string }{{"\x1b[C", "▾ Question"}, {"v", "esc close"}} {
+		writeTerminalInput(t, session, view.open)
+		screen := waitForVisibleTerminalText(t, session, view.shown, "Describe intent", "Choose platform", "2. Integration")
+		rows := screen.Rows()
+		first := slices.IndexFunc(rows, func(row string) bool { return strings.Contains(row, "1. Linux") })
+		if !strings.Contains(rows[first-1], "Choose platform") || !strings.Contains(rows[first+1], "2. Darwin") {
+			t.Fatalf("the choices do not follow their question:\n%s", strings.Join(rows, "\n"))
+		}
+	}
+	writeTerminalInput(t, session, "\x11")
+	waitForVisibleTerminalText(t, session, "Question    awaiting your answer", "repeat ctrl+q or ctrl+d to quit")
+	writeTerminalInput(t, session, "\x11")
+	waitForInteractiveExit(t, session)
 }
 
 func TestInteractiveStopReachesAWaitingRunOnlyFromAnEmptyComposer(t *testing.T) {

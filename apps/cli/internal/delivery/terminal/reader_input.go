@@ -10,11 +10,13 @@ import (
 )
 
 const (
-	openReview   keymap.Action = "review request"
-	readerSelect keymap.Action = "select rows"
-	backToList   keymap.Action = "back to list"
-	stopShell    keymap.Action = "stop the shell"
-	releaseShell keymap.Action = "discard the log"
+	openReview      keymap.Action = "review request"
+	readerSelect    keymap.Action = "select rows"
+	previousHeading keymap.Action = "previous heading"
+	nextHeading     keymap.Action = "next heading"
+	backToList      keymap.Action = "back to list"
+	stopShell       keymap.Action = "stop the shell"
+	releaseShell    keymap.Action = "discard the log"
 )
 
 func readerKeys() *keymap.Map {
@@ -23,13 +25,15 @@ func readerKeys() *keymap.Map {
 		'/': searchTranscript, 'n': nextMatch, 'N': previousMatch, 'x': clearSearch,
 		'j': base.ScrollDown, 'k': base.ScrollUp, 'g': base.ScrollTop, 'G': base.ScrollBottom,
 		'v': readerSelect, 'y': base.Copy, 'Y': copyMetadata, 'r': openSource,
-		's': stopShell, 'd': releaseShell, 'b': backToList,
+		's': stopShell, 'd': releaseShell, 'b': backToList, '[': previousHeading, ']': nextHeading,
 	} {
 		keys.Bind(action, input.Chord{Rune: key})
 	}
 	keys.Bind(searchTranscript, input.Ctrl.Rune('f'))
 	keys.Bind(openReview, input.Chord{Code: input.Tab})
 	keys.SetPressOnly(openReview, true)
+	keys.Bind(previousHeading, input.Shift.With(input.Left))
+	keys.Bind(nextHeading, input.Shift.With(input.Right))
 	keys.Bind(nextMatch, input.Chord{Code: input.F3})
 	keys.Bind(previousMatch, input.Shift.With(input.F3))
 	keys.Bind(base.Copy, input.Alt.Rune('c'))
@@ -91,8 +95,8 @@ func (r *readerPane) clickControls(shown *scene.Snapshot[readerControls]) func(s
 func (r *readerPane) do(action keymap.Action) bool {
 	r.selection.Done()
 	r.clearCopyNotice()
-	if r.said.read() {
-		r.tell("")
+	if r.said.Read() {
+		r.Tell("")
 	}
 	// The footer already asks for a new selection. Extending from two
 	// intact endpoints must not accept changed text between them.
@@ -148,6 +152,10 @@ func (r *readerPane) do(action keymap.Action) bool {
 			return false
 		}
 		r.scroll.ToBottom()
+	case previousHeading:
+		r.toPreviousHeading()
+	case nextHeading:
+		r.toNextHeading()
 	case openSource:
 		if r.toggleSource != nil && r.alternate != "" && !r.selection.Active() {
 			r.toggleSource()

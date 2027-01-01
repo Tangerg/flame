@@ -3,6 +3,7 @@ package terminal
 import (
 	"cmp"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -45,7 +46,7 @@ func (h transcriptHistory) task(runID string) string {
 	if h.root(runID) {
 		return ""
 	}
-	return cmp.Or(statusLineText(h[runID].TaskLabel), "Subagent "+shortIdentity(runID))
+	return cmp.Or(reading.OneLine(h[runID].TaskLabel), "Subagent "+shortIdentity(runID))
 }
 
 const requesterColumns = 40

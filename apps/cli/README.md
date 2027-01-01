@@ -373,8 +373,15 @@ An automatically discovered workspace file cannot bind voice input.
 Use `Ctrl+T` or `/jump` to search recent prompts and jump directly to a turn.
 On taller terminals the picker previews the highlighted turn's latest reply,
 even when it is folded.
-When a prompt scrolls out of view, its first line stays in the header,
-even while a reply is arriving. Click it to return to the start of the turn.
+A prompt you send goes to the top of the conversation and the reply is
+written into the free rows below it. The text stays where it is until they
+are full, also when output folds. After that the conversation follows new
+output. A long reply stops with its first line in view so you can read it
+from the start. `Ctrl+End` takes you to the end and follows from there.
+If you fold so much that little is left below, earlier messages come back
+into view.
+When a prompt scrolls out of view, its first line stays in the header.
+Click it to return to the start of the turn.
 By default the conversation uses up to 120 columns. At 156 columns and
 17 rows or more, a sidebar opens beside the conversation without narrowing
 it. Click a recent prompt to read it, or click the heading to search.
@@ -397,9 +404,12 @@ quote the original line with its indentation.
 Narrow windows give more of the margins to the conversation. You can
 search across a soft wrap or copy a list item with its original spacing
 and without the list marker.
-When a value is too wide for its column, Flame can show the table as
-labeled records. You can search for a full path and copy it across
-wrapped lines without adding line breaks. Press `r` to read the Markdown source.
+A table keeps its columns, also in a list or a quotation: long text wraps
+inside its cell, and words and paths stay whole. When the columns don't fit
+that way, each row becomes a record of labeled values. You can search for a
+full path and copy it across wrapped lines without adding line breaks. Search
+doesn't find a phrase that continues on the next line of a cell, except in the
+last column. Press `r` to read and search the Markdown source.
 You can resize the window while reading or selecting code. A table that
 wraps differently above the code leaves your place and selection intact.
 
@@ -471,12 +481,17 @@ transcript, including hidden lines. A text selection takes precedence.
 Expand a tool to inspect its command, requested changes, search hits with
 source locations or the requested lines of a file. An expanded plan lists
 its steps, a delegation shows its instructions, and a failed call states the
-problem once. Adjacent reads and searches share a fold that names their
-targets, or counts them when the list is long. Press `v` for the full
-reader. It opens on what the call returned. A running or retained command
-opens at its output. Press `r` to switch to the arguments, times and
-complete result. If you edited a call before approving it, the reader shows
-the approved arguments above the original proposal. The request total
+problem once.
+
+Adjacent reads and searches share a fold that names their targets, or counts
+them when the list is long. Open it to list the calls, each with a fold of its
+own. Click a call to see what it returned, or press `Right` again to open them
+all. A call that failed says why in the list.
+
+Press `v` for the full reader. It opens on what the call returned. A running or
+retained command opens at its output. Press `r` to switch to the arguments,
+times and complete result. If you edited a call before approving it, the reader
+shows the approved arguments above the original proposal. The request total
 includes any time spent waiting for approval. Pressing `F9` just after
 approval follows the output as soon as the command starts. If Runtime moves
 the command to the background, the open reader keeps following the same
@@ -570,6 +585,8 @@ down arrow and a number fit. You can also press `End` or click **follow**.
 While text is selected, new output waits behind a `paused` indicator.
 Clear the selection to catch up. In a finished entry that does not fit,
 the corner shows how much of it you have read.
+After its heading has scrolled out of view, the section at the top of the
+window is named beside the title. Click the name to go back to the heading.
 When there is room beside the title, a kept search shows the query and
 match count there. Click **prev** or **next** to step in either direction.
 In command output or beside a long title, look for both directions in
@@ -583,6 +600,7 @@ selection. These keys work with either navigation mode.
 | Action | Keys |
 | --- | --- |
 | Scroll or jump | `Up` / `Down` or `k` / `j`, `PageUp` / `PageDown`, `Home` / `End` or `g` / `G` |
+| Go to the previous or next section | `[` / `]` or `Shift+Left` / `Shift+Right`. A section starts at a heading of a reply, a changed file or a titled part of a page. |
 | Switch between rendered text and Markdown for a reply | `r` or `Alt+M` reveals the current match in the new view. |
 | Switch between a tool's result or shell output and its recorded details | `r` or `Alt+M`. In the output view, `y` copies the log text and `Y` copies the command. |
 | Find text and step through matches | `/` or `Ctrl+F` opens the search bar. Use `n` / `N` or `F3` / `Shift+F3` to step through matches or start a search if none is set. Click the query or match count to edit it. Clear the reader search with `x`. |
@@ -952,9 +970,13 @@ session. An answer that never left opens again in its form for you to submit.
   `/copy-last` copies the latest
   saved reply with text. Installed views appear under their admitted commands.
 
-Oolong renders Markdown, display math, and completed Mermaid diagrams. Mermaid
-images require Kitty graphics and known cell geometry. Other terminals retain
-the source and a diagnostic. Scripted output preserves the original content.
+Oolong renders Markdown, formulas, and completed Mermaid diagrams. A diagram is
+drawn with characters. In a terminal with Kitty graphics and known cell
+geometry, one that uses only Latin-1 letters is an image. Formulas can be written as `$…$`, `\(…\)`, `$$…$$`, and
+`\[…\]`. A diagram or formula that cannot be drawn, or is wider than the window,
+shows its source, and `r` in the reader shows the source of the whole reply. A
+live reply waits with a mark such as `**`, a formula, or a table row until it is
+complete. Scripted output preserves the original content.
 
 ## Agent Client Protocol
 

@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/scene"
@@ -12,10 +13,10 @@ const cancelLabel = "Cancel"
 // confirmPrompt asks before an action. The question is the title of the dialog,
 // and the content says what it is about.
 type confirmPrompt struct {
-	stack    *workspaceScene
+	stack    *control.Stack
 	theme    kit.Theme
 	session  *sessionState
-	dialog   *dialogFrame
+	dialog   *control.Dialog
 	admitted func() bool
 }
 
@@ -40,9 +41,9 @@ func (c *confirmPrompt) chooseWhile(question, content string, admitted func() bo
 		options = append(options, base.Option[int]{Label: action.label, Value: i + 1})
 	}
 	choice := base.NewSelect(base.SelectConfig[int]{OptionsConfig: base.OptionsConfig[int]{
-		Items: options, Look: c.theme, Row: drawOption[int](c.theme),
+		Items: options, Look: c.theme, Row: control.DrawOption[int](c.theme),
 	}})
-	var dialog *dialogFrame
+	var dialog *control.Dialog
 	dismiss := func() {
 		if c.dialog == dialog {
 			c.dismiss()
@@ -64,12 +65,12 @@ func (c *confirmPrompt) chooseWhile(question, content string, admitted func() bo
 		},
 		Scope: c.theme.Scope(),
 	})
-	pane := newConfirmationContent(c.theme, kit.NewParagraph(content, c.theme.Text), form)
-	dialog = c.stack.dialog(dialogConfig{
-		title: question, content: pane.Element(), columns: dialogColumns, rows: dialogRows, fitted: true,
-		hints: func() []keyHint { return append([]keyHint{submitHint("choose")}, pane.hints()...) },
-		act:   func(action keymap.Action) { form.Controller().Do(action) },
-		leave: "cancel", closeRequest: dismiss,
+	pane := control.NewContentForm(c.theme, kit.NewParagraph(content, c.theme.Text), form)
+	dialog = c.stack.Dialog(control.DialogConfig{
+		Title: question, Content: pane.Element(),
+		Hints: func() []control.Hint { return append([]control.Hint{control.SubmitHint("choose")}, pane.Hints()...) },
+		Act:   func(action keymap.Action) { form.Controller().Do(action) },
+		Leave: "cancel", CloseRequest: dismiss,
 	})
 	c.dialog, c.admitted = dialog, admitted
 	dialog.Show()

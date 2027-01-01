@@ -132,6 +132,6 @@ func (c *promptComposer) editExternally() error {
 	if err := errors.Join(err, removeEditorDraft(path)); err != nil {
 		return err
 	}
-	c.notices.tell("updated prompt from external editor")
+	c.notices.Tell("updated prompt from external editor")
 	return nil
 }

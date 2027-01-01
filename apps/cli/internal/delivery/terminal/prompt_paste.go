@@ -3,6 +3,7 @@ package terminal
 import (
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -95,7 +96,7 @@ func (p *promptView) foldPaste(before uint64) {
 	}
 	message, err := p.composer.message()
 	if err != nil {
-		p.composer.notices.warn(err.Error())
+		p.composer.notices.Warn(err.Error())
 		return
 	}
 	if _, _, command := p.completion.commands.parse(message.Text); command || !message.HasTextInput() {
@@ -116,8 +117,8 @@ func (p *promptView) drawPaste(frame scene.Frame) {
 	width, _ := frame.Size()
 	ellipsis := p.theme.Glyphs.Ellipsis
 	badge := text.Of(p.theme.Glyphs.Collapsed+" "+p.paste.label, p.theme.Accent)
-	left := text.Of(statusLineText(source[:start]), p.theme.Text)
-	right := text.Of(statusLineText(source[end:]), p.theme.Text)
+	left := text.Of(reading.OneLine(source[:start]), p.theme.Text)
+	right := text.Of(reading.OneLine(source[end:]), p.theme.Text)
 	room := max(width-badge.Width()-3, 0)
 	left = left.Truncate(max(room/2, room-right.Width()), ellipsis)
 	x := left.Draw(frame.View, 0, 0)

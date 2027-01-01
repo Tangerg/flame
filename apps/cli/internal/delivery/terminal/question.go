@@ -6,7 +6,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/question"
@@ -24,7 +26,7 @@ type questionnaire struct {
 	title     string
 	responses []questionResponse
 	current   int
-	sheet     *decisionSheet
+	sheet     *control.Sheet
 	form      *questionForm
 }
 
@@ -170,7 +172,7 @@ func (q *questionnaire) Title() string {
 	if header := q.Current().field.Header; header != "" {
 		title += format.Separator + header
 	}
-	return statusLineText(title)
+	return reading.OneLine(title)
 }
 
 // collect returns the responses with the edits in the visible form.
@@ -267,7 +269,7 @@ func (p *interruptPrompts) prepareQuestion(request conversation.Interrupt, previ
 	if review == nil {
 		review = newQuestionnaire(request, previous)
 	}
-	review.title = p.runs().requestTitle(request, p.theme.Glyphs)
+	review.title = p.runs().requestTitle(request, p.Theme.Glyphs)
 	p.questionnaire = review
 	p.prepareQuestionField()
 }
@@ -287,9 +289,9 @@ func (p *interruptPrompts) prepareQuestionField() {
 				return scene.Applied, nil
 			},
 		},
-		Scope: p.theme.Scope(),
+		Scope: p.Theme.Scope(),
 	})
-	form.pane = newConfirmationContent(p.theme, p.questionContent(review), form.Form)
+	form.pane = control.NewContentForm(p.Theme, p.questionContent(review), form.Form)
 	review.form = form
 	review.sheet = p.newDecisionSheet(decisionSheetConfig{
 		title: review.Title(), content: form.pane.Element(), form: func() *kit.Form { return form.Form },
@@ -299,15 +301,15 @@ func (p *interruptPrompts) prepareQuestionField() {
 			}
 			return ""
 		},
-		footer: form.pane.footer, hiddenAnswer: form.hiddenAnswer,
+		footer: form.pane.Footer, hiddenAnswer: form.hiddenAnswer,
 		keys:  func(key input.Key) bool { return p.questionKey(form, key) },
-		hints: func() []keyHint { return p.questionHints(review, form) },
-		write: func(event input.Event) bool { return p.write(review.sheet.Dialog, form.choices, event) },
+		hints: func() []control.Hint { return p.questionHints(review, form) },
+		write: func(event input.Event) bool { return p.write(review.sheet, form.choices, event) },
 		leave: func() {
 			switch {
 			case !current():
 			case !p.canGoBack():
-				p.park(review.sheet.Dialog)
+				p.park(review.sheet)
 			default:
 				review.responses = review.collect()
 				if review.Back() {
@@ -323,24 +325,24 @@ func (p *interruptPrompts) prepareQuestionField() {
 func (p *interruptPrompts) questionContent(review *questionnaire) kit.Stack {
 	var content kit.Stack
 	if failure := p.review.submissionFailure; failure != "" {
-		content = kit.Stack{kit.NewParagraph(failure, p.theme.Danger), kit.Gap(1)}
+		content = kit.Stack{kit.NewParagraph(failure, p.Theme.Danger), kit.Gap(1)}
 	}
 	if request, ok := review.request.(conversation.PlanReview); ok {
-		theme := p.theme
+		theme := p.Theme
 		theme.Glyphs.Free = theme.Glyphs.Bullet // The choices below use the open mark.
 		return append(content, planSteps(theme, request.Plan.Steps)...)
 	}
 	field := review.Current().field
 	if asked, _ := review.request.(conversation.Question); asked.Asker != nil && asked.Asker.Message != "" && !review.asksConsent() {
-		content = append(content, kit.NewParagraph(asked.Asker.Message, p.theme.Muted), kit.Gap(1))
+		content = append(content, kit.NewParagraph(asked.Asker.Message, p.Theme.Muted), kit.Gap(1))
 	}
-	content = append(content, kit.NewParagraph(field.Prompt, p.theme.Strong))
+	content = append(content, kit.NewParagraph(field.Prompt, p.Theme.Strong))
 	expected := field.Requirement()
 	if expected != "" {
 		expected = strings.ToUpper(expected[:1]) + expected[1:]
 	}
 	if note := strings.Join(nonEmptyStrings([]string{field.Description, expected}), "\n"); note != "" {
-		content = append(content, kit.NewParagraph(note, p.theme.Muted))
+		content = append(content, kit.NewParagraph(note, p.Theme.Muted))
 	}
 	return content
 }
@@ -378,6 +380,19 @@ type questionOption struct {
 	label       string
 	description string
 	value       questionChoice
+}
+
+// offeredOptions lists what a question offers, where nothing can be chosen.
+func offeredOptions(theme kit.Theme, options []questionOption) kit.Stack {
+	var stack kit.Stack
+	for index, option := range options {
+		number := text.Of(numberedLabel(index, ""), theme.Muted)
+		stack = append(stack, reading.NewMarked(number, option.label, theme.Text))
+		if option.description != "" {
+			stack = append(stack, kit.Indent{Body: kit.NewParagraph(option.description, theme.Muted), Left: number.Width()})
+		}
+	}
+	return stack
 }
 
 func (q *questionnaire) options() []questionOption {

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -79,7 +81,7 @@ func (a *app) drawSidebar(view grid.View) []sidebarTarget {
 		return nil
 	}
 	t := a.transcript
-	theme := t.theme
+	theme := t.Theme
 	for y := range h {
 		view.Text(0, y, theme.Glyphs.Vertical.String(), theme.Divider)
 	}
@@ -89,7 +91,7 @@ func (a *app) drawSidebar(view grid.View) []sidebarTarget {
 	end := h
 	hint := func(action keymap.Action, label string) {
 		end--
-		keys := firstKey(a.keys.application, action)
+		keys := control.FirstKey(a.keys.application, action)
 		kit.Split{Start: text.Of(label, theme.Muted), End: text.Of(keys, theme.Subtle)}.Draw(view.Sub(grid.Area(0, end, w, 1)))
 		rows[end] = sidebarTarget{action: action}
 	}
@@ -112,7 +114,7 @@ func (a *app) drawSidebar(view grid.View) []sidebarTarget {
 	}
 	turns := t.turns()
 	heading := fmt.Sprintf("Recent turns  %d", len(turns))
-	kit.Split{Start: text.Of(heading, theme.Heading), End: text.Of(firstKey(a.keys.application, jumpTurn)+" find", theme.Muted)}.Draw(view.Sub(grid.Area(0, y, w, 1)))
+	kit.Split{Start: text.Of(heading, theme.Heading), End: text.Of(control.FirstKey(a.keys.application, jumpTurn)+" find", theme.Muted)}.Draw(view.Sub(grid.Area(0, y, w, 1)))
 	rows[y] = sidebarTarget{action: jumpTurn}
 	y++
 	selected := t.selectedID()
@@ -134,7 +136,7 @@ func (a *app) drawSidebar(view grid.View) []sidebarTarget {
 		if i == current {
 			prefix, style = theme.Glyphs.Marker+" ", theme.Accent
 		}
-		text.Of(prefix+statusLineText(line), style).Truncate(w, theme.Glyphs.Ellipsis).Draw(view, 0, y)
+		text.Of(prefix+reading.OneLine(line), style).Truncate(w, theme.Glyphs.Ellipsis).Draw(view, 0, y)
 		rows[y] = sidebarTarget{turn: turn.origin}
 		y++
 	}
@@ -147,7 +149,7 @@ func (a *app) showWorkspaceChanges() {
 
 func (a *app) drawChangedFiles(view grid.View, rows []sidebarTarget) {
 	w, _ := view.Size()
-	theme := a.appearance.theme
+	theme := a.look.Theme
 	files := a.header.changes
 	title := fmt.Sprintf("Changes  %d", len(files))
 	kit.Split{Start: text.Of(title, theme.Heading), End: text.Of("/changes", theme.Accent)}.Draw(view.Sub(grid.Area(0, 0, w, 1)))
@@ -158,7 +160,7 @@ func (a *app) drawChangedFiles(view grid.View, rows []sidebarTarget) {
 			extent = text.Of(changeNote(file.Change), theme.Muted)
 		}
 		kit.Split{
-			Start: text.Of(statusLineText(file.Path), theme.Text), End: extent,
+			Start: text.Of(reading.OneLine(file.Path), theme.Text), End: extent,
 			Gap: 1, Ellipsis: theme.Glyphs.Ellipsis,
 		}.Draw(view.Sub(grid.Area(0, i+1, w, 1)))
 		rows[i+1] = sidebarTarget{file: file.Path}

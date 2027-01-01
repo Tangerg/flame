@@ -5,6 +5,8 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -18,14 +20,14 @@ const (
 )
 
 type shellCatalog struct {
-	*pickerDialog[protocol.Shell]
+	*control.PickerDialog[protocol.Shell]
 	keys        keymap.Map
 	shells      []protocol.Shell
 	runningOnly bool
 }
 
 func (a *app) newShellPicker() *shellCatalog {
-	theme := a.stack.theme
+	theme := a.stack.Theme
 	d := &shellCatalog{}
 	d.keys.Bind(toggleRunningShells, input.Ctrl.Rune('r'))
 	d.keys.Bind(stopShell, input.Alt.Rune('s'))
@@ -33,20 +35,20 @@ func (a *app) newShellPicker() *shellCatalog {
 	for _, binding := range d.keys.Bindings() {
 		d.keys.SetPressOnly(binding.Action, true)
 	}
-	d.pickerDialog = newPickerDialog(pickerDialogConfig[protocol.Shell]{
-		stack: a.stack, title: shellPickerTitle, verb: always[protocol.Shell]("read log"),
-		pickerConfig: pickerConfig[protocol.Shell]{
-			placeholder: "search shells",
-			label:       func(sh protocol.Shell) string { return statusLineText(sh.Title) },
-			detail: func(sh protocol.Shell) string {
+	d.PickerDialog = control.NewPickerDialog(control.PickerDialogConfig[protocol.Shell]{
+		Stack: a.stack, Title: shellPickerTitle, Verb: control.Always[protocol.Shell]("read log"),
+		PickerConfig: control.PickerConfig[protocol.Shell]{
+			Placeholder: "search shells",
+			Label:       func(sh protocol.Shell) string { return reading.OneLine(sh.Title) },
+			Detail: func(sh protocol.Shell) string {
 				status := shellStatus(sh.State, sh.ExitCode, sh.Signal)
 				if sh.EndedAt == nil {
 					return status
 				}
-				return joinStatusLabels(status, compactRelativeAge(*sh.EndedAt))
+				return control.JoinLabels(status, compactRelativeAge(*sh.EndedAt))
 			},
-			key: func(sh protocol.Shell) string { return sh.ID },
-			indicator: func(sh protocol.Shell) text.Line {
+			Key: func(sh protocol.Shell) string { return sh.ID },
+			Indicator: func(sh protocol.Shell) text.Line {
 				style := theme.Success
 				switch {
 				case sh.EndedAt == nil:
@@ -58,7 +60,7 @@ func (a *app) newShellPicker() *shellCatalog {
 				}
 				return text.Of(theme.Glyphs.Taken+" ", style)
 			},
-			empty: func() string {
+			Empty: func() string {
 				switch {
 				case len(d.shells) == 0:
 					return "Reading session shells" + theme.Glyphs.Ellipsis
@@ -67,19 +69,19 @@ func (a *app) newShellPicker() *shellCatalog {
 				}
 				return ""
 			},
-			preview: func(sh protocol.Shell, width int) kit.Stack {
-				width -= previewInset(theme.Glyphs)
-				command := text.Of(statusLineText(sh.Title), theme.Text)
+			Preview: func(sh protocol.Shell, width int) kit.Stack {
+				width -= control.PreviewInset(theme.Glyphs)
+				command := text.Of(reading.OneLine(sh.Title), theme.Text)
 				if command.Width() <= width/2 {
 					return nil
 				}
-				return previewLines(command.Preview(width, defaultPreviewRows, theme.Glyphs.Ellipsis), theme.Glyphs)
+				return control.PreviewLines(command.Preview(width, control.PreviewRows, theme.Glyphs.Ellipsis), theme.Glyphs)
 			},
-			choose: a.openShell,
+			Choose: a.openShell,
 		},
-		hints: d.hints,
-		keys:  &d.keys,
-		do: func(action keymap.Action) bool {
+		Hints: d.hints,
+		Keys:  &d.keys,
+		Do: func(action keymap.Action) bool {
 			if action == toggleRunningShells {
 				d.runningOnly = !d.runningOnly
 				d.display()
@@ -92,12 +94,12 @@ func (a *app) newShellPicker() *shellCatalog {
 	return d
 }
 
-func (c *shellCatalog) hints() []keyHint {
-	hint := func(action keymap.Action, label string) keyHint {
-		return keyHint{key: firstKey(&c.keys, action), label: label, action: action}
+func (c *shellCatalog) hints() []control.Hint {
+	hint := func(action keymap.Action, label string) control.Hint {
+		return control.Hint{Key: control.FirstKey(&c.keys, action), Label: label, Action: action}
 	}
-	var hints []keyHint
-	if sh, selected := c.picker.visibleChoice(); selected {
+	var hints []control.Hint
+	if sh, selected := c.Picker.Visible(); selected {
 		if shellAction(sh) == stopShell {
 			hints = append(hints, hint(stopShell, "stop"))
 		} else {
@@ -114,23 +116,23 @@ const noShells = "there are no shells in this session"
 
 func (a *app) showShells() {
 	if a.session.Info.ID == "" {
-		a.status.tell(noShells)
+		a.status.Tell(noShells)
 		return
 	}
 	d := a.shellPicker
 	d.runningOnly = false
-	d.picker.Reset()
+	d.Picker.Reset()
 	a.reopenShells()
 }
 
 func (a *app) reopenShells() {
 	d := a.shellPicker
-	d.dialog.tell("")
-	d.dialog.Show()
+	d.Dialog.Tell("")
+	d.Dialog.Show()
 	// Replacing a displayed picker invalidates its pending activation.
 	// The status bar already follows this catalog while the picker is closed.
 	if len(d.shells) == 0 {
-		d.picker.List().SetItems(nil)
+		d.Picker.List().SetItems(nil)
 		a.refreshShells()
 		return
 	}
@@ -150,7 +152,7 @@ func (c *shellCatalog) display() {
 	if c.runningOnly {
 		items = items[:c.running()]
 	}
-	c.picker.List().SetItems(items)
+	c.Picker.List().SetItems(items)
 }
 
 func (a *app) refreshShells() {
@@ -168,8 +170,8 @@ func (a *app) refreshShells() {
 		defer a.confirm.withdrawUnavailable()
 		if err != nil {
 			d.shells = nil
-			if d.dialog.Open() {
-				d.dialog.Dismiss()
+			if d.Dialog.Open() {
+				d.Dialog.Dismiss()
 			}
 			warnFailed(a.status, "list the shells", err)
 			return
@@ -188,12 +190,12 @@ func (a *app) refreshShells() {
 		})
 		d.shells = shells
 		a.checkRetainedLog(shells)
-		if !d.dialog.Open() {
+		if !d.Dialog.Open() {
 			return
 		}
 		if len(shells) == 0 {
-			d.dialog.Dismiss()
-			a.status.tell(noShells)
+			d.Dialog.Dismiss()
+			a.status.Tell(noShells)
 			return
 		}
 		d.display()

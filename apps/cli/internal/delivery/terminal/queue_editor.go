@@ -5,10 +5,10 @@ import (
 	"image"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/program"
-	"github.com/Tangerg/oolong/ui/kit"
 )
 
 type queueRun interface {
@@ -21,7 +21,7 @@ type queueEditor struct {
 	queue   *workbench.Queue
 	session *sessionState
 	run     queueRun
-	notices notices
+	notices control.Notices
 	view    *queueView
 	drawer  *queueDrawer
 	dialog  *base.Dialog
@@ -31,10 +31,9 @@ type queueEditorConfig struct {
 	queue   *workbench.Queue
 	session *sessionState
 	run     queueRun
-	notices notices
+	notices control.Notices
 	view    *queueView
-	stack   *workspaceScene
-	theme   kit.Theme
+	stack   *control.Stack
 	keys    queueKeys
 	clip    program.Clipboard
 	// columns are those of the composer.
@@ -43,7 +42,7 @@ type queueEditorConfig struct {
 
 func newQueueEditor(cfg queueEditorConfig) *queueEditor {
 	q := &queueEditor{queue: cfg.queue, session: cfg.session, run: cfg.run, notices: cfg.notices, view: cfg.view}
-	q.drawer = newQueueDrawer(cfg.theme, cfg.keys, cfg.clip, cfg.notices, queueDrawerActions{
+	q.drawer = newQueueDrawer(cfg.stack, cfg.keys, cfg.clip, cfg.notices, queueDrawerActions{
 		BeginEdit:  q.holdPrompt,
 		SaveEdit:   q.savePrompt,
 		CancelEdit: q.releasePrompt,
@@ -51,11 +50,11 @@ func newQueueEditor(cfg queueEditorConfig) *queueEditor {
 		Move:       q.movePrompt,
 		SendNow:    q.sendQueuedNow,
 		Dismiss:    func() { q.dialog.Dismiss() },
+		Front:      func() bool { return q.dialog.Foreground() },
 	})
-	q.dialog = base.NewDialog(base.DialogConfig{
-		Layers: cfg.stack.Layers, Title: "Queue",
-		Content: cfg.stack.layer(q.drawer.Element()),
-		Place:   func(space image.Point) image.Rectangle { return q.drawer.place(space, cfg.columns(space)) },
+	q.dialog = cfg.stack.Page(base.DialogConfig{
+		Title: "Queue", Content: q.drawer.Element(),
+		Place: func(space image.Point) image.Rectangle { return q.drawer.place(space, cfg.columns(space)) },
 		CloseRequest: func() {
 			if q.drawer.Editing() {
 				q.drawer.cancelEdit()
@@ -65,7 +64,7 @@ func newQueueEditor(cfg queueEditorConfig) *queueEditor {
 		},
 		Dismissed: func() {
 			if err := q.drawer.releaseEdit(); err != nil && !errors.Is(err, workbench.ErrPromptNotFound) {
-				q.notices.warn(err.Error())
+				q.notices.Warn(err.Error())
 			}
 		},
 	})
@@ -93,7 +92,7 @@ func (q *queueEditor) sync() []workbench.WaitingPrompt {
 
 func (q *queueEditor) ShowQueue() {
 	if len(q.sync()) == 0 {
-		q.notices.tell("the queue is empty")
+		q.notices.Tell("the queue is empty")
 		return
 	}
 	q.dialog.Show()
@@ -118,7 +117,7 @@ func (q *queueEditor) editWaiting(id authoring.PromptID) {
 			return
 		}
 	}
-	q.notices.tell("that prompt is no longer waiting")
+	q.notices.Tell("that prompt is no longer waiting")
 }
 
 func (q *queueEditor) holdPrompt(id authoring.PromptID) (heldPrompt, error) {

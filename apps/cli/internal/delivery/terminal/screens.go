@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/kit"
 )
@@ -8,10 +9,10 @@ import (
 type screenHost struct {
 	tasks  taskRunner
 	reader *readerSurface
-	notices
+	control.Notices
 	confirm   func(question, action, content string, run func())
 	session   *sessionState
-	stack     *workspaceScene
+	stack     *control.Stack
 	theme     kit.Theme
 	clipboard program.Clipboard
 }
@@ -33,9 +34,9 @@ type screens struct {
 
 func (a *app) screenHost() screenHost {
 	return screenHost{
-		tasks: a.tasks, reader: a.reader, notices: a.sessions,
+		tasks: a.tasks, reader: a.reader, Notices: a.sessions,
 		confirm: a.confirm.ask, session: a.session,
-		stack: a.stack, theme: a.transcript.theme,
+		stack: a.stack, theme: a.transcript.Theme,
 		clipboard: a.loop.Clipboard(),
 	}
 }
@@ -62,7 +63,7 @@ func (a *app) buildScreens(cfg appConfig) {
 		changed: a.presentCatalog, refresh: a.refreshModels,
 		offerModels: func(reason string) {
 			a.screens.options.ChooseModel()
-			a.screens.options.picker.dialog.tell(reason)
+			a.screens.options.picker.Dialog.Tell(reason)
 		},
 	}
 	a.screens.modelConfig.buildProviderPage()

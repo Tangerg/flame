@@ -28,7 +28,7 @@ type pressConfirmation struct {
 }
 
 func (p *pressConfirmation) Confirm(kind confirmationKind, now time.Time) bool {
-	if p.kind == kind && !now.After(p.deadline) {
+	if p.Armed(kind, now) {
 		p.Reset()
 		return true
 	}
@@ -37,8 +37,8 @@ func (p *pressConfirmation) Confirm(kind confirmationKind, now time.Time) bool {
 	return false
 }
 
-func (p *pressConfirmation) Armed(kind confirmationKind) bool {
-	return p.kind == kind
+func (p *pressConfirmation) Armed(kind confirmationKind, now time.Time) bool {
+	return p.kind == kind && now.Before(p.deadline)
 }
 
 func (p *pressConfirmation) Reset() {

@@ -3,6 +3,7 @@ package terminal
 import (
 	"context"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -26,7 +27,7 @@ func (a *app) chooseAgentWorktree(d *agentDashboard) {
 			return
 		}
 		if catalog.Source.ID == "" {
-			b.warn("choose a Git workspace with ctrl+l first")
+			b.Warn("choose a Git workspace with ctrl+l first")
 			return
 		}
 		a.showAgentWorktrees(d, catalog)
@@ -55,16 +56,16 @@ func (a *app) showAgentWorktrees(d *agentDashboard, catalog workspace.TaskCatalo
 			selectTarget: func() { d.dispatchIn(task.Workspace.Path) },
 		})
 	}
-	b.worktrees = newPickerDialog(pickerDialogConfig[worktreeChoice]{
-		stack: b.stack, title: "Task worktrees", verb: always[worktreeChoice]("choose"),
-		pickerConfig: pickerConfig[worktreeChoice]{
-			placeholder: "search worktrees",
-			label:       func(choice worktreeChoice) string { return choice.label },
-			detail:      func(choice worktreeChoice) string { return choice.detail },
-			choose:      func(choice worktreeChoice) { choice.selectTarget() },
+	b.worktrees = control.NewPickerDialog(control.PickerDialogConfig[worktreeChoice]{
+		Stack: b.stack, Title: "Task worktrees", Verb: control.Always[worktreeChoice]("choose"),
+		PickerConfig: control.PickerConfig[worktreeChoice]{
+			Placeholder: "search worktrees",
+			Label:       func(choice worktreeChoice) string { return choice.label },
+			Detail:      func(choice worktreeChoice) string { return choice.detail },
+			Choose:      func(choice worktreeChoice) { choice.selectTarget() },
 		},
 	})
-	b.worktrees.show(items)
+	b.worktrees.Show(items)
 }
 
 func (b *sessionBrowser) createAgentWorktree(d *agentDashboard, request protocol.CreateTaskRequest) {
@@ -78,14 +79,14 @@ func (b *sessionBrowser) createAgentWorktree(d *agentDashboard, request protocol
 			return
 		}
 		if !task.Workspace.IsAvailable() {
-			b.warn("the new worktree cannot be opened: " + task.Workspace.Path)
+			b.Warn("the new worktree cannot be opened: " + task.Workspace.Path)
 			return
 		}
 		if b.dashboardOpen() && b.pane.dashboard == d && location == d.workspace && target == d.target && draft == d.editor.Controller().Text() {
 			d.dispatchIn(task.Workspace.Path)
 		}
-		b.tell("worktree ready · " + task.Workspace.Path)
+		b.Tell("worktree ready · " + task.Workspace.Path)
 	}) {
-		b.warn(worktreeCreationOperation.busy().Error())
+		b.Warn(worktreeCreationOperation.busy().Error())
 	}
 }

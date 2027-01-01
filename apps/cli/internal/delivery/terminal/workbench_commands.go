@@ -6,7 +6,9 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -75,7 +77,7 @@ func (c *promptComposer) toggleStash() error {
 	}
 	if !found {
 		c.scheduleDraftPersistence()
-		c.notices.tell("there are no stashed drafts")
+		c.notices.Tell("there are no stashed drafts")
 		return nil
 	}
 	c.restoreDraft(draft)
@@ -89,7 +91,7 @@ func (a *app) showPromptHistory() {
 	target := editor.Target()
 	ready := func() bool {
 		if !target.Current(editor) {
-			a.status.warn("the draft has changed, open the history again")
+			a.status.Warn("the draft has changed, open the history again")
 			return false
 		}
 		return a.focusPrompt()
@@ -110,7 +112,7 @@ func (a *app) showPromptHistory() {
 		}
 	})
 	if err != nil {
-		a.status.tell(err.Error())
+		a.status.Tell(err.Error())
 		return
 	}
 	a.inputDialog = dialog
@@ -138,87 +140,87 @@ func (a *app) promptHistoryDialog(draft promptDraft, choose func(historyEntry), 
 		keys.Bind(insertPromptText, input.Chord{Code: input.Tab})
 		keys.SetPressOnly(insertPromptText, true)
 	}
-	var picker *pickerDialog[historyEntry]
-	picker = newPickerDialog(pickerDialogConfig[historyEntry]{
-		stack: a.stack, title: "Prompt history", verb: always[historyEntry]("recall"),
-		pickerConfig: pickerConfig[historyEntry]{
-			placeholder: "search prompts",
-			label:       func(entry historyEntry) string { return promptSearchLabel(entry.message) },
-			detail:      func(entry historyEntry) string { return promptDetails(entry.message) },
-			preview: func(entry historyEntry, width int) kit.Stack {
-				return a.prompt.previewPrompt(entry.message, picker.picker.List().Pattern(), width, width-previewInset(a.stack.theme.Glyphs))
+	var picker *control.PickerDialog[historyEntry]
+	picker = control.NewPickerDialog(control.PickerDialogConfig[historyEntry]{
+		Stack: a.stack, Title: "Prompt history", Verb: control.Always[historyEntry]("recall"),
+		PickerConfig: control.PickerConfig[historyEntry]{
+			Placeholder: "search prompts",
+			Label:       func(entry historyEntry) string { return promptSearchLabel(entry.message) },
+			Detail:      func(entry historyEntry) string { return promptDetails(entry.message) },
+			Preview: func(entry historyEntry, width int) kit.Stack {
+				return a.prompt.previewPrompt(entry.message, picker.Picker.List().Pattern(), width, width-control.PreviewInset(a.stack.Theme.Glyphs))
 			},
-			choose: choose,
+			Choose: choose,
 		},
-		hints: func() []keyHint {
-			if entry, ok := picker.picker.visibleChoice(); !ok || !entry.message.HasTextInput() {
+		Hints: func() []control.Hint {
+			if entry, ok := picker.Picker.Visible(); !ok || !entry.message.HasTextInput() {
 				return nil
 			}
-			return []keyHint{{key: firstKey(&keys, insertPromptText), label: "insert text", action: insertPromptText}}
+			return []control.Hint{{Key: control.FirstKey(&keys, insertPromptText), Label: "insert text", Action: insertPromptText}}
 		},
-		keys: &keys,
-		do: func(action keymap.Action) bool {
-			list := picker.picker.List()
+		Keys: &keys,
+		Do: func(action keymap.Action) bool {
+			list := picker.Picker.List()
 			if action == promptHistory {
 				if n := list.Shown(); n > 0 {
 					list.Select((list.Selected() + 1) % n)
 				}
 			} else if entry, ok := list.PresentedCurrent(); ok && entry.message.HasTextInput() {
-				picker.dialog.Dismiss()
+				picker.Dialog.Dismiss()
 				insert(entry.message.Text)
 			}
 			return true
 		},
 	})
-	picker.show(entries)
-	return picker.dialog, nil
+	picker.Show(entries)
+	return picker.Dialog, nil
 }
 
-func (a *app) newStashPicker() *pickerDialog[workbench.Stash] {
+func (a *app) newStashPicker() *control.PickerDialog[workbench.Stash] {
 	var keys keymap.Map
 	keys.Bind(deleteStash, input.Alt.Rune('d'))
 	keys.SetPressOnly(deleteStash, true)
-	var picker *pickerDialog[workbench.Stash]
-	picker = newPickerDialog(pickerDialogConfig[workbench.Stash]{
-		stack: a.stack, title: "Stashed drafts", verb: always[workbench.Stash]("restore a copy"),
-		pickerConfig: pickerConfig[workbench.Stash]{
-			placeholder: "search drafts",
-			label:       func(stash workbench.Stash) string { return promptSearchLabel(stash.Message) },
-			preview: func(stash workbench.Stash, width int) kit.Stack {
-				return a.prompt.previewPrompt(stash.Message, picker.picker.List().Pattern(), width, width/3)
+	var picker *control.PickerDialog[workbench.Stash]
+	picker = control.NewPickerDialog(control.PickerDialogConfig[workbench.Stash]{
+		Stack: a.stack, Title: "Stashed drafts", Verb: control.Always[workbench.Stash]("restore a copy"),
+		PickerConfig: control.PickerConfig[workbench.Stash]{
+			Placeholder: "search drafts",
+			Label:       func(stash workbench.Stash) string { return promptSearchLabel(stash.Message) },
+			Preview: func(stash workbench.Stash, width int) kit.Stack {
+				return a.prompt.previewPrompt(stash.Message, picker.Picker.List().Pattern(), width, width/3)
 			},
-			detail: func(stash workbench.Stash) string {
-				return joinStatusLabels(promptDetails(stash.Message), compactRelativeAge(stash.CreatedAt))
+			Detail: func(stash workbench.Stash) string {
+				return control.JoinLabels(promptDetails(stash.Message), compactRelativeAge(stash.CreatedAt))
 			},
-			key: func(stash workbench.Stash) string { return stash.ID },
-			choose: func(stash workbench.Stash) {
+			Key: func(stash workbench.Stash) string { return stash.ID },
+			Choose: func(stash workbench.Stash) {
 				if err := a.composer.applyStash(stash); err != nil {
-					a.status.warn(err.Error())
+					a.status.Warn(err.Error())
 					return
 				}
 				a.focusPrompt()
 			},
 		},
-		hints: func() []keyHint {
-			if _, ok := picker.picker.visibleChoice(); !ok {
+		Hints: func() []control.Hint {
+			if _, ok := picker.Picker.Visible(); !ok {
 				return nil
 			}
-			return []keyHint{{key: firstKey(&keys, deleteStash), label: "delete", action: deleteStash}}
+			return []control.Hint{{Key: control.FirstKey(&keys, deleteStash), Label: "delete", Action: deleteStash}}
 		},
-		keys: &keys,
-		do: func(keymap.Action) bool {
-			stash, ok := picker.picker.List().PresentedCurrent()
+		Keys: &keys,
+		Do: func(keymap.Action) bool {
+			stash, ok := picker.Picker.List().PresentedCurrent()
 			if !ok {
 				return true
 			}
 			a.confirm.ask("Delete this draft?", "Delete permanently", promptSummary(stash.Message), func() {
 				if err := a.composer.deleteStash(stash); err != nil {
-					a.status.warn(err.Error())
+					a.status.Warn(err.Error())
 				}
 				stashes := a.workbench.Stashes()
-				picker.picker.List().SetItems(stashes)
+				picker.Picker.List().SetItems(stashes)
 				if len(stashes) == 0 {
-					picker.dialog.Dismiss()
+					picker.Dialog.Dismiss()
 				}
 			})
 			return true
@@ -230,10 +232,10 @@ func (a *app) newStashPicker() *pickerDialog[workbench.Stash] {
 func (a *app) showPromptStashes() {
 	stashes := a.workbench.Stashes()
 	if len(stashes) == 0 {
-		a.status.tell("there are no stashed drafts")
+		a.status.Tell("there are no stashed drafts")
 		return
 	}
-	a.stashes.show(stashes)
+	a.stashes.Show(stashes)
 }
 
 func (c *promptComposer) applyStash(stash workbench.Stash) error {
@@ -266,7 +268,7 @@ func promptLabel(message authoring.Message) string {
 	if message.IsEmpty() {
 		return ""
 	}
-	label := text.Of(statusLineText(promptSummary(message)), grid.Style{}).Truncate(dialogColumns, "…")
+	label := text.Of(reading.OneLine(promptSummary(message)), grid.Style{}).Truncate(control.DialogColumns, "…")
 	return strings.Clone(label.String())
 }
 

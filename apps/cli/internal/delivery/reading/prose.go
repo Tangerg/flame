@@ -1,7 +1,6 @@
-package terminal
+package reading
 
 import (
-	"iter"
 	"slices"
 	"strings"
 	"unicode"
@@ -10,7 +9,6 @@ import (
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/link"
 	"github.com/Tangerg/oolong/ui/core/text"
-	"github.com/Tangerg/oolong/ui/kit"
 	"github.com/rivo/uniseg"
 )
 
@@ -36,82 +34,34 @@ func sentenceEnd(s string) bool {
 	return cjkRune(r) && unicode.Is(unicode.Sentence_Terminal, mark)
 }
 
-func (m *userMessageBlock) promptText(source string) *promptParagraph {
-	return &promptParagraph{paragraph: m.paragraph(source, m.theme.Text), reflow: containsCJK(source)}
-}
-
-type promptParagraph struct {
-	paragraph *kit.Paragraph
-	reflow    bool
-	width     int
-	rows      []text.Row
-}
-
-func (p *promptParagraph) display(width int) []text.Row {
-	if !p.reflow {
-		return nil
-	}
-	if width != p.width {
-		p.width = width
-		lines := p.paragraph.Rows(width)
-		p.rows = make([]text.Row, 0, len(lines))
-		for _, group := range paragraphs(lines) {
-			// A submitted line that fits can keep the layout the author typed.
-			p.rows, _ = appendParagraph(p.rows, group, width, width)
-		}
-	}
-	return p.rows
-}
-
-func (p *promptParagraph) HeightForWidth(width int) int {
-	if rows := p.display(width); rows != nil {
-		return len(rows)
-	}
-	return p.paragraph.HeightForWidth(width)
-}
-
-func (p *promptParagraph) Rows(width int) []text.Row {
-	if rows := p.display(width); rows != nil {
-		return text.CloneRows(rows)
-	}
-	return p.paragraph.Rows(width)
-}
-
-func (p *promptParagraph) Draw(view grid.View) {
-	width, _ := view.Size()
-	if rows := p.display(width); rows != nil {
-		drawRows(view, rows)
-		return
-	}
-	p.paragraph.Draw(view)
-}
-
-func drawRows(view grid.View, rows []text.Row) {
-	visible := view.Visible()
-	for y := visible.Min.Y; y < min(visible.Max.Y, len(rows)); y++ {
-		rows[y].Content.Draw(view, rows[y].Offset, y)
-	}
-}
-
 // Markdown projects the text without list markers or quotation bars.
 // Keep the original row and the columns the document still paints.
-type proseMargin struct {
+// The box of a task stands in the place of its bullet. The rails are the lines
+// of a table beside the text of the row.
+type margin struct {
 	source, columns int
+	box             text.Span
+	rails           []int
 }
 
-func (s *markdownSection) proseRows(top int) ([]text.Row, []proseMargin) {
+// reflow returns no rows if the document can draw the block itself.
+func (s *section) reflow(top int) ([]text.Row, []margin) {
 	p := s.page
 	layout := p.doc.RowSequence(p.width)
 	reflow := false
+	prose := p.width > proseColumns || p.cjk && s.end-top > 1
 	for i := top; i < s.end; i++ {
 		row := layout.At(i)
 		if row.SourceLine != 0 {
 			continue
 		}
-		if len(row.Content) > 0 && p.tableColumns(row.Content) > 0 {
+		switch columns := p.tableColumns(row.Content); {
+		case columns == 1 && len(row.Content) > 0:
 			return nil, nil
+		case columns > 1 && p.fills(row) || p.labels(row):
+			reflow = true
 		}
-		if row.Joined || p.width > proseColumns && row.Content.Width() > proseColumns {
+		if prose && (row.Joined || p.width > proseColumns && row.Content.Width() > proseColumns) || p.task(row) {
 			reflow = true
 		}
 	}
@@ -122,46 +72,70 @@ func (s *markdownSection) proseRows(top int) ([]text.Row, []proseMargin) {
 	for i := range rows {
 		rows[i] = layout.At(s.start + i)
 	}
-	width := p.width
 	out := make([]text.Row, 0, len(rows))
-	var margins []proseMargin
-	if slices.ContainsFunc(rows, func(row text.Row) bool { return row.Offset != 0 }) {
-		margins = make([]proseMargin, 0, len(rows))
+	margins := make([]margin, 0, len(rows))
+	// Extra rows share the last source row's quotation bars.
+	add := func(start, count, columns int, rails []int) {
+		for i := range len(out) - len(margins) {
+			margins = append(margins, margin{source: start + min(i, count-1), columns: columns, rails: rails})
+		}
 	}
-	for start, group := range paragraphs(rows) {
-		columns := width
+	next := 0
+	for start := 0; start < len(rows); {
+		if run := p.tableRun(rows[start:]); run.rows > 0 {
+			group := rows[start : start+run.rows]
+			if run.fits || !run.body {
+				out = append(out, group...)
+				add(start, run.rows, p.width, nil)
+			} else {
+				laid, rails := p.layoutTable(s.readTables()[next], group[0].Offset)
+				out = append(out, laid...)
+				add(start, run.rows, group[0].Offset, rails)
+			}
+			if run.body {
+				next++
+			}
+			start += run.rows
+			continue
+		}
+		group := rows[start:paragraphEnd(rows, start)]
+		columns, before := p.width, len(out)
+		var box text.Span
+		if p.task(group[0]) {
+			box = group[0].Content[0]
+			group[0].Content = group[0].Content[1:]
+		}
 		// Only Markdown uses source line numbers to distinguish code.
 		// A plain prompt numbers all its lines.
-		if group[0].SourceLine != 0 {
+		if group[0].SourceLine != 0 || !prose {
 			out = append(out, group...)
 		} else {
-			out, columns = appendParagraph(out, group, width, proseColumns)
+			out, columns = appendParagraph(out, group, p.width, proseColumns)
 		}
-		if margins != nil {
-			// Extra rows share the last source row's quotation bars.
-			for i := range len(out) - len(margins) {
-				margins = append(margins, proseMargin{source: start + min(i, len(group)-1), columns: columns})
-			}
+		add(start, len(group), columns, nil)
+		if box.Text != "" {
+			margins[before].box, margins[before].columns = box, group[0].Offset
 		}
+		start += len(group)
 	}
 	return out, margins
 }
 
-// Rejoin only soft wraps within the same indentation. The resulting
+// task reports a row that starts with the box of a task. A box wider than a
+// bullet stays in the text.
+func (p *sections) task(row text.Row) bool {
+	return row.SourceLine == 0 && row.Offset > 1 && len(row.Content) > 1 &&
+		slices.Contains(p.boxes[:], row.Content[0]) && text.Width(row.Content[0].Text) == 2
+}
+
+// paragraphEnd joins only soft wraps within the same indentation. The resulting
 // rows feed drawing, search, selection and copy.
-func paragraphs(rows []text.Row) iter.Seq2[int, []text.Row] {
-	return func(yield func(int, []text.Row) bool) {
-		for start := 0; start < len(rows); {
-			end := start + 1
-			for end < len(rows) && rows[end].Joined && rows[end].Offset == rows[start].Offset {
-				end++
-			}
-			if !yield(start, rows[start:end]) {
-				return
-			}
-			start = end
-		}
+func paragraphEnd(rows []text.Row, start int) int {
+	end := start + 1
+	for end < len(rows) && rows[end].Joined && rows[end].Offset == rows[start].Offset {
+		end++
 	}
+	return end
 }
 
 // Report how many columns of the original drawing the paragraph needs.

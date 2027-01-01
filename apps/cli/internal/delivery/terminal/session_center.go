@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -30,7 +31,7 @@ type sessionCenterPane struct {
 	queue      *workbench.Queue
 	needsInput func(string, protocol.SessionStatus) bool
 	unsent     func(id string) authoring.Message
-	picker     *picker[sessionRow]
+	picker     *control.Picker[sessionRow]
 	catalog    sessionCatalog
 	// untouched reports a session with nothing to return to.
 	untouched     func(conversation.Card) bool
@@ -40,7 +41,7 @@ type sessionCenterPane struct {
 	refreshing    bool
 	rowsChanged   func()
 	// sheet is the dialog around the list. The dashboard is a page.
-	sheet *dialogFrame
+	sheet *control.Dialog
 
 	dashboard *agentDashboard
 	group     *scene.Group
@@ -55,13 +56,13 @@ type sessionCenterPane struct {
 	delete         func(conversation.Card)
 }
 
-func (s *sessionCenterPane) tell(message string) { s.show(newNotice(message)) }
+func (s *sessionCenterPane) Tell(message string) { s.show(control.NewNotice(message)) }
 
-func (s *sessionCenterPane) warn(message string) { s.show(newWarning(message)) }
+func (s *sessionCenterPane) Warn(message string) { s.show(control.NewWarning(message)) }
 
-func (s *sessionCenterPane) show(latest notice) {
+func (s *sessionCenterPane) show(latest control.Notice) {
 	if s.dashboard == nil {
-		s.sheet.setNotice(latest)
+		s.sheet.Say(latest)
 		return
 	}
 	s.dashboard.said = latest
@@ -97,28 +98,28 @@ func chosenSession(row sessionRow, shown bool) (conversation.Card, bool) {
 	return *row.card, true
 }
 
-func (s *sessionCenterPane) rows(open func(conversation.Card)) pickerConfig[sessionRow] {
-	return pickerConfig[sessionRow]{
-		placeholder: "search sessions",
-		key:         sessionRow.key,
-		label: func(row sessionRow) string {
+func (s *sessionCenterPane) rows(open func(conversation.Card)) control.PickerConfig[sessionRow] {
+	return control.PickerConfig[sessionRow]{
+		Placeholder: "search sessions",
+		Key:         sessionRow.key,
+		Label: func(row sessionRow) string {
 			title := s.title(*row.card)
 			if row.card.Preferences.Favorite {
 				return "* " + title
 			}
 			return title
 		},
-		detail:    func(row sessionRow) string { return s.detail(*row.card) },
-		indicator: func(row sessionRow) text.Line { return s.indicator(*row.card) },
-		heading:   func(row sessionRow) (string, bool) { return row.heading, row.card == nil },
-		empty: func() string {
+		Detail:    func(row sessionRow) string { return s.detail(*row.card) },
+		Indicator: func(row sessionRow) text.Line { return s.indicator(*row.card) },
+		Heading:   func(row sessionRow) (string, bool) { return row.heading, row.card == nil },
+		Empty: func() string {
 			if s.catalog.traversal.Cursor() != "" {
 				return "No matches among the loaded sessions"
 			}
 			return ""
 		},
-		choose: func(row sessionRow) { open(*row.card) },
-		source: func(_ context.Context, query string, deliver func(base.Matches[sessionRow])) {
+		Choose: func(row sessionRow) { open(*row.card) },
+		Source: func(_ context.Context, query string, deliver func(base.Matches[sessionRow])) {
 			rows, pattern := s.matches(query)
 			deliver(base.Matches[sessionRow]{Items: rows, Pattern: pattern})
 		},
@@ -156,7 +157,7 @@ func (s *sessionCenterPane) detail(session conversation.Card) string {
 	if !s.unsent(session.ID).IsEmpty() {
 		drafted = "draft"
 	}
-	return joinStatusLabels(notableState(session), queued, drafted, place, when)
+	return control.JoinLabels(notableState(session), queued, drafted, place, when)
 }
 
 func (s *sessionCenterPane) indicator(session conversation.Card) text.Line {
@@ -304,12 +305,12 @@ func (s *sessionCenterPane) act(action keymap.Action) bool {
 	return true
 }
 
-func (s *sessionCenterPane) hints() []keyHint {
-	hint := func(action keymap.Action, label string) keyHint {
-		return keyHint{key: firstKey(s.keys, action), label: label, action: action}
+func (s *sessionCenterPane) hints() []control.Hint {
+	hint := func(action keymap.Action, label string) control.Hint {
+		return control.Hint{Key: control.FirstKey(s.keys, action), Label: label, Action: action}
 	}
-	var hints []keyHint
-	if session, ok := chosenSession(s.picker.visibleChoice()); ok {
+	var hints []control.Hint
+	if session, ok := chosenSession(s.picker.Visible()); ok {
 		favorite := "favorite"
 		if session.Preferences.Favorite {
 			favorite = "unfavorite"

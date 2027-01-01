@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -174,10 +175,10 @@ func (b *brandBanner) paint(frame scene.Frame, idle bool) {
 		if item.key == chooseModel {
 			label = connectLabel
 		}
-		return text.Width(label)+inset+text.Width(firstKey(b.keys, item.key)) > space
+		return text.Width(label)+inset+text.Width(control.FirstKey(b.keys, item.key)) > space
 	})
 	for i, action := range actions {
-		label, keys := action.label, firstKey(b.keys, action.key)
+		label, keys := action.label, control.FirstKey(b.keys, action.key)
 		if short {
 			label = action.short
 		}

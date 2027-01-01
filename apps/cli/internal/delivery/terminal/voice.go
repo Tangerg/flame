@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/dictation"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -25,7 +27,7 @@ const (
 )
 
 type voiceCapture struct {
-	dialog  *dialogFrame
+	dialog  *control.Dialog
 	finish  chan struct{}
 	started time.Time
 	preview string
@@ -44,7 +46,7 @@ func (v *voiceCapture) stop() {
 }
 
 func (a *app) startVoice() error {
-	if a.stack.hasModal() || a.operations.Active(sessionChangeOperation) {
+	if a.stack.HasModal() || a.operations.Active(sessionChangeOperation) {
 		return errors.New("return to the prompt before dictating")
 	}
 	if !a.shell.PromptFocused() {
@@ -56,13 +58,13 @@ func (a *app) startVoice() error {
 	return a.captureVoice(a.composer.Controller(), func() bool { return a.session.Info.ID == sessionID }, a.status)
 }
 
-func (a *app) captureVoice(editor *base.Editor, current func() bool, to notices) error {
+func (a *app) captureVoice(editor *base.Editor, current func() bool, to control.Notices) error {
 	target := editor.Target()
 	finish := make(chan struct{})
 	v := &voiceCapture{finish: finish}
 	content := scene.NewElement(scene.ElementConfig{
 		Focusable: func() bool { return true }, Measure: layout.MeasureRows(func(int) int { return voiceRows }),
-		Handle: onKey(func(key input.Key) bool {
+		Handle: control.OnKey(func(key input.Key) bool {
 			if key.Is(input.Enter, 0) {
 				v.stop()
 			}
@@ -71,10 +73,10 @@ func (a *app) captureVoice(editor *base.Editor, current func() bool, to notices)
 		Paint: func(frame scene.Frame) { v.draw(frame.View, a.prompt.theme) },
 	})
 	var stopClock func()
-	v.dialog = a.stack.dialog(dialogConfig{
-		title: "Voice input", content: content, columns: compactDialogColumns, rows: dialogRows, fitted: true,
-		hints: v.hints, act: func(keymap.Action) { v.stop() }, leave: "discard",
-		dismissed: func() {
+	v.dialog = a.stack.Dialog(control.DialogConfig{
+		Title: "Voice input", Content: content, Columns: control.CompactDialogColumns,
+		Hints: v.hints, Act: func(keymap.Action) { v.stop() }, Leave: "discard",
+		Dismissed: func() {
 			if stopClock != nil {
 				stopClock()
 			}
@@ -94,7 +96,7 @@ func (a *app) captureVoice(editor *base.Editor, current func() bool, to notices)
 					v.started = time.Now()
 					stopClock = a.every(time.Second, content.Invalidate)
 				}
-				v.preview = statusLineText(partial)
+				v.preview = reading.OneLine(partial)
 				content.Invalidate()
 			})
 		})
@@ -103,11 +105,11 @@ func (a *app) captureVoice(editor *base.Editor, current func() bool, to notices)
 		v.dialog.Dismiss()
 		switch {
 		case err != nil:
-			to.warn(err.Error())
+			to.Warn(err.Error())
 		case !canInsert:
-			to.warn("the draft has changed, the dictation was discarded")
+			to.Warn("the draft has changed, the dictation was discarded")
 		case len(editor.Text())-len(editor.Selected())+len(value) > authoring.MaxMessageTextBytes:
-			to.warn("the dictation does not fit into the prompt")
+			to.Warn("the dictation does not fit into the prompt")
 		default:
 			editor.Insert(text.NormalizeLineEndings(value))
 		}
@@ -121,11 +123,11 @@ func (a *app) captureVoice(editor *base.Editor, current func() bool, to notices)
 
 func (v *voiceCapture) listening() bool { return v.finish != nil && !v.started.IsZero() }
 
-func (v *voiceCapture) hints() []keyHint {
+func (v *voiceCapture) hints() []control.Hint {
 	if !v.listening() {
 		return nil
 	}
-	return []keyHint{{key: input.Chord{Code: input.Enter}.String(), label: "insert", action: finishVoice}}
+	return []control.Hint{{Key: input.Chord{Code: input.Enter}.String(), Label: "insert", Action: finishVoice}}
 }
 
 func (v *voiceCapture) draw(view grid.View, theme kit.Theme) {

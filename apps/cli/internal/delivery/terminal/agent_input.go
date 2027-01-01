@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -95,10 +96,10 @@ func (s *sessionCenterPane) replyAgent() (conversation.Card, bool) {
 
 func (s *sessionCenterPane) submitAgentInput(attach bool) {
 	d := s.dashboard
-	d.notices.tell("")
+	d.notices.Tell("")
 	message, err := d.editor.message()
 	if err != nil {
-		d.notices.warn(err.Error())
+		d.notices.Warn(err.Error())
 		return
 	}
 	target := d.target
@@ -106,7 +107,7 @@ func (s *sessionCenterPane) submitAgentInput(attach bool) {
 	if target.workspace == "" {
 		session, ok := s.replyAgent()
 		if !ok {
-			d.notices.warn(errNoAgentSelected.Error())
+			d.notices.Warn(errNoAgentSelected.Error())
 			return
 		}
 		if message.IsEmpty() {
@@ -117,8 +118,8 @@ func (s *sessionCenterPane) submitAgentInput(attach bool) {
 		}
 		if !command && message.HasInput() && session.Activity == protocol.SessionStatusWaiting {
 			lease := d.editor.Element().KeyboardLease()
-			warning := newWarning("return to the list to review pending decisions")
-			warning.valid = func() bool {
+			warning := control.NewWarning("return to the list to review pending decisions")
+			warning.Valid = func() bool {
 				current, ok := s.replyAgent()
 				return lease.Valid() && ok && current.Activity == protocol.SessionStatusWaiting
 			}
@@ -135,11 +136,11 @@ func (s *sessionCenterPane) submitAgentInput(attach bool) {
 		d.runCommand(name, argument, func() {
 			d.replaceDraft(message.WithText(""))
 		})
-		d.said.bindDraft(editor, at)
+		d.said.BindDraft(editor, at)
 		return
 	}
 	if err := d.send(target, message, attach); err != nil {
-		d.notices.warn(err.Error())
+		d.notices.Warn(err.Error())
 		return
 	}
 	d.editor.Controller().Restore(base.EditorSnapshot{})

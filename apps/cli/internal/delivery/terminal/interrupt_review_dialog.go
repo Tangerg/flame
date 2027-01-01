@@ -5,7 +5,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/oolong/ui/base"
@@ -27,7 +29,7 @@ var (
 // reviewSummary asks for the last confirmation before a group of decisions is
 // sent together.
 type reviewSummary struct {
-	sheet *decisionSheet
+	sheet *control.Sheet
 	form  *questionForm
 }
 
@@ -54,14 +56,14 @@ func (p *interruptPrompts) openInterruptSummary() {
 				return scene.Applied, p.settleReview(form.single.Value())
 			},
 		},
-		Scope: p.theme.Scope(),
+		Scope: p.Theme.Scope(),
 	})
-	form.pane = newConfirmationContent(p.theme, p.reviewContent(review), form.Form)
+	form.pane = control.NewContentForm(p.Theme, p.reviewContent(review), form.Form)
 	summary.sheet = p.newDecisionSheet(decisionSheetConfig{
 		title: "Review decisions", content: form.pane.Element(), form: func() *kit.Form { return form.Form },
-		footer: form.pane.footer, hiddenAnswer: form.hiddenAnswer,
+		footer: form.pane.Footer, hiddenAnswer: form.hiddenAnswer,
 		keys:  func(key input.Key) bool { return p.questionKey(form, key) },
-		hints: form.pane.hints,
+		hints: form.pane.Hints,
 		leave: func() {
 			if current() {
 				p.backInterrupt()
@@ -69,7 +71,7 @@ func (p *interruptPrompts) openInterruptSummary() {
 		},
 	})
 	p.summary = summary
-	p.returnToForm(summary.sheet.Dialog)
+	p.returnToForm(summary.sheet)
 }
 
 func (p *interruptPrompts) settleReview(choice questionChoice) error {
@@ -92,7 +94,7 @@ func (p *interruptPrompts) settleReview(choice questionChoice) error {
 func (p *interruptPrompts) reviewContent(review *interruptReview) kit.Stack {
 	var content kit.Stack
 	if failure := review.submissionFailure; failure != "" {
-		content = kit.Stack{kit.NewParagraph(failure, p.theme.Danger)}
+		content = kit.Stack{kit.NewParagraph(failure, p.Theme.Danger)}
 	}
 	for _, decision := range review.decisions {
 		if len(content) > 0 {
@@ -129,11 +131,11 @@ func (p *interruptPrompts) reviewedApproval(request conversation.Approval, answe
 			}
 		}
 	}
-	verdict := approvalAction{decision: answer.Decision, remember: answer.Remember}.heading(p.theme, edited)
+	verdict := approvalAction{decision: answer.Decision, remember: answer.Remember}.heading(p.Theme, edited)
 	content := kit.Stack{p.reviewedRequest(label), reviewedAnswer(text.NewBlock(text.BlockConfig{Lines: []text.Line{verdict}, Wrap: true}))}
 	for _, detail := range []string{arguments, strings.TrimSpace(answer.Reason)} {
 		if detail != "" {
-			content = append(content, reviewedAnswer(kit.NewParagraph(detail, p.theme.Text)))
+			content = append(content, reviewedAnswer(kit.NewParagraph(detail, p.Theme.Text)))
 		}
 	}
 	return content
@@ -145,15 +147,15 @@ func (p *interruptPrompts) reviewedQuestion(request conversation.Question, answe
 		if answer.Declined {
 			verdict = "Declined"
 		}
-		return kit.Stack{p.reviewedRequest(request.Asker.Message), reviewedAnswer(kit.NewParagraph(verdict, p.theme.Text))}
+		return kit.Stack{p.reviewedRequest(request.Asker.Message), reviewedAnswer(kit.NewParagraph(verdict, p.Theme.Text))}
 	}
 	content := make(kit.Stack, 0, 2*len(request.Fields))
 	for index, field := range request.Fields {
-		given, style := "Declined", p.theme.Muted
+		given, style := "Declined", p.Theme.Muted
 		if !answer.Declined {
 			given = "Skipped"
 			if words := format.Answer(answer.Values[index]); words != "" {
-				given, style = words, p.theme.Text
+				given, style = words, p.Theme.Text
 			}
 		}
 		content = append(content, p.reviewedRequest(field.Prompt), reviewedAnswer(kit.NewParagraph(given, style)))
@@ -164,11 +166,11 @@ func (p *interruptPrompts) reviewedQuestion(request conversation.Question, answe
 func (p *interruptPrompts) reviewedPlan(request conversation.PlanReview, answer conversation.PlanAnswer) kit.Stack {
 	chosen := slices.IndexFunc(planOptions, func(option questionOption) bool { return option.value.value == string(answer.Decision) })
 	given := strings.Join(nonEmptyStrings([]string{planOptions[chosen].label, answer.Reason}), format.Separator)
-	return kit.Stack{p.reviewedRequest(request.Heading()), reviewedAnswer(kit.NewParagraph(given, p.theme.Text))}
+	return kit.Stack{p.reviewedRequest(request.Heading()), reviewedAnswer(kit.NewParagraph(given, p.Theme.Text))}
 }
 
 func (p *interruptPrompts) reviewedRequest(label string) grid.Drawable {
-	return kit.Label{Text: statusLineText(label), Style: p.theme.Muted, Ellipsis: p.theme.Glyphs.Ellipsis}
+	return kit.Label{Text: reading.OneLine(label), Style: p.Theme.Muted, Ellipsis: p.Theme.Glyphs.Ellipsis}
 }
 
 func reviewedAnswer(body grid.Drawable) grid.Drawable {

@@ -12,6 +12,8 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/pluginview"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/ui/base"
@@ -85,16 +87,16 @@ type app struct {
 	lifecycle        *sessionLifecycle
 	screens          screens
 	timeline         *timelineDialog
-	rollbacks        *pickerDialog[timelineEntry]
-	turnPicker       *pickerDialog[turnChoice]
+	rollbacks        *control.PickerDialog[timelineEntry]
+	turnPicker       *control.PickerDialog[turnChoice]
 	shellPicker      *shellCatalog
-	palette          *pickerDialog[base.Candidate]
-	stashes          *pickerDialog[workbench.Stash]
+	palette          *control.PickerDialog[base.Candidate]
+	stashes          *control.PickerDialog[workbench.Stash]
 	inputDialog      modal
 	search           *liveSearch
 	queueEditor      *queueEditor
 	extensions       *localExtensions
-	workspaceChoices *pickerDialog[workspaceChoice]
+	workspaceChoices *control.PickerDialog[workspaceChoice]
 	names            *fileNames
 
 	transcript *transcriptView
@@ -111,7 +113,7 @@ type app struct {
 	commands       commandCatalog
 	completion     *promptCompletion
 	shell          *shellView
-	stack          *workspaceScene
+	stack          *control.Stack
 	queue          *workbench.Queue
 	workbench      *workbench.Store
 	localDirectory LocalDirectory
@@ -121,10 +123,10 @@ type app struct {
 	keys            keyRouter
 	attention       attentionCenter
 
-	closed     bool
-	closeErr   error
-	appearance terminalAppearance
-	media      transcriptMedia
+	closed   bool
+	closeErr error
+	look     reading.Look
+	media    transcriptMedia
 }
 
 type appConfig struct {
@@ -148,7 +150,7 @@ type appConfig struct {
 }
 
 func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
-	appearance, err := newTerminalAppearance(loop)
+	look, err := reading.NewLook(loop.Environment())
 	if err != nil {
 		return nil, err
 	}
@@ -161,18 +163,20 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		session: &sessionState{View: cfg.snapshot, context: newSessionContextLease()},
 
 		operations:     newOperationOwner(scope.Context()),
-		queueView:      newQueueView(appearance.theme),
+		queueView:      newQueueView(look.Theme),
 		queue:          cfg.queue,
 		workbench:      cfg.workbench,
 		localDirectory: cfg.localDirectory,
 		settings:       cfg.settings.Clone(),
 		options:        cfg.options,
-		appearance:     appearance,
+		look:           look,
 		attention:      newAttentionCenter(),
 		heldReviews:    make(heldReviews),
 		keys:           keyRouter{keyBindings: cfg.keyBindings},
 	}
-	a.stack = newWorkspaceScene(appearance.theme, a.handleKey, a.observeInput, func() { a.sessions.tell("") })
+	a.stack = control.NewStack(control.StackConfig{
+		Theme: look.Theme, Shortcut: a.handleKey, Observe: a.observeInput, Opened: func() { a.sessions.Tell("") }, Repeat: a.repeatToQuit,
+	})
 	a.operations.onFailure = loop.Quit
 	cfg.keyBindings.setResolver(func(delay time.Duration, resolve func()) func() {
 		return a.after(delay, func() {
@@ -180,9 +184,9 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 			a.prompt.Element().Invalidate()
 		})
 	})
-	a.header = &sessionHeader{theme: appearance.theme, session: a.session}
-	a.activity = &activityView{theme: appearance.theme, session: a.session}
-	a.status = &statusView{theme: appearance.theme, session: a.session, doing: idleActivity}
+	a.header = &sessionHeader{theme: look.Theme, session: a.session}
+	a.activity = &activityView{theme: look.Theme, session: a.session}
+	a.status = &statusView{theme: look.Theme, session: a.session, doing: idleActivity}
 	a.runs = &runs{
 		runtime: cfg.runtime, workbench: cfg.workbench, queue: cfg.queue,
 		session: a.session, every: a.every, setProgress: a.setProgress,
@@ -207,18 +211,18 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		diagramTheme = "flexoki"
 	}
 	a.media = transcriptMedia{runtime: loop, diagramTheme: diagramTheme}
-	a.transcript = newTranscriptView(appearance, cfg.settings.UI.TranscriptRetain, cfg.settings.UI.ToolDetails, &a.media)
+	a.transcript = newTranscriptView(look, cfg.settings.UI.TranscriptRetain, cfg.settings.UI.ToolDetails, &a.media)
 	a.extensions = &localExtensions{
 		host: cfg.pluginHost, issues: cfg.pluginIssues, tasks: a.tasks,
 		session: a.session, localDirectory: cfg.localDirectory.Path, status: a.status,
 		commandsChanged: a.registerCommands,
 	}
-	a.configureCompletion(appearance, sessionWorkspace)
+	a.configureCompletion(look, sessionWorkspace)
 	a.composer.completedEditor = a.newPromptEditor()
 	installDraft(a.composer.Controller(), cfg.initialDraft)
-	a.confirm = &confirmPrompt{stack: a.stack, theme: appearance.theme, session: a.session}
-	a.buildSessionPicker(appearance.theme)
-	a.buildInterface(appearance, cfg.clientVersion)
+	a.confirm = &confirmPrompt{stack: a.stack, theme: look.Theme, session: a.session}
+	a.buildSessionPicker(look.Theme)
+	a.buildInterface(look, cfg.clientVersion)
 	a.prompt.bindEditor()
 	a.runs.prompts, a.runs.queueEditor, a.runs.composer = a.prompts, a.queueEditor, a.composer
 	a.steering = &steerDesk{
@@ -291,14 +295,14 @@ func (a *app) setProgress(progress term.Progress) {
 }
 
 func (a *app) newPromptEditor() completedEditor {
-	appearance := a.appearance
+	look := a.look
 	editor := kit.NewEditor(kit.EditorConfig{
 		Behavior: base.EditorConfig{
 			Session:   newDraftSession(a.status),
 			Keys:      a.keys.editor,
 			Clipboard: a.loop.Clipboard(),
 		},
-		Scope:  appearance.theme.Scope(),
+		Scope:  look.Theme.Scope(),
 		Prompt: kit.Glyphs.Prompt,
 	})
 	editor.Controller().Element().SetPaint(func(frame scene.Frame) {
@@ -307,27 +311,27 @@ func (a *app) newPromptEditor() completedEditor {
 	return a.completion.equip(editor)
 }
 
-func (a *app) configureCompletion(appearance terminalAppearance, workspace func() string) {
+func (a *app) configureCompletion(look reading.Look, workspace func() string) {
 	a.completion = newPromptCompletion(promptCompletionConfig{
 		editor: &a.composer.composerContent, keys: a.keys.application, names: a.names,
 		workspace: workspace, mention: a.composer.attachMention,
-		commands: &a.commands, theme: appearance.theme, notices: a.status,
+		commands: &a.commands, theme: look.Theme, notices: a.status,
 		search: func(query string) commandMatches { return a.commands.search(query, a, commandDetail) },
 		detail: func(name string) string { return a.commands.detail(name, a) },
 	})
 }
 
-func (a *app) interruptForms(run interruptRun, to notices, history func() transcriptHistory, leave func()) *interruptPrompts {
+func (a *app) interruptForms(run interruptRun, to control.Notices, history func() transcriptHistory, leave func()) *interruptPrompts {
 	return newInterruptPrompts(interruptPromptsConfig{
 		run: run, notices: to, runs: history, remember: func() settings.RememberPreference { return a.settings.Approval.Remember },
 		tasks: a.tasks, preview: a.runtime.PreviewApproval, confirm: a.confirm,
-		held: a.heldReviews, stack: a.stack, terminalAppearance: a.appearance,
+		held: a.heldReviews, stack: a.stack, Look: a.look,
 		clipboard: a.loop.Clipboard(), shell: a.shell, reader: a.reviewReader, leaveReview: leave,
 	})
 }
 
-func (a *app) buildInterface(appearance terminalAppearance, version string) {
-	theme := appearance.theme
+func (a *app) buildInterface(look reading.Look, version string) {
+	theme := look.Theme
 	a.prompt = newPromptView(theme, &a.keys, a.composer, a.displayOptions())
 	a.prompt.mouse = a.settings.UI.Mouse
 	a.prompt.actions = a.runs.promptActions
@@ -348,11 +352,11 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	}
 	a.shell = a.newShellView(version)
 	a.wireTranscript(a.transcript)
-	a.stack.SetContent(a.stack.layer(a.shell.Element))
+	a.stack.SetContent(a.shell.Element)
 
 	a.queueEditor = newQueueEditor(queueEditorConfig{
 		queue: a.queue, session: a.session, run: a.runs, notices: a.status, view: a.queueView,
-		stack: a.stack, theme: theme, keys: a.keys.queue, clip: a.loop.Clipboard(),
+		stack: a.stack, keys: a.keys.queue, clip: a.loop.Clipboard(),
 		columns: func(space image.Point) int { return a.shell.bounds(space).Dx() },
 	})
 	readerConfig := readerSurfaceConfig{catalog: a.runtime, after: a.after,
@@ -385,7 +389,7 @@ func (a *app) wireTranscript(transcript *transcriptView) {
 	transcript.earlier = a.loadEarlier
 	transcript.reader = a.reader
 	transcript.openOutput = func(entry *transcriptEntry) {
-		if a.transcript == transcript && !a.stack.hasModal() {
+		if a.transcript == transcript && !a.stack.HasModal() {
 			a.readEntry(entry, readerOutput)
 		}
 	}
@@ -395,7 +399,7 @@ func (a *app) wireTranscript(transcript *transcriptView) {
 			warnFailed(a.status, "copy", err)
 			return
 		}
-		a.prompt.showNotice(promptNotice{receipt: "copied"}, noticeReadingTime)
+		a.prompt.showNotice(promptNotice{receipt: "copied"}, control.NoticeTime)
 	})
 }
 
@@ -445,10 +449,10 @@ func (a *app) Close(ctx context.Context) error {
 }
 
 func (a *app) submit() {
-	a.status.tell("")
+	a.status.Tell("")
 	message, err := a.composer.message()
 	if err != nil {
-		a.status.warn(err.Error())
+		a.status.Warn(err.Error())
 		return
 	}
 	if !message.HasInput() {
@@ -465,7 +469,7 @@ func (a *app) submit() {
 		a.runCommand(name, arg, func() {
 			a.composer.replaceDraft(message.WithText(""))
 		})
-		a.status.notice.bindDraft(editor, target)
+		a.status.notice.BindDraft(editor, target)
 		return
 	}
 	a.dispatchPrompt(message)
@@ -473,11 +477,11 @@ func (a *app) submit() {
 
 func (a *app) dispatchPrompt(message authoring.Message) {
 	if err := a.validateMessageCapabilities(message); err != nil {
-		a.status.warn(err.Error())
+		a.status.Warn(err.Error())
 		return
 	}
 	if err := a.runs.promptBlocker(); err != nil {
-		a.status.warn(err.Error())
+		a.status.Warn(err.Error())
 		return
 	}
 	if a.session.Session().Held() {
@@ -486,7 +490,7 @@ func (a *app) dispatchPrompt(message authoring.Message) {
 	}
 	if a.missingProvider() != "" {
 		a.screens.modelConfig.ShowProviders()
-		a.screens.modelConfig.page.dialog.tell("connect a provider first, your message stays in the draft")
+		a.screens.modelConfig.page.Dialog.Tell("connect a provider first, your message stays in the draft")
 		return
 	}
 	var prompt authoring.PromptID
@@ -506,7 +510,7 @@ func (a *app) dispatchPrompt(message authoring.Message) {
 		return
 	}
 	a.sessions.dismissCatalog()
-	a.screens.options.picker.dialog.Dismiss()
+	a.screens.options.picker.Dialog.Dismiss()
 	a.composer.replaceDraft(authoring.Message{})
 	if !a.runs.drainQueue() {
 		a.runs.syncQueue()
@@ -516,13 +520,13 @@ func (a *app) dispatchPrompt(message authoring.Message) {
 func (a *app) continueWith(message authoring.Message) {
 	draft, err := a.composer.message()
 	if err != nil {
-		a.status.warn(err.Error())
+		a.status.Warn(err.Error())
 		return
 	}
 	a.lifecycle.continueHeld(func() {
 		current, err := a.composer.message()
 		if err != nil || !current.Equal(draft) {
-			a.status.tell("continued the session, kept the edited draft unsent")
+			a.status.Tell("continued the session, kept the edited draft unsent")
 			return
 		}
 		a.dispatchPrompt(message)
@@ -543,7 +547,7 @@ func (a *app) sendNextQueued() {
 }
 
 func (a *app) flashPrompt(label string) {
-	a.prompt.flash(statusLineText(label), 3*time.Second)
+	a.prompt.flash(reading.OneLine(label), 3*time.Second)
 }
 
 func (a *app) terminalClosed() bool { return a.closed }

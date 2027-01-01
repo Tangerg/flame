@@ -42,7 +42,7 @@ func (t *transcriptView) retainPreviews(snapshot conversation.View, previous *tr
 		}
 		if err := t.preview(protocol.PreviewDelta{
 			RunID: entry.origin.run, ItemID: entry.origin.block, PreviewID: old.previewID,
-			Channel: protocol.PreviewText, Offset: "0", Text: old.block.source,
+			Channel: protocol.PreviewText, Offset: "0", Text: old.block.Source(),
 		}); err != nil {
 			return err
 		}
@@ -124,7 +124,7 @@ func (t *transcriptView) begin(block conversation.Block) error {
 	if err != nil {
 		return err
 	}
-	live := &liveText{document: document, block: newMarkdownBlock(t.theme, t.look)}
+	live := &liveText{document: document, block: newMarkdownBlock(t.Look)}
 	if !t.history.root(block.RunID) {
 		live.block.details = disclosureStreaming
 		if t.search.Query() != "" {
@@ -149,12 +149,9 @@ func (t *liveText) prepare(snapshot content.SourceSnapshot) error {
 	// The next frame inherits the reader's folding choice. Only the owner is
 	// mutable, so later input cannot change rows already published to Oolong.
 	next := *t.block
-	next.streaming = !snapshot.Final()
 	prepared := snapshot.Prepare(context.Background(), func(ctx context.Context, source string, _ grid.Drawable) (grid.Drawable, error) {
-		if next.doc == nil || source != next.source || next.streaming != t.block.streaming {
-			next.setSource(ctx, source)
-		}
-		return t.entry.showing(&next), next.diagnostic
+		next.Write(ctx, source, !snapshot.Final())
+		return t.entry.showing(&next), next.Err()
 	})
 	if err := t.document.Accept(prepared); err != nil {
 		return err

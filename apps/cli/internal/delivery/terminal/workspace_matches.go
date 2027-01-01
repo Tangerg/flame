@@ -10,6 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -57,25 +58,25 @@ func parseFilePlace(argument string) (filePlace, error) {
 }
 
 func (w *workspaceScreens) buildMatchList() {
-	w.matches = newPickerDialog(pickerDialogConfig[protocol.Match]{
-		stack: w.stack, title: "Matches", columns: matchColumns, stays: true, dismissed: w.forgetChoice,
-		verb: always[protocol.Match]("read file"),
-		pickerConfig: pickerConfig[protocol.Match]{
-			placeholder: "search these matches", paths: true,
-			key:   matchPlace,
-			label: matchPlace,
-			detail: func(match protocol.Match) string {
+	w.matches = control.NewPickerDialog(control.PickerDialogConfig[protocol.Match]{
+		Stack: w.stack, Title: "Matches", Columns: matchColumns, Stays: true, Dismissed: w.forgetChoice,
+		Verb: control.Always[protocol.Match]("read file"),
+		PickerConfig: control.PickerConfig[protocol.Match]{
+			Placeholder: "search these matches", Paths: true,
+			Key:   matchPlace,
+			Label: matchPlace,
+			Detail: func(match protocol.Match) string {
 				excerpt, _ := w.excerpt(match)
 				return excerpt
 			},
-			matched: func(match protocol.Match) (label, detail []int) {
+			Matched: func(match protocol.Match) (label, detail []int) {
 				_, found := w.excerpt(match)
 				return nil, found
 			},
-			choose: func(match protocol.Match) {
+			Choose: func(match protocol.Match) {
 				w.readFile(w.searched.Workspace, filePlace{
 					path: match.Path, version: match.Version, line: match.Span.StartLine, query: w.searched.Query,
-				}, w.matches.dialog)
+				}, w.matches.Dialog)
 			},
 		},
 	})
@@ -126,7 +127,7 @@ func (w *workspaceScreens) SearchWorkspace(root, argument string) error {
 			case err != nil:
 				warnFailed(w, "search "+subject, err)
 			case len(result.Data) == 0:
-				w.tell(noMatches(request, result))
+				w.Tell(noMatches(request, result))
 			default:
 				w.searched = request
 				w.showMatches(result)
@@ -136,12 +137,13 @@ func (w *workspaceScreens) SearchWorkspace(root, argument string) error {
 }
 
 func (w *workspaceScreens) showMatches(result protocol.Search) {
-	w.matches.picker.column = 0
+	var widest int
 	for _, match := range result.Data {
-		w.matches.picker.column = max(w.matches.picker.column, text.Width(matchPlace(match))+columnGap)
+		widest = max(widest, text.Width(matchPlace(match)))
 	}
-	w.matches.dialog.SetTitle(matchesTitle(w.searched, result))
-	w.matches.show(result.Data)
+	w.matches.Picker.SetColumn(widest + control.ColumnGap)
+	w.matches.Dialog.SetTitle(matchesTitle(w.searched, result))
+	w.matches.Show(result.Data)
 }
 
 func matchesTitle(request workspace.SearchRequest, result protocol.Search) string {

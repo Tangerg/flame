@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 )
@@ -82,7 +83,7 @@ func (a *app) newTranscript(readingHistory bool) *transcriptView {
 	if readingHistory {
 		retain = keepLoadedHistory
 	}
-	transcript := newTranscriptView(a.appearance, retain, a.transcript.details, &a.media)
+	transcript := newTranscriptView(a.look, retain, a.transcript.details, &a.media)
 	transcript.promptMargin = a.transcript.promptMargin
 	return transcript
 }
@@ -145,7 +146,7 @@ func (l *sessionLifecycle) adopt(view conversation.View) {
 
 // displayTitle names a session without a title by what the user wrote for it.
 func displayTitle(title string, written ...string) string {
-	return cmp.Or(statusLineText(title), cmp.Or(written...), "Untitled")
+	return cmp.Or(reading.OneLine(title), cmp.Or(written...), "Untitled")
 }
 
 func (a *app) presentSession(changed bool) {

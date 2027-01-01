@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
@@ -36,23 +38,23 @@ type modelConfigScreens struct {
 	changed, refresh func()
 	offerModels      func(reason string)
 
-	page *pickerDialog[protocol.Provider]
+	page *control.PickerDialog[protocol.Provider]
 	keys keymap.Map
 	form *providerForm
 }
 
-func (m *modelConfigScreens) tell(message string) { m.place().tell(message) }
+func (m *modelConfigScreens) Tell(message string) { m.place().Tell(message) }
 
-func (m *modelConfigScreens) warn(message string) { m.place().warn(message) }
+func (m *modelConfigScreens) Warn(message string) { m.place().Warn(message) }
 
-func (m *modelConfigScreens) place() notices {
+func (m *modelConfigScreens) place() control.Notices {
 	switch {
 	case m.form != nil:
 		return m.form.dialog
-	case m.page.dialog.Open():
-		return m.page.dialog
+	case m.page.Dialog.Open():
+		return m.page.Dialog
 	default:
-		return m.notices
+		return m.Notices
 	}
 }
 
@@ -60,7 +62,7 @@ func (m *modelConfigScreens) dismiss() {
 	if m.form != nil {
 		m.closeConnection(m.form)
 	}
-	m.page.dialog.Dismiss()
+	m.page.Dialog.Dismiss()
 }
 
 func (m *modelConfigScreens) buildProviderPage() {
@@ -69,20 +71,20 @@ func (m *modelConfigScreens) buildProviderPage() {
 	for _, binding := range m.keys.Bindings() {
 		m.keys.SetPressOnly(binding.Action, true)
 	}
-	m.page = newPickerDialog(pickerDialogConfig[protocol.Provider]{
-		stack: m.stack, title: providersTitle, verb: providerVerb, stays: true,
-		pickerConfig: pickerConfig[protocol.Provider]{
-			placeholder: "search providers", column: providerDetailColumn,
-			key:    func(provider protocol.Provider) string { return provider.ID },
-			label:  func(provider protocol.Provider) string { return provider.ID },
-			detail: m.providerDetail,
-			indicator: func(provider protocol.Provider) text.Line {
+	m.page = control.NewPickerDialog(control.PickerDialogConfig[protocol.Provider]{
+		Stack: m.stack, Title: providersTitle, Verb: providerVerb, Stays: true,
+		PickerConfig: control.PickerConfig[protocol.Provider]{
+			Placeholder: "search providers", Column: providerDetailColumn,
+			Key:    func(provider protocol.Provider) string { return provider.ID },
+			Label:  func(provider protocol.Provider) string { return provider.ID },
+			Detail: m.providerDetail,
+			Indicator: func(provider protocol.Provider) text.Line {
 				if provider.ID == m.missing() {
 					return text.Of(m.theme.Glyphs.Free+" ", m.theme.Warning)
 				}
 				return chosenMark(m.theme, models.Connected(provider))
 			},
-			empty: func() string {
+			Empty: func() string {
 				switch {
 				case m.tasks.operations.Active(modelCatalogOperation):
 					return "Loading providers" + m.theme.Glyphs.Ellipsis
@@ -91,9 +93,9 @@ func (m *modelConfigScreens) buildProviderPage() {
 				}
 				return ""
 			},
-			choose: m.openProvider,
+			Choose: m.openProvider,
 		},
-		hints: m.providerHints, keys: &m.keys, do: m.actOnProvider,
+		Hints: m.providerHints, Keys: &m.keys, Do: m.actOnProvider,
 	})
 }
 
@@ -115,7 +117,7 @@ func (m *modelConfigScreens) providerDetail(provider protocol.Provider) string {
 	if provider.ID == m.missing() {
 		needed = "the current model needs it"
 	}
-	return joinStatusLabels(needed, providerState(provider))
+	return control.JoinLabels(needed, providerState(provider))
 }
 
 func providerState(provider protocol.Provider) string {
@@ -135,28 +137,28 @@ func providerState(provider protocol.Provider) string {
 		state = "managed key"
 	}
 	if provider.BaseURL != nil {
-		address = statusLineText(*provider.BaseURL)
+		address = reading.OneLine(*provider.BaseURL)
 	}
-	return joinStatusLabels(state, address)
+	return control.JoinLabels(state, address)
 }
 
-func (m *modelConfigScreens) providerHints() []keyHint {
-	provider, ok := m.page.picker.visibleChoice()
+func (m *modelConfigScreens) providerHints() []control.Hint {
+	provider, ok := m.page.Picker.Visible()
 	if !ok {
 		return nil
 	}
-	var hints []keyHint
+	var hints []control.Hint
 	if models.Connected(provider) {
-		hints = append(hints, keyHint{key: firstKey(&m.keys, testProvider), label: "test", action: testProvider})
+		hints = append(hints, control.Hint{Key: control.FirstKey(&m.keys, testProvider), Label: "test", Action: testProvider})
 	}
 	if removal(provider) != "" {
-		hints = append(hints, keyHint{key: firstKey(&m.keys, disconnectProvider), label: "remove", action: disconnectProvider})
+		hints = append(hints, control.Hint{Key: control.FirstKey(&m.keys, disconnectProvider), Label: "remove", Action: disconnectProvider})
 	}
 	return hints
 }
 
 func (m *modelConfigScreens) actOnProvider(action keymap.Action) bool {
-	provider, ok := m.page.picker.List().PresentedCurrent()
+	provider, ok := m.page.Picker.List().PresentedCurrent()
 	switch {
 	case !ok:
 	case action == testProvider && models.Connected(provider):
@@ -171,16 +173,16 @@ func (m *modelConfigScreens) actOnProvider(action keymap.Action) bool {
 // ShowProviders starts at the provider of the current model.
 func (m *modelConfigScreens) ShowProviders() {
 	providers := m.listed()
-	m.page.show(providers)
+	m.page.Show(providers)
 	if index := slices.IndexFunc(providers, func(provider protocol.Provider) bool { return provider.ID == m.current() }); index >= 0 {
-		m.page.picker.List().Select(index)
+		m.page.Picker.List().Select(index)
 	}
 	m.refresh()
 }
 
 func (m *modelConfigScreens) presentProviders() {
-	if m.page.dialog.Open() {
-		m.page.picker.List().SetItems(m.listed())
+	if m.page.Dialog.Open() {
+		m.page.Picker.List().SetItems(m.listed())
 	}
 }
 
@@ -206,14 +208,14 @@ func (m *modelConfigScreens) listed() []protocol.Provider {
 func (m *modelConfigScreens) openProvider(provider protocol.Provider) {
 	switch {
 	case provider.Profile == nil:
-		m.warn("no enabled plugin offers " + provider.ID)
+		m.Warn("no enabled plugin offers " + provider.ID)
 	case provider.Configured && !provider.Enabled:
 		needed := provider.ID == m.missing()
 		m.change(protocol.UpdateProviderRequest{Provider: provider.ID, Version: provider.Version, Enabled: new(true)},
 			wording{doing: "turning on " + provider.ID, do: "turn on " + provider.ID},
 			func() { m.proceed(needed, provider.ID+" is turned on") })
 	case provider.ID == "chatgpt":
-		m.tell("Manage ChatGPT sign-in in Settings → ChatGPT")
+		m.Tell("Manage ChatGPT sign-in in Settings → ChatGPT")
 	default:
 		m.openConnection(provider)
 	}
@@ -234,7 +236,7 @@ func (m *modelConfigScreens) change(request protocol.UpdateProviderRequest, word
 		},
 	)
 	if !started {
-		m.warn(modelConfigOperation.busy().Error())
+		m.Warn(modelConfigOperation.busy().Error())
 	}
 }
 
@@ -257,13 +259,13 @@ func (m *modelConfigScreens) testConnection(request protocol.TestProviderRequest
 func (m *modelConfigScreens) proceed(needed bool, done string) {
 	switch {
 	case needed:
-		m.page.dialog.Dismiss()
+		m.page.Dialog.Dismiss()
 	case m.missing() != "":
-		m.page.dialog.Dismiss()
+		m.page.Dialog.Dismiss()
 		m.offerModels(done + ", choose one of its models")
 		return
 	}
-	m.tell(done)
+	m.Tell(done)
 }
 
 // removal says what goes with a saved connection. There is none to remove
@@ -292,7 +294,7 @@ func (m *modelConfigScreens) askDisconnect(provider protocol.Provider) {
 	}
 	subject := "the connection to " + provider.ID
 	m.confirm("Remove "+subject+"?", "Remove", removal(provider), func() {
-		m.change(request, wording{doing: "removing " + subject, do: "remove " + subject}, func() { m.tell("removed " + subject) })
+		m.change(request, wording{doing: "removing " + subject, do: "remove " + subject}, func() { m.Tell("removed " + subject) })
 	})
 }
 
@@ -304,7 +306,7 @@ type providerForm struct {
 	catalog *models.Catalog
 	key     *base.Editor
 	address *base.Editor
-	dialog  *dialogFrame
+	dialog  *control.Dialog
 	// unproven is set while nothing answered at the address. The next submit
 	// saves the answers all the same.
 	unproven bool
@@ -408,17 +410,17 @@ func (m *modelConfigScreens) openConnection(provider protocol.Provider) {
 	if provider.ID == "opencode-go" {
 		keyLabel += " · disable Use balance to prevent extra charges"
 	}
-	f.key, keyField = lineField(keyLabel, base.EditorConfig{Mask: "•", Placeholder: keyPlaceholder(provider), Clipboard: m.clipboard}, nil)
+	f.key, keyField = control.LineField(keyLabel, base.EditorConfig{Mask: "•", Placeholder: keyPlaceholder(provider), Clipboard: m.clipboard}, nil)
 	address := ""
 	if provider.BaseURL != nil {
 		address = *provider.BaseURL
 	}
-	f.address, addressField = lineField(f.destination(address), base.EditorConfig{Initial: address, Placeholder: addressPlaceholder(provider), Clipboard: m.clipboard}, nil)
+	f.address, addressField = control.LineField(f.destination(address), base.EditorConfig{Initial: address, Placeholder: addressPlaceholder(provider), Clipboard: m.clipboard}, nil)
 	// A test, and what it said, was about the earlier answers.
 	edited := func(base.ChangeMap) {
 		m.tasks.operations.Cancel(providerTestOperation)
 		f.unproven = false
-		f.dialog.tell("")
+		f.dialog.Tell("")
 		_, address := f.entered()
 		addressField.SetLabel(f.destination(address))
 	}
@@ -442,18 +444,18 @@ func (m *modelConfigScreens) openConnection(provider protocol.Provider) {
 	if policy := provider.Profile.EndpointPolicy; policy != nil && policy.FixedURL != "" {
 		title += " · " + policy.FixedURL
 	}
-	submit := func() string {
+	change := func() string {
 		if f.unproven {
 			return "save anyway"
 		}
 		return verb
 	}
-	f.dialog = m.stack.form(formDialogConfig{
-		title: title, submit: submit, leave: "back", closeRequest: func() { m.closeConnection(f) },
-		FormConfig: base.FormConfig{Fields: fields, Gap: formGap, Submit: func(base.SubmissionID) (scene.ActionState, error) {
+	f.dialog = m.stack.Form(control.FormConfig{
+		Title: title, Fields: fields, Verb: change, Leave: "back", CloseRequest: func() { m.closeConnection(f) },
+		Submit: func(base.SubmissionID) (scene.ActionState, error) {
 			m.connect(f)
 			return scene.Applied, nil
-		}},
+		},
 	})
 	m.form = f
 	f.dialog.Show()
@@ -509,7 +511,7 @@ func (m *modelConfigScreens) connect(f *providerForm) {
 	}
 	m.tasks.operations.Cancel(providerTestOperation)
 	if editor, err := f.problem(); err != nil {
-		m.warn(err.Error())
+		m.Warn(err.Error())
 		_ = editor.Element().RequestFocusFirst()
 		return
 	}
