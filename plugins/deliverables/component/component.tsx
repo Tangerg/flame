@@ -102,7 +102,6 @@ function Workspace({ context, locale }: PluginComponentProps) {
     setOrigin(origin);
     state.open(value);
   };
-  const { catalogError } = state;
   const document = state.shown;
   const [sheet, setSheet] = useState<{ documentId: string; id: string }>();
   if (sheet && sheet.documentId !== document?.document.id) setSheet(undefined);
@@ -432,13 +431,13 @@ function Workspace({ context, locale }: PluginComponentProps) {
             }
       }
     >
-      {catalogError !== undefined && (
-        <Notice
-          status="warning"
-          action={{ label: t("common.retry"), onClick: state.refresh }}
-        >
-          {failureText(catalogError, t)}
-        </Notice>
+      {/* The same retry reads both, so a list that failed speaks for both. */}
+      {state.catalogError !== undefined && state.list?.error === undefined && (
+        <DocumentReadStatus
+          read={{ loading: false, error: state.catalogError }}
+          retry={state.refresh}
+          t={t}
+        />
       )}
       <ArchiveList
         state={state}
