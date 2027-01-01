@@ -83,9 +83,11 @@ export function restoreWorkspaceViewFocus(
   panel.focus({ preventScroll: true });
 }
 
+/** Only in a window nobody has used yet. A conversation opened later replaces these views. */
 export function workspaceViewOwnsInitialFocus(): boolean {
   return (
-    reloadFocus?.href === window.location.href ||
-    document.activeElement?.closest(`[${workspaceViewAttribute}]`) != null
+    !navigator.userActivation.hasBeenActive &&
+    (reloadFocus?.href === window.location.href ||
+      document.activeElement?.closest(`[${workspaceViewAttribute}]`) != null)
   );
 }
