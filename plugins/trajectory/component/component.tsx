@@ -2,6 +2,7 @@ import { recordedPage, type RecordedPage } from "./evidence";
 
 import {
   TrajectoryReport,
+  findRecords,
   KIND_FILTERS,
   recordsOf,
   UNFILTERED,
@@ -13,7 +14,6 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -24,6 +24,7 @@ import {
   ResultCheck,
   type SessionComponentProps,
   type SessionActionInput,
+  type Translate,
   useTranslator,
 } from "@flame/component-sdk";
 import { asSessionId, type MutationPromise } from "@flame/runtime-client";
@@ -80,6 +81,44 @@ type Read = {
   error?: { cause: unknown; after?: RecordedPage };
 };
 
+function runOptions(
+  { accepted, runs }: Read,
+  chosen: string,
+  locale: string,
+  t: Translate,
+) {
+  const ids = new Set(accepted?.page.items.map(runId));
+  if (chosen !== UNFILTERED) ids.add(chosen);
+  const format = new Intl.DateTimeFormat(locale, {
+    dateStyle: "short",
+    timeStyle: "medium",
+  });
+  const starts = new Map<string, string>();
+  const counts = new Map<string, number>();
+  for (const id of ids) {
+    const at = runs.get(id)?.at;
+    if (!at) continue;
+    const start = format.format(new Date(at));
+    starts.set(id, start);
+    counts.set(start, (counts.get(start) ?? 0) + 1);
+  }
+  return [
+    { value: UNFILTERED, label: t("run.all"), description: undefined },
+    ...Array.from(ids, (value) => {
+      const start = starts.get(value);
+      const request = runs.get(value)?.request;
+      if (start && (request || counts.get(start) === 1)) {
+        return { value, label: start, description: request || value };
+      }
+      return {
+        value,
+        label: value || t("value.sessionOnly"),
+        description: request,
+      };
+    }),
+  ];
+}
+
 export function Trajectory({ context, locale }: SessionComponentProps) {
   const { runtime, track, signal: componentSignal, sessionId } = context;
   if (!sessionId) {
@@ -111,25 +150,20 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
         const accepted = await track(() =>
           recordedPage(runtime, sessionId, signal, previous),
         );
-        if (!signal.aborted) {
-          setRead((current) => ({
+        if (signal.aborted) return;
+        setRead((current) => ({
+          accepted,
+          runs: runNames(
             accepted,
-            runs: runNames(
-              accepted,
-              current.accepted?.historyId === accepted.historyId
-                ? current.runs
-                : undefined,
-            ),
-          }));
-        }
-      } catch (error) {
-        if (!signal.aborted) {
-          setRead(({ accepted, runs }) => ({
-            accepted,
-            runs,
-            error: { cause: error, after: previous },
-          }));
-        }
+            current.accepted?.historyId === accepted.historyId
+              ? current.runs
+              : undefined,
+          ),
+        }));
+      } catch (cause) {
+        if (signal.aborted) return;
+        const error = { cause, after: previous };
+        setRead(({ accepted, runs }) => ({ accepted, runs, error }));
       }
     },
     [runtime, track, componentSignal, sessionId],
@@ -139,38 +173,15 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
     return () => reading.current?.abort();
   }, [load]);
   const { accepted, error, runs } = read;
-  const runOptions = useMemo(() => {
-    const ids = new Set(accepted?.page.items.map(runId));
-    if (run !== UNFILTERED) ids.add(run);
-    const format = new Intl.DateTimeFormat(locale, {
-      dateStyle: "short",
-      timeStyle: "medium",
-    });
-    const starts = new Map<string, string>();
-    const counts = new Map<string, number>();
-    for (const id of ids) {
-      const at = runs.get(id)?.at;
-      if (!at) continue;
-      const start = format.format(new Date(at));
-      starts.set(id, start);
-      counts.set(start, (counts.get(start) ?? 0) + 1);
-    }
-    return [
-      { value: UNFILTERED, label: t("run.all"), description: undefined },
-      ...Array.from(ids, (value) => {
-        const start = starts.get(value);
-        const request = runs.get(value)?.request;
-        if (start && (request || counts.get(start) === 1)) {
-          return { value, label: start, description: request || value };
-        }
-        return {
-          value,
-          label: value || t("value.sessionOnly"),
-          description: request,
-        };
-      }),
-    ];
-  }, [accepted, runs, locale, run, t]);
+  const options = runOptions(read, run, locale, t);
+  const found = accepted && findRecords(accepted.page.items, run, search, t);
+  const filtered = kind !== UNFILTERED || run !== UNFILTERED || search !== "";
+  const clearFilters = () => {
+    setKind(UNFILTERED);
+    setRun(UNFILTERED);
+    setSearch("");
+    searchElement.current?.focus();
+  };
 
   return (
     <Panel
@@ -240,20 +251,18 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
             options={KIND_FILTERS.map((value) => ({
               value,
               label: t(`kind.${value}`),
-              detail:
-                accepted &&
-                String(recordsOf(accepted.page.items, value).length),
+              detail: found && String(recordsOf(found, value).length),
             }))}
           />
           <Select
             id="run"
             aria-label={t("run.label")}
             aria-description={
-              runOptions.find((item) => item.value === run)?.description
+              options.find((item) => item.value === run)?.description
             }
             value={run}
             onValueChange={setRun}
-            options={runOptions}
+            options={options}
           />
         </FilterBar>
       }
@@ -283,21 +292,15 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
           </Notice>
         </PanelFeedback>
       )}
-      {accepted && (
+      {accepted && found && (
         <TrajectoryReport
           ref={summary}
           page={accepted.page}
           pageNumber={accepted.number}
           context={context}
+          entries={recordsOf(found, kind)}
           kind={kind}
-          run={run}
-          search={search}
-          onClearFilters={() => {
-            setKind(UNFILTERED);
-            setRun(UNFILTERED);
-            setSearch("");
-            searchElement.current?.focus();
-          }}
+          onClearFilters={filtered ? clearFilters : undefined}
           t={t}
           locale={locale}
         />
