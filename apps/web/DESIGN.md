@@ -213,9 +213,12 @@ Use three inks in code: the accent for keywords, its complement for names and
 green for strings. Leave the rest in the text color.
 
 A single dollar sign opens a formula only when it stands right before it and
-apart from the word before. Prices and shell variables stay text. While a
-diagram is written, show one line in its place and never its source. Open the
-drawing in place once it is complete.
+apart from the word before. Prices and shell variables stay text. Read the marks
+of LaTeX as well, since many models write them, and center a formula that has its
+lines to itself. Chinese follows an address without a space and puts a tilde
+between two numbers: end the address there, and strike text through only between
+two tildes. While a diagram is written, show one line in its place and never its
+source. Open the drawing in place once it is complete.
 
 Use a quieter heading scale in replies than in standalone documents.
 Keep list markers, checked tasks, quote rules and inline code neutral.
