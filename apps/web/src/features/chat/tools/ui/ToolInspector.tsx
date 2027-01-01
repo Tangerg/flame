@@ -6,7 +6,7 @@ import {
   settledApproval,
   toolFileChanges,
 } from "@/features/agent/public/messagePresentation";
-import { type ToolCall } from "@/features/agent/public/sessionView";
+import type { ToolCall } from "@/features/agent/public/sessionView";
 import { AttachedRows } from "@/features/chat/message/ui/MessageAttachments";
 import { useToolSource } from "@/features/plugins/public/tools";
 import { CodeArtifact, useContentVisible } from "@/ui/index";

@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useEffect, useState } from "react";
 import { Button, formatDuration, vocab } from "@flame/ui";
 import { useAgent } from "@/features/agent/public/agent";
-import { type TerminalRun } from "@/features/agent/public/conversation";
+import type { TerminalRun } from "@/features/agent/public/conversation";
 import { useAgentInputAvailability, useSubmitChatInput } from "@/features/agent/public/input";
 import { isAgentRunFailure } from "@/features/agent/public/run";
 import { resendRun } from "@/features/chat/message-actions/public/messageActions";

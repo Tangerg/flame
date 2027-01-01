@@ -1,6 +1,6 @@
 import type { VisualAgentState } from "./agentFixtureStates";
 import { createElement } from "react";
-import { type ComponentDefinition, type PluginComponent } from "@flame/component-sdk";
+import type { ComponentDefinition, PluginComponent } from "@flame/component-sdk";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import {
   InstalledComposerStatus,
@@ -13,18 +13,17 @@ import { InstalledMessageAction } from "@/features/plugins/ui/InstalledMessageAc
 import { visualComponentProps } from "./installedComponentProps";
 import { VISUAL_FEEDBACK_BINDING } from "./feedbackArchive";
 import { visualFilePage } from "./filePage";
-import type { Source } from "@flame/runtime-client/wire";
+import type { Source, CommandResult, ServerCapabilities } from "@flame/runtime-client/wire";
 import { mutationResult } from "@/test/runtimeClient";
-import { type VisualClient } from "./client";
+import type { VisualClient } from "./client";
 import type { VisualShellSessions } from "./installVisualShellFixture";
-import { type FlameClient } from "@flame/runtime-client";
+import type { FlameClient } from "@flame/runtime-client";
 import {
   VISUAL_FILE_MENTION_DRAFT,
   VISUAL_WORKSPACE_ID,
   VISUAL_WORKSPACE_PATH,
   type VisualFileListState,
 } from "./agentFixtureFacts";
-import { type CommandResult, type ServerCapabilities } from "@flame/runtime-client/wire";
 
 import { subagentsView } from "@/features/chat/message/subagents";
 import {
@@ -33,9 +32,9 @@ import {
 } from "@/features/agent/adapters/runtimeDataProviders";
 import { registerShellDataProviders } from "@/features/shells/adapters/runtimeShells";
 import { contributeAgentSurfaces } from "@/features/agent/bootstrap/index";
-import { type AgentRuntimeGateway } from "@/features/agent/application/runtimeGateway";
+import type { AgentRuntimeGateway } from "@/features/agent/application/runtimeGateway";
 import { projectAgentSessionSnapshot } from "@/features/agent/application/session/sessionSnapshot";
-import { type AgentSessionView } from "@/features/agent/public/sessionView";
+import type { AgentSessionView } from "@/features/agent/public/sessionView";
 import {
   AGENT_SESSIONS_KEY,
   AGENT_SESSION_SUMMARY_KEY,
@@ -49,15 +48,15 @@ import {
   SESSION_APPROVAL_MODE_KEY,
   type Policy,
 } from "@/features/agent/public/approvalPolicy";
-import { createComposerBootstrap } from "@/features/composer/index";
-import { composerKeymap } from "@/features/composer/index";
-import { composerSend } from "@/features/composer/index";
-import { composerToolbar } from "@/features/composer/index";
+import {
+  createComposerBootstrap,
+  composerKeymap,
+  composerSend,
+  composerToolbar,
+} from "@/features/composer/index";
 import { DraftContent } from "@/features/composer/domain/draft";
 import { ComposerDraft } from "@/features/composer/domain/composerDraft";
-import { messageCopy } from "@/features/chat/message-actions/index";
-import { messageEdit } from "@/features/chat/message-actions/index";
-import { messageRegenerate } from "@/features/chat/message-actions/index";
+import { messageCopy, messageEdit, messageRegenerate } from "@/features/chat/message-actions/index";
 import customTheme from "@/features/theme/themes/custom-theme";
 import flameDark from "@/features/theme/themes/flame-dark";
 import flameLight from "@/features/theme/themes/flame-light";

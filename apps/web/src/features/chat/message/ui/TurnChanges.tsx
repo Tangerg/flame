@@ -4,7 +4,7 @@ import { type ChangedFile, DiffBody, FileChanges, PageStepper, vocab } from "@fl
 import { radius, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { changedLines, reviewFileName } from "@/features/agent/public/messagePresentation";
 import { useAgentSessionSummary } from "@/features/agent/public/session";
-import { type TurnChange } from "@/features/chat/message/application/turnChanges";
+import type { TurnChange } from "@/features/chat/message/application/turnChanges";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
 import { openWorkspaceFile, openWorkspaceViewAtPath } from "@/features/workspace/public/navigation";
 import { useWorkspaceCheckout } from "@/features/workspace/public/queries";

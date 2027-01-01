@@ -8,7 +8,7 @@ import type { BlockStatus, AssistantTextSource } from "@/features/agent/public/c
 import { FORMULA_CLASS } from "./remarkFormulas";
 import type { RenderFences } from "./streamMarkdown";
 import type { Element, RootContent } from "hast";
-import { type Components, type ExtraProps } from "react-markdown";
+import type { Components, ExtraProps } from "react-markdown";
 import * as stylex from "@stylexjs/stylex";
 import {
   Callout,

@@ -17,9 +17,9 @@ import type {
   PatchResult,
 } from "@flame/runtime-client/wire";
 import { runtimeRun } from "@/features/agent/adapters/runtimeAgentFacts";
-import { type AgentSessionSnapshot } from "@/features/agent/application/runtimeGateway";
+import type { AgentSessionSnapshot } from "@/features/agent/application/runtimeGateway";
 import { BUILTIN_TOOLS, type BuiltinToolName } from "@/foundation/protocolValues.generated";
-import { type GoalReadModel } from "@/features/goal/application/goalReadModel";
+import type { GoalReadModel } from "@/features/goal/application/goalReadModel";
 import {
   VISUAL_COMPONENT_INSTALLATION,
   VISUAL_MEMORY_INSTALLATION,
@@ -29,7 +29,7 @@ import { interactionText } from "@/features/agent/public/interactionInput";
 import { choices, GENUI_REPORT } from "./genuiReport";
 import { visualSummary } from "./usageSnapshot";
 import WEB_PAGES from "./web-pages.json" with { type: "json" };
-import { type VisualAgentState } from "./agentFixtureStates";
+import type { VisualAgentState } from "./agentFixtureStates";
 
 const pluginTool = (
   name: string,

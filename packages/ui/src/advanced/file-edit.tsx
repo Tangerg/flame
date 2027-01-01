@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { formatPatch, structuredPatch } from "diff";
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { CodeBody, CodeFrame, DiffBody } from "./code-block";
 import { DiffFileTooltip } from "./diff-files";

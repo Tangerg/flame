@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type ReadingTypography } from "@/lib/appearance";
+import type { ReadingTypography } from "@/lib/appearance";
 import { withLocalStorage } from "@/lib/localStorage";
 import { tupleKey } from "@/lib/tupleKey";
 

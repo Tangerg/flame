@@ -1,4 +1,4 @@
-import { type TranscriptRow } from "@/features/agent/public/conversation";
+import type { TranscriptRow } from "@/features/agent/public/conversation";
 import {
   changedFiles,
   settledApproval,

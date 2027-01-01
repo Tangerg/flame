@@ -2,7 +2,7 @@ import { Facts, InlineLiteral, RecordMeta } from "@flame/ui";
 import { providerDisplayName } from "@flame/ui/provider-labels";
 import type { SelectableModel } from "@/features/providers/public/queries";
 import { reasoningEffortLabel } from "@/features/providers/public/reasoningEffort";
-import { type Locale, type MessageKey, type Translate } from "@/lib/i18n/index";
+import type { Locale, MessageKey, Translate } from "@/lib/i18n/index";
 
 const modalityLabels = new Map<string, MessageKey>([
   ["text", "composer.model.modality.text"],

@@ -1,11 +1,11 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { type AgentSessions } from "@/features/agent/public/services";
+import type { AgentSessions } from "@/features/agent/public/services";
 import { followRuntime, type RuntimeStream } from "@/features/connection/public/services";
-import {
-  type ComposerEditor,
-  type ComposerFocusPresentation,
-  type ComposerStatePort,
+import type {
+  ComposerEditor,
+  ComposerFocusPresentation,
+  ComposerStatePort,
 } from "@/features/composer/application/state";
 import { createComposerStore } from "@/features/composer/adapters/composerStore";
 import { createMessageDrafts } from "@/features/composer/adapters/messageDrafts";

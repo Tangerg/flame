@@ -1,12 +1,12 @@
-import {
-  type ClientCommand,
-  type ClientCommandInput,
-  type WorkbenchContext,
-  type ComponentReference,
-  type TextSelectionAction,
+import type {
+  ClientCommand,
+  ClientCommandInput,
+  WorkbenchContext,
+  ComponentReference,
+  TextSelectionAction,
 } from "@flame/component-sdk";
 import { DATA_PROVIDER, requiredParams } from "@/extensions/dataProvider";
-import { type ContributionScope } from "@/extensions/definePlugin";
+import type { ContributionScope } from "@/extensions/definePlugin";
 import { reportPluginError } from "@/extensions/errors";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import type { AgentAccess } from "@/features/agent/public/agent";
@@ -18,7 +18,7 @@ import {
   captureTextSelection,
   TEXT_SELECTION_ACTION,
 } from "@/features/composer/public/textSelection";
-import { type NotificationFeed } from "@/features/notifications/public/notifications";
+import type { NotificationFeed } from "@/features/notifications/public/notifications";
 import { failureMessage } from "@/lib/diagnostics";
 import { t } from "@/lib/i18n/index";
 import { rpcErrorText } from "@/lib/rpcErrors";

@@ -9,7 +9,7 @@ import {
   type SetStateAction,
 } from "react";
 import type { ReadingState } from "@flame/ui";
-import { type TranscriptSource } from "./transcript-source";
+import type { TranscriptSource } from "./transcript-source";
 
 export interface TranscriptReader extends ReadingState {
   readonly sessionId: string;

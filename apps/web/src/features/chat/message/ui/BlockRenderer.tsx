@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { face, leading, room, space, type } from "@flame/ui/tokens.stylex";
-import { themeTransition } from "@flame/ui";
+import { themeTransition, ActivityFold, activityLine, SentMessage } from "@flame/ui";
 import { AnimatePresence, motion } from "motion/react";
 import {
   type ComponentProps,
@@ -9,10 +9,10 @@ import {
   type SyntheticEvent,
   use,
 } from "react";
-import { type ContentBlock } from "@/features/agent/public/contentBlock";
+import type { ContentBlock } from "@/features/agent/public/contentBlock";
 import { submittedInteraction } from "@/features/agent/public/interactionInput";
 import { messageRowKey, type Message, type ToolCall } from "@/features/agent/public/sessionView";
-import { type TranscriptRow, type TurnFacts } from "@/features/agent/public/conversation";
+import type { TranscriptRow, TurnFacts } from "@/features/agent/public/conversation";
 import {
   planRenderUnits,
   toolActivity,
@@ -52,7 +52,6 @@ import {
 import { InteractionPreview } from "./InteractionPreview";
 import { SearchableSteps, TranscriptReaders } from "./TranscriptReaders";
 import { STEPS_OF } from "./useStepFolds";
-import { ActivityFold, activityLine, SentMessage } from "@flame/ui";
 import type { Translate } from "@/lib/i18n/index";
 import { TRANSCRIPT_MESSAGE_ITEM } from "@/ui/agent/transcript-source";
 export type { BlockCtx } from "@/features/chat/message/ui/blockContext";

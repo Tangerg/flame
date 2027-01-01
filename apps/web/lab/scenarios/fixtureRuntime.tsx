@@ -1,5 +1,5 @@
 import { isVisualAgentState } from "./agentFixtureStates";
-import { type NotificationFeed } from "@/features/notifications/public/notifications";
+import type { NotificationFeed } from "@/features/notifications/public/notifications";
 import { WindowNotifications } from "@/features/notifications/toaster/window";
 import { bindClientPageLifecycle } from "@/app/pageLifecycle";
 import { installMarkdownCopy } from "@/features/chat/message/ui/markdown/markdownSelectionCopy";
@@ -7,8 +7,8 @@ import { followLanguage } from "@/lib/i18n/index";
 import { createVisualClient } from "./client";
 import { disposeOnHmr } from "@/lib/hmr";
 import { createFlameClient, type FlameClient } from "@flame/runtime-client";
-import { VISUAL_CAPABILITIES, type VisualFileListState } from "./agentFixtureFacts";
-import { type ServerCapabilities, type Diff } from "@flame/runtime-client/wire";
+import { VISUAL_CAPABILITIES, type VisualFileListState, VISUAL_NOW } from "./agentFixtureFacts";
+import type { ServerCapabilities, Diff } from "@flame/runtime-client/wire";
 import type { VisualShellSessions } from "./installVisualShellFixture";
 import { createVisualRuntimeTransport } from "./createVisualRuntimeTransport";
 import { isVisualFileWatchState } from "./fileWatchSnapshot";
@@ -29,7 +29,7 @@ import { isVisualSkillState } from "./skillArchive";
 import { isVisualMemoryState } from "./memoryArchive";
 import { definePlugin } from "@/extensions/definePlugin";
 import { createRoot } from "react-dom/client";
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { FIXTURE_DEFAULT_LOCALE, fixtureColors, fixtureTheme } from "../address";
 import { ApplicationSurface } from "@/app/ApplicationSurface";
 import "@flame/ui/styles.css";
@@ -60,7 +60,6 @@ import {
 } from "./workspaceFixtureStates";
 import "@/styles/globals.css";
 import { loadPluginsForTest } from "@/test/kernel";
-import { VISUAL_NOW } from "./agentFixtureFacts";
 import { fixtureMotionScale } from "./motion";
 import { installFixtureClock } from "./fixtureClock";
 

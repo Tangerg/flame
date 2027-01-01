@@ -1,11 +1,5 @@
 import { type PluginComponentProps, useTranslator } from "@flame/component-sdk";
-import {
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Snapshot, type TerminalCapture } from "./snapshot";
 import { styles, sendText, useLaunchFocus } from "./surface";
 import { catalogs } from "./catalogs";

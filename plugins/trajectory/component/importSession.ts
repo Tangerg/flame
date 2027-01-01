@@ -1,7 +1,7 @@
-import {
-  type ClientCommandInvocation,
-  type WorkbenchContext,
-  type useTranslator,
+import type {
+  ClientCommandInvocation,
+  WorkbenchContext,
+  useTranslator,
 } from "@flame/component-sdk";
 import {
   createMutationSettler,

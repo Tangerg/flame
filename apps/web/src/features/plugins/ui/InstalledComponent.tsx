@@ -1,6 +1,6 @@
 import type { HostContext, HostComponent } from "@/features/plugins/adapters/componentContext";
 import type { AssistantBlockProps } from "@/features/chat/public/assistantBlocks";
-import type { Source } from "@flame/runtime-client/wire";
+import type { Source, ComponentScope, PluginClientComponent } from "@flame/runtime-client/wire";
 
 import { captureClientTelemetry } from "@/lib/observability/clientTelemetry";
 import { reportPluginError } from "@/extensions/errors";
@@ -27,20 +27,20 @@ import { iconGlyph } from "@/ui/icons/index";
 import { FailureDetails } from "@/ui/index";
 import { Waiting } from "@/ui/deferred";
 import { failureDiagnostics } from "@/lib/diagnostics";
-import {
-  type CapturedFile,
-  type CapturedComposer,
-  type ComposerReference,
-  type CapturedProject,
-  type CapturedSession,
-  type CapturedToolResult,
-  type CapturedMessage,
-  type WorkspaceContext,
-  type ComponentComposition,
-  type ComponentReference,
-  type ComponentViews,
-  type ComposerStatusInput,
-  type SaveFileRequest,
+import type {
+  CapturedFile,
+  CapturedComposer,
+  ComposerReference,
+  CapturedProject,
+  CapturedSession,
+  CapturedToolResult,
+  CapturedMessage,
+  WorkspaceContext,
+  ComponentComposition,
+  ComponentReference,
+  ComponentViews,
+  ComposerStatusInput,
+  SaveFileRequest,
 } from "@flame/component-sdk";
 import { useOptionalWorkspace, type WorkspaceAccess } from "@/features/workspace/public/workspace";
 import { WorkspaceFolderContext } from "@/features/workspace/public/fileBrowser";
@@ -67,12 +67,11 @@ import {
   useNotifications,
   type NotificationAccess,
 } from "@/features/notifications/public/notifier";
-import { type FlameClient } from "@flame/runtime-client";
-import { type ComponentScope, type PluginClientComponent } from "@flame/runtime-client/wire";
-import { type ContributionScope } from "@/extensions/definePlugin";
+import type { FlameClient } from "@flame/runtime-client";
+import type { ContributionScope } from "@/extensions/definePlugin";
 import { lookupExtensionPoint } from "@/extensions/selectors/extensions";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
-import { type RuntimeProcess } from "@/features/connection/public/services";
+import type { RuntimeProcess } from "@/features/connection/public/services";
 import {
   useRuntimeCatalogGeneration,
   useRuntimeProcess,
