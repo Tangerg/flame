@@ -7,7 +7,7 @@ import {
   TranscriptLoading,
   useScrollbarRoom,
 } from "@flame/ui";
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { useActiveTranscript, useEarlierHistoryCursor } from "@/features/agent/public/conversation";
 import {
   useActiveSessionId,
@@ -116,15 +116,12 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
     list,
     history: { ...history, cursor: beforeItems },
   });
-  const ctx = useMemo(
-    () => ({
-      sessionId,
-      expandedIds: expandedToolIds,
-      onExpandedChange: setToolExpanded,
-      quoted,
-    }),
-    [sessionId, expandedToolIds, setToolExpanded, quoted],
-  );
+  const ctx = {
+    sessionId,
+    expandedIds: expandedToolIds,
+    onExpandedChange: setToolExpanded,
+    quoted,
+  };
   const markRunOutcomeRead = useMarkRunOutcomeRead();
   const atEnd = reader?.atEnd === true;
   const wanted = reveal?.kind === "runOutcome" ? reveal : undefined;

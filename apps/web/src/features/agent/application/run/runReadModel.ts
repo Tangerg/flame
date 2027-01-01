@@ -1,5 +1,5 @@
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import type {
   AgentModelSelection,
   AgentRunOutcome,
@@ -46,12 +46,9 @@ export function useStopCurrentRootRun(): (() => boolean) | null {
   const agentAccess = useAgentDependencies();
   const run = agentAccess.view.useCurrentRootRun();
   const target = run?.actions.cancel.condition ? run : null;
-  const stop = useCallback(
-    () =>
-      target !== null &&
-      cancelSessionRun(agentAccess, { sessionId: target.sessionId, runId: target.id }),
-    [agentAccess, target],
-  );
+  const stop = () =>
+    target !== null &&
+    cancelSessionRun(agentAccess, { sessionId: target.sessionId, runId: target.id });
   return target && stop;
 }
 
@@ -77,7 +74,7 @@ export function useCurrentRootMaterial(): CurrentRootMaterial {
   const agentAccess = useAgentDependencies();
 
   const run = agentAccess.view.useCurrentRootRun();
-  return useMemo(() => CurrentRootMaterial.from(run), [run]);
+  return CurrentRootMaterial.from(run);
 }
 
 export function useActiveRun(runId: string | null): AgentRunView | null {
@@ -110,10 +107,7 @@ interface SessionProblemNotice {
 export function useActiveSessionProblem(): SessionProblemNotice | null {
   const agentAccess = useAgentDependencies();
   const problem = agentAccess.view.useProblem();
-  return useMemo(
-    () => problem && { problem, dismiss: () => agentAccess.view.dismissProblem(problem) },
-    [agentAccess, problem],
-  );
+  return problem && { problem, dismiss: () => agentAccess.view.dismissProblem(problem) };
 }
 
 function epochMillis(iso: string | undefined): number | null {

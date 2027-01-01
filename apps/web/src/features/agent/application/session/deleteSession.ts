@@ -1,5 +1,4 @@
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
-import { useCallback } from "react";
 
 import { reportSessionError } from "./reportSessionError";
 
@@ -10,20 +9,17 @@ export function useDeleteSession(): (
 ) => Promise<void> {
   const agentAccess = useAgentDependencies();
 
-  return useCallback(
-    async (target) => {
-      const { id } = target;
-      const owner = agentAccess.commands.current();
-      const runtime = agentAccess.runtime;
-      const state = agentAccess.state;
-      try {
-        await owner.run(() => runtime.deleteSession(target));
-        owner.assertCurrent();
-        state.deleteSession(id);
-      } catch (error) {
-        if (owner.isCurrent()) reportSessionError(agentAccess.notifications, "delete", error);
-      }
-    },
-    [agentAccess],
-  );
+  return async (target) => {
+    const { id } = target;
+    const owner = agentAccess.commands.current();
+    const runtime = agentAccess.runtime;
+    const state = agentAccess.state;
+    try {
+      await owner.run(() => runtime.deleteSession(target));
+      owner.assertCurrent();
+      state.deleteSession(id);
+    } catch (error) {
+      if (owner.isCurrent()) reportSessionError(agentAccess.notifications, "delete", error);
+    }
+  };
 }

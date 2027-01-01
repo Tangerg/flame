@@ -4,7 +4,6 @@ import {
   createContext,
   useContext,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type ComponentPropsWithRef,
@@ -21,7 +20,7 @@ import { NoticeFocus } from "../notice-focus";
 import { PanelBodyLayout } from "./panel-body-layout";
 import { useSharedRef } from "../shared-ref";
 import { SurfaceContext } from "../surface-context";
-import { BODY, useViewPlace, ViewsContext } from "../view-places";
+import { BODY, usePlaceIn, ViewsContext } from "../view-places";
 import {
   color,
   edge,
@@ -368,11 +367,8 @@ export function Panel({
   const compact = useContext(PanelHostContext) === "compact";
   const visible = useContentVisible();
   const [places] = useState(() => new Map<string, number>());
-  const views = useMemo(() => ({ view, places }), [view, places]);
-  const { scroller: body, onScroll } = useViewPlace<HTMLDivElement>(
-    BODY,
-    views,
-  );
+  const views = { view, places };
+  const { scroller: body, onScroll } = usePlaceIn<HTMLDivElement>(views, BODY);
   const attachBody = useSharedRef(body, bodyViewportRef);
   const outlet = useRef<HTMLDivElement>(null);
   const previous = useRef<HTMLElement>(null);

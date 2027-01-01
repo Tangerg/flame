@@ -4,7 +4,6 @@ import {
   createContext,
   use,
   useId,
-  useMemo,
   useRef,
   useState,
   type RefObject,
@@ -345,7 +344,7 @@ export function FileTree({
   const visible = useContentVisible();
   const directory = useDirectory("", visible);
   const tree = useRef<HTMLDivElement>(null);
-  const folders = useMemo(() => new Set(expanded), [expanded]);
+  const folders = new Set(expanded);
   const [menuPath, setMenuPath] = useState("");
   const [failure, setFailure] = useState<string>();
   const copy = useCopy(menuPath, labels.copy);

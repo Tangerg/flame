@@ -15,7 +15,7 @@ import { useWordsUse } from "@/features/agent/public/hitl";
 import { useAgentInputAvailability } from "@/features/agent/public/input";
 import { HeldSend, useSendReadiness } from "./sendReadiness";
 import { describeFailureCode } from "@/lib/rpcErrors";
-import { useId, useMemo, useRef, type Ref } from "react";
+import { useId, useRef, type Ref } from "react";
 import { DraftBox, useFileDrop } from "@flame/ui";
 
 export function Composer({
@@ -52,7 +52,7 @@ export function Composer({
   const editor = useRef<DraftEditorHandle>(null);
   const before = composer.useAttachments("beforeEditor");
   const after = composer.useAttachments("afterEditor");
-  const attachments = useMemo(() => [...before, ...after], [before, after]);
+  const attachments = [...before, ...after];
   const onAddImages = composer.useAddImageFiles();
   const onRemove = composer.useRemoveAttachment();
   const { messages } = useNotifications();

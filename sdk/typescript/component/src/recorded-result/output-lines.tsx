@@ -331,10 +331,9 @@ export function OutputActions({
   children?: ReactNode;
   t: Translate;
 }) {
-  const copied = useCallback(() => plainText(lines), [lines]);
   return (
     <CodeActions
-      code={copied}
+      code={() => plainText(lines)}
       labels={codeLabels(t, t("output.copy"))}
       quiet={quiet}
     >

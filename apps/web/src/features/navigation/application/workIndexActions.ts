@@ -1,5 +1,4 @@
 import { flushSync } from "react-dom";
-import { useMemo } from "react";
 import { type AgentAccess, useAgent } from "@/features/agent/public/agent";
 import {
   sessionPlace,
@@ -46,27 +45,25 @@ export function useWorkIndexActions(): WorkIndexActions {
   const shownProjectId = useShownProjectHome();
   const setModel = composer.useSetUnassignedModel();
 
-  return useMemo(() => {
-    const start = startNewSession.bind(undefined, agent, composer, workspace);
-    return {
-      startSession: (projectId = shownProjectId) => start({ projectId }),
-      startSessionInFolder: (folder, projectId) => start({ place: { folder, projectId } }),
-      startSessionLike: (session) => {
-        start({ place: sessionPlace(session) });
-        setModel(session.defaults.model);
-      },
-      addFolder: () =>
-        directory.choose({
-          confirmLabel: t("session.directory.use"),
-          chosen: (folder) => start({ place: { folder } }),
-        }),
-      selectSession: (id) => {
-        workspace.navigation.closeCompactSidebar();
-        agent.selectAgentSession(id);
-      },
-      openSettings: (origin) => {
-        openSettingsView(workspace, origin);
-      },
-    };
-  }, [t, agent, composer, workspace, directory, shownProjectId, setModel]);
+  const start = startNewSession.bind(undefined, agent, composer, workspace);
+  return {
+    startSession: (projectId = shownProjectId) => start({ projectId }),
+    startSessionInFolder: (folder, projectId) => start({ place: { folder, projectId } }),
+    startSessionLike: (session) => {
+      start({ place: sessionPlace(session) });
+      setModel(session.defaults.model);
+    },
+    addFolder: () =>
+      directory.choose({
+        confirmLabel: t("session.directory.use"),
+        chosen: (folder) => start({ place: { folder } }),
+      }),
+    selectSession: (id) => {
+      workspace.navigation.closeCompactSidebar();
+      agent.selectAgentSession(id);
+    },
+    openSettings: (origin) => {
+      openSettingsView(workspace, origin);
+    },
+  };
 }

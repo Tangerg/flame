@@ -1,5 +1,5 @@
 import { hasOpenActivity, type ReadingListHandle, readingViewport } from "@flame/ui";
-import { useCallback, useEffectEvent, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useEffectEvent, useLayoutEffect, useState } from "react";
 import type { TranscriptRow } from "@/features/agent/public/conversation";
 import { messageRowKey } from "@/features/agent/public/sessionView";
 import { useAppearance } from "@/features/theme/public/appearance";
@@ -88,13 +88,10 @@ export function useStepFolds(
     setAtWork(working);
   }, [rows, atWork, list]);
 
-  return useMemo(
-    () => ({
-      isOpen: (runId) =>
-        atWork.has(runId) ? undefined : expandedIds.has(`${runId}:${exception}`) !== showSteps,
-      setOpen,
-      revealed,
-    }),
-    [atWork, expandedIds, exception, showSteps, setOpen, revealed],
-  );
+  return {
+    isOpen: (runId) =>
+      atWork.has(runId) ? undefined : expandedIds.has(`${runId}:${exception}`) !== showSteps,
+    setOpen,
+    revealed,
+  };
 }

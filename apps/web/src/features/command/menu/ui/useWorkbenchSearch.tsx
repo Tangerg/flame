@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useId, useMemo } from "react";
+import { useId } from "react";
 import { FileResult, MessageResult, SessionResult } from "@flame/ui";
 import { color, space, type } from "@flame/ui/tokens.stylex";
 import { useAgent } from "@/features/agent/public/agent";
@@ -62,14 +62,16 @@ export function useWorkbenchSearch(open: boolean, query: string) {
   const searchSessions = open && available;
   const term = query.trim();
   const showRecents = term === "";
-  const catalog = useMemo(() => {
-    if (!searchSessions) return undefined;
-    const matches = (sessions.data ?? []).filter(
-      (session) =>
-        !isBlankSession(session) && !(showRecents && isSessionHidden(session, hiddenSessions)),
-    );
-    return workbenchSessionCatalog(matches, projects.data ?? [], t);
-  }, [searchSessions, sessions.data, projects.data, hiddenSessions, showRecents, t]);
+  const catalog = searchSessions
+    ? workbenchSessionCatalog(
+        (sessions.data ?? []).filter(
+          (session) =>
+            !isBlankSession(session) && !(showRecents && isSessionHidden(session, hiddenSessions)),
+        ),
+        projects.data ?? [],
+        t,
+      )
+    : undefined;
   const files = useWorkspaceFileSearch(
     workspaceId,
     open && available && workspaceId && term ? term : undefined,

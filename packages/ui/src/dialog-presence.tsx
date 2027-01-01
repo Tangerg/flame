@@ -2,7 +2,6 @@ import {
   Children,
   createContext,
   Fragment,
-  useMemo,
   useState,
   type ReactNode,
 } from "react";
@@ -31,16 +30,13 @@ export function DialogPresence({ children }: { children: ReactNode }) {
       opening: shown.opening + (present && !shown.present ? 1 : 0),
     });
   }
-  const presence = useMemo(
-    () => ({
-      leaving: !present,
-      left: () =>
-        setShown((current) =>
-          current.present ? current : { ...current, children: null },
-        ),
-    }),
-    [present],
-  );
+  const presence = {
+    leaving: !present,
+    left: () =>
+      setShown((current) =>
+        current.present ? current : { ...current, children: null },
+      ),
+  };
   return (
     <DialogPresenceContext value={presence}>
       <Fragment key={shown.opening}>{shown.children}</Fragment>

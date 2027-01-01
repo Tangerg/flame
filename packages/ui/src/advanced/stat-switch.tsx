@@ -1,12 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import {
-  createContext,
-  use,
-  useId,
-  useMemo,
-  type ReactNode,
-  type Ref,
-} from "react";
+import { createContext, use, useId, type ReactNode, type Ref } from "react";
 import {
   RadioGroupPrimitive,
   RadioPrimitive,
@@ -100,7 +93,7 @@ function StatSwitchRoot<Value extends string>({
   ...props
 }: StatSwitchProps<Value>) {
   const layoutId = useId();
-  const chosen = useMemo(() => ({ value, layoutId }), [value, layoutId]);
+  const chosen = { value, layoutId };
   return (
     <SwitchContext value={chosen}>
       <RadioGroupPrimitive

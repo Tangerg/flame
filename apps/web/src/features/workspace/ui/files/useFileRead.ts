@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo } from "react";
+import { useLayoutEffect } from "react";
 import {
   isWorkspaceResolving,
   resolvedWorkspaceCwd,
@@ -50,10 +50,7 @@ export function useFileRead(
 
   const openPart = (start?: number) =>
     update(() => ({ intent: { path, line: 0 }, from: start, place: {} }));
-  const target = useMemo(
-    () => (line > 0 ? { start: line, end: endLine } : undefined),
-    [line, endLine],
-  );
+  const target = line > 0 ? { start: line, end: endLine } : undefined;
   const file = elsewhere === undefined ? data : undefined;
   return {
     cwd,

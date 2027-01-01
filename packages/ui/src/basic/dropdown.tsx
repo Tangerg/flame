@@ -6,7 +6,6 @@ import {
   createContext,
   isValidElement,
   use,
-  useMemo,
   useRef,
   useState,
   type ComponentPropsWithRef,
@@ -208,24 +207,17 @@ function useSelection({
   const [uncontrolled, setUncontrolled] = useState(
     () => new Set(defaultSelectedKeys),
   );
-  const keys = useMemo(
-    () => (selectedKeys ? new Set(selectedKeys) : uncontrolled),
-    [selectedKeys, uncontrolled],
-  );
-  return useMemo<Selection>(
-    () => ({
-      mode: selectionMode,
-      keys,
-      toggle(key) {
-        const next =
-          selectionMode === "single" ? new Set([key]) : new Set(keys);
-        if (selectionMode === "multiple" && !next.delete(key)) next.add(key);
-        if (!selectedKeys) setUncontrolled(next);
-        onSelectionChange?.(next);
-      },
-    }),
-    [selectionMode, keys, selectedKeys, onSelectionChange],
-  );
+  const keys = selectedKeys ? new Set(selectedKeys) : uncontrolled;
+  return {
+    mode: selectionMode,
+    keys,
+    toggle(key) {
+      const next = selectionMode === "single" ? new Set([key]) : new Set(keys);
+      if (selectionMode === "multiple" && !next.delete(key)) next.add(key);
+      if (!selectedKeys) setUncontrolled(next);
+      onSelectionChange?.(next);
+    },
+  };
 }
 
 // Single selection is Base UI's radio group, so its items announce and check as radios.

@@ -1,13 +1,15 @@
 import * as stylex from "@stylexjs/stylex";
 import { AnimatePresence } from "motion/react";
-import { type BlockCtx } from "@/features/chat/message/ui/BlockRenderer";
+import {
+  type BlockCtx,
+  renderMessageBlocks,
+  type RowSteps,
+} from "@/features/chat/message/ui/BlockRenderer";
 import { SteerInputStatus, type TranscriptRow } from "@/features/agent/public/conversation";
-import { type TurnChange } from "@/features/chat/message/application/turnChanges";
+import type { TurnChange } from "@/features/chat/message/application/turnChanges";
 import {
   memo,
-  useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type FocusEvent,
@@ -31,9 +33,8 @@ import { useT } from "@/lib/i18n/index";
 import { MESSAGE_CONTENT_CLASS } from "@/features/chat/message/ui/messageContent";
 import { MessageContextMenu } from "@/features/chat/message/ui/MessageContextMenu";
 import { MessageEditor } from "@/features/chat/message/ui/MessageEditor";
-import { renderMessageBlocks, type RowSteps } from "@/features/chat/message/ui/BlockRenderer";
 import { isAttached, MessageAttachments } from "@/features/chat/message/ui/MessageAttachments";
-import { type StandaloneToolResultFor } from "@/features/chat/public/tools/rendering";
+import type { StandaloneToolResultFor } from "@/features/chat/public/tools/rendering";
 import {
   MessageVisibleMaterialOwner,
   MessageVisibleMaterialProvider,
@@ -67,16 +68,16 @@ function useMessageEdit(sessionId: string, { message, runOwner }: TranscriptRow)
   useEffect(() => {
     opened.current = false;
   }, [editing]);
-  const edit = useCallback(() => {
+  const edit = () => {
     opened.current = true;
     messageDrafts.begin(sessionId, message.id, messageDraftContent(message));
-  }, [messageDrafts, sessionId, message]);
-  const cancel = useCallback(() => {
+  };
+  const cancel = () => {
     flushSync(() => messageDrafts.discard(message.id));
     button.current?.focus({ preventScroll: true });
-  }, [messageDrafts, message.id]);
+  };
   // A message that scrolls back into view does not take the focus along.
-  const startsSelected = useCallback(() => opened.current, []);
+  const startsSelected = () => opened.current;
   return { draft, edit, cancel, startsSelected, button };
 }
 
@@ -193,10 +194,13 @@ function MessageBlockInner({
   const listsSteps = useAppearance((s) => s.showActivitySteps);
   const [visitedSteps, setVisitedSteps] = useState<ReadonlySet<string>>(() => new Set());
   const { draft: edited, edit, cancel, startsSelected, button } = useMessageEdit(sessionId, row);
-  const messageContext = useMemo(
-    () => ({ sessionId, message: msg, runActive: isRunning, edit, editButton: button }),
-    [sessionId, msg, isRunning, edit, button],
-  );
+  const messageContext = {
+    sessionId,
+    message: msg,
+    runActive: isRunning,
+    edit,
+    editButton: button,
+  };
 
   const [visibleMaterialOwner] = useState(() => new MessageVisibleMaterialOwner());
   const acceptedActionMaterialization = messageActionMaterialization(row);

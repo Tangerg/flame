@@ -3,7 +3,6 @@ import {
   createContext,
   use,
   useEffect,
-  useMemo,
   useState,
   type ComponentProps,
   type PropsWithChildren,
@@ -55,7 +54,7 @@ export function MarkdownProvider({ children }: PropsWithChildren) {
       current = false;
     };
   }, [mode]);
-  const state = useMemo(() => ({ mode, retry: () => setMode("retrying") }), [mode]);
+  const state = { mode, retry: () => setMode("retrying") };
   return <MarkdownContext value={state}>{children}</MarkdownContext>;
 }
 

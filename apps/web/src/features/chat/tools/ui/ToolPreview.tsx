@@ -7,7 +7,7 @@ import {
 } from "@/features/chat/public/tools/types";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { ToolInspector, ToolResultLayout } from "./ToolInspector";
-import { useCallback, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { ActivityText, PatchPreview, useContentVisible, vocab } from "@flame/ui";
 import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import {
@@ -53,17 +53,14 @@ export function useStandaloneToolResult(): StandaloneToolResultFor {
   const renderers = useExtensionPoint(TOOL_RESULT_RENDERER);
   const resolve = useRendererResolver("tool");
   const hasInline = renderers.some((renderer) => renderer.inlineResult);
-  return useCallback(
-    (tool) => {
-      if (!hasInline || tool.status !== "ok") return undefined;
-      const match = toolRenderers(renderers, tool);
-      if (!match?.candidates.some((candidate) => candidate.inlineResult)) return undefined;
-      // Keep the disclosure and its picker in place when the renderer preference changes.
-      const renderer = resolve(match.target, match.candidates);
-      return { renderer: renderer?.inlineResult ? renderer : undefined };
-    },
-    [hasInline, renderers, resolve],
-  );
+  return (tool) => {
+    if (!hasInline || tool.status !== "ok") return undefined;
+    const match = toolRenderers(renderers, tool);
+    if (!match?.candidates.some((candidate) => candidate.inlineResult)) return undefined;
+    // Keep the disclosure and its picker in place when the renderer preference changes.
+    const renderer = resolve(match.target, match.candidates);
+    return { renderer: renderer?.inlineResult ? renderer : undefined };
+  };
 }
 
 function RenderToolResult({

@@ -1,4 +1,4 @@
-import { use, useEffect } from "react";
+import { use, useEffect, useEffectEvent } from "react";
 import { useAgentInputAvailability } from "@/features/agent/public/input";
 import { useActiveSessionId, useDraftPlace } from "@/features/agent/public/session";
 import type { SendReadiness } from "@/features/composer/application/submitComposer";
@@ -26,9 +26,9 @@ export function useSendReadiness(warned: boolean): SendReadiness {
 export function HeldSend() {
   const held = useComposer().useSendHeld();
   const { readiness } = use(ComposerCapabilities);
-  const submit = useSubmitComposer();
+  const submit = useEffectEvent(useSubmitComposer());
   useEffect(() => {
     if (held && readiness === "ready") submit();
-  }, [held, readiness, submit]);
+  }, [held, readiness]);
   return null;
 }

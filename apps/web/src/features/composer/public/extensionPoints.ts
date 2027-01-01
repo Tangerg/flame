@@ -1,7 +1,6 @@
 import type { ComposerKeyBindingSpec, SlashCommandSpec } from "./types";
 import { defineExtensionPoint } from "@/extensions/contracts";
 import { normalizeHotkey } from "@tanstack/hotkeys";
-import { useMemo } from "react";
 import { useContributions } from "@/extensions/kernel";
 import { lookupExtensionOwner } from "@/extensions/selectors/extensions";
 import type { Label } from "@/lib/i18n/index";
@@ -25,23 +24,15 @@ export interface SlashCommandSuggestion {
 
 export function useSlashCommandSuggestions(): readonly SlashCommandSuggestion[] {
   const entries = useContributions(SLASH_COMMAND);
-  return useMemo(
-    () =>
-      entries.flatMap(({ key, value: { description } }) =>
-        description ? [{ command: key, description }] : [],
-      ),
-    [entries],
+  return entries.flatMap(({ key, value: { description } }) =>
+    description ? [{ command: key, description }] : [],
   );
 }
 
 export function useSlashCommandStarters() {
   const entries = useContributions(SLASH_COMMAND);
-  return useMemo(
-    () =>
-      entries.flatMap(({ key, value: { description, starter } }) =>
-        description && starter ? [{ command: key, description }] : [],
-      ),
-    [entries],
+  return entries.flatMap(({ key, value: { description, starter } }) =>
+    description && starter ? [{ command: key, description }] : [],
   );
 }
 

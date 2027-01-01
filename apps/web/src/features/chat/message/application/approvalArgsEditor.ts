@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { equalJSON, isJSONObject, parseJSON, prettyJSON } from "@frame/sdk/json";
 import type { ApprovalRequest } from "@/features/agent/public/hitl";
 
@@ -27,6 +27,15 @@ function parseArgs(text: string) {
     if (error instanceof SyntaxError) return null;
     throw error;
   }
+}
+
+/** Null while what was typed cannot be sent, undefined when it changes nothing. */
+function editedArgs(args: Record<string, unknown>, draft: Draft, fixedPath: string | undefined) {
+  if ((draft.kind === "command" || draft.kind === "patch") && !draft.text.trim()) return null;
+  const changed =
+    draft.kind === "json" ? parseArgs(draft.text) : { ...args, [draft.kind]: draft.text };
+  if (changed && fixedPath !== undefined && !("path" in changed)) changed.path = fixedPath;
+  return equalJSON(args, changed) ? undefined : changed;
 }
 
 export function useApprovalArgsEditor(
@@ -73,16 +82,9 @@ export function useApprovalArgsEditor(
     }
   }
 
-  const value = useMemo(() => {
-    if (!draft || !editable) return undefined;
-    if ((draft.kind === "command" || draft.kind === "patch") && !draft.text.trim()) return null;
-    const changed =
-      draft.kind === "json" ? parseArgs(draft.text) : { ...args, [draft.kind]: draft.text };
-    if (changed && fixedPath !== undefined && !("path" in changed)) changed.path = fixedPath;
-    return equalJSON(args, changed) ? undefined : changed;
-  }, [args, draft, editable, fixedPath]);
-
   function commit() {
+    if (!draft || !editable) return undefined;
+    const value = editedArgs(args, draft, fixedPath);
     if (value === null) setInvalid(true);
     return value;
   }

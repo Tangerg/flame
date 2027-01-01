@@ -4,7 +4,6 @@ import {
   type ReactElement,
   type ReactNode,
   type RefObject,
-  useCallback,
   useContext,
   useRef,
   useState,
@@ -239,10 +238,7 @@ export function SessionDialogHost({
   const [dialog, setDialog] = useState<DialogRequest>();
   if ((!visible || covered) && dialog) setDialog(undefined);
 
-  const dismiss = useCallback(
-    () => setDialog((current) => (current === dialog ? undefined : current)),
-    [dialog],
-  );
+  const dismiss = () => setDialog((current) => (current === dialog ? undefined : current));
   const finalFocus = () =>
     dialog ? (returnFocus?.(dialog.origin, dialog.session.id) ?? dialog.origin) : false;
 

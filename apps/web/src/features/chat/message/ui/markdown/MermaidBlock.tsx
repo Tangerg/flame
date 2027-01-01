@@ -5,7 +5,6 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -57,7 +56,7 @@ export function MermaidBlock({ code, isWriting = false }: { code: string; isWrit
   const typography = useReadingTypography();
   const visible = useContentVisible();
   const away = useRuntimeAway();
-  const fencedCode = useMemo(() => `\`\`\`mermaid\n${code}\n\`\`\``, [code]);
+  const fencedCode = `\`\`\`mermaid\n${code}\n\`\`\``;
   // Null when the source is not a diagram that can be drawn.
   const [drawing, setDrawing] = useState<Diagram | null | undefined>(
     () => (!isWriting && typography && drawnMermaid(code, typography)) || undefined,
@@ -76,14 +75,9 @@ export function MermaidBlock({ code, isWriting = false }: { code: string; isWrit
     };
   }, [code, isWriting, typography]);
   const id = useId();
-  const svg = useMemo(
-    () => drawing && copyMermaidSvg(drawing.svg, `mermaid-${id.replace(/[^A-Za-z0-9_-]/g, "_")}`),
-    [drawing, id],
-  );
-  const size = useMemo(
-    () => drawing ?? (typography && knownDiagramSize(code, typography)),
-    [drawing, code, typography],
-  );
+  const svg =
+    drawing && copyMermaidSvg(drawing.svg, `mermaid-${id.replace(/[^A-Za-z0-9_-]/g, "_")}`);
+  const size = drawing ?? (typography && knownDiagramSize(code, typography));
   const stage = useRef<HTMLDivElement>(null);
   const sourceBody = useRef<HTMLDivElement>(null);
   const portalFocus = useRef<Element>(null);
@@ -206,7 +200,7 @@ export function MermaidBlock({ code, isWriting = false }: { code: string; isWrit
 function ExpandedDiagram({ svg }: { svg: RenderedMermaidSvg }) {
   const t = useT();
   const id = useId().replace(/[^A-Za-z0-9_-]/g, "_");
-  const displayed = useMemo(() => copyMermaidSvg(svg, `viewer-${id}`), [svg, id]);
+  const displayed = copyMermaidSvg(svg, `viewer-${id}`);
   return (
     <div
       role="img"

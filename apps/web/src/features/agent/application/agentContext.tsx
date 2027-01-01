@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import type { AgentDependencies } from "./agentDependencies";
 import type { AgentAccess } from "./agentAccess";
 
@@ -13,7 +13,7 @@ export function AgentScope({
   access,
   children,
 }: AgentContextValue & { children?: ReactNode }) {
-  const value = useMemo(() => ({ dependencies, access }), [dependencies, access]);
+  const value = { dependencies, access };
   return <AgentContext value={value}>{children}</AgentContext>;
 }
 function useAgentContext(): AgentContextValue {

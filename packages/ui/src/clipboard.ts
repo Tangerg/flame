@@ -1,7 +1,6 @@
 import {
   createContext,
   createElement,
-  useCallback,
   useContext,
   type ReactNode,
 } from "react";
@@ -43,7 +42,7 @@ export function useCopy(
   feedback: "receipt" | "inline" = "receipt",
 ): () => Promise<boolean> {
   const publish = useContext(Receipt);
-  return useCallback(async () => {
+  return async () => {
     const id = crypto.randomUUID();
     const accepted = await write(
       typeof material === "function" ? material() : material,
@@ -54,5 +53,5 @@ export function useCopy(
       );
     }
     return accepted;
-  }, [material, label, write, publish, feedback]);
+  };
 }

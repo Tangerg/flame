@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useCallback, useId, useMemo, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Button, Checkbox, isHanText, isImeKey, vocab } from "@flame/ui";
 import { leading, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useAgent } from "@/features/agent/public/agent";
@@ -49,10 +49,8 @@ const styles = stylex.create({
 /** Whether anything was done since a message that may have changed files. */
 function useWorkSince({ id }: Message): boolean {
   const conversation = useActiveConversationMessages();
-  return useMemo(() => {
-    const since = conversation.slice(conversation.findIndex((message) => message.id === id) + 1);
-    return since.some(({ blocks }) => blocks.some(({ kind }) => kind === "tool"));
-  }, [conversation, id]);
+  const since = conversation.slice(conversation.findIndex((message) => message.id === id) + 1);
+  return since.some(({ blocks }) => blocks.some(({ kind }) => kind === "tool"));
 }
 
 /** A sent message opened for changes, in its own place. */
@@ -79,10 +77,11 @@ export function MessageEditor({
   const warningId = useId();
   const [han] = useState(() => isHanText(draft.value));
   const { beforeEditor, afterEditor } = draft;
-  const attachments = useMemo(() => [...beforeEditor, ...afterEditor], [beforeEditor, afterEditor]);
+  const attachments = [...beforeEditor, ...afterEditor];
   const checkpoints = runtimeCapability(useRuntime(), "checkpoints");
-  const canRestoreFiles =
-    useHasPrecedingRootRun(message.runId) && useWorkSince(message) && checkpoints;
+  const hasEarlierRun = useHasPrecedingRootRun(message.runId);
+  const hasWorkSince = useWorkSince(message);
+  const canRestoreFiles = hasEarlierRun && hasWorkSince && checkpoints;
   const model = useSelectedModelSelection()?.model;
   const acceptsImages = model?.acceptsInput("image") ?? false;
   const refusing = draft.hasImages && model?.rejectsInput("image") ? model : undefined;
@@ -94,10 +93,7 @@ export function MessageEditor({
   const send = () => {
     if (ready) void resendEditedMessage(messages, agent, composer, message, messageDraft);
   };
-  const onAddImages = useCallback(
-    (files: File[]) => messageDrafts.addImageFiles(id, files),
-    [messageDrafts, id],
-  );
+  const onAddImages = (files: File[]) => messageDrafts.addImageFiles(id, files);
 
   return (
     <form

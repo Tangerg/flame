@@ -1,6 +1,5 @@
 import {
   useLayoutEffect,
-  useMemo,
   useState,
   type ChangeEvent,
   type KeyboardEvent,
@@ -36,11 +35,8 @@ export function useRangeField({
   invalidStep,
 }: RangeFieldOptions) {
   const { min, max, step } = scale;
-  const format = useMemo(
-    () =>
-      new Intl.NumberFormat(locale, { maximumSignificantDigits: 17 }).format,
-    [locale],
-  );
+  const format = new Intl.NumberFormat(locale, { maximumSignificantDigits: 17 })
+    .format;
   const [edit, setEdit] = useState<string>();
   useLayoutEffect(
     () => setEdit(undefined),

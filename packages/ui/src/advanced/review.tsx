@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useMemo, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { actionVisibility } from "../action-visibility";
 import { approach } from "../approach.stylex";
 import { controlStyles } from "../control.styles";
@@ -366,17 +366,13 @@ export function ReviewBody({
   mark?(file: ReviewFile): ReactNode;
 }) {
   const { attach, fold, initialPosition, isCollapsed, measure, split } = view;
-  const files = useMemo(
-    () =>
-      sourceFiles.map((file) => ({ ...file, collapsed: isCollapsed(file) })),
-    [sourceFiles, isCollapsed],
-  );
+  const files = sourceFiles.map((file) => ({
+    ...file,
+    collapsed: isCollapsed(file),
+  }));
   const wrapped = useCodeWrap();
   const Source = useReviewSource();
-  const byPath = useMemo(
-    () => new Map(files.map((file) => [file.path, file])),
-    [files],
-  );
+  const byPath = new Map(files.map((file) => [file.path, file]));
   const renderHeader = (path: string) => {
     const file = byPath.get(path);
     return (

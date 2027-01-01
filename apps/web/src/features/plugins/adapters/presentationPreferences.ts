@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { tupleKey } from "@/lib/tupleKey";
 
 const storagePrefix = "flame.presentation-preferences.by-runtime-store:";
@@ -60,13 +60,8 @@ export function createPresentationPreferences(useStoreNamespace: () => string | 
   function useChoices(kind: PresentationKind) {
     const namespace = useStoreNamespace();
     const selections = useSyncExternalStore(subscribe, getSnapshot);
-    const read = useCallback(
-      (target: string) =>
-        namespace === null
-          ? null
-          : (selections.get(preferenceKey(namespace, kind, target)) ?? null),
-      [namespace, kind, selections],
-    );
+    const read = (target: string) =>
+      namespace === null ? null : (selections.get(preferenceKey(namespace, kind, target)) ?? null);
     function choose(target: string, id: string | null) {
       if (namespace === null) return;
       const key = preferenceKey(namespace, kind, target);

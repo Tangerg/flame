@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
+import { useImperativeHandle, useRef, useState, type Ref } from "react";
 import {
   StatusDot,
   Glance,
@@ -155,17 +155,13 @@ function Overview({ session }: { session: AgentSessionSummary }) {
   const shells = useRunningShells();
 
   const rows = useActiveConversationRows();
-  const evidence = useMemo(() => taskOverviewEvidence(rows), [rows]);
+  const evidence = taskOverviewEvidence(rows);
   const resolveRenderer = useStandaloneToolResult();
   const rendererTitle = useRendererTitle();
-  const outputs = useMemo(
-    () =>
-      evidence.successfulTools.flatMap((tool) => {
-        const renderer = resolveRenderer(tool)?.renderer;
-        return renderer ? [{ tool, renderer }] : [];
-      }),
-    [evidence.successfulTools, resolveRenderer],
-  );
+  const outputs = evidence.successfulTools.flatMap((tool) => {
+    const renderer = resolveRenderer(tool)?.renderer;
+    return renderer ? [{ tool, renderer }] : [];
+  });
   const hasEarlier = useEarlierHistoryCursor() !== null;
   const history = useHistoryLoading();
 

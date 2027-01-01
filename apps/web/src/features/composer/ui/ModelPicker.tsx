@@ -7,7 +7,7 @@ import {
 import { failureText } from "@/lib/rpcErrors";
 import { tupleKey } from "@/lib/tupleKey";
 import * as stylex from "@stylexjs/stylex";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { useHeld } from "@/lib/useHeld";
 import { Icon } from "@/ui/index";
@@ -114,25 +114,23 @@ export function ModelPicker() {
     );
   }
   const carriesImages = composer.useHasImages();
-  const items = useMemo(() => {
-    const showProvider = new Set(models?.map((model) => model.provider)).size > 1;
-    return (models ?? []).map((model) => {
-      const providerName = providerDisplayName(model.provider);
-      return {
-        id: tupleKey(model.provider, model.id),
-        label: model.label,
-        group: showProvider ? { id: model.provider, label: providerName } : undefined,
-        leading: showProvider ? <ProviderIcon provider={model.provider} /> : undefined,
-        keywords: [model.provider, model.id, providerName],
-        active: model.provider === selection?.provider && model.id === selection.modelId,
-        warning:
-          carriesImages && model.rejectsInput("image")
-            ? t("composer.attachImage.unsupported")
-            : undefined,
-        model,
-      };
-    });
-  }, [models, selection, carriesImages, t]);
+  const showProvider = new Set(models?.map((model) => model.provider)).size > 1;
+  const items = (models ?? []).map((model) => {
+    const providerName = providerDisplayName(model.provider);
+    return {
+      id: tupleKey(model.provider, model.id),
+      label: model.label,
+      group: showProvider ? { id: model.provider, label: providerName } : undefined,
+      leading: showProvider ? <ProviderIcon provider={model.provider} /> : undefined,
+      keywords: [model.provider, model.id, providerName],
+      active: model.provider === selection?.provider && model.id === selection.modelId,
+      warning:
+        carriesImages && model.rejectsInput("image")
+          ? t("composer.attachImage.unsupported")
+          : undefined,
+      model,
+    };
+  });
 
   const selectionUnlisted =
     selection &&

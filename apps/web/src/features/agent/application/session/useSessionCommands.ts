@@ -10,19 +10,14 @@ import { isSessionHidden } from "./sessionListVisibility";
 
 export function useSetSessionModel() {
   const agent = useAgentDependencies();
-  return useCallback(
-    async (input: Parameters<AgentRuntimeGateway["setSessionModel"]>[0]) => {
-      const owner = agent.commands.current();
-      try {
-        await owner.serializeSessionEdit(input.sessionId, () =>
-          agent.runtime.setSessionModel(input),
-        );
-      } catch (error) {
-        if (owner.isCurrent()) reportSessionError(agent.notifications, "model", error);
-      }
-    },
-    [agent],
-  );
+  return async (input: Parameters<AgentRuntimeGateway["setSessionModel"]>[0]) => {
+    const owner = agent.commands.current();
+    try {
+      await owner.serializeSessionEdit(input.sessionId, () => agent.runtime.setSessionModel(input));
+    } catch (error) {
+      if (owner.isCurrent()) reportSessionError(agent.notifications, "model", error);
+    }
+  };
 }
 
 export function useSessionFork() {
@@ -63,6 +58,6 @@ export function useSessionFork() {
       },
       [agent],
     ),
-    confirm: useCallback((review: HistoryPreview) => forkSession(agent, review), [agent]),
+    confirm: (review: HistoryPreview) => forkSession(agent, review),
   };
 }

@@ -1,5 +1,5 @@
 import { Select, SkeletonText } from "@flame/ui";
-import { useCallback, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useInstalledPlugins } from "@/features/plugins/context";
 import { useLocale, useT, labelText, type Label } from "@/lib/i18n/index";
 import { localizedText } from "@flame/component-sdk";
@@ -57,11 +57,8 @@ export function RendererFallback({ children }: { children: ReactNode }) {
 export function useRendererResolver(kind: RendererKind) {
   const { presentationPreferences } = useInstalledPlugins();
   const { read } = presentationPreferences.useChoices(kind);
-  return useCallback(
-    <T extends Renderer>(target: string, candidates: readonly T[]) =>
-      resolveRenderer(candidates, read(target)),
-    [read],
-  );
+  return <T extends Renderer>(target: string, candidates: readonly T[]) =>
+    resolveRenderer(candidates, read(target));
 }
 
 export function useRendererTitle() {

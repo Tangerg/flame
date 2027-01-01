@@ -1,4 +1,4 @@
-import { useMemo, type ComponentType } from "react";
+import type { ComponentType } from "react";
 import { labelText, useLocale, type Label, type MessageKey } from "@/lib/i18n/index";
 import { localizedText } from "@flame/component-sdk";
 import { defineExtensionPoint } from "@/extensions/contracts";
@@ -31,18 +31,14 @@ export const SETTINGS_PANE = defineExtensionPoint<SettingsPaneSpec>({
 export function useSettingsPanes(): SettingsPaneSpec[] {
   const entries = useExtensionPoint(SETTINGS_PANE);
   const locale = useLocale();
-  return useMemo(
-    () =>
-      entries.map((entry) =>
-        entry.localizedTitles
-          ? {
-              ...entry,
-              label: {
-                text: localizedText(labelText(entry.label), entry.localizedTitles, locale),
-              },
-            }
-          : entry,
-      ),
-    [entries, locale],
+  return entries.map((entry) =>
+    entry.localizedTitles
+      ? {
+          ...entry,
+          label: {
+            text: localizedText(labelText(entry.label), entry.localizedTitles, locale),
+          },
+        }
+      : entry,
   );
 }

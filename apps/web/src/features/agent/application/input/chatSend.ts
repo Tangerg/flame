@@ -1,6 +1,6 @@
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
-import { useCallback, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 import {
   useActiveSessionId,
@@ -19,10 +19,7 @@ export type SubmitChatInput = (
 export function useSubmitChatInput(): SubmitChatInput {
   const agentAccess = useAgentDependencies();
 
-  return useCallback(
-    (sessionId: string, input: DraftPart[]) => submitAgentInput(agentAccess, sessionId, input),
-    [agentAccess],
-  );
+  return (sessionId: string, input: DraftPart[]) => submitAgentInput(agentAccess, sessionId, input);
 }
 
 export function useMessageUnderWay(): boolean {
