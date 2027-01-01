@@ -2,20 +2,13 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { workspaceGoEnvironment } from "./go-modules.mjs";
-import { stageProductDistribution } from "./product-distribution.mjs";
+import { stageTestDistribution } from "./product-distribution.mjs";
 import { root, run } from "./repository.mjs";
 
 const directory = await mkdtemp(join(tmpdir(), "flame-node-distribution-"));
 const env = { ...workspaceGoEnvironment(), GOWORK: "off" };
 try {
-  const target = JSON.parse(
-    run("go", ["env", "-json", "GOOS", "GOARCH"], root, env, true),
-  );
-  await stageProductDistribution(directory, {
-    target,
-    products: ["runtime", "cli"],
-    env,
-  });
+  await stageTestDistribution(directory, env);
   run(
     "go",
     [

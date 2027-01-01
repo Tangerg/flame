@@ -10,9 +10,8 @@ import (
 	"runtime"
 
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 )
-
-const nodeExecutable = "node"
 
 func BuildRuntimeCompanions(ctx context.Context, deployment localruntime.Distribution) error {
 	_, file, _, ok := runtime.Caller(0)
@@ -20,24 +19,14 @@ func BuildRuntimeCompanions(ctx context.Context, deployment localruntime.Distrib
 		return errors.New("locate first-party test sources")
 	}
 	repository := filepath.Clean(filepath.Join(filepath.Dir(file), "../../../.."))
-	build := exec.CommandContext(ctx, "go", "build", "-mod=readonly", "-o", deployment.Directory(),
-		"github.com/Tangerg/frame/cmd/frame-runner", "./cmd/flame-worktree-writer",
-		"./cmd/flame-runtime", "./cmd/flame-plugin-sandbox")
+	if err := disttest.PrepareCompanions(ctx, deployment); err != nil {
+		return err
+	}
+	build := exec.CommandContext(ctx, "go", "build", "-mod=readonly", "-o", deployment.Directory(), "./cmd/flame-runtime")
 	build.Dir = filepath.Join(repository, "runtime")
 	build.Stdout, build.Stderr = os.Stdout, os.Stderr
 	if err := build.Run(); err != nil {
-		return fmt.Errorf("build native Runtime companions: %w", err)
+		return fmt.Errorf("build test Runtime: %w", err)
 	}
-	node := exec.CommandContext(ctx, nodeExecutable, filepath.Join(repository, "tooling/node-companion.mjs"), "--os", runtime.GOOS, "--arch", runtime.GOARCH, "--output", deployment.Directory(), "--offline")
-	node.Stdout, node.Stderr = os.Stdout, os.Stderr
-	if err := node.Run(); err != nil {
-		return fmt.Errorf("prepare pinned Node companion: %w", err)
-	}
-	script := filepath.Join(repository, "tooling", "plugins", "build-packages.mjs")
-	command := exec.CommandContext(ctx, nodeExecutable, script, "--preset", filepath.Join(filepath.Dir(file), "preset.json"), "--os", runtime.GOOS, "--arch", runtime.GOARCH, "--output", deployment.PluginDirectory())
-	command.Stdout, command.Stderr = os.Stdout, os.Stderr
-	if err := command.Run(); err != nil {
-		return fmt.Errorf("build first-party test packages: %w", err)
-	}
-	return nil
+	return disttest.PreparePlugins(ctx, deployment, filepath.Join(filepath.Dir(file), "preset.json"))
 }

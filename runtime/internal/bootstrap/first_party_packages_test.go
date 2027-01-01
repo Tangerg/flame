@@ -7,7 +7,6 @@ import (
 
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
 )
 
 var firstPartyPackages string
@@ -22,6 +21,6 @@ func TestMain(tests *testing.M) {
 		if err := preparePluginFixtures(ctx, deployment.Directory()); err != nil {
 			return err
 		}
-		return testsupport.PrepareFirstPartyPackages(ctx, deployment)
+		return disttest.PrepareRuntime(ctx, deployment)
 	}))
 }

@@ -5,6 +5,12 @@ import { delimiter, dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { root, run } from "./repository.mjs";
 
+export function hostTarget(env = process.env) {
+  return JSON.parse(
+    run("go", ["env", "-json", "GOOS", "GOARCH"], root, env, true),
+  );
+}
+
 export function workspaceGoEnvironment(
   workspace = join(root, "go.work"),
   env = process.env,

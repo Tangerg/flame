@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
 )
 
-func TestMain(tests *testing.M) { os.Exit(disttest.Run(tests, testsupport.PrepareFirstPartyPackages)) }
+func TestMain(tests *testing.M) { os.Exit(disttest.Run(tests, disttest.PrepareRuntime)) }

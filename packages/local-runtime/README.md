@@ -6,6 +6,10 @@ shared by Runtime, CLI and the native Desktop host without importing their
 business implementation.
 
 Go integration suites use `disttest` to stage their own executable and companions.
+The product and test distributions build the same companions through
+`tooling/runtime-companions.mjs`. The HTTP suite builds the shipped Runtime and
+CLI together. Each fixture that limits the plugin catalog links the Runtime and
+its companions from that build, including the selected Node executable.
 To share companions between test processes, compile the suite into a private
 directory and run it there with `-flame.prepare`. Set `FLAME_TEST_DISTRIBUTION`
 to that directory for subsequent runs. Listing tests requires no companions.
