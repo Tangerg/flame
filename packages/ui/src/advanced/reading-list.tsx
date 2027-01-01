@@ -33,6 +33,8 @@ import {
   scrollReaderWithLocalArrow,
 } from "../reader-selection";
 import { scrollWithHorizontalArrow } from "../basic/scroll-region";
+import { scrollShadow } from "../basic/scroll-shadow";
+import { layout } from "../tokens.stylex";
 
 export interface ReadingState {
   readonly list: ReadingListHandle;
@@ -194,9 +196,9 @@ function useInitialEndPlacement({
   };
 }
 
-// Tells of what moves the start or the end of a list, once it has settled. A disclosure and
-// the scroll that reveals it can move the end in opposite directions during a single layout.
-function onEdgesMove(
+// Tells of what moves the end of a list, once it has settled. A disclosure and the scroll
+// that reveals it can move the end in opposite directions during a single layout.
+function onEndMoves(
   list: ReadingListHandle,
   viewport: HTMLElement,
   tell: () => void,
@@ -227,30 +229,6 @@ function onEdgesMove(
     viewport.removeEventListener("scroll", schedule);
     cancelAnimationFrame(frame);
   };
-}
-
-function useScrollEdges(list: ReadingListHandle | null, visible: boolean) {
-  useLayoutEffect(() => {
-    const viewport = visible && readingViewport(list);
-    if (!list || !viewport) return;
-    const publishEdges = () => {
-      const remaining = viewport.scrollHeight - viewport.clientHeight;
-      const top = viewport.scrollTop;
-      // Fractional offsets and rubber-band overscroll aren't hidden content.
-      viewport.toggleAttribute("data-scroll-before", remaining > 1 && top > 1);
-      viewport.toggleAttribute(
-        "data-scroll-after",
-        remaining - Math.max(0, top) > 1,
-      );
-    };
-    publishEdges();
-    const stop = onEdgesMove(list, viewport, publishEdges);
-    return () => {
-      stop();
-      viewport.removeAttribute("data-scroll-before");
-      viewport.removeAttribute("data-scroll-after");
-    };
-  }, [list, visible]);
 }
 
 function focusedControlBounds(
@@ -651,7 +629,6 @@ export function ReadingList<T>({
   });
   const waitingForInitialEnd = initialEnd.waiting;
   const releaseInitialEnd = initialEnd.release;
-  useScrollEdges(list, visible);
   useEndHeldThroughLayout(list);
   const foldingRows = useRef<ResizeObserver | null>(null);
   const measureRow = useCallback((row: HTMLElement | null) => {
@@ -743,7 +720,7 @@ export function ReadingList<T>({
     const tell = () => publish(list, isAtEnd(list));
     tell();
     const viewport = readingViewport(list);
-    if (viewport) return onEdgesMove(list, viewport, tell);
+    if (viewport) return onEndMoves(list, viewport, tell);
   }, [list, waitingForInitialEnd, following]);
   useLayoutEffect(() => {
     if (!list || !visible) return;
@@ -938,6 +915,10 @@ export function ReadingList<T>({
     restoring.transition?.skipTransition();
     setWindowed(({ generation, anchor }) => ({ generation, anchor }));
   };
+  const fades = scrollShadow({
+    size: layout.readingFade,
+    endSize: `max(${layout.readingFade}, var(--reading-end-overlap))`,
+  });
   return (
     <div
       ref={root}
@@ -979,6 +960,7 @@ export function ReadingList<T>({
         }}
         className={clsx(
           "reading-viewport",
+          fades.className,
           stylex.props(focusBar.pane).className,
           className,
         )}
@@ -1003,6 +985,7 @@ export function ReadingList<T>({
         initialScrollIndex={windowed.anchor ?? undefined}
         alwaysRender={alwaysRender}
         style={{
+          ...fades.style,
           width: "100%",
           height: "100%",
           minHeight: 0,

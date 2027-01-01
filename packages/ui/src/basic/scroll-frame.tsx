@@ -40,30 +40,30 @@ const scrolledDown = ":is([data-scrolled-down])";
 const pointed =
   ':where([data-slot="scroll-frame"]:hover > [data-slot="scroll-rail"])';
 const inlineFade =
-  "linear-gradient(var(--frame-direction), transparent, #000 var(--frame-before), #000 calc(100% - var(--frame-after)), transparent)";
-const blockFade =
-  "linear-gradient(to bottom, transparent, #000 var(--frame-above), #000 calc(100% - var(--frame-below)), transparent)";
+  "linear-gradient(var(--frame-direction), transparent, #000 calc(var(--frame-before) * var(--frame-start)), #000 calc(100% - var(--frame-after) * var(--frame-end)), transparent)";
+const blockFade = `linear-gradient(to bottom, transparent, #000 calc(var(--frame-above) * var(--frame-top)), #000 calc(100% - var(--frame-below) * ${blockEdge}), transparent)`;
 
 // Typed as text, since a registered property is no property of a style.
 const before: string = "--frame-before";
 const after: string = "--frame-after";
 const above: string = "--frame-above";
 const below: string = "--frame-below";
+// WebKit does not read a length in a keyframe again when it changes, so these are shares of it.
 const leaveStart = stylex.keyframes({
-  from: { [before]: "0px" },
-  to: { [before]: "var(--frame-start)" },
+  from: { [before]: "0" },
+  to: { [before]: "1" },
 });
 const reachEnd = stylex.keyframes({
-  from: { [after]: "var(--frame-end)" },
-  to: { [after]: "0px" },
+  from: { [after]: "1" },
+  to: { [after]: "0" },
 });
 const leaveTop = stylex.keyframes({
-  from: { [above]: "0px" },
-  to: { [above]: "var(--frame-top)" },
+  from: { [above]: "0" },
+  to: { [above]: "1" },
 });
 const reachBottom = stylex.keyframes({
-  from: { [below]: blockEdge },
-  to: { [below]: "0px" },
+  from: { [below]: "1" },
+  to: { [below]: "0" },
 });
 
 // The track is as long as the way of the thumb, so that a share of it can move the thumb.
