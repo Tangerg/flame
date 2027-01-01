@@ -63,7 +63,10 @@ func TestImportPublishesItsOnlyReceiptAndAFailedEmbeddingChangesNothing(t *testi
 	imported := func(id string, input wire.ImportInput) (knowledge.Header, error) {
 		return library.importDocument(t.Context(), command(id, input), input)
 	}
-	input := wire.ImportInput{Content: knowledge.Content{ID: "guide", Title: "Guide", Source: "docs/guide.md", Text: "A source-owned document."}}
+	input := wire.ImportInput{Content: knowledge.Content{
+		Metadata: knowledge.Metadata{ID: "guide", Title: "Guide", Source: "docs/guide.md"},
+		Text:     "A source-owned document.",
+	}}
 	first, err := imported("original", input)
 	if err != nil || first.Revision != 1 {
 		t.Fatalf("import = %+v, %v", first, err)

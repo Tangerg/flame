@@ -36,7 +36,8 @@ func (l *library) importPDF(ctx context.Context, invocation frame.Invocation, in
 			return knowledge.Draft{}, knowledge.ErrInvalidDocument
 		}
 		return knowledge.NewPDFDraft(knowledge.Content{
-			ID: input.ID, Project: input.Project, Title: result.Title, Source: result.Title, Text: result.Text,
+			Metadata: knowledge.Metadata{ID: input.ID, Project: input.Project, Title: result.Title, Source: result.Title},
+			Text:     result.Text,
 		}, knowledge.PDFSource{
 			InstallationID: input.Source.InstallationID, ID: input.Source.ID, Revision: input.Source.Revision, Render: input.Source.Render, Gaps: result.Gaps,
 		}, input.FirstPageText)

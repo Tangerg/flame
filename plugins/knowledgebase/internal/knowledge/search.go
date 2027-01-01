@@ -84,7 +84,7 @@ func (r *Ranking) Hits() iter.Seq[Hit] { return slices.Values(r.hits) }
 
 func (d Document) Match(hit Hit) (Match, error) {
 	position := SourcePosition{PageLine: PageLine{Page: 1, Line: 1}, Column: 1}
-	for index, text := range d.draft.chunks {
+	for index, text := range chunks(d.text, d.entry.source.ChunkEnds) {
 		if index == hit.index {
 			return Match{Document: d.Header(), Chunk: index + 1, Start: position, Text: text, Score: hit.score}, nil
 		}

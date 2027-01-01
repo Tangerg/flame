@@ -106,7 +106,10 @@ func TestTypedToolAndContextEntriesRetrieveThroughTheSameHostEmbedding(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	input := wire.ImportInput{Content: knowledge.Content{ID: "fruit", Title: "Fruit guide", Source: "docs/fruit.md", Text: "apple apple apple"}}
+	input := wire.ImportInput{Content: knowledge.Content{
+		Metadata: knowledge.Metadata{ID: "fruit", Title: "Fruit guide", Source: "docs/fruit.md"},
+		Text:     "apple apple apple",
+	}}
 	if _, err := contracts.Import.Command(owner, knowledgebase, "import-original", input); err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +167,10 @@ func TestTypedToolAndContextEntriesRetrieveThroughTheSameHostEmbedding(t *testin
 	}
 	t.Run("source_access_and_repair_with_a_damaged_Project_index", func(t *testing.T) {
 		ctx := t.Context()
-		private := wire.ImportInput{Content: knowledge.Content{ID: "private", Project: "beta", Title: "Private", Source: "private.md", Text: "apple"}}
+		private := wire.ImportInput{Content: knowledge.Content{
+			Metadata: knowledge.Metadata{ID: "private", Project: "beta", Title: "Private", Source: "private.md"},
+			Text:     "apple",
+		}}
 		if _, err := contracts.Import.Command(owner, knowledgebase, "import-private", private); err != nil {
 			t.Fatal(err)
 		}

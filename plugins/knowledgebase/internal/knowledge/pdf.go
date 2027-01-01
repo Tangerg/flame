@@ -30,9 +30,9 @@ func (p *PDFSource) clone() *PDFSource {
 	return &value
 }
 
-func (p PDFSource) valid(content Content) bool {
+func (p PDFSource) valid(project string) bool {
 	_, err := identity.ParseInstallation(p.InstallationID)
-	return err == nil && content.Project != "" && p.ID != "" && p.Revision != "" && p.Render != "" && strings.HasSuffix(content.Text, string(pageBreak))
+	return err == nil && project != "" && p.ID != "" && p.Revision != "" && p.Render != ""
 }
 
 func SourcePages(text string) []string {
@@ -40,7 +40,7 @@ func SourcePages(text string) []string {
 }
 
 func NewPDFDraft(content Content, source PDFSource, firstPageText string) (Draft, error) {
-	if !source.valid(content) {
+	if !source.valid(content.Project) || !strings.HasSuffix(content.Text, string(pageBreak)) {
 		return Draft{}, ErrInvalidDocument
 	}
 	if strings.TrimSpace(firstPageText) != "" {
@@ -76,15 +76,15 @@ func (c Content) withPDFPage(page int, text string) (Content, error) {
 }
 
 func (d Document) PreparePDFCorrection(project string, expected int64, page int, text string) (Draft, error) {
-	if d.draft.pdf == nil || d.draft.content.Project != project {
+	if d.entry.source.PDF == nil || d.entry.source.Project != project {
 		return Draft{}, ErrNotFound
 	}
-	if err := d.checkNextRevision(expected); err != nil {
+	if err := d.entry.checkNextRevision(expected); err != nil {
 		return Draft{}, err
 	}
-	content, err := d.draft.content.withPDFPage(page, text)
+	content, err := d.Content().withPDFPage(page, text)
 	if err != nil {
 		return Draft{}, err
 	}
-	return newPDFDraft(content, d.draft.pdf)
+	return newPDFDraft(content, d.entry.source.PDF)
 }

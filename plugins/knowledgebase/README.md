@@ -94,7 +94,12 @@ stay in **Project research**.
 The corpus admits 32 active documents of up to 131,072 code points each.
 Indexing uses chunks up to 1,024 code points and batches up to 32 chunks.
 The [library](backend/library.go) publishes a revision and its complete index
-together. Changing the embedding provider, model or endpoint can yield
+together. The catalog records the page numbers still missing text at
+publication. A page correction updates that list and keeps the original
+extraction gaps. Listing materials reads only the catalog. Reading a passage
+loads its exact revision of the text.
+
+Changing the embedding provider, model or endpoint can yield
 `embedding_space_changed` even at the same dimension. Reindex the current
 revision from its stored content. Source reads remain available.
 

@@ -24,10 +24,10 @@ func (s *store) resolveSource(ctx context.Context, project, id string, revision 
 		return current, source, errInvalidProject
 	}
 	connection := s.db.Executor(ctx)
-	current, err = scanDocument(connection.QueryRowContext(ctx, `SELECT source FROM documents WHERE id=? AND `+visibleProject, id, project).Scan)
+	current, err = scanDocument(connection.QueryRowContext(ctx, `SELECT source,body FROM documents WHERE id=? AND `+visibleProject, id, project).Scan)
 	source = current
 	if err == nil && revision != 0 && revision != current.Header().Revision {
-		source, err = scanDocument(connection.QueryRowContext(ctx, `SELECT source FROM document_history WHERE id=? AND revision=? AND `+visibleProject, id, revision, project).Scan)
+		source, err = scanDocument(connection.QueryRowContext(ctx, `SELECT source,body FROM document_history WHERE id=? AND revision=? AND `+visibleProject, id, revision, project).Scan)
 	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return current, source, knowledge.ErrNotFound
