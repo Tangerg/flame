@@ -126,12 +126,10 @@ export function NotificationSettings({
   async function updateSystemNotifications(value: boolean) {
     if (value && authorization !== "granted") {
       report("permission");
-      try {
-        if ((await channel.requestAuthorization()) !== "granted") return;
-      } catch (cause) {
-        report("permission", { cause });
-        return;
-      }
+      const answer = await channel
+        .requestAuthorization()
+        .catch((cause: unknown) => report("permission", { cause }));
+      if (answer !== "granted") return;
     }
     change("systemNotifications", value);
   }
@@ -144,9 +142,8 @@ export function NotificationSettings({
       await context.track(playCompletionChime);
     } catch (cause) {
       report("preview", { cause });
-    } finally {
-      if (!signal.aborted) setPlaying(false);
     }
+    if (!signal.aborted) setPlaying(false);
   }
 
   if (!preferences) return null;

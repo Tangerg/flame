@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   failureText,
   OperationFailure,
@@ -81,10 +81,7 @@ function EndsIn({
     const clock = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(clock);
   }, []);
-  const format = useMemo(
-    () => new Intl.RelativeTimeFormat(locale, { numeric: "always" }),
-    [locale],
-  );
+  const format = new Intl.RelativeTimeFormat(locale, { numeric: "always" });
   const seconds = Math.ceil((Date.parse(at) - now) / 1000);
   if (seconds <= 0) return null;
   return (

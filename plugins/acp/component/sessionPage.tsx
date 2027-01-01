@@ -369,7 +369,7 @@ export function SessionPage({
                 cwd={cwd}
                 isSending={answer.running}
                 isHeld={answer.busy}
-                takesFocus={takesFocus}
+                takesFocusRef={takesFocus}
                 field={field}
                 onAnswer={({ id: optionId }) =>
                   void answer.send({ id, permissionId: request.id, optionId })

@@ -68,7 +68,7 @@ function Archive({
   locale: string;
 }) {
   const t = useTranslator(CATALOGS, locale);
-  const fmt = useMemo(() => makeFormatters(locale, t), [locale, t]);
+  const fmt = makeFormatters(locale, t);
   const archive = useReportArchive(context, t);
   const { reading, removing, problem, busy, running } = archive;
   const { report: opened, row } = archive.opened ?? {};

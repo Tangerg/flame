@@ -56,19 +56,18 @@ export function SessionPicker({
   const status = (
     <SnapshotStatus snapshot={read} failed={t("sessionUnread")} t={t} />
   );
-  const open = async (id: string, title: string) => {
+  const open = (id: string, title: string) => {
     const refuse = (reason: string) => {
       if (!context.signal.aborted && search) {
         onChange({ ...search, unopened: { title, reason } });
       }
     };
-    try {
-      if ((await context.openTaskSession?.(workspaceId, id)) === "missing") {
-        refuse(t("common.sessionMissing"));
-      }
-    } catch (error) {
-      refuse(failureText(error, t));
-    }
+    void context.openTaskSession?.(workspaceId, id).then(
+      (outcome) => {
+        if (outcome === "missing") refuse(t("common.sessionMissing"));
+      },
+      (error: unknown) => refuse(failureText(error, t)),
+    );
   };
   return (
     <SearchOverlay
@@ -104,7 +103,7 @@ export function SessionPicker({
           const title = session.title || t("common.untitledSession");
           return {
             id: session.id,
-            onSelect: () => void open(session.id, title),
+            onSelect: () => open(session.id, title),
             children: (
               <SessionResult
                 title={title}

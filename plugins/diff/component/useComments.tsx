@@ -158,17 +158,20 @@ export function useComments({
   useLayoutEffect(() => {
     latest.current = { edit, accepted };
   });
-  const commentOn = useCallback((path: string, lines?: DiffLineRange) => {
-    const { accepted, edit } = latest.current;
-    if (!accepted) return;
-    // A comment on a whole file is written above its lines, which may have
-    // passed while its header stayed.
-    if (!lines) reader.current?.showStart(path);
-    edit({
-      id: crypto.randomUUID(),
-      ...commentSubject(accepted, path, lines),
-    });
-  }, []);
+  const commentOn = useCallback(
+    (path: string, lines?: DiffLineRange) => {
+      const { accepted, edit } = latest.current;
+      if (!accepted) return;
+      // A comment on a whole file is written above its lines, which may have
+      // passed while its header stayed.
+      if (!lines) reader.current?.showStart(path);
+      edit({
+        id: crypto.randomUUID(),
+        ...commentSubject(accepted, path, lines),
+      });
+    },
+    [reader],
+  );
   const canComment = references !== undefined;
   const comment = useMemo(
     () =>

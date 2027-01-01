@@ -16,13 +16,13 @@ export function useReindex(
     isHeld: command.busy,
     async start(then: () => void) {
       let space: string | undefined;
-      for (const [index, { id, revision, space: own }] of materials.entries()) {
+      for (const [index, material] of materials.entries()) {
         setDone(index);
         // The first answer tells which ones the current model has indexed.
-        if (own === space) continue;
+        if (material.space === space) continue;
         const header = await command.send("reindex", {
-          id,
-          expectedRevision: revision,
+          id: material.id,
+          expectedRevision: material.revision,
         });
         if (!header) return setDone(undefined);
         space = header.space;

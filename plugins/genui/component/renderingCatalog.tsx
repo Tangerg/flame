@@ -255,6 +255,7 @@ export class DisplayCatalog extends Catalog<ReactCatalogComponent> {
   }
 }
 
+// Left uncompiled by their lower-case names: the SDK's models change in place.
 const components = createReactComponents(trustedComponentApis, {
   ...controls,
   ...readings,

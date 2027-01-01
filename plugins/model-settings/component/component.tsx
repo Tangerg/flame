@@ -57,11 +57,9 @@ const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 
 export const Providers = defineComponent((source) => {
   const settings = new ProviderSettings(source);
-  return function ProviderSettingsView({ context, locale }) {
-    return (
-      <ProvidersPane context={context} locale={locale} settings={settings} />
-    );
-  };
+  return ({ context, locale }) => (
+    <ProvidersPane context={context} locale={locale} settings={settings} />
+  );
 });
 
 /** The groups that say something about all their members. */

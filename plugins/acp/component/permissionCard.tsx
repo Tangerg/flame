@@ -94,7 +94,7 @@ export function PermissionCard({
   cwd,
   isSending,
   isHeld,
-  takesFocus,
+  takesFocusRef,
   field,
   onAnswer,
   t,
@@ -109,7 +109,7 @@ export function PermissionCard({
   /** No answer can be sent now. */
   isHeld: boolean;
   /** The focus was in the request before this one. */
-  takesFocus: RefObject<boolean>;
+  takesFocusRef: RefObject<boolean>;
   /** Takes over the focus when no other request follows. */
   field: RefObject<HTMLElement | null>;
   onAnswer(option: Option): void;
@@ -123,13 +123,13 @@ export function PermissionCard({
     (card: HTMLElement | null) => {
       if (!card) return;
       // The next request is read before anything is done with it.
-      if (takesFocus.current) card.focus({ preventScroll: true });
-      takesFocus.current = false;
+      if (takesFocusRef.current) card.focus({ preventScroll: true });
+      takesFocusRef.current = false;
       return () => {
-        takesFocus.current = handoffFocus(card, field.current);
+        takesFocusRef.current = handoffFocus(card, field.current);
       };
     },
-    [takesFocus, field],
+    [takesFocusRef, field],
   );
   const labels = codeLabels(t);
   return (

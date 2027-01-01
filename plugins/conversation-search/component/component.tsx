@@ -90,6 +90,28 @@ function Search({
     [open, requestComplete],
   );
 
+  const present = (range: Range | undefined) => {
+    if (range) {
+      revealMatch(reader, range, "explicit", reader.prefersAnimatedReveal());
+    }
+    const layout = range && readingRangeLayout(range, scrollport);
+    readingWitness.current = {
+      position: layout?.visiblePosition(),
+      frame: layout?.frame() ?? [],
+    };
+  };
+
+  const changeQuery = (query: string) => {
+    const found = findMessageMatches(query, reader);
+    setSearch({ query, matches: found, activeIndex: 0 });
+    highlights.paint(
+      found.map((match) => match.range),
+      0,
+      reader.isDiagramText,
+    );
+    present(found[0]?.range);
+  };
+
   const requestOpen = useEffectEvent((initial?: ClientCommandInput) => {
     if (isConcealed(scrollport)) return;
 
@@ -235,28 +257,6 @@ function Search({
     readingWitness.current = { frame: [] };
     setSearch(EMPTY_SEARCH);
     finder.close();
-  };
-
-  const present = (range: Range | undefined) => {
-    if (range) {
-      revealMatch(reader, range, "explicit", reader.prefersAnimatedReveal());
-    }
-    const layout = range && readingRangeLayout(range, scrollport);
-    readingWitness.current = {
-      position: layout?.visiblePosition(),
-      frame: layout?.frame() ?? [],
-    };
-  };
-
-  const changeQuery = (query: string) => {
-    const found = findMessageMatches(query, reader);
-    setSearch({ query, matches: found, activeIndex: 0 });
-    highlights.paint(
-      found.map((match) => match.range),
-      0,
-      reader.isDiagramText,
-    );
-    present(found[0]?.range);
   };
 
   const move = (delta: number) => {

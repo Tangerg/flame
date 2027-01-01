@@ -1,7 +1,7 @@
-import { useMemo } from "react";
 import { FileDiff } from "@flame/icons/react";
 import {
   defineComponent,
+  type ComponentSource,
   type WorkspaceComponentProps,
   type WorkspaceComponentContext,
   type WorkspaceChangesActionInput,
@@ -30,10 +30,15 @@ export const WorkspaceDiff = defineComponent<
   unknown,
   WorkspaceComponentContext<"changes">
 >((source) => {
+  const kept = captureReadings(source);
+  return (props) => <WorkspaceDiffView {...props} kept={kept} />;
+});
+
+/** What the reader has left on the page of each Session and workspace. */
+function captureReadings(source: ComponentSource) {
   const bookmarks = new Map<string, Bookmark>();
   const reviews = new Map<string, Review>();
   const comparisons = new Map<string, VisualDiff>();
-  const viewedFiles = captureViewedFiles(source);
   source.signal.addEventListener(
     "abort",
     () => {
@@ -43,43 +48,52 @@ export const WorkspaceDiff = defineComponent<
     },
     { once: true },
   );
-  function keep<Value>(
-    kept: Map<string, Value>,
-    scope: string,
-    value: Value | undefined,
-  ) {
-    if (source.signal.aborted) return;
-    if (value === undefined) {
-      kept.delete(scope);
-    } else {
-      kept.set(scope, value);
-    }
-  }
-
-  return function WorkspaceDiffView({ context, locale }) {
-    const t = useTranslator(CATALOGS, locale);
-    const workspace = useMemo(
-      () => diffWorkspace(context.workspace),
-      [context.workspace],
-    );
-    const scope = viewedFilesScope(context.sessionId, workspace.workspaceId);
-    return (
-      <ChangesView
-        key={scope}
-        context={context}
-        t={t}
-        workspace={workspace}
-        bookmark={bookmarks.get(scope)}
-        onLeave={(bookmark) => keep(bookmarks, scope, bookmark)}
-        review={reviews.get(scope)}
-        onReview={(review) => keep(reviews, scope, review)}
-        scope={scope}
-        viewedFiles={viewedFiles}
-        comparisons={comparisons}
-      />
-    );
+  return {
+    bookmarks,
+    reviews,
+    comparisons,
+    viewedFiles: captureViewedFiles(source),
+    keep<Value>(
+      kept: Map<string, Value>,
+      scope: string,
+      value: Value | undefined,
+    ) {
+      if (source.signal.aborted) return;
+      if (value === undefined) {
+        kept.delete(scope);
+      } else {
+        kept.set(scope, value);
+      }
+    },
   };
-});
+}
+
+function WorkspaceDiffView({
+  context,
+  locale,
+  kept: { bookmarks, reviews, comparisons, viewedFiles, keep },
+}: WorkspaceComponentProps<"changes"> & {
+  kept: ReturnType<typeof captureReadings>;
+}) {
+  const t = useTranslator(CATALOGS, locale);
+  const workspace = diffWorkspace(context.workspace);
+  const scope = viewedFilesScope(context.sessionId, workspace.workspaceId);
+  return (
+    <ChangesView
+      key={scope}
+      context={context}
+      t={t}
+      workspace={workspace}
+      bookmark={bookmarks.get(scope)}
+      onLeave={(bookmark) => keep(bookmarks, scope, bookmark)}
+      review={reviews.get(scope)}
+      onReview={(review) => keep(reviews, scope, review)}
+      scope={scope}
+      viewedFiles={viewedFiles}
+      comparisons={comparisons}
+    />
+  );
+}
 
 export const WorktreeChanges = defineComponent<
   unknown,

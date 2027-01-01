@@ -41,7 +41,7 @@ export function AddDialog({
   const [reading, setReading] = useState(false);
   const { command } = links;
 
-  async function submit() {
+  function submit() {
     const reference = parseReference(text.trim());
     if (!reference) return setRefusal(t("add.unreadable"));
     if (links.has(reference)) return onAdded(reference);
@@ -51,18 +51,17 @@ export function AddDialog({
     const { repository, number } = reference;
     setUnread(undefined);
     setReading(true);
-    try {
-      await operations.query(METHODS.pull, { repository, number });
-      void links.add(reference, () => onAdded(reference));
-    } catch (error) {
-      if (refusalCode(error) === "not_found") {
-        setRefusal(refusalText(error, t));
-      } else {
-        setUnread(error);
-      }
-    } finally {
-      setReading(false);
-    }
+    operations
+      .query(METHODS.pull, { repository, number })
+      .then(() => void links.add(reference, () => onAdded(reference)))
+      .catch((error: unknown) => {
+        if (refusalCode(error) === "not_found") {
+          setRefusal(refusalText(error, t));
+        } else {
+          setUnread(error);
+        }
+      })
+      .finally(() => setReading(false));
   }
 
   return (
@@ -83,7 +82,7 @@ export function AddDialog({
       isPending={reading || command.running}
       disabled={command.busy}
       finalFocus={finalFocus}
-      onSubmit={() => void submit()}
+      onSubmit={submit}
       onClose={onClose}
     >
       <FormField label={t("add.field")} hint={t("add.hint")} error={refusal}>
