@@ -86,7 +86,7 @@ func archiveOverview(snapshot sessions.Snapshot) (int, []protocol.Effect) {
 	}
 	var unresolved []protocol.Effect
 	for _, item := range snapshot.Items {
-		if call, ok := item.ToolCall(); ok && call.OutcomeUnknown() && call.AcknowledgedAt.IsZero() {
+		if item.AwaitingAcknowledgement() {
 			unresolved = append(unresolved, presentEffect(item))
 		}
 	}

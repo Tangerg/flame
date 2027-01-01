@@ -43,7 +43,7 @@ func (h *handler) commitAcknowledgement(ctx context.Context, in protocol.Acknowl
 	})
 	err = h.Sessions.AcknowledgeOutcomes(ctx, id, in.HistoryID, calls, reply)
 	switch {
-	case errors.Is(err, sessions.ErrOutcomeKnown):
+	case errors.Is(err, transcript.ErrNoUnknownOutcome):
 		return protocol.ErrNotFound
 	case errors.Is(err, sessions.ErrMaintenancePending):
 		return protocol.ErrMaintenancePending

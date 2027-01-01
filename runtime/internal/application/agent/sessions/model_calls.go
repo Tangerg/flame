@@ -59,7 +59,7 @@ func (c *QueryCoordinator) ModelCall(ctx context.Context, sessionID identity.Ses
 	var call ModelCall
 	var found bool
 	err := c.readSnapshot(ctx, func(ctx context.Context) error {
-		if err := c.checkHistory(ctx, sessionID, historyID); err != nil {
+		if err := c.sessions.CheckHistory(ctx, sessionID, historyID); err != nil {
 			return err
 		}
 		var err error

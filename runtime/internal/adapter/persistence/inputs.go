@@ -29,7 +29,7 @@ func (db *database) sessionHistoryID(ctx context.Context, sessionID identity.Ses
 	return id, err
 }
 
-func (s *SessionStore) checkHistory(ctx context.Context, sessionID identity.SessionID, historyID string) error {
+func (s *SessionStore) CheckHistory(ctx context.Context, sessionID identity.SessionID, historyID string) error {
 	current, err := s.HistoryID(ctx, sessionID)
 	if err != nil {
 		return err
@@ -129,7 +129,7 @@ const inputSelect = `SELECT i.seq,i.item_id,i.origin,i.accepted_at,i.blocks,r.ru
 
 func (s *SessionStores) ReadInput(ctx context.Context, id identity.SessionID, historyID string, itemID identity.ItemID) (sessions.InputRecord, error) {
 	return scopedValue(ctx, s.readSnapshot, func(ctx context.Context) (sessions.InputRecord, error) {
-		if err := s.sessions.checkHistory(ctx, id, historyID); err != nil {
+		if err := s.sessions.CheckHistory(ctx, id, historyID); err != nil {
 			return sessions.InputRecord{}, err
 		}
 		row := s.db.connection(ctx).QueryRowContext(ctx, inputSelect+" AND i.item_id=?", id, itemID)

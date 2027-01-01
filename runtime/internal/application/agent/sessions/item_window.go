@@ -99,7 +99,7 @@ func (c *QueryCoordinator) Item(ctx context.Context, id identity.SessionID, hist
 		if history == "" {
 			return ErrHistoryChanged
 		}
-		if err := c.checkHistory(ctx, id, history); err != nil {
+		if err := c.sessions.CheckHistory(ctx, id, history); err != nil {
 			return err
 		}
 		filter := ItemFilter{
