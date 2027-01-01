@@ -155,6 +155,12 @@ goes on, and parses the open end alone. Code is
 that was complete, so it has its colors while it is written. The last words of a
 long answer must take no more time than its first ones.
 
+Half of a link or a formula is not yet what it will be. The
+[stops](src/features/chat/message/ui/markdown/markdownStops.ts) name the places
+where an unfinished text may end for a moment, so nothing that a reader has seen
+turns into something else. The [reveal](src/ui/atoms/stream-reveal.ts) only keeps
+the pace between them.
+
 The [shared UI](../../packages/ui/README.md#add-a-component) has the rules for
 styles, measurements and motion.
 

@@ -4,24 +4,17 @@ import { rewriteTextNodes } from "./rewriteTextNodes";
 
 interface MarkdownTail {
   markdown: string;
-  literal?: boolean;
   /** The code of a fence that is still open. */
   code?: { start: number; text: string };
 }
 
-// A line that has only opened a block. It waits for its text: "-" alone would also turn the line
-// above into a heading.
-const ONLY_OPENED = /^[\s>]*(?:[-+*]|\d{1,9}[.)]?|#{1,6}|-+|=+)?(?:\s+\[[ xX]?\]?)?\s*$/;
 const ITEM = /^[ \t>]*(?:[-+*]|\d{1,9}[.)])[ \t]/gm;
 
-function closeInline(
-  source: string,
-  start: number,
-  context: "prose" | "cell" = "prose",
-): MarkdownTail {
+/** Closes what is open of a text behind its START. */
+function closeInline(source: string, start: number): MarkdownTail {
   const line = source.slice(start);
   const stack: string[] = [];
-  for (const match of line.matchAll(/\\.|\x60+|\*{1,3}|_{1,3}/g)) {
+  for (const match of line.matchAll(/\\.|\x60+|\*{1,3}|_{1,3}|~~/g)) {
     const marker = match[0];
     if (marker.startsWith("\\")) continue;
     const open = stack.at(-1);
@@ -40,13 +33,8 @@ function closeInline(
       stack.push(marker);
     }
   }
-  const last = source.lastIndexOf("\n") + 1;
-  if (context === "prose" && ONLY_OPENED.test(source.slice(last))) source = source.slice(0, last);
   const suffix = stack.reverse().join("");
-  return {
-    markdown: suffix ? source.trimEnd() + suffix : source,
-    literal: context === "cell" || suffix.startsWith("`"),
-  };
+  return { markdown: suffix ? source.trimEnd() + suffix : source };
 }
 
 // An escaped pipe belongs to its cell. Keep the indices in the source.
@@ -75,15 +63,6 @@ export interface RenderFence {
 export type RenderFences = ReadonlyMap<number, RenderFence>;
 
 const NO_FENCES: RenderFences = new Map();
-
-/** How far a text goes with the last fence that a plugin draws. */
-export function renderFencesEnd(source: string): number {
-  let end = 0;
-  for (const { language, body, close } of markdownFences(source)) {
-    if (language && body <= source.length) end = close?.end ?? source.length;
-  }
-  return end;
-}
 
 /**
  * The fences plugins draw in a text. KNOWN holds what was read last of each text: a fence, and all
@@ -117,7 +96,10 @@ export function renderFences(
   return fences;
 }
 
-/** Only the parser sees provisional delimiters. Clipboard and item offsets use the source. */
+/**
+ * How a text is read that ends at one of its stops. Only the parser sees the marks that close it.
+ * Clipboard and item offsets use the source.
+ */
 export function streamingMarkdown(source: string): MarkdownTail {
   let fence: Fence | undefined;
   let blockStart = 0;
@@ -129,36 +111,19 @@ export function streamingMarkdown(source: string): MarkdownTail {
     }
   }
   if (fence) {
-    if ((!fence.language || fence.body > source.length) && source.indexOf("\n", fence.body) < 0) {
-      return { markdown: source.slice(0, fence.start), literal: true };
-    }
     const markdown = source.slice(0, openBodyEnd(source, fence.marker));
     const text = markdown.slice(fence.body).replace(/\n$/, "");
-    return { markdown, code: { start: fence.body, text }, literal: true };
+    return { markdown, code: { start: fence.body, text } };
+  }
+  const row = source.slice(source.lastIndexOf("\n") + 1);
+  if (/^ {0,3}\|/.test(row)) {
+    return closeInline(
+      source,
+      source.length - row.length + tableDelimiters(row).lastIndexOf("|") + 1,
+    );
   }
   const paragraphBreak = source.lastIndexOf("\n\n");
   const start = Math.max(blockStart, paragraphBreak < 0 ? 0 : paragraphBreak + 2);
-  const lines = source.slice(start).split("\n");
-  // A table can start directly below a heading or a line of prose.
-  const index =
-    tableColumnCount(lines[0]!) > 1 ? 0 : lines.findIndex((line) => /^ {0,3}\|/.test(line));
-  if (index >= 0) {
-    const header = lines[index]!;
-    const leadingPipe = header.trimStart().startsWith("|");
-    const rule = lines[index + 1];
-    const writingHeader = leadingPipe && rule === undefined;
-    const writingRule = lines.length === index + 2 && /^[|:\s-]*$/.test(rule!);
-    if (writingHeader || writingRule) {
-      // Wait for alignment without hiding a line that already appeared as prose.
-      const visible = lines.slice(0, leadingPipe ? index : index + 1);
-      return { markdown: source.slice(0, start) + visible.join("\n"), literal: true };
-    }
-    if (rule && /^\s*\|?\s*:?-+/.test(rule)) {
-      const row = lines.at(-1)!;
-      const lastPipe = tableDelimiters(row).lastIndexOf("|");
-      return closeInline(source, source.length - row.length + lastPipe + 1, "cell");
-    }
-  }
   // What an item leaves open stays open once the next one begins.
   const item = [...source.slice(start).matchAll(ITEM)].at(-1);
   return closeInline(source, start + (item?.index ?? 0));

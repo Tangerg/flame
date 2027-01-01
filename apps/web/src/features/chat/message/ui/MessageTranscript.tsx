@@ -36,6 +36,7 @@ import {
 } from "@/features/chat/public/tools/rendering";
 import { changesByMessage, type TurnChange } from "@/features/chat/message/application/turnChanges";
 import { markdownStreamId } from "./markdown/MarkdownMessage";
+import { wordStops } from "./markdown/markdownStops";
 import type { RenderFences } from "./markdown/streamMarkdown";
 import type { UnitSeam } from "@/features/chat/message/application/renderUnitRhythm";
 import { foldsSteps, rowSeam, type RowSteps } from "./BlockRenderer";
@@ -225,7 +226,7 @@ function noteStreams(rows: readonly TranscriptRow[], streams = new Map<string, S
     for (const block of row.message.blocks) {
       if (block.kind !== "text" || block.status !== "running") continue;
       const id = markdownStreamId(block.itemId, block.assistant);
-      if (id && !streams.has(id)) streams.set(id, new StreamPacer(block.text));
+      if (id && !streams.has(id)) streams.set(id, new StreamPacer(block.text, wordStops));
     }
   }
   return streams;

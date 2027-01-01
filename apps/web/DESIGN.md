@@ -255,7 +255,9 @@ viewport. Go directly to a more distant or unmeasured reply. A paused reader
 returns to the same position after inspecting another surface. Keep the main
 conversation in place when opening a child.
 
-Smooth reveal keeps words together. Typewriter advances by grapheme. Keep
+Smooth reveal keeps words together. Typewriter advances by grapheme. Bring in a
+link, a formula and the head of a table whole, and hold a mark until it is clear
+what it opens. Never take back or change what a reader has already seen. Keep
 punctuation attached across stream boundaries, settle the final burst promptly
 and show corrections or reduced-motion updates immediately. Fade in the
 actual text everywhere, including code and tables. Fade a cell's text
