@@ -12,7 +12,14 @@ A message matches when it contains every word. A word also stands for longer
 ones that begin with it. Case and Latin accents do not count. In Chinese and
 Japanese, which put no space between words, any run of characters matches.
 Each session appears once with its newest match, newest first, at most twenty of
-them. The agent can also list every match within one session.
+them. The agent can also list every match within one session. To continue
+`sessions_search`, pass `next_cursor` as `cursor` with the same filters.
+`before` sets a time limit on the messages considered for the whole search.
+Paging preserves each session's match count.
+
+`sessions_read` returns messages around a match. The first unread message
+on either side supplies `earlier_message_id` or `later_message_id`. Use it
+as `message_id` to continue, even when one long answer fills the page.
 
 The search covers what people and the agent wrote in finished Runs. Thinking,
 tool calls and their results, attached files and subagents are left out. So is a

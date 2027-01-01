@@ -30,7 +30,7 @@ func (r reader) find(ctx context.Context, input wire.FindInput) (wire.FindResult
 	if len(words) == 0 && strings.TrimSpace(input.Query) != "" {
 		return result, nil
 	}
-	err := r.each(ctx, history.Query{Words: words, Limit: maxMatches}, excerptLength, func(match history.Match, excerpt string, found []history.Span) {
+	_, err := r.each(ctx, history.Query{Words: words, Limit: maxMatches}, excerptLength, func(match history.Match, excerpt string, found []history.Span) {
 		spans := make([]wire.Span, len(found))
 		for i, span := range found {
 			spans[i] = wire.Span(span)
@@ -45,18 +45,18 @@ func (r reader) find(ctx context.Context, input wire.FindInput) (wire.FindResult
 
 // each passes an excerpt of every match that Runtime still has. A Session that
 // was deleted or rolled back since is left out.
-func (r reader) each(ctx context.Context, query history.Query, length int, show func(match history.Match, excerpt string, found []history.Span)) error {
-	matches, err := r.index.Find(ctx, query)
+func (r reader) each(ctx context.Context, query history.Query, length int, show func(match history.Match, excerpt string, found []history.Span)) (string, error) {
+	page, err := r.index.Find(ctx, query)
 	if err != nil {
-		return err
+		return "", err
 	}
-	for _, match := range matches {
+	for _, match := range page.Rows {
 		text, err := r.text(ctx, match.Session, match.Message)
 		if errors.Is(err, errGone) {
 			continue
 		}
 		if err != nil {
-			return err
+			return "", err
 		}
 		if match.Message.Author == protocol.ItemAssistant {
 			text = history.Plain(text)
@@ -64,7 +64,7 @@ func (r reader) each(ctx context.Context, query history.Query, length int, show 
 		excerpt, found := history.Excerpt(text, query.Words, length)
 		show(match, excerpt, found)
 	}
-	return nil
+	return page.NextCursor, nil
 }
 
 var errGone = errors.New("the message is no longer there")
