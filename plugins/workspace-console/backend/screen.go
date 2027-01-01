@@ -66,7 +66,10 @@ func newScreen(columns, rows int) *screen {
 		data := make([]byte, 1024)
 		for {
 			n, err := s.emulator.Read(data)
-			s.answers = append(s.answers, data[:n]...)
+			// An empty write means that sent is about to take answers.
+			if n > 0 {
+				s.answers = append(s.answers, data[:n]...)
+			}
 			if err != nil {
 				return
 			}
