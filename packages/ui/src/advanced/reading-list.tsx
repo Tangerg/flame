@@ -696,6 +696,19 @@ export function ReadingList<T>({
     observer.observe(root.current, { childList: true, subtree: true });
     return () => observer.disconnect();
   }, [focused, releaseFocus]);
+  const wheelTurned = useEffectEvent(() => {
+    releaseInitialEnd();
+    stay();
+    retainFocusVisibility.current = false;
+  });
+  useLayoutEffect(() => {
+    const node = root.current!;
+    // Around each scroll of its own, Legend has a listener that can stop the wheel.
+    // Browsers go through the whole list when the only one comes or goes, so one stays.
+    const options = { capture: true, passive: false };
+    node.addEventListener("wheel", wheelTurned, options);
+    return () => node.removeEventListener("wheel", wheelTurned, options);
+  }, []);
   const publish = useEffectEvent(
     (value: ReadingListHandle, atEnd: boolean | undefined) =>
       onFollowChange?.(value, atEnd),
@@ -933,11 +946,6 @@ export function ReadingList<T>({
       data-unwrapped={wrapped ? undefined : ""}
       {...stylex.props(focusBar.surface)}
       onFocusCapture={waitingForInitialEnd ? releaseInitialEnd : undefined}
-      onWheelCapture={() => {
-        releaseInitialEnd();
-        stay();
-        retainFocusVisibility.current = false;
-      }}
       onInputCapture={() => {
         retainFocusVisibility.current = true;
       }}

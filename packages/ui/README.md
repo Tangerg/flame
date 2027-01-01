@@ -2030,9 +2030,12 @@ window that shows a long conversation, the rest is what makes a pointer lag.
   as in `:has(> * > [data-key])`, or put in front of it what is rarely true, as
   in `:focus-within:has(:focus-visible)`. A frame or message that shows actions
   on approach has `data-approach="text"` for this reason.
-- A `*` to the right of a `+` names its place, as in
-  `:where([data-prose] > *):where([data-title] + *)`. Alone, it has the whole
-  page styled again whenever an element comes or goes.
+- What follows another element, or stands first or last, names its place before
+  that: `:where([data-prose] > *):where([data-title] + *)`,
+  `:where([data-prose] > *):where(:not(:last-child))`. Alone, a `+ *` has the
+  whole page styled again whenever an element comes or goes. With `:last-child`,
+  WebKit does the same to all that stands beside that element, such as the
+  conversation when the Dock opens.
 - What moves without an end, such as the light over a running line, changes
   only its `transform` or `opacity`. A moving gradient is painted anew in every
   frame, for as long as the line runs.

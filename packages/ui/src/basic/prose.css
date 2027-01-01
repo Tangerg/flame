@@ -56,7 +56,9 @@
   color: inherit;
   letter-spacing: inherit;
 }
-:where([data-prose], [data-prose] details) > :where(:not(:first-child)) {
+/* Without the place in front of `+ *` or `:first-child`, an element that comes or goes
+   has all of its parent or its whole neighbor styled again. */
+:where([data-prose] > *, [data-prose] details > *):where(:not(:first-child)) {
   margin-block-start: calc(var(--prose-space) * 4);
 }
 /* A block stands close to its title, and so does a title to the one above it. */
@@ -123,7 +125,6 @@
   margin-block-start: calc(var(--prose-space) * 7);
   font-size: round(calc(var(--fs-prose) * 1.125), 1px);
 }
-/* Without the place in front of `+ *`, an element that comes or goes has all of its parent styled again. */
 :where([data-prose] > *, [data-prose] details > *):where(
   [data-prose-level] + *
 ) {
@@ -182,8 +183,9 @@
 :where([data-prose], [data-prose] details) > :where(p + :is(ul, ol)) {
   margin-block-start: calc(var(--prose-space) * 2);
 }
-:where([data-prose], [data-prose] details)
-  > :where(:is(ul, ol):not(:last-child)) {
+:where([data-prose] > *, [data-prose] details > *):where(
+  :is(ul, ol):not(:last-child)
+) {
   margin-block-end: calc(var(--prose-space) * 4);
 }
 :where([data-prose]) :where(ul ul) {
@@ -305,10 +307,10 @@
   font-weight: var(--fw-semibold);
   line-height: var(--leading-snug);
 }
-[data-slot="callout"] > :not([data-slot="callout-title"]) {
+[data-callout] > :not([data-slot="callout-title"]) {
   margin-block: 0;
 }
-[data-slot="callout"] > :not([data-slot="callout-title"], :last-child) {
+[data-callout] > :not([data-slot="callout-title"], :last-child) {
   margin-block-end: calc(var(--prose-space) * 2);
 }
 [data-slot="callout"] li::marker {
