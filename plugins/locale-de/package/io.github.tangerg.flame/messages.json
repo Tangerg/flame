@@ -413,7 +413,7 @@
   "plugins.points.target": "Zielreferenz",
   "plugins.points.title": "Erweiterungspunkte",
   "plugins.problem.files": "Seine Dateien fehlen oder sind beschädigt, daher ist es nicht nutzbar.",
-  "plugins.problem.stopped": "Sein Programm läuft nicht.",
+  "plugins.problem.stopped": "Sein Programm läuft nicht. Der Grund steht in plugins.log.",
   "plugins.problem.unsupported": "Sein Programm läuft auf diesem System nicht.",
   "plugins.refused.changed": "Inzwischen hat sich etwas geändert. Prüfe den aktuellen Stand und versuche es erneut.",
   "plugins.renderFailed": "<strong>{{plugin}}</strong> konnte nicht gerendert werden.",

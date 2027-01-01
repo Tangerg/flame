@@ -438,7 +438,7 @@ export const en = {
   "plugins.points.target": "Target reference",
   "plugins.points.title": "Extension points",
   "plugins.problem.files": "Its files are missing or damaged, so it can’t be used.",
-  "plugins.problem.stopped": "Its program isn’t running.",
+  "plugins.problem.stopped": "Its program isn’t running. plugins.log has the reason.",
   "plugins.problem.unsupported": "Its program can’t run on this system.",
   "plugins.refused.changed":
     "Something changed in the meantime. Check the current state and try again.",

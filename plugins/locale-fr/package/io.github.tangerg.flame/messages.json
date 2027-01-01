@@ -416,7 +416,7 @@
   "plugins.points.target": "Référence de la cible",
   "plugins.points.title": "Points d’extension",
   "plugins.problem.files": "Ses fichiers sont manquants ou endommagés, il est donc inutilisable.",
-  "plugins.problem.stopped": "Son programme n’est pas en cours d’exécution.",
+  "plugins.problem.stopped": "Son programme n’est pas en cours d’exécution. La raison se trouve dans plugins.log.",
   "plugins.problem.unsupported": "Son programme ne peut pas s’exécuter sur ce système.",
   "plugins.refused.changed": "Un changement a eu lieu entre-temps. Vérifiez l’état actuel et réessayez.",
   "plugins.renderFailed": "<strong>{{plugin}}</strong> n’a pas pu s’afficher.",

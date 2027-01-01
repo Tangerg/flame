@@ -410,7 +410,7 @@
   "plugins.points.target": "対象の参照",
   "plugins.points.title": "拡張ポイント",
   "plugins.problem.files": "ファイルがないか壊れているため、使用できません。",
-  "plugins.problem.stopped": "プログラムが動作していません。",
+  "plugins.problem.stopped": "プログラムが動作していません。原因は plugins.log にあります。",
   "plugins.problem.unsupported": "このプラグインのプログラムは、このシステムでは実行できません。",
   "plugins.refused.changed": "その間に変更がありました。最新の状態を確認して、もう一度お試しください。",
   "plugins.renderFailed": "<strong>{{plugin}}</strong> の描画に失敗しました。",

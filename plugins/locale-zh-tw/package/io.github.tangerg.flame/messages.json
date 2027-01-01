@@ -421,7 +421,7 @@
   "plugins.points.target": "目標參照",
   "plugins.points.title": "擴充點",
   "plugins.problem.files": "它的檔案遺失或損毀，無法使用。",
-  "plugins.problem.stopped": "它的程式沒有在執行。",
+  "plugins.problem.stopped": "它的程式沒有在執行，原因見 plugins.log。",
   "plugins.problem.unsupported": "它的程式無法在這個系統上執行。",
   "plugins.refused.changed": "內容剛剛有變更。請看過最新狀態後再試。",
   "plugins.renderFailed": "<strong>{{plugin}}</strong> 算繪失敗。",

@@ -410,7 +410,7 @@
   "plugins.points.target": "대상 참조",
   "plugins.points.title": "확장 지점",
   "plugins.problem.files": "파일이 없거나 손상되어 사용할 수 없습니다.",
-  "plugins.problem.stopped": "프로그램이 실행되고 있지 않습니다.",
+  "plugins.problem.stopped": "프로그램이 실행되고 있지 않습니다. 원인은 plugins.log에 있습니다.",
   "plugins.problem.unsupported": "이 플러그인의 프로그램은 이 시스템에서 실행할 수 없습니다.",
   "plugins.refused.changed": "그사이 변경 사항이 있었습니다. 최신 상태를 확인한 뒤 다시 시도하세요.",
   "plugins.renderFailed": "<strong>{{plugin}}</strong> 렌더링에 실패했습니다.",

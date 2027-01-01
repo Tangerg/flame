@@ -416,7 +416,7 @@
   "plugins.points.target": "Referencia del destino",
   "plugins.points.title": "Puntos de extensión",
   "plugins.problem.files": "Faltan archivos o están dañados, así que no se puede usar.",
-  "plugins.problem.stopped": "Su programa no se está ejecutando.",
+  "plugins.problem.stopped": "Su programa no se está ejecutando. El motivo está en plugins.log.",
   "plugins.problem.unsupported": "Su programa no puede ejecutarse en este sistema.",
   "plugins.refused.changed": "Algo cambió entretanto. Revisa el estado actual e inténtalo de nuevo.",
   "plugins.renderFailed": "<strong>{{plugin}}</strong> no se pudo renderizar.",
