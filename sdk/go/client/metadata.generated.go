@@ -86,6 +86,8 @@ var methodMetadata = map[string]methodMeta{
 	"mcp.reconnect":               {Name: "mcp.reconnect", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.MCPServer](), Event: nil, ResultNullable: false, ReturnsDecision: true},
 	"mcp.authorize":               {Name: "mcp.authorize", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.MCPAuthorization](), Event: nil, ResultNullable: false, ReturnsDecision: true},
 	"mcp.authorization":           {Name: "mcp.authorization", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.MCPAuthDetail](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"mcp.resources":               {Name: "mcp.resources", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.MCPResources](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"mcp.readResource":            {Name: "mcp.readResource", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.MCPResourceContents](), Event: nil, ResultNullable: false, ReturnsDecision: false},
 	"host.openRealm":              {Name: "host.openRealm", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.RealmOpened](), Event: nil, ResultNullable: false, ReturnsDecision: true},
 	"host.acquire":                {Name: "host.acquire", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Use](), Event: nil, ResultNullable: false, ReturnsDecision: true},
 	"host.seal":                   {Name: "host.seal", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.RealmClosure](), Event: nil, ResultNullable: false, ReturnsDecision: true},

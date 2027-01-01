@@ -82,6 +82,7 @@ import type {
   ListFilePathsRequest,
   ListFilesRequest,
   ListItemsRequest,
+  ListMCPResourcesRequest,
   ListMCPServersRequest,
   ListManagedSkillsRequest,
   ListModelsRequest,
@@ -105,6 +106,8 @@ import type {
   MCPAuthDetail,
   MCPAuthorization,
   MCPAuthorizationRequest,
+  MCPResourceContents,
+  MCPResources,
   MCPServer,
   MCPServerDraft,
   MCPServerTarget,
@@ -152,6 +155,7 @@ import type {
   Publication,
   PutRuleRequest,
   ReadFileRequest,
+  ReadMCPResourceRequest,
   ReadPluginLocaleRequest,
   RealmClosure,
   RealmOpened,
@@ -337,6 +341,8 @@ const METHOD_NAMES = [
   "mcp.reconnect",
   "mcp.authorize",
   "mcp.authorization",
+  "mcp.resources",
+  "mcp.readResource",
   "host.openRealm",
   "host.acquire",
   "host.seal",
@@ -493,6 +499,8 @@ const VALUE_METHOD_NAMES = [
   "mcp.reconnect",
   "mcp.authorize",
   "mcp.authorization",
+  "mcp.resources",
+  "mcp.readResource",
   "host.openRealm",
   "host.acquire",
   "host.seal",
@@ -1117,6 +1125,20 @@ export const WIRE_METHOD_POLICY = {
     returnsDecision: false,
     pagination: "none",
   },
+  "mcp.resources": {
+    operation: "query",
+    response: "unary",
+    idempotency: "none",
+    returnsDecision: false,
+    pagination: "none",
+  },
+  "mcp.readResource": {
+    operation: "query",
+    response: "unary",
+    idempotency: "none",
+    returnsDecision: false,
+    pagination: "none",
+  },
   "host.openRealm": {
     operation: "command",
     response: "unary",
@@ -1703,6 +1725,12 @@ export const WIRE_CAPABILITY_POLICY: {
   "mcp.authorization": [
     { requires: ["mcp"] },
   ],
+  "mcp.resources": [
+    { requires: ["mcp"] },
+  ],
+  "mcp.readResource": [
+    { requires: ["mcp"] },
+  ],
   "host.openRealm": [
     { requires: ["plugins"] },
   ],
@@ -1893,6 +1921,8 @@ export interface WireShapes {
   "mcp.reconnect": { params: MCPServerTarget; result: MCPServer };
   "mcp.authorize": { params: MCPServerTarget; result: MCPAuthorization };
   "mcp.authorization": { params: MCPAuthorizationRequest; result: MCPAuthDetail };
+  "mcp.resources": { params: ListMCPResourcesRequest; result: MCPResources };
+  "mcp.readResource": { params: ReadMCPResourceRequest; result: MCPResourceContents };
   "host.openRealm": { params: OpenRealmRequest; result: RealmOpened };
   "host.acquire": { params: AcquireComponentRequest; result: Use };
   "host.seal": { params: SealRealmRequest; result: RealmClosure };

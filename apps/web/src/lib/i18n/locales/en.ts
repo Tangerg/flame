@@ -1109,6 +1109,7 @@ export const en = {
   "rpcError.auth_expired": "This sign-in attempt expired. Start again.",
   "rpcError.version_conflict": "This was changed elsewhere. Reload and try again.",
   "rpcError.server_exists": "A server with that name is already configured.",
+  "rpcError.server_refused": "The MCP server refused the request.",
   "rpcError.server_disabled": "That server is turned off — enable it first.",
   "rpcError.path_forbidden":
     "The directory was replaced or the path is outside the authorized root.",
@@ -1126,7 +1127,7 @@ export const en = {
   "rpcError.release_unavailable": "This plugin release is unavailable.",
   "rpcError.source_changed": "This changed since you opened it — reload and review it again.",
   "rpcError.plugin_unavailable": "A plugin this needs is unavailable right now.",
-  "rpcError.server_unavailable": "An MCP server this needs is not connected.",
+  "rpcError.server_unavailable": "An MCP server this needs is not available.",
   "session.error.create": "Your message wasn’t sent.",
   "session.directory.title": "Choose folder",
   "session.directory.path": "Folder path",

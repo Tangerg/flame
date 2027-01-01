@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.363eb97eeecfab95c1f2ced33e7aab3a2b7ca8ba5090bd050381c71f529c0346";
+export const PROTOCOL_VERSION = "flame.rpc.ae33ba5e3085594f5f17be56ca3f9b14d8c05d7d318702a1d1587ba66360d977";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -264,6 +264,7 @@ export const PROBLEM_CODES = {
   "server_busy": -32010,
   "server_disabled": -32010,
   "server_exists": -32010,
+  "server_refused": -32010,
   "server_unavailable": -32007,
   "session_busy": -32010,
   "shell_running": -32010,
@@ -390,6 +391,7 @@ export const PROBLEM_RECOVERY = {
   "server_busy": "lookup",
   "server_disabled": "review",
   "server_exists": "fix",
+  "server_refused": "review",
   "server_unavailable": "wait",
   "session_busy": "wait",
   "shell_running": "wait",
@@ -1512,6 +1514,11 @@ export interface ListItemsRequest {
   sessionId: string;
 }
 
+export interface ListMCPResourcesRequest {
+  from?: string;
+  server: string;
+}
+
 export interface ListMCPServersRequest {
   cursor?: string;
   limit?: number;
@@ -1711,6 +1718,19 @@ export type MCPAuthorizationState = "pending" | "authorizing" | "connected" | "d
 export type MCPConnection = { transport: "http"; authorization?: SecretState; env?: never; executable?: never; headers?: Record<string, SecretState>; url: string; workspaceId?: never } | { transport: "stdio"; authorization?: never; env?: Record<string, SecretState>; executable: Executable; headers?: never; url?: never; workspaceId?: string };
 
 export type MCPConnectionWrite = { transport: "http"; args?: never; authorization?: SecretEdit; env?: never; executable?: never; headers?: Record<string, SecretEdit>; url: string; workspaceId?: never } | { transport: "stdio"; args: string[]; authorization?: never; env?: Record<string, SecretEdit>; executable: WriteRef; headers?: never; url?: never; workspaceId?: string };
+
+export type MCPResource = { bytes?: string; description?: string; mediaType?: string; name: string; title?: string; uri?: string; uriTemplate?: string } & ({ uriTemplate?: never } | { bytes?: never; uri?: never });
+
+export type MCPResourceContent = { data?: string; mediaType?: string; text?: string; uri: string } & ({ text?: never } | { data?: never });
+
+export interface MCPResourceContents {
+  contents: MCPResourceContent[];
+}
+
+export interface MCPResources {
+  next?: string;
+  resources: MCPResource[];
+}
 
 export interface MCPServer {
   connection: MCPConnection;
@@ -2417,6 +2437,11 @@ export interface Range {
 }
 
 export type ReadFileRequest = { byteLimit?: number; firstLine?: number; focus?: FileFocus; fromEnd?: boolean; lineCount?: number; mode: ReadMode; path: string; version?: string; workspaceId: string } & ({ focus?: never } | { firstLine?: never; lineCount?: never });
+
+export interface ReadMCPResourceRequest {
+  server: string;
+  uri: string;
+}
 
 export type ReadMode = "text" | "raw";
 

@@ -1229,6 +1229,23 @@ func (m MCPAuthorizationRequest) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (l ListMCPResourcesRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		textPattern("server", l.Server, wirePattern9),
+	)
+	return violations
+}
+
+func (r ReadMCPResourceRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		textPattern("server", r.Server, wirePattern9),
+		nonEmptyText("uri", r.URI),
+	)
+	return violations
+}
+
 func (o OpenRealmRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -3034,6 +3051,45 @@ func (m MCPStatus) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("state", "authorizationRequired"), "problem", object),
 		requiredWhen(object.equals("state", "failed"), "problem", object),
 		allowedValuesWhen(object.present("problem"), "state", object, []string{"authorizationRequired", "failed"}),
+	)
+	return violations
+}
+
+func (m MCPResource) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("uri") {
+		violations.add(
+			nonEmptyText("uri", m.URI),
+		)
+	}
+	if object.present("uriTemplate") {
+		violations.add(
+			nonEmptyText("uriTemplate", m.URITemplate),
+		)
+	}
+	if object.present("bytes") {
+		violations.add(
+			textPattern("bytes", m.Bytes, wirePattern4),
+		)
+	}
+	violations.add(
+		requiredAnyWhen(true, []string{"uri", "uriTemplate"}, object),
+		forbiddenWhen(object.present("uriTemplate"), "uri", object),
+		forbiddenWhen(object.present("uriTemplate"), "bytes", object),
+	)
+	return violations
+}
+
+func (m MCPResourceContent) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("mediaType") {
+		violations.add(
+			nonEmptyText("mediaType", m.MediaType),
+		)
+	}
+	violations.add(
+		requiredAnyWhen(true, []string{"text", "data"}, object),
+		forbiddenWhen(object.present("text"), "data", object),
 	)
 	return violations
 }

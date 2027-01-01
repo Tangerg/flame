@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.363eb97eeecfab95c1f2ced33e7aab3a2b7ca8ba5090bd050381c71f529c0346",
+  "protocolVersion": "flame.rpc.ae33ba5e3085594f5f17be56ca3f9b14d8c05d7d318702a1d1587ba66360d977",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -6319,6 +6319,22 @@
         "sessionId"
       ]
     },
+    "ListMCPResourcesRequest": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "server": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$"
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "server"
+      ]
+    },
     "ListMCPServersRequest": {
       "type": "object",
       "properties": {
@@ -7483,6 +7499,152 @@
             "transport"
           ]
         }
+      ]
+    },
+    "MCPResource": {
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "description": {
+          "type": "string"
+        },
+        "mediaType": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "uri": {
+          "type": "string",
+          "minLength": 1
+        },
+        "uriTemplate": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "name"
+      ],
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "required": [
+                "uri"
+              ]
+            },
+            {
+              "required": [
+                "uriTemplate"
+              ]
+            }
+          ]
+        },
+        {
+          "if": {
+            "required": [
+              "uriTemplate"
+            ]
+          },
+          "then": {
+            "properties": {
+              "bytes": false,
+              "uri": false
+            }
+          }
+        }
+      ]
+    },
+    "MCPResourceContent": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "string",
+          "contentEncoding": "base64"
+        },
+        "mediaType": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string"
+        },
+        "uri": {
+          "type": "string"
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "uri"
+      ],
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "required": [
+                "text"
+              ]
+            },
+            {
+              "required": [
+                "data"
+              ]
+            }
+          ]
+        },
+        {
+          "if": {
+            "required": [
+              "text"
+            ]
+          },
+          "then": {
+            "properties": {
+              "data": false
+            }
+          }
+        }
+      ]
+    },
+    "MCPResourceContents": {
+      "type": "object",
+      "properties": {
+        "contents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MCPResourceContent"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "contents"
+      ]
+    },
+    "MCPResources": {
+      "type": "object",
+      "properties": {
+        "next": {
+          "type": "string"
+        },
+        "resources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MCPResource"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "resources"
       ]
     },
     "MCPServer": {
@@ -11576,6 +11738,24 @@
             }
           }
         }
+      ]
+    },
+    "ReadMCPResourceRequest": {
+      "type": "object",
+      "properties": {
+        "server": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$"
+        },
+        "uri": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "server",
+        "uri"
       ]
     },
     "ReadMode": {

@@ -1048,6 +1048,12 @@ ends first, the call ends unfinished and may have taken effect in part. Runtime
 asks for no secrets and opens no address on behalf of a server, and it never
 repeats a call on the server's request for load shedding.
 
+`mcp.resources` lists what an enabled server offers to read, and `mcp.readResource`
+reads one resource. The server decides the length of a list, so pass the returned
+`next` as `from` to go on. Templates follow the last resource. `server_refused`
+carries the error that the server answered with. `server_unavailable` means that it
+gave no answer.
+
 Use separate command keys for `host.openRealm`, `host.acquire` and
 `host.seal`. Keep the issued realm credential private. Frame control calls
 to `POST /frame` use that credential as a bearer token and name the

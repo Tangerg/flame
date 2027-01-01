@@ -33,6 +33,7 @@
     "locale-zh": true,
     "locale-zh-tw": true,
     "mcp": true,
+    "mcp-resources": true,
     "memory": true,
     "model-settings": true,
     "modelrouter": true,

@@ -1,0 +1,26 @@
+{
+  "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "MCP resources",
+  "localizedTitles": {
+    "zh": "MCP 资源",
+    "zh-TW": "MCP 資源",
+    "ja": "MCP リソース",
+    "ko": "MCP 리소스",
+    "es": "Recursos MCP",
+    "fr": "Ressources MCP",
+    "de": "MCP-Ressourcen"
+  },
+  "localizedDescriptions": {
+    "zh": "让智能体读取 MCP 服务器提供的资源。",
+    "zh-TW": "讓代理讀取 MCP 伺服器提供的資源。",
+    "ja": "MCP サーバーが公開しているリソースを、エージェントが読めるようにします。",
+    "ko": "에이전트가 MCP 서버에서 제공하는 리소스를 읽을 수 있게 합니다.",
+    "es": "Permite al agente leer los recursos que ofrecen tus servidores MCP.",
+    "fr": "Permet à l’agent de lire les ressources que proposent vos serveurs MCP.",
+    "de": "Lässt den Agenten die Ressourcen deiner MCP-Server lesen."
+  },
+  "backend": {
+    "runtime": "native",
+    "entry": "bin/mcp-resources"
+  }
+}
