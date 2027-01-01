@@ -1,21 +1,18 @@
 import { z } from "zod";
 import { useCallback, useEffect, useRef } from "react";
 import {
-  bindOperations,
   failureText,
   useContextState,
   type Translate,
   type WorkbenchContext,
 } from "@flame/component-sdk";
-import {
-  CAPABILITY_JSON,
-  type ChannelV1Input,
-  type MethodInputs,
-  type MethodOutputs,
-} from "../package/io.github.tangerg.flame/contracts/methods.generated";
+import type { ChannelV1Input } from "../package/io.github.tangerg.flame/contracts/methods.generated";
+import { consoleOperations } from "./operations";
 
 export type Surface = ChannelV1Input["surface"];
-type Size = { width: number; height: number };
+/** A surface of the reader's own or, with its ID, a terminal that the agent opened. */
+type Shown = Pick<ChannelV1Input, "surface" | "terminal">;
+export type Size = { width: number; height: number };
 
 const sequence = z.int().positive();
 const token = z.string().min(1);
@@ -37,7 +34,14 @@ export type Frame = z.infer<typeof frame>;
 const channelEvent = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("ready"), resume: token.optional() }),
   z.strictObject({ type: z.literal("output"), seq: sequence, data: token }),
-  z.strictObject({ type: z.literal("exit"), message: z.string().optional() }),
+  z.strictObject({
+    type: z.literal("screen"),
+    seq: sequence,
+    data: token,
+    width: sequence,
+    height: sequence,
+  }),
+  z.strictObject({ type: z.literal("exit"), exitCode: z.int() }),
   z.strictObject({
     type: z.literal("error"),
     code: z.enum([
@@ -71,9 +75,12 @@ type ConsoleEvent = z.infer<typeof channelEvent>;
 
 /**
  * Starting the surface includes launching its process. Only the first packet
- * can establish readiness, and terminal resumption requires its own token.
+ * can establish readiness, and a terminal that can be resumed needs its token.
  */
-export function consoleEvents(surface: Surface, onStartupTimeout: () => void) {
+export function consoleEvents(
+  isResumable: boolean,
+  onStartupTimeout: () => void,
+) {
   let ready = false;
   const startup = setTimeout(onStartupTimeout, 15_000);
   return {
@@ -86,7 +93,7 @@ export function consoleEvents(surface: Surface, onStartupTimeout: () => void) {
       }
       const value = channelEvent.parse(JSON.parse(data));
       if (value.type === "ready") {
-        if (ready || Boolean(value.resume) !== (surface === "terminal")) {
+        if (ready || Boolean(value.resume) !== isResumable) {
           throw new Error("unexpected workspace console readiness");
         }
         ready = true;
@@ -157,6 +164,8 @@ export type Input =
 type ChannelState = {
   phase: "connecting" | "ready" | "closed" | "detached";
   error?: string;
+  /** How the program of a terminal ended. */
+  exitCode?: number;
   reference?: string;
 };
 
@@ -176,6 +185,13 @@ function browserError(
     default:
       return t("browserActionFailed");
   }
+}
+
+/** Tells the agent what was shared and how to read it. */
+function shareText(surface: Surface, reference: string) {
+  return surface === "terminal"
+    ? `The user shared their live terminal in the Dock. Load workspace_console_read_terminal with search_tools if needed, then call it with terminal ${reference}.`
+    : `The user shared the live Dock browser document text, including offscreen content until the page navigates or reloads. Load workspace_console_read_browser_page with search_tools if needed, then call it with reference ${reference}.`;
 }
 
 function localChannel(value: string): URL {
@@ -204,7 +220,7 @@ function origin() {
 
 export function useConsoleChannel(
   context: WorkbenchContext,
-  surface: Surface,
+  { surface, terminal }: Shown,
   receive: (message: ConsoleEvent) => void,
   t: Translate,
 ) {
@@ -267,18 +283,14 @@ export function useConsoleChannel(
     void context
       .track(async (lifetime) => {
         const signal = AbortSignal.any([lifetime, attempt.signal]);
-        const ops = bindOperations<MethodInputs, MethodOutputs>(
-          context,
-          CAPABILITY_JSON,
-          { scope: "installation", reference: binding.installationId },
-        );
-        const address = await ops.query(
+        const address = await consoleOperations(context).query(
           "flame.workspace-console/channel.v1",
           {
             sessionId,
             directory: workspace.hostPath,
             project: project?.id ?? "",
             surface,
+            terminal,
             origin: origin(),
           },
           signal,
@@ -287,7 +299,8 @@ export function useConsoleChannel(
         const socket = new WebSocket(localChannel(address.url));
         await new Promise<void>((resolve) => {
           let displayedDocument: number | undefined;
-          const events = consoleEvents(surface, () => {
+          const isResumable = surface === "terminal" && !terminal;
+          const events = consoleEvents(isResumable, () => {
             if (!signal.aborted) {
               setState({ phase: "closed", error: t("unavailable") });
             }
@@ -340,22 +353,9 @@ export function useConsoleChannel(
                     return;
                   }
                   if (value.reference) {
-                    const tool =
-                      surface === "terminal"
-                        ? "read_terminal"
-                        : "read_browser_page";
                     const accepted = context.composer?.addReference({
                       label: t(surface),
-                      text:
-                        "The user shared the live Dock " +
-                        (surface === "terminal"
-                          ? "terminal's recent raw output, including overwritten text"
-                          : "browser document text, including offscreen content until the page navigates or reloads") +
-                        ". Load workspace_console_" +
-                        tool +
-                        " with search_tools if needed, then call it with reference " +
-                        value.reference +
-                        ".",
+                      text: shareText(surface, value.reference),
                     });
                     if (!accepted) {
                       send({ type: "share", enabled: false });
@@ -385,10 +385,11 @@ export function useConsoleChannel(
                   break;
                 case "exit":
                   token.current = undefined;
-                  setState({ phase: "closed", error: value.message });
+                  setState({ phase: "closed", exitCode: value.exitCode });
                   break;
                 // Only the terminal itself reads what it puts out.
                 case "output":
+                case "screen":
                   break;
                 default:
                   value satisfies never;
@@ -407,19 +408,16 @@ export function useConsoleChannel(
             signal.removeEventListener("abort", closer);
             if (connection.current === socket) connection.current = null;
             if (!signal.aborted) {
-              setState((previous) =>
-                token.current
-                  ? { phase: "detached" }
-                  : {
-                      phase: "closed",
-                      error:
-                        previous?.error ??
-                        (previous?.phase === "closed" ||
-                        (e.wasClean && events.ready)
-                          ? undefined
-                          : t("unavailable")),
-                    },
-              );
+              setState((previous) => {
+                if (token.current) return { phase: "detached" };
+                if (previous?.phase === "closed") return previous;
+                const isDone = e.wasClean && events.ready;
+                return {
+                  phase: "closed",
+                  error:
+                    previous?.error ?? (isDone ? undefined : t("unavailable")),
+                };
+              });
             }
             resolve();
           };

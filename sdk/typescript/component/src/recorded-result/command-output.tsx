@@ -68,11 +68,14 @@ function pageNotices(page: CommandOutputPage, t: Translate): string[] {
 /** A command as it was typed, then what it wrote. More lines can come in while it runs. */
 export function CommandOutput({
   command,
+  prompt,
   written,
   page,
   locale,
 }: {
   command?: string;
+  /** Stands before the command. Without one it is a shell that took it. */
+  prompt?: string;
   /** Undefined until there is something to show, empty for a command that ended without a word. */
   written: readonly TerminalLine[] | undefined;
   /** Which part of the output this is. */
@@ -106,7 +109,7 @@ export function CommandOutput({
     <CodeFrame>
       <div style={head}>
         {command ? (
-          <OutputCommand text={command} t={t} />
+          <OutputCommand text={command} prompt={prompt} t={t} />
         ) : (
           <span style={{ ...quiet, ...outputHead }}>{caption}</span>
         )}

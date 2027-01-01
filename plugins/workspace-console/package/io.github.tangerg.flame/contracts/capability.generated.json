@@ -25,6 +25,9 @@
               "browser"
             ],
             "type": "string"
+          },
+          "terminal": {
+            "type": "string"
           }
         },
         "required": [
@@ -48,6 +51,114 @@
         },
         "required": [
           "url"
+        ],
+        "type": "object"
+      },
+      "target": "installation"
+    },
+    {
+      "description": "Close a terminal of the agent and end its program.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "terminal": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "terminal"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "name": "flame.workspace-console/close.v1",
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "terminal": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "terminal"
+        ],
+        "type": "object"
+      },
+      "target": "installation"
+    },
+    {
+      "description": "List the terminals that the agent opened, in the order it opened them.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "kind": "query",
+      "name": "flame.workspace-console/terminals.v1",
+      "output": {
+        "$defs": {
+          "AgentTerminal": {
+            "additionalProperties": false,
+            "properties": {
+              "command": {
+                "type": "string"
+              },
+              "directory": {
+                "type": "string"
+              },
+              "exitCode": {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              "id": {
+                "type": "string"
+              },
+              "openedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "running",
+                  "exited"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "sessionId",
+              "directory",
+              "command",
+              "status",
+              "openedAt"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "terminals": {
+            "items": {
+              "$ref": "#/$defs/AgentTerminal"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "terminals"
         ],
         "type": "object"
       },

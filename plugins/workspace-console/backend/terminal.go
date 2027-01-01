@@ -4,39 +4,29 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
-	"fmt"
-	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"sync"
-	"time"
 )
-
-const terminalHistory = 24 << 10
 
 // Limit the amount of data xterm can have queued for parsing. A disconnected
 // client can resume with its buffer and receive the unacknowledged suffix.
 const terminalWindow = 32
 
+// terminal runs the shell of a person. Only that person types in it.
 type terminal struct {
+	*process
 	profile  string
-	device   *os.File
-	cmd      *exec.Cmd
-	exited   chan struct{}
-	wait     error
-	stop     sync.Once
-	err      error
-	mu       sync.Mutex
-	recent   []byte
 	output   chan event
 	done     chan struct{}
 	drained  chan struct{}
 	acks     chan uint64
 	pending  []event
 	sequence uint64
+
+	closing  sync.Once
+	closeErr error
 }
 
 func openTerminal(directory string, first packet) (*terminal, error) {
@@ -54,20 +44,16 @@ func openTerminal(directory string, first packet) (*terminal, error) {
 	if err != nil {
 		return nil, err
 	}
-	device, err := startPTY(cmd, uint16(first.Width), uint16(first.Height))
+	running, err := startProcess(cmd, first.Width, first.Height)
 	if err != nil {
-		return nil, errors.Join(fmt.Errorf("start terminal: %w", err), os.RemoveAll(profile))
+		return nil, errors.Join(err, os.RemoveAll(profile))
 	}
 	t := &terminal{
-		profile: profile, device: device, cmd: cmd,
-		exited: make(chan struct{}), done: make(chan struct{}), drained: make(chan struct{}),
+		process: running, profile: profile,
+		done: make(chan struct{}), drained: make(chan struct{}),
 		output: make(chan event, 1), acks: make(chan uint64),
 	}
 	go t.read()
-	go func() {
-		t.wait = cmd.Wait()
-		close(t.exited)
-	}()
 	return t, nil
 }
 
@@ -78,26 +64,16 @@ func terminalSize(p packet) bool {
 func (t *terminal) read() {
 	defer close(t.drained)
 	defer close(t.output)
-	data := make([]byte, 8192)
-	for {
-		n, err := t.device.Read(data)
-		if n > 0 {
-			t.mu.Lock()
-			t.recent = append(t.recent, data[:n]...)
-			if len(t.recent) > terminalHistory {
-				t.recent = t.recent[:copy(t.recent, t.recent[len(t.recent)-terminalHistory:])]
-			}
-			t.mu.Unlock()
-			select {
-			case t.output <- event{Type: eventOutput, Data: base64.StdEncoding.EncodeToString(data[:n])}:
-			case <-t.done:
-				return
-			}
+	t.follow(func(data []byte) bool {
+		// The terminal of the client answers the program.
+		t.screen.write(data)
+		select {
+		case t.output <- event{Type: eventOutput, Data: base64.StdEncoding.EncodeToString(data)}:
+			return true
+		case <-t.done:
+			return false
 		}
-		if err != nil {
-			return
-		}
-	}
+	})
 }
 
 // Exactly one attachment at a time owns the delivery cursor.
@@ -133,11 +109,7 @@ func (t *terminal) stream(ctx context.Context, emit func(event) error) {
 				case <-ctx.Done():
 					return
 				}
-				result := event{Type: eventExit}
-				if t.wait != nil {
-					result.Message = t.wait.Error()
-				}
-				_ = emit(result)
+				_ = emit(event{Type: eventExit, ExitCode: new(t.code)})
 				return
 			}
 			t.sequence++
@@ -162,50 +134,23 @@ func (t *terminal) input(ctx context.Context, p packet) (event, error) {
 			return event{}, ctx.Err()
 		}
 	case packetInput:
-		if len(p.Data) == 0 {
-			return event{}, nil
-		}
-		if err := t.device.SetWriteDeadline(time.Now().Add(2 * time.Second)); err != nil {
-			return event{}, err
-		}
-		_, err := io.WriteString(t.device, p.Data)
-		return event{}, err
+		return event{}, t.write([]byte(p.Data), inputPatience)
 	case packetResize:
 		if !terminalSize(p) {
 			return event{}, reject(invalidPacket, "invalid terminal size")
 		}
-		return event{}, resizePTY(t.device, uint16(p.Width), uint16(p.Height))
+		return event{}, t.resize(p.Width, p.Height)
 	default:
 		return event{}, reject(invalidPacket, "unsupported terminal action")
 	}
 }
 
-func (t *terminal) observe(context.Context) (observation, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return observation{Text: strings.ToValidUTF8(string(t.recent), "�")}, nil
-}
-
 func (t *terminal) close() error {
-	t.stop.Do(func() {
+	t.closing.Do(func() {
 		close(t.done)
-		err := t.device.Close()
+		err := t.process.close()
 		<-t.drained
-		if errors.Is(err, os.ErrClosed) {
-			err = nil
-		}
-		timer := time.NewTimer(400 * time.Millisecond)
-		defer timer.Stop()
-		select {
-		case <-t.exited:
-		case <-timer.C:
-			kill := t.cmd.Process.Kill()
-			if !errors.Is(kill, os.ErrProcessDone) {
-				err = errors.Join(err, kill)
-			}
-			<-t.exited
-		}
-		t.err = errors.Join(err, os.RemoveAll(t.profile))
+		t.closeErr = errors.Join(err, os.RemoveAll(t.profile))
 	})
-	return t.err
+	return t.closeErr
 }

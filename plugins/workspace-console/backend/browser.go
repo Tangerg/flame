@@ -366,6 +366,12 @@ func browserKey(page debugger, p packet) error {
 	return action.Call(page)
 }
 
+type observation struct {
+	URL   string `json:"url,omitempty"`
+	Title string `json:"title,omitempty"`
+	Text  string `json:"text"`
+}
+
 func (b *browser) observe(ctx context.Context) (observation, error) {
 	return b.readDocument(ctx, `(document.body?.innerText ?? "").slice(0,12000)`)
 }

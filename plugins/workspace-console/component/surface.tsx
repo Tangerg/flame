@@ -5,7 +5,14 @@ import {
   useLayoutEffect,
 } from "react";
 import { handoffFocus } from "@flame/ui";
-import { color, layout, radius, space, surface } from "@flame/ui/tokens.stylex";
+import {
+  color,
+  font,
+  layout,
+  radius,
+  space,
+  surface,
+} from "@flame/ui/tokens.stylex";
 
 export const styles = {
   pane: {
@@ -29,6 +36,7 @@ export const styles = {
     overflow: "hidden",
     backgroundColor: surface.canvas,
     color: color.foreground,
+    fontFamily: font.mono,
   },
   start: {
     display: "flex",

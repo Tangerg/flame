@@ -434,6 +434,18 @@ const SCRIPT: readonly ScriptRule[] = [
     reply: (turn) => ({ text: said(turn, "pong") ? "MCP pong observed." : "MCP pong missing." }),
   },
   {
+    when: (turn) => said(turn, "E2E_AGENT_TERMINAL") && turn.toolResults === 0,
+    reply: () => call("search_tools", { names: ["workspace_console_open_terminal"] }),
+  },
+  {
+    when: (turn) => said(turn, "E2E_AGENT_TERMINAL") && turn.toolResults === 1,
+    reply: () =>
+      call("workspace_console_open_terminal", {
+        command: "printf 'Which station? '; read -r station; echo \"Tides for $station\"; exit 3",
+        wait_for: "station?",
+      }),
+  },
+  {
     when: (turn) =>
       said(turn, "E2E_FORCE_KILL_TOOL") &&
       turn.tools.has("search_tools") &&
@@ -479,7 +491,9 @@ function scriptedReply(body: FakeChatRequest): ScriptedReply {
     const name = "workspace_console_" + tool;
     const results = messages.slice(prompt + 1).filter((message) => message.role === "tool");
     if (!results.length) return call("search_tools", { names: [name] });
-    if (results.length === 1) return call(name, { reference: share[2] });
+    if (results.length === 1) {
+      return call(name, { [share[1] === "terminal" ? "terminal" : "reference"]: share[2] });
+    }
   }
   const turn: ScriptTurn = {
     transcript: JSON.stringify(messages),

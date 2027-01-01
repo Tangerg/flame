@@ -118,7 +118,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
     dismissError: dismissChromeError,
   } = useConsoleChannel(
     context,
-    "browser",
+    { surface: "browser" },
     (message) => {
       if (message.type === "frame") {
         if (

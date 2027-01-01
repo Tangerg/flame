@@ -49,7 +49,7 @@ export const fr: Record<keyof typeof en, string> = {
   screen: "Sortie visible",
   command: "Dernière commande",
   status: "Code de sortie",
-  raw: "Partager la sortie en direct",
+  output: "Partager la sortie en direct",
   detach: "Déconnecter",
   reconnect: "Reconnecter",
   detached: "Reconnectez-vous dans la minute pour conserver le processus.",
@@ -61,6 +61,8 @@ export const fr: Record<keyof typeof en, string> = {
   terminalControls: "Commandes du terminal",
   directory: "Répertoire de travail",
   terminal: "Terminal",
+  closed: "Terminal fermé",
+  open: "Ouvrir",
   browser: "Navigateur",
   choose: "Ouvrez une session avec un espace de travail.",
   openTerminal: "Ouvrir le terminal",
@@ -68,6 +70,7 @@ export const fr: Record<keyof typeof en, string> = {
   close: "Arrêter",
   share: "Partager avec l’IA",
   unshare: "Arrêter le partage",
+  shared: "Partagé avec l’IA",
   unavailable:
     "Connexion à la console locale de l’espace de travail impossible.",
   stalled:
@@ -89,8 +92,8 @@ export const fr: Record<keyof typeof en, string> = {
   stopBrowser:
     "La session privée sera fermée et ses données de navigation seront effacées.",
   invalidAddress: "Saisissez une adresse HTTP ou HTTPS sans identifiants.",
-  rawDetail:
-    "Une référence en direct sera ajoutée au brouillon. L’IA pourra lire la sortie récente, y compris le texte écrasé.",
+  outputDetail:
+    "Une référence en direct sera ajoutée au brouillon. L’IA pourra lire l’écran et jusqu’à 1 000 lignes au-dessus.",
   bodyDetail:
     "Une référence en direct sera ajoutée au brouillon. L’IA pourra lire toute la page, même hors écran, jusqu’à la prochaine navigation ou actualisation.",
   pageChanged: "La page ou sa taille a changé. Réessayez dans la vue actuelle.",

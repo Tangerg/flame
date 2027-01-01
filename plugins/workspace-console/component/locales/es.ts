@@ -34,7 +34,7 @@ export const es: Record<keyof typeof en, string> = {
   body: "Compartir texto en directo",
   noContent: "No hay nada que capturar",
   previewKeys: "Pulsa Mayús+Esc para volver a la barra de direcciones.",
-  allTerminals: "Todas las terminales",
+  allTerminals: "Todos los terminales",
   newTerminal: "Nuevo terminal",
   rename: "Cambiar nombre",
   remove: "Cerrar pestaña",
@@ -48,7 +48,7 @@ export const es: Record<keyof typeof en, string> = {
   screen: "Salida visible",
   command: "Último comando",
   status: "Código de salida",
-  raw: "Compartir salida en directo",
+  output: "Compartir salida en directo",
   detach: "Desconectar",
   reconnect: "Volver a conectar",
   detached: "Vuelve a conectarte en un minuto para mantener el proceso.",
@@ -60,6 +60,8 @@ export const es: Record<keyof typeof en, string> = {
   terminalControls: "Controles del terminal",
   directory: "Directorio de trabajo",
   terminal: "Terminal",
+  closed: "Terminal cerrado",
+  open: "Abrir",
   browser: "Navegador",
   choose: "Abre una sesión con un espacio de trabajo.",
   openTerminal: "Abrir terminal",
@@ -67,6 +69,7 @@ export const es: Record<keyof typeof en, string> = {
   close: "Detener",
   share: "Compartir con la IA",
   unshare: "Dejar de compartir",
+  shared: "Compartido con la IA",
   unavailable:
     "No se pudo conectar con la consola local del espacio de trabajo.",
   stalled:
@@ -88,8 +91,8 @@ export const es: Record<keyof typeof en, string> = {
   stopBrowser:
     "Se cerrará la sesión privada y se borrarán sus datos de navegación.",
   invalidAddress: "Introduce una dirección HTTP o HTTPS sin credenciales.",
-  rawDetail:
-    "Se añadirá una referencia en directo al borrador. La IA podrá leer la salida reciente, incluso el texto sobrescrito.",
+  outputDetail:
+    "Se añadirá una referencia en directo al borrador. La IA podrá leer la pantalla y hasta 1000 líneas anteriores.",
   bodyDetail:
     "Se añadirá una referencia en directo al borrador. La IA podrá leer toda la página, incluso lo que queda fuera de la vista, hasta que navegues o recargues.",
   pageChanged:

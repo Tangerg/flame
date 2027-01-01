@@ -226,14 +226,18 @@ function integrate(
   };
 }
 
-function themeOf(element: HTMLElement) {
+function appearanceOf(element: HTMLElement) {
   const style = getComputedStyle(element);
   return {
-    background: style.backgroundColor,
-    foreground: style.color,
-    cursor: style.color,
-    selectionBackground: style.getPropertyValue("--accent"),
-    selectionForeground: style.getPropertyValue("--accent-foreground"),
+    fontFamily: style.fontFamily,
+    theme: {
+      background: style.backgroundColor,
+      foreground: style.color,
+      cursor: style.color,
+      cursorAccent: style.backgroundColor,
+      selectionBackground: style.getPropertyValue("--accent"),
+      selectionForeground: style.getPropertyValue("--accent-foreground"),
+    },
   };
 }
 
@@ -256,7 +260,9 @@ export function openScreen(
     lineHeight: 1.15,
     macOptionIsMeta: true,
     screenReaderMode: true,
-    theme: themeOf(element),
+    // Programs choose their colors for a dark background.
+    minimumContrastRatio: 4.5,
+    ...appearanceOf(element),
   });
   const fit = new FitAddon();
   terminal.loadAddon(fit);
@@ -284,7 +290,7 @@ export function openScreen(
     return true;
   });
   const appearance = new MutationObserver(() => {
-    terminal.options.theme = themeOf(element);
+    Object.assign(terminal.options, appearanceOf(element));
   });
   appearance.observe(element.ownerDocument.documentElement, {
     attributes: true,

@@ -4,54 +4,356 @@ package bootstrap
 
 import (
 	"context"
+	json "encoding/json/v2"
+	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/environment"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/scope/core/chat"
 	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
 )
 
 func TestWorkspaceConsoleReleasesAnOpenTerminalBeforeShutdown(t *testing.T) {
-	cfg := testRuntimeConfig(t)
 	temp := t.TempDir()
-	cfg.environment = environment.With(cfg.environment, "SHELL=/bin/bash", "TMPDIR="+temp)
-	if err := os.WriteFile(filepath.Join(cfg.userHome, ".bashrc"), []byte("echo $$ > \"$HOME/terminal.pid\"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	r := poMCPOpen(t, cfg)
-	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "workspace-console"))
-	r.awaitTool(installed.ID, "workspace_console_read_terminal")
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
-		WorkspaceID: testWorkspaceID(t, r.api, cfg.defaultWorkspacePath), Title: "Terminal",
-	}}, fixtureCommandKey("open-terminal")).(*protocol.SessionInfo)
-	workspace := testWorkspace(t, r.api, session.WorkspaceID)
-	const origin = "http://localhost"
-	call := installedCapabilityRequests(t, installed, "console")
-	request := call("flame.workspace-console/channel.v1", map[string]string{
-		"sessionId": session.ID, "project": session.ProjectID, "directory": workspace.Root.HostPath, "surface": "terminal", "origin": origin,
+	c := openConsole(t, func(cfg *assemblyConfig) {
+		cfg.environment = environment.With(cfg.environment, "SHELL=/bin/bash", "TMPDIR="+temp)
+		if err := os.WriteFile(filepath.Join(cfg.userHome, ".bashrc"), []byte("echo $$ > \"$HOME/terminal.pid\"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	})
-	address := pluginOutput[struct {
-		URL string `json:"url"`
-	}](r, request, "")
-	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
-	defer cancel()
-	socket, _, err := websocket.Dial(ctx, address.URL, &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {origin}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer socket.CloseNow()
-	if err := socket.Write(ctx, websocket.MessageText, []byte(`{"type":"open","width":80,"height":24}`)); err != nil {
-		t.Fatal(err)
-	}
-	pid := waitPluginPID(t, filepath.Join(cfg.userHome, "terminal.pid"), 0, lifecycleWaitBudget(t))
-	r.close()
+	c.watch(c.session("Terminal"), "")
+	pid := waitPluginPID(t, filepath.Join(c.home, "terminal.pid"), 0, lifecycleWaitBudget(t))
+	c.close()
 	assertPluginExited(t, pid, time.Now().Add(lifecycleWaitBudget(t)))
 	if files, err := os.ReadDir(temp); err != nil || len(files) > 0 {
 		t.Fatalf("terminal left files in its private temp directory: %v, %v", files, err)
+	}
+}
+
+// The model and a person work on the same screen. What a person types is never
+// followed by input that the model chose without having seen it.
+func TestTheAgentAndAPersonShareTheAgentsTerminal(t *testing.T) {
+	c := openConsole(t)
+	session, elsewhere := c.session("Dialogue"), c.session("Elsewhere")
+	opened := c.use(session, openTerminalTool, map[string]any{
+		"command": `while printf 'name? '; read -r name; do echo "hello $name"; done; exit 3`, "wait_for": "name? ",
+	})
+	if opened.Screen != "name?" || opened.Status != "running" {
+		t.Fatalf("opened terminal = %+v", opened)
+	}
+	typing := func(text string) map[string]any {
+		return map[string]any{"terminal": opened.Terminal, "text": text, "wait_for": "hello"}
+	}
+	if answered := c.use(session, writeTerminalTool, typing("ana\n")); answered.Screen != "name? ana\nhello ana\nname?" {
+		t.Fatalf("the program answered %q", answered.Screen)
+	}
+	if refusal := c.refusal(elsewhere, writeTerminalTool, typing("eve\n")); !strings.Contains(refusal, "no terminal "+opened.Terminal) {
+		t.Fatalf("another session typed in the terminal: %q", refusal)
+	}
+
+	person := c.watch(session, opened.Terminal)
+	person.sees("hello ana")
+	person.types("bob\r")
+	person.sees("hello bob")
+	if refusal := c.refusal(session, writeTerminalTool, typing("eve\n")); !strings.Contains(refusal, "read it again") {
+		t.Fatalf("the model typed without having seen what the person did: %q", refusal)
+	}
+	seen := c.use(session, readTerminalTool, map[string]any{"terminal": opened.Terminal})
+	if !seen.UserTyped || !strings.HasSuffix(seen.Screen, "name? bob\nhello bob\nname?") {
+		t.Fatalf("the model read %+v", seen)
+	}
+	c.use(session, writeTerminalTool, typing("cleo\n"))
+	person.sees("hello cleo")
+
+	ended := c.use(session, writeTerminalTool, map[string]any{"terminal": opened.Terminal, "keys": []string{"ctrl+d"}})
+	if ended.Status != "exited" || ended.ExitCode == nil || *ended.ExitCode != 3 || !strings.Contains(ended.Screen, "hello cleo") {
+		t.Fatalf("ended terminal = %+v", ended)
+	}
+	person.awaits("exit")
+
+	if open := c.terminals(""); len(open) != 1 || open[0].Id != opened.Terminal || open[0].SessionId != session.ID || open[0].ExitCode.String() != "3" {
+		t.Fatalf("terminals = %+v", open)
+	}
+	if open := c.terminals(elsewhere.ID); len(open) != 0 {
+		t.Fatalf("another session lists the terminal: %+v", open)
+	}
+	c.watch(session, opened.Terminal).sees("hello cleo")
+	closing := c.request(testsupport.WorkspaceConsoleCloseV1Method, testsupport.WorkspaceConsoleCloseV1Input{Terminal: opened.Terminal})
+	pluginOutput[testsupport.WorkspaceConsoleCloseV1Output](c.poMCPRuntime, closing, fixtureCommandKey("close the terminal"))
+	if open := c.terminals(session.ID); len(open) != 0 {
+		t.Fatalf("closed terminal is still listed: %+v", open)
+	}
+}
+
+// The program gets what a person made of the input, and the record tells it
+// from what the model wanted to type.
+func TestAPersonRevisesWhatTheAgentTypes(t *testing.T) {
+	c := openConsole(t, func(cfg *assemblyConfig) { cfg.approvalMode = approval.ModeBalanced })
+	session := c.session("Revision")
+	allow := func(watch *sessionObservation, phase string, revised map[string]any) protocol.Request {
+		t.Helper()
+		awaitBoundary(t, watch, phase)
+		request := c.pendingRequest(watch.rootID, protocol.RequestApproval)
+		reply := decision(request, protocol.DecisionAllow)
+		if revised != nil {
+			preview := c.must(delivery.RequestsPreview, previewApprovalRequest(t, request, protocol.DecisionAllow, revised, false), "").(*protocol.ApprovalPreview)
+			reply.Answers[0].Preview = &preview.Preview
+		}
+		c.poMCPRuntime.respond(reply, fixtureCommandKey("allow "+phase))
+		return request
+	}
+	allow(c.start(session, openTerminalTool, map[string]any{"command": `printf 'name? '; read -r name; echo "hello $name"`, "wait_for": "name? "}), "the program", nil)
+	terminal := shownBy(t, <-c.results).Terminal
+
+	input := map[string]any{"terminal": terminal, "text": "ana\n"}
+	revised := map[string]any{"terminal": terminal, "text": "bob\n"}
+	request := allow(c.start(session, writeTerminalTool, input), "the input", revised)
+	if screen := shownBy(t, <-c.results).Screen; screen != "name? bob\nhello bob" {
+		t.Fatalf("the program got %q", screen)
+	}
+	recorded := c.must(delivery.ItemsGet, protocol.GetItemRequest{SessionKey: request.SessionKey, ItemID: request.ItemID}, "").(*protocol.Item)
+	for _, side := range []struct {
+		encoded []byte
+		want    map[string]any
+	}{{recorded.Body.Arguments, input}, {recorded.Body.EditedArguments, revised}} {
+		var arguments map[string]any
+		if err := json.Unmarshal(side.encoded, &arguments); err != nil || !maps.Equal(arguments, side.want) {
+			t.Fatalf("recorded arguments = %s, %v; want %v", side.encoded, err, side.want)
+		}
+	}
+}
+
+// A program of the agent outlives the Run that started it and nothing else.
+func TestAgentTerminalsEndWithTheirSessionAndTheRuntime(t *testing.T) {
+	c := openConsole(t)
+	// The program ignores that its terminal hangs up, and it has a child.
+	program := func(name string) (command string, started func() []int) {
+		parent, child := filepath.Join(c.folder, name+".pid"), filepath.Join(c.folder, name+"-child.pid")
+		return fmt.Sprintf("trap '' HUP; sleep 600 & echo $! > %s; echo $$ > %s; echo started; while :; do wait; done", filepath.Base(child), filepath.Base(parent)), func() []int {
+			wait := lifecycleWaitBudget(t)
+			return []int{waitPluginPID(t, parent, 0, wait), waitPluginPID(t, child, 0, wait)}
+		}
+	}
+	gone := func(pids []int) {
+		t.Helper()
+		for _, pid := range pids {
+			assertPluginExited(t, pid, time.Now().Add(lifecycleWaitBudget(t)))
+		}
+	}
+
+	closed := c.session("Closed by the agent")
+	command, started := program("closed")
+	terminal := c.use(closed, openTerminalTool, map[string]any{"command": command, "wait_for": "started"}).Terminal
+	c.call(closed, closeTerminalTool, map[string]any{"terminal": terminal})
+	gone(started())
+
+	deleted := c.session("Deleted")
+	command, started = program("deleted")
+	c.use(deleted, openTerminalTool, map[string]any{"command": command, "wait_for": "started"})
+	c.must(delivery.SessionsDelete, deletionRequest(t, c.api, deleted.ID), fixtureCommandKey("delete the session"))
+	gone(started())
+
+	waiting := c.session("Waiting")
+	command, started = program("waiting")
+	c.start(waiting, openTerminalTool, map[string]any{"command": command, "wait_for": "never", "wait_seconds": 120})
+	pids := started()
+	c.close()
+	gone(pids)
+}
+
+const (
+	openTerminalTool  = "workspace_console_open_terminal"
+	readTerminalTool  = "workspace_console_read_terminal"
+	writeTerminalTool = "workspace_console_write_terminal"
+	closeTerminalTool = "workspace_console_close_terminal"
+)
+
+type consoleFixture struct {
+	*poMCPRuntime
+	home, folder string
+	request      func(string, any) protocol.CallPluginRequest
+	calls        int
+	next         atomic.Pointer[chat.ToolCall]
+	results      chan chat.ToolResult
+}
+
+func openConsole(t *testing.T, configure ...func(*assemblyConfig)) *consoleFixture {
+	t.Helper()
+	cfg := testRuntimeConfig(t)
+	cfg.approvalMode = approval.ModeYolo
+	for _, adjust := range configure {
+		adjust(&cfg)
+	}
+	c := &consoleFixture{home: cfg.userHome, folder: cfg.defaultWorkspacePath, results: make(chan chat.ToolResult, 1)}
+	cfg.modelProviders = scriptedProviders{model: chat.ModelFunc(c.respond)}
+	c.poMCPRuntime = poMCPOpen(t, cfg)
+	installed := poMCPActivate(c.poMCPRuntime, filepath.Join(firstPartyPackages, "workspace-console"))
+	c.awaitTool(installed.ID, openTerminalTool)
+	c.request = installedCapabilityRequests(t, installed, "console")
+	return c
+}
+
+// respond makes one tool call in each Run.
+func (c *consoleFixture) respond(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	call := c.next.Load()
+	for _, result := range clonedToolResults(request.Messages) {
+		if result.ID == call.ID {
+			c.results <- result
+			return completedTextResponse("Done."), nil
+		}
+	}
+	return toolCallResponse(deferredToolCall(request, "discover-"+call.ID, *call)), nil
+}
+
+func (c *consoleFixture) session(title string) *protocol.SessionInfo {
+	c.t.Helper()
+	return c.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
+		WorkspaceID: testWorkspaceID(c.t, c.api, c.folder), Title: title,
+	}}, fixtureCommandKey("open "+title)).(*protocol.SessionInfo)
+}
+
+func (c *consoleFixture) start(session *protocol.SessionInfo, tool string, arguments map[string]any) *sessionObservation {
+	c.t.Helper()
+	c.calls++
+	id := fmt.Sprintf("call-%d", c.calls)
+	c.next.Store(&chat.ToolCall{ID: id, Name: tool, Arguments: generatedJSON(c.t, arguments).String()})
+	return c.startText(session.ID, tool, fixtureCommandKey(id))
+}
+
+func (c *consoleFixture) call(session *protocol.SessionInfo, tool string, arguments map[string]any) chat.ToolResult {
+	c.t.Helper()
+	awaitBoundary(c.t, c.start(session, tool, arguments), tool)
+	return <-c.results
+}
+
+type shownTerminal struct {
+	Terminal  string `json:"terminal"`
+	Status    string `json:"status"`
+	ExitCode  *int   `json:"exit_code"`
+	UserTyped bool   `json:"user_typed"`
+	Screen    string `json:"screen"`
+}
+
+func shownBy(t *testing.T, result chat.ToolResult) shownTerminal {
+	t.Helper()
+	text, _ := result.Output.Text()
+	var shown shownTerminal
+	if result.IsError || json.Unmarshal([]byte(text), &shown) != nil {
+		t.Fatalf("%s returned %q", result.Name, text)
+	}
+	return shown
+}
+
+func (c *consoleFixture) use(session *protocol.SessionInfo, tool string, arguments map[string]any) shownTerminal {
+	c.t.Helper()
+	return shownBy(c.t, c.call(session, tool, arguments))
+}
+
+func (c *consoleFixture) refusal(session *protocol.SessionInfo, tool string, arguments map[string]any) string {
+	c.t.Helper()
+	result := c.call(session, tool, arguments)
+	text, _ := result.Output.Text()
+	if !result.IsError {
+		c.t.Fatalf("%s returned %q instead of a refusal", tool, text)
+	}
+	return text
+}
+
+func (c *consoleFixture) terminals(session string) []*testsupport.WorkspaceConsoleAgentTerminal {
+	c.t.Helper()
+	input := testsupport.WorkspaceConsoleTerminalsV1Input{}
+	if session != "" {
+		input.SessionId = &session
+	}
+	return pluginOutput[testsupport.WorkspaceConsoleTerminalsV1Output](c.poMCPRuntime, c.request(testsupport.WorkspaceConsoleTerminalsV1Method, input), "").Terminals
+}
+
+// consolePerson has a terminal open in the Dock.
+type consolePerson struct {
+	t      *testing.T
+	ctx    context.Context
+	socket *websocket.Conn
+	shown  strings.Builder
+}
+
+// watch opens a terminal of the agent, or a new one without an ID.
+func (c *consoleFixture) watch(session *protocol.SessionInfo, terminal string) *consolePerson {
+	c.t.Helper()
+	const origin = "http://localhost"
+	input := testsupport.WorkspaceConsoleChannelV1Input{
+		SessionId: session.ID, Project: session.ProjectID, Directory: testWorkspace(c.t, c.api, session.WorkspaceID).Root.HostPath,
+		Surface: testsupport.WorkspaceConsoleChannelV1InputSurfaceTerminal, Origin: origin,
+	}
+	if terminal != "" {
+		input.Terminal = &terminal
+	}
+	address := pluginOutput[testsupport.WorkspaceConsoleChannelV1Output](c.poMCPRuntime, c.request(testsupport.WorkspaceConsoleChannelV1Method, input), "")
+	ctx, cancel := context.WithTimeout(c.t.Context(), lifecycleWaitBudget(c.t))
+	c.t.Cleanup(cancel)
+	socket, _, err := websocket.Dial(ctx, address.Url, &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {origin}}})
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	c.t.Cleanup(func() { _ = socket.CloseNow() })
+	person := &consolePerson{t: c.t, ctx: ctx, socket: socket}
+	person.sends(map[string]any{"type": "open", "width": 80, "height": 24})
+	return person
+}
+
+func (p *consolePerson) sends(packet map[string]any) {
+	p.t.Helper()
+	if err := wsjson.Write(p.ctx, p.socket, packet); err != nil {
+		p.t.Fatal(err)
+	}
+}
+
+func (p *consolePerson) types(text string) {
+	p.t.Helper()
+	p.sends(map[string]any{"type": "input", "data": text})
+}
+
+func (p *consolePerson) next() string {
+	p.t.Helper()
+	var event struct {
+		Type    string `json:"type"`
+		Data    string `json:"data"`
+		Seq     uint64 `json:"seq"`
+		Message string `json:"message"`
+	}
+	if err := wsjson.Read(p.ctx, p.socket, &event); err != nil {
+		p.t.Fatalf("the terminal showed %q: %v", p.shown.String(), err)
+	}
+	switch event.Type {
+	case "error":
+		p.t.Fatalf("the terminal failed: %s", event.Message)
+	case "screen":
+		p.shown.WriteString(event.Data)
+		p.sends(map[string]any{"type": "ack", "seq": event.Seq})
+	}
+	return event.Type
+}
+
+func (p *consolePerson) sees(text string) {
+	p.t.Helper()
+	for !strings.Contains(p.shown.String(), text) {
+		p.next()
+	}
+}
+
+func (p *consolePerson) awaits(event string) {
+	p.t.Helper()
+	for p.next() != event {
 	}
 }

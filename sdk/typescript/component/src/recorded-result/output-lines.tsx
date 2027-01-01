@@ -59,7 +59,15 @@ const findPlace: CSSProperties = {
   fontFamily: token.font.sans,
 };
 
-export function OutputCommand({ text, t }: { text: string; t: Translate }) {
+export function OutputCommand({
+  text,
+  prompt = "$",
+  t,
+}: {
+  text: string;
+  prompt?: string;
+  t: Translate;
+}) {
   return (
     <ScrollFrame
       bare
@@ -84,7 +92,7 @@ export function OutputCommand({ text, t }: { text: string; t: Translate }) {
           aria-hidden="true"
           style={{ color: token.color.foregroundFaint, userSelect: "none" }}
         >
-          {"$ "}
+          {prompt + " "}
         </span>
         {text}
       </pre>
