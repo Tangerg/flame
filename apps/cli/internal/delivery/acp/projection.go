@@ -86,7 +86,7 @@ func (p *projection) replay(snapshot conversation.View) error {
 func (p *projection) block(block conversation.Block, root, history bool) error {
 	key := conversation.BlockKey(block.RunID, block.ID)
 	if block.Tool != nil {
-		return p.publishTool(acp.ToolCallID(key), block.Tool, toolStatus(block.Tool))
+		return p.publishTool(acp.ToolCallID(key), block.Tool, toolStatus(block.Tool), block.Images)
 	}
 	if !root {
 		return nil
@@ -150,12 +150,15 @@ func (p *projection) completedText(key string, block conversation.Block) error {
 
 func (p *projection) images(key string, block conversation.Block) error {
 	for _, image := range block.Images {
-		content := &acp.ImageContent{Data: base64.StdEncoding.EncodeToString(image.Data), MIMEType: image.MIMEType}
-		if err := p.chunk(block.Kind, key, content); err != nil {
+		if err := p.chunk(block.Kind, key, imageContent(image)); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func imageContent(image conversation.InlineImage) *acp.ImageContent {
+	return &acp.ImageContent{Data: base64.StdEncoding.EncodeToString(image.Data), MIMEType: image.MIMEType}
 }
 
 func (p *projection) appendText(key string, text *sentText, delta string) error {

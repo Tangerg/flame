@@ -7,6 +7,7 @@ import {
   toolFileChanges,
 } from "@/features/agent/public/messagePresentation";
 import { type ToolCall } from "@/features/agent/public/sessionView";
+import { AttachedRows } from "@/features/chat/message/ui/MessageAttachments";
 import { useToolSource } from "@/features/plugins/public/tools";
 import { CodeArtifact, useContentVisible } from "@/ui/index";
 import { CommandResult } from "./CommandResult";
@@ -27,7 +28,13 @@ const ti = stylex.create({
     minWidth: 0,
     paddingTop: space.s0_5,
   },
-  result: { minWidth: 0, borderRadius: radius.lg },
+  result: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.s2,
+    minWidth: 0,
+    borderRadius: radius.lg,
+  },
   empty: { margin: 0 },
   notice: {
     display: "inline-flex",
@@ -215,11 +222,13 @@ export function ToolInspector({
     </>
   );
 
+  const attachments = tool.attachments?.map((block, index) => ({ id: String(index), block }));
   const resultPanel =
     preview ??
-    ((hasResult || model.emptyResult || children !== undefined) && (
+    ((hasResult || model.emptyResult || attachments || children !== undefined) && (
       <ToolResultLayout tool={tool} label={resultLabel} visible={visible}>
         {children ? children(result) : result}
+        {attachments && <AttachedRows items={attachments} />}
       </ToolResultLayout>
     ));
   if (unconfirmed)

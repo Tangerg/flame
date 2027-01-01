@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"iter"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -74,9 +75,30 @@ func SelectionFailure(selection flamemodel.Selection, cause error) error {
 
 func (c Chat) Source() plugin.ContributionSource { return c.config.Provider.Implementation.Source }
 func (c Chat) Selection() flamemodel.Selection   { return c.config.Selection }
-func (c Chat) Streamer() chat.Streamer           { return c.config.Streamer }
-func (c Chat) Counter() InputTokenCounter        { return c.config.Counter }
 func (c Chat) TokenLimits() modelref.TokenLimits { return c.limits }
+
+// Streamer sends a request in the form that the model can read.
+func (c Chat) Streamer() chat.Streamer {
+	return chat.StreamerFunc(func(ctx context.Context, request *chat.Request) iter.Seq2[*chat.ResponseDelta, error] {
+		return c.config.Streamer.Stream(ctx, c.readable(request))
+	})
+}
+
+// Counter counts what Streamer sends.
+func (c Chat) Counter() InputTokenCounter {
+	if c.config.Counter == nil {
+		return nil
+	}
+	return func(ctx context.Context, request *chat.Request) (int64, error) {
+		return c.config.Counter(ctx, c.readable(request))
+	}
+}
+
+func (c Chat) readable(request *chat.Request) *chat.Request {
+	readable := *request
+	readable.Messages = models.ReadableResults(c.config.Selection, c.config.Provider.Profile, request.Messages)
+	return &readable
+}
 
 // PrepareRequest gives a request of its own to the model as it is selected.
 func (c Chat) PrepareRequest(request *chat.Request) (*chat.Request, error) {
@@ -130,8 +152,8 @@ func (c Chat) AdmitRequest(ctx context.Context, request *chat.Request) error {
 }
 
 func (c Chat) measureInput(ctx context.Context, request *chat.Request) (int64, error) {
-	if c.config.Counter != nil {
-		count, err := c.config.Counter(ctx, request)
+	if counter := c.Counter(); counter != nil {
+		count, err := counter(ctx, request)
 		if err != nil {
 			return 0, fmt.Errorf("model: count provider input: %w", err)
 		}

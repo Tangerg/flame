@@ -21,11 +21,11 @@ export function hasToolArguments(tool: Pick<ToolCall, "args">): boolean {
 
 /** Preserve literal output when rendering a settled receipt. */
 export function toolInspectorModel(
-  tool: Pick<ToolCall, "args" | "result" | "status" | "lines" | "readWithoutLines">,
+  tool: Pick<ToolCall, "args" | "result" | "status" | "lines" | "readWithoutLines" | "attachments">,
 ): ToolInspectorModel {
   const args = hasToolArguments(tool) ? { text: prettyJSON(tool.args), isJson: true } : emptyBody();
   const result = resultBody(tool.result);
-  if (result.text || tool.status !== "ok") return { args, result };
+  if (result.text || tool.attachments || tool.status !== "ok") return { args, result };
   if (tool.readWithoutLines === "past-end") {
     return { args, result, emptyResult: "toolInspector.readPastEnd" };
   }

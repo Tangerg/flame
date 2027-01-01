@@ -16,7 +16,7 @@ import type {
   Plan,
   DeliveryOrigin,
 } from "@flame/runtime-client/wire";
-import type { ContentBlock } from "./contentBlock";
+import type { ContentBlock, MediaPart } from "./contentBlock";
 import type { LiveText } from "@/lib/liveText";
 
 export type { AgentMessagePhase, AgentRunStatus };
@@ -44,6 +44,8 @@ export type ToolCall = Mutable<Omit<CapturedToolResult, "changes" | "range">> & 
   range?: Mutable<NonNullable<CapturedToolResult["range"]>>;
   replacements?: number;
   readWithoutLines?: "past-end" | "empty-window";
+  /** The pictures and files that it returned. */
+  attachments?: MediaPart[];
 };
 
 export interface Message {

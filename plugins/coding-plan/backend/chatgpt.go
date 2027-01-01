@@ -30,7 +30,8 @@ func (a *accounts) chatGPT() adapter.Definition {
 			_, err := a.models(ctx, client)
 			return err
 		},
-		Chat: a.responses,
+		Chat:      a.responses,
+		ToolMedia: func(string) bool { return true },
 	}
 }
 

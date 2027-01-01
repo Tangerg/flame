@@ -335,6 +335,10 @@ rule by which Runtime and the adapter judge a connection. A model call is always
 a stream, and its `StreamReceipt` binds the complete response. A response may
 accompany a provider failure. Runtime sends each request once.
 
+A Tool can return pictures. Set `ToolMedia` of the `adapter.Definition` for the
+models whose API takes media in the result of a Tool. For all others the adapter
+sends the pictures as input right after the results, and describes other media.
+
 Profiles carry Scope catalog models with explicit pricing rates. Embedding
 calls use Scope's typed request and response. Rebuild the adapter and host
 together when the method schemas change.

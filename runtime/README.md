@@ -782,6 +782,13 @@ recorded `SearchResult.complete` says whether the search finished.
 `total` counts the matches found, including those beyond the display limit.
 It is a lower bound when the search skipped files or stopped early.
 
+A result keeps the pictures and files that its Tool returned. Clients read it as
+text, image and attachment blocks. A model gets the PNG, JPEG, WebP and PDF
+content that it can read, and for everything else the type, name and size. So a
+screenshot does not keep a model that only reads text from going on. An
+attachment of the user is refused instead, because the user can remove it or
+choose another model. MCP links to resources become text.
+
 ### Approvals
 
 `policy.get` returns the Runtime default and its policy table.

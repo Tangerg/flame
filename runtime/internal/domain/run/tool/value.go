@@ -6,9 +6,12 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
+	"github.com/Tangerg/scope/core/content"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 // Resume and cache lookups compare bytes. Order every object, including
@@ -125,6 +128,19 @@ func (r Result) Any() any {
 }
 
 func (r Result) IsText() bool { return r.Canonical()[0] == '"' }
+
+// Content is what a Tool returned together with media. Text and structured output
+// have none.
+func (r Result) Content() []content.Block {
+	var output toolcontract.Output
+	if err := json.Unmarshal([]byte(r.Canonical()), &output); err != nil || len(output.Details) != 0 {
+		return nil
+	}
+	if !slices.ContainsFunc(output.Content, func(block content.Block) bool { return block.Kind == content.Media }) {
+		return nil
+	}
+	return output.Content
+}
 
 func (r Result) Canonical() string {
 	if r.raw == "" {
