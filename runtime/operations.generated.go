@@ -147,6 +147,9 @@ func (r *Runtime) ListItems(ctx context.Context, request protocol.ListItemsReque
 func (r *Runtime) GetItemResult(ctx context.Context, request protocol.GetItemRequest) (*protocol.ResultRecord, error) {
 	return r.invoke[protocol.GetItemRequest, *protocol.ResultRecord](ctx, delivery.Name("items.result"), request, protocol.CommandOptions{})
 }
+func (r *Runtime) GetResultOrigins(ctx context.Context, request protocol.ResultOriginsRequest) (*protocol.ResultOrigins, error) {
+	return r.invoke[protocol.ResultOriginsRequest, *protocol.ResultOrigins](ctx, delivery.Name("items.resultOrigins"), request, protocol.CommandOptions{})
+}
 func (r *Runtime) ListItemResults(ctx context.Context, request protocol.ListResultsRequest) (*protocol.Page[protocol.ResultRecord], error) {
 	return r.invoke[protocol.ListResultsRequest, *protocol.Page[protocol.ResultRecord]](ctx, delivery.Name("items.results"), request, protocol.CommandOptions{})
 }

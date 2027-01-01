@@ -5,10 +5,11 @@ import (
 )
 
 const (
-	ItemsList    Name = "items.list"
-	ItemsGet     Name = "items.get"
-	ItemsResult  Name = "items.result"
-	ItemsResults Name = "items.results"
+	ItemsList          Name = "items.list"
+	ItemsGet           Name = "items.get"
+	ItemsResult        Name = "items.result"
+	ItemsResults       Name = "items.results"
+	ItemsResultOrigins Name = "items.resultOrigins"
 )
 
 func registerItems(registry *Registry) {
@@ -21,6 +22,8 @@ func registerItems(registry *Registry) {
 	registry.query(MethodMeta{Name: ItemsResult, GoName: "GetItemResult", Errors: []protocol.ProblemKind{
 		protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrResultUnavailable,
 	}}, (*handler).GetItemResult)
+	registry.query(MethodMeta{Name: ItemsResultOrigins, GoName: "GetResultOrigins",
+		CapabilityRules: descendantsRequireChildRuns("includeChildren")}, (*handler).GetResultOrigins)
 	registry.query(MethodMeta{Name: ItemsResults, GoName: "ListItemResults", Errors: []protocol.ProblemKind{
 		protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrSourceChanged,
 	}, CapabilityRules: descendantsRequireChildRuns("includeChildren")}, (*handler).ListItemResults)

@@ -27,6 +27,7 @@ import { Lifetime } from "@frame/sdk";
 import {
   MutationJournalOwnershipError,
   RpcStreamError,
+  asSessionId,
   createFlameClient,
   createHttpTransport,
   mutationSettlementIsUnknown,
@@ -188,7 +189,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: installed contributions", () => {
   const fixture = useRuntimeFixture({
-    packages: ["knowledgebase", "deliverables"],
+    packages: ["knowledgebase", "deliverables", "providers"],
   });
 
   it("only shares Deliverables selections that reopen intact without the sender's Session", async () => {
@@ -212,6 +213,75 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: installed contributions", () =
     expect(readInstalledViewReference(link, page)).toEqual({ view, target });
     expect(navigation.viewReference(view, selection("文".repeat(250)))).toBeUndefined();
   });
+
+  it("locates a document review in the publishing Session even after a fork", async () => {
+    const { client, workspaceId } = fixture;
+    const installed = await fixture.packageNamed("flame.deliverables");
+    const component = installed.release.components.find(({ id }) => id === "deliverables")!;
+    const { identity: tool } = await fixture.awaitTool(
+      { installationId: installed.id },
+      "deliverables_create",
+    );
+    await client.rules.put({
+      spec: { tool, scope: "global", subject: { kind: "all" }, decision: "allow" },
+    });
+    const started = await client.runs.start({
+      target: { kind: "new", opening: { workspaceId } },
+      input: [{ kind: "text", text: "E2E_PUBLISH_DOCUMENT" }],
+    });
+    const run = await awaitRun(client, started);
+    expect(run.outcome?.kind).toBe("completed");
+    const { items } = await client.items.results({ ...runKey(started), tool });
+    expect(items).toHaveLength(1);
+
+    const lifetime = new Lifetime("document review");
+    onTestFinished(async () => {
+      expect(await lifetime.close()).toMatchObject({ status: "released", failures: [] });
+    });
+    const view = bindDeliverableOperations({
+      binding: operationBinding(installed, component),
+      runtime: client,
+      signal: lifetime.signal,
+      track: (operation) => trackComponentWork(lifetime, lifetime.signal, operation),
+    });
+    const list = async () => (await view.query(METHODS.list, { limit: 10 })).entries;
+    const document = (await list()).find((entry) => entry.headCall);
+    if (!document?.headCall) throw new Error("Missing Tool call for the published document");
+    const { invocationId } = document.headCall;
+    const { revision } = await view.query(METHODS.read, { id: document.id });
+    expect(revision).toMatchObject({
+      id: document.head,
+      operation: "create",
+      author: { origin: "model", invocationId },
+    });
+    await client.history.fork(
+      await client.history.preview({
+        ...sessionKey(started),
+        kind: "fork",
+        destination: { workspaceId, title: "Separate copy" },
+        boundary: { position: "through", runId: started.runId },
+      }),
+    );
+    const origins = async () =>
+      (await client.items.resultOrigins({ invocationIds: [invocationId] })).origins;
+    expect(await origins()).toEqual({
+      [invocationId]: { ...sessionKey(started), itemId: items[0]!.itemId, tool },
+    });
+    await client.sessions.delete(await fixture.deletionTarget(asSessionId(started.sessionId)));
+    expect(await origins()).toEqual({});
+
+    const edited = await view.command(METHODS.edit, {
+      id: document.id,
+      expectedRevision: document.head,
+      operationsJSON: JSON.stringify({
+        operations: [{ type: "appendParagraph", text: "Revised by hand" }],
+      }),
+    });
+    expect(edited.author.origin).toBe("human");
+    const current = (await list()).find((entry) => entry.id === document.id);
+    expect(current?.head).toBe(edited.id);
+    expect(current?.headCall).toBeUndefined();
+  }, 30_000);
 
   it("reports a provider refusal with the same source and outcome on delivery and lookup", async () => {
     const installed = await fixture.packageNamed("flame.deliverables");

@@ -73,6 +73,10 @@ call has one.
 `items.results` pages successful Tool calls by finish time and Item ID.
 A fork copies the visible Item. Only the Session with the completed invocation
 contributes a result, so a copy never counts as a second execution.
+`items.resultOrigins` uses that same rule to locate successful calls by
+invocation ID. A plugin can record the invocation in what it publishes before
+the result commits. Runtime supplies the original Session, history, Item and
+exact Tool identity without reading the result bodies into the client.
 
 A Run that ends leaves some calls without a result.
 [`UnansweredToolCall`](../internal/application/agent/runs/unanswered_tool_call.go)

@@ -429,6 +429,9 @@ export type WireTypeName =
   | "Restored"
   | "RestoredDraft"
   | "Restrictions"
+  | "ResultOrigin"
+  | "ResultOrigins"
+  | "ResultOriginsRequest"
   | "ResultRecord"
   | "ResultShape"
   | "ResyncReason"
@@ -4422,6 +4425,19 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     readOnly: flag(),
     tools: array(ref(() => CHECKS.ToolID)),
   }, []),
+  ResultOrigin: object({
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    itemId: text(),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    tool: ref(() => CHECKS.ToolID),
+  }, ["historyId", "itemId", "sessionId", "tool"]),
+  ResultOrigins: object({
+    origins: record(ref(() => CHECKS.ResultOrigin)),
+  }, ["origins"]),
+  ResultOriginsRequest: object({
+    includeChildren: flag(),
+    invocationIds: maxItems(500, allOf([array(allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")])), minItems(1)])),
+  }, ["invocationIds"]),
   ResultRecord: allOf([
     object({
       blocks: array(ref(() => CHECKS.Block)),
@@ -5699,6 +5715,7 @@ const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "items.get": ref(() => CHECKS.GetItemRequest),
   "items.list": ref(() => CHECKS.ListItemsRequest),
   "items.result": ref(() => CHECKS.GetItemRequest),
+  "items.resultOrigins": ref(() => CHECKS.ResultOriginsRequest),
   "items.results": ref(() => CHECKS.ListResultsRequest),
   "inputs.get": ref(() => CHECKS.GetInputRequest),
   "tasks.create": ref(() => CHECKS.CreateTaskRequest),
@@ -5844,6 +5861,7 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "items.get": ref(() => CHECKS.Item),
   "items.list": ref(() => CHECKS.ItemPage),
   "items.result": ref(() => CHECKS.ResultRecord),
+  "items.resultOrigins": ref(() => CHECKS.ResultOrigins),
   "items.results": ref(() => CHECKS.PageOfResultRecord),
   "inputs.get": ref(() => CHECKS.InputRecord),
   "tasks.create": ref(() => CHECKS.TaskTree),

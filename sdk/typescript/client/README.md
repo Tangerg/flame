@@ -160,6 +160,12 @@ result, `decodeToolResult("SearchResult", value)` checks the wire contract
 before projecting numbers. A search with `complete: false` can only report a
 lower bound, even when no paths remain in its queue.
 
+When a plugin has recorded the invocation IDs supplied by Runtime,
+`client.items.resultOrigins({ invocationIds, includeChildren })` returns
+`origins` keyed by ID. Each entry identifies the original Session, history,
+Item and Tool. Only successful calls still present in the requested scope
+appear. A fork does not acquire the source Session's results.
+
 Use `client.content.stage(upload, signal)` and
 `client.content.read(ref, signal)` after discovery. The SDK reserves an upload key
 before dispatch. A repeat with the exact bytes, purpose, media type and name

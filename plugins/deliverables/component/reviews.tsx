@@ -1,4 +1,3 @@
-import { readToolResult } from "@flame/runtime-client";
 import { useEffect } from "react";
 import {
   type WorkbenchContext,
@@ -10,13 +9,11 @@ import {
   type Translate,
 } from "@flame/component-sdk";
 import { LIMITS } from "../contracts/limits";
-import { METHODS, REVISION_OPERATIONS } from "../contracts/methods";
+import { METHODS } from "../contracts/methods";
 import { bindDeliverableOperations } from "./operations";
-import { producedRevision } from "./produced-revision";
 import { DELIVERABLES_VIEW, encodeTarget } from "./targets";
 import { outstanding } from "./archive";
 import { catalogs } from "./catalogs";
-import type { Header } from "./types";
 import { subscribeViewedRevisions, viewedRevision } from "./viewed-revision";
 
 type Review = SessionReview & { needsAction: boolean };
@@ -28,7 +25,7 @@ async function readReviews(
   signal: AbortSignal,
 ): Promise<Review[]> {
   const operations = bindDeliverableOperations(context);
-  const heads = new Map<string, Header>();
+  const reviews: Review[] = [];
   let before: string | undefined;
   do {
     const page = await operations.query(
@@ -36,61 +33,43 @@ async function readReviews(
       { limit: LIMITS.pageSize, ...(before ? { before } : {}) },
       signal,
     );
-    for (const document of page.entries) {
-      heads.set(document.head, document);
-    }
     before = page.next;
-  } while (before !== undefined);
-  if (!heads.size) return [];
+    const invocationIds = page.entries.flatMap(
+      ({ headCall }) => headCall?.invocationId ?? [],
+    );
+    if (!invocationIds.length) continue;
 
-  const tools = await context.runtime.tools
-    .list({}, signal)
-    .autoPagingToArray();
-  const matched = await Promise.all(
-    REVISION_OPERATIONS.map(async (operation) => {
-      const reviews: Review[] = [];
-      const tool = tools.find(
-        ({ identity }) =>
-          identity.origin === "plugin" &&
-          identity.installationId === context.component.installationId &&
-          identity.name === `deliverables_${operation}`,
-      )?.identity;
-      if (!tool) return reviews;
-      const results = context.runtime.items.results(
-        { tool, includeChildren, order: "desc" },
-        signal,
-      );
-      for await (const page of results.pages()) {
-        for (const result of page.items) {
-          const { sessionId } = result;
-          const revision = producedRevision(
-            await readToolResult(context.runtime, result, signal),
-          );
-          if (revision?.operation !== operation) continue;
-          const document = heads.get(revision.id);
-          if (!document || document.id !== revision.documentId) continue;
-          const action = outstanding(document, t);
-          reviews.push({
-            id: revision.id,
-            needsAction: !!action,
-            sessionId,
-            title: [document.title, action].filter(Boolean).join(" · "),
-            componentId: DELIVERABLES_VIEW,
-            target: encodeTarget({
-              document: document.id,
-              revision: revision.id,
-            }),
-          });
-        }
+    const { origins } = await context.runtime.items.resultOrigins(
+      { invocationIds, includeChildren },
+      signal,
+    );
+    for (const document of page.entries) {
+      const { headCall } = document;
+      if (!headCall) continue;
+      const origin = origins[headCall.invocationId];
+      if (
+        origin?.tool.origin !== "plugin" ||
+        origin.tool.installationId !== context.component.installationId ||
+        origin.tool.fingerprint !== context.component.release ||
+        origin.tool.name !== `deliverables_${headCall.operation}`
+      ) {
+        continue;
       }
-      return reviews;
-    }),
-  );
-  // Pages descend through history, so a fork's copy yields to the original result.
-  const byRevision = new Map(
-    matched.flat().map((review) => [review.id, review]),
-  );
-  return [...byRevision.values()];
+      const action = outstanding(document, t);
+      reviews.push({
+        id: document.head,
+        needsAction: !!action,
+        sessionId: origin.sessionId,
+        title: [document.title, action].filter(Boolean).join(" · "),
+        componentId: DELIVERABLES_VIEW,
+        target: encodeTarget({
+          document: document.id,
+          revision: document.head,
+        }),
+      });
+    }
+  } while (before !== undefined);
+  return reviews;
 }
 
 /** Offer reviews for recorded revisions that are still the head of a document. */
@@ -108,12 +87,7 @@ export function DeliverableReviews({ context, locale }: PluginComponentProps) {
   const { value: reviews, error } = useRuntimeSnapshot(
     context,
     history
-      ? [
-          contributionTopic(context),
-          { name: "sessions" },
-          { name: "runs" },
-          { name: "tools" },
-        ]
+      ? [contributionTopic(context), { name: "sessions" }, { name: "runs" }]
       : [],
     async (signal) => {
       if (history) {

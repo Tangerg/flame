@@ -127,6 +127,23 @@ const call = (name: string, input: unknown): ScriptedReply => ({
 // whose markers can appear in the same transcript.
 const SCRIPT: readonly ScriptRule[] = [
   {
+    when: (turn) => said(turn, "E2E_PUBLISH_DOCUMENT") && turn.toolResults === 0,
+    reply: () => call("search_tools", { names: ["deliverables_create"] }),
+  },
+  {
+    when: (turn) =>
+      said(turn, "E2E_PUBLISH_DOCUMENT") &&
+      turn.tools.has("deliverables_create") &&
+      turn.toolResults === 1,
+    reply: () =>
+      call("deliverables_create", {
+        title: "Review the dispatch",
+        format: "docx",
+        content: { title: "Dispatch", blocks: [{ type: "paragraph", runs: [{ text: "Ready" }] }] },
+        provenance: { sources: [], assumptions: [], units: "", reproduction: "" },
+      }),
+  },
+  {
     when: (turn) =>
       said(turn, "E2E_RICH_TRANSFER") && turn.tools.has("delegate_task") && turn.toolResults === 1,
     reply: () =>

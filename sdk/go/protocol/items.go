@@ -155,6 +155,23 @@ type ListResultsRequest struct {
 	Order           ItemOrder `json:"order,omitempty"`
 }
 
+type ResultOriginsRequest struct {
+	InvocationIDs   []string `json:"invocationIds"`
+	IncludeChildren *bool    `json:"includeChildren,omitzero"`
+}
+
+// ResultOrigin locates the original published result, excluding copies made by forks.
+type ResultOrigin struct {
+	SessionKey
+	ItemID string `json:"itemId"`
+	Tool   ToolID `json:"tool"`
+}
+
+type ResultOrigins struct {
+	// Keys are invocation IDs supplied by Runtime to the executing Tool.
+	Origins map[string]ResultOrigin `json:"origins"`
+}
+
 type ResultRecord struct {
 	SessionKey
 	ItemID     string         `json:"itemId"`

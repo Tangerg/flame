@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.ae33ba5e3085594f5f17be56ca3f9b14d8c05d7d318702a1d1587ba66360d977",
+  "protocolVersion": "flame.rpc.94ba5ff754b15e9d63d3f4dfff8b1e8c591ce19baf9e0a07e5d0c64a47a69343",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -13173,6 +13173,73 @@
         }
       },
       "unevaluatedProperties": false
+    },
+    "ResultOrigin": {
+      "type": "object",
+      "properties": {
+        "historyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
+        },
+        "itemId": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
+        },
+        "tool": {
+          "$ref": "#/$defs/ToolID"
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "historyId",
+        "itemId",
+        "sessionId",
+        "tool"
+      ]
+    },
+    "ResultOrigins": {
+      "type": "object",
+      "properties": {
+        "origins": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ResultOrigin"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "origins"
+      ]
+    },
+    "ResultOriginsRequest": {
+      "type": "object",
+      "properties": {
+        "includeChildren": {
+          "type": "boolean"
+        },
+        "invocationIds": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {
+            "type": "string",
+            "maxLength": 256,
+            "pattern": "^[^\\p{C}\\p{Z}]*$"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "invocationIds"
+      ]
     },
     "ResultRecord": {
       "type": "object",

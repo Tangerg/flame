@@ -773,6 +773,17 @@ func (l ListItemsRequest) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (r ResultOriginsRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyItems("invocationIds", r.InvocationIDs),
+		maxItems("invocationIds", r.InvocationIDs, 500),
+		identifierItems("invocationIds", r.InvocationIDs),
+		maxItemLength("invocationIds", r.InvocationIDs, 256),
+	)
+	return violations
+}
+
 func (l ListResultsRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	if object.present("sessionId") {
@@ -4720,6 +4731,19 @@ func (r RestorePreview) validateWire(object wireObject) []FieldError {
 		nonEmptyText("workspaceId", r.WorkspaceID),
 		forbiddenWhen(object.equals("mode", "create"), "existing", object),
 		requiredWhen(object.equals("mode", "replace"), "existing", object),
+	)
+	return violations
+}
+
+func (r ResultOrigin) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("sessionId", r.SessionID),
+		identifier("sessionId", r.SessionID),
+		maxLength("sessionId", r.SessionID, 256),
+		nonEmptyText("historyId", r.HistoryID),
+		identifier("historyId", r.HistoryID),
+		maxLength("historyId", r.HistoryID, 256),
 	)
 	return violations
 }

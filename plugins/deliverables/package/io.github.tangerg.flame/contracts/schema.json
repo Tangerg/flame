@@ -470,6 +470,27 @@
         {
           "additionalProperties": false,
           "properties": {
+            "author": {
+              "additionalProperties": false,
+              "properties": {
+                "invocationId": {
+                  "type": "string"
+                },
+                "origin": {
+                  "enum": [
+                    "human",
+                    "model",
+                    "automatic"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "origin",
+                "invocationId"
+              ],
+              "type": "object"
+            },
             "createdAt": {
               "maxLength": 40,
               "minLength": 1,
@@ -613,6 +634,7 @@
             "id",
             "documentId",
             "createdAt",
+            "author",
             "format",
             "sha256",
             "size",
@@ -625,6 +647,27 @@
         {
           "additionalProperties": false,
           "properties": {
+            "author": {
+              "additionalProperties": false,
+              "properties": {
+                "invocationId": {
+                  "type": "string"
+                },
+                "origin": {
+                  "enum": [
+                    "human",
+                    "model",
+                    "automatic"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "origin",
+                "invocationId"
+              ],
+              "type": "object"
+            },
             "createdAt": {
               "maxLength": 40,
               "minLength": 1,
@@ -766,6 +809,7 @@
             "id",
             "documentId",
             "createdAt",
+            "author",
             "format",
             "sha256",
             "size",
@@ -876,6 +920,27 @@
         {
           "additionalProperties": false,
           "properties": {
+            "author": {
+              "additionalProperties": false,
+              "properties": {
+                "invocationId": {
+                  "type": "string"
+                },
+                "origin": {
+                  "enum": [
+                    "human",
+                    "model",
+                    "automatic"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "origin",
+                "invocationId"
+              ],
+              "type": "object"
+            },
             "createdAt": {
               "maxLength": 40,
               "minLength": 1,
@@ -1019,6 +1084,7 @@
             "id",
             "documentId",
             "createdAt",
+            "author",
             "format",
             "sha256",
             "size",
@@ -1031,6 +1097,27 @@
         {
           "additionalProperties": false,
           "properties": {
+            "author": {
+              "additionalProperties": false,
+              "properties": {
+                "invocationId": {
+                  "type": "string"
+                },
+                "origin": {
+                  "enum": [
+                    "human",
+                    "model",
+                    "automatic"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "origin",
+                "invocationId"
+              ],
+              "type": "object"
+            },
             "createdAt": {
               "maxLength": 40,
               "minLength": 1,
@@ -1172,6 +1259,7 @@
             "id",
             "documentId",
             "createdAt",
+            "author",
             "format",
             "sha256",
             "size",
@@ -1449,6 +1537,27 @@
         {
           "additionalProperties": false,
           "properties": {
+            "author": {
+              "additionalProperties": false,
+              "properties": {
+                "invocationId": {
+                  "type": "string"
+                },
+                "origin": {
+                  "enum": [
+                    "human",
+                    "model",
+                    "automatic"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "origin",
+                "invocationId"
+              ],
+              "type": "object"
+            },
             "createdAt": {
               "maxLength": 40,
               "minLength": 1,
@@ -1592,6 +1701,7 @@
             "id",
             "documentId",
             "createdAt",
+            "author",
             "format",
             "sha256",
             "size",
@@ -1604,6 +1714,27 @@
         {
           "additionalProperties": false,
           "properties": {
+            "author": {
+              "additionalProperties": false,
+              "properties": {
+                "invocationId": {
+                  "type": "string"
+                },
+                "origin": {
+                  "enum": [
+                    "human",
+                    "model",
+                    "automatic"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "origin",
+                "invocationId"
+              ],
+              "type": "object"
+            },
             "createdAt": {
               "maxLength": 40,
               "minLength": 1,
@@ -1745,6 +1876,7 @@
             "id",
             "documentId",
             "createdAt",
+            "author",
             "format",
             "sha256",
             "size",
@@ -1863,6 +1995,27 @@
               {
                 "additionalProperties": false,
                 "properties": {
+                  "author": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "invocationId": {
+                        "type": "string"
+                      },
+                      "origin": {
+                        "enum": [
+                          "human",
+                          "model",
+                          "automatic"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "origin",
+                      "invocationId"
+                    ],
+                    "type": "object"
+                  },
                   "createdAt": {
                     "maxLength": 40,
                     "minLength": 1,
@@ -2006,6 +2159,7 @@
                   "id",
                   "documentId",
                   "createdAt",
+                  "author",
                   "format",
                   "sha256",
                   "size",
@@ -2018,6 +2172,27 @@
               {
                 "additionalProperties": false,
                 "properties": {
+                  "author": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "invocationId": {
+                        "type": "string"
+                      },
+                      "origin": {
+                        "enum": [
+                          "human",
+                          "model",
+                          "automatic"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "origin",
+                      "invocationId"
+                    ],
+                    "type": "object"
+                  },
                   "createdAt": {
                     "maxLength": 40,
                     "minLength": 1,
@@ -2159,6 +2334,7 @@
                   "id",
                   "documentId",
                   "createdAt",
+                  "author",
                   "format",
                   "sha256",
                   "size",
@@ -2282,6 +2458,27 @@
         {
           "additionalProperties": false,
           "properties": {
+            "author": {
+              "additionalProperties": false,
+              "properties": {
+                "invocationId": {
+                  "type": "string"
+                },
+                "origin": {
+                  "enum": [
+                    "human",
+                    "model",
+                    "automatic"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "origin",
+                "invocationId"
+              ],
+              "type": "object"
+            },
             "createdAt": {
               "maxLength": 40,
               "minLength": 1,
@@ -2425,6 +2622,7 @@
             "id",
             "documentId",
             "createdAt",
+            "author",
             "format",
             "sha256",
             "size",
@@ -2437,6 +2635,27 @@
         {
           "additionalProperties": false,
           "properties": {
+            "author": {
+              "additionalProperties": false,
+              "properties": {
+                "invocationId": {
+                  "type": "string"
+                },
+                "origin": {
+                  "enum": [
+                    "human",
+                    "model",
+                    "automatic"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "origin",
+                "invocationId"
+              ],
+              "type": "object"
+            },
             "createdAt": {
               "maxLength": 40,
               "minLength": 1,
@@ -2578,6 +2797,7 @@
             "id",
             "documentId",
             "createdAt",
+            "author",
             "format",
             "sha256",
             "size",
@@ -2638,6 +2858,30 @@
               "head": {
                 "pattern": "^[a-f0-9]{64}$",
                 "type": "string"
+              },
+              "headCall": {
+                "additionalProperties": false,
+                "properties": {
+                  "invocationId": {
+                    "type": "string"
+                  },
+                  "operation": {
+                    "enum": [
+                      "create",
+                      "import",
+                      "copy",
+                      "edit",
+                      "recalculate",
+                      "restore"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "invocationId",
+                  "operation"
+                ],
+                "type": "object"
               },
               "id": {
                 "pattern": "^[a-f0-9]{64}$",
@@ -2979,6 +3223,27 @@
             {
               "additionalProperties": false,
               "properties": {
+                "author": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "invocationId": {
+                      "type": "string"
+                    },
+                    "origin": {
+                      "enum": [
+                        "human",
+                        "model",
+                        "automatic"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "origin",
+                    "invocationId"
+                  ],
+                  "type": "object"
+                },
                 "createdAt": {
                   "maxLength": 40,
                   "minLength": 1,
@@ -3122,6 +3387,7 @@
                 "id",
                 "documentId",
                 "createdAt",
+                "author",
                 "format",
                 "sha256",
                 "size",
@@ -3134,6 +3400,27 @@
             {
               "additionalProperties": false,
               "properties": {
+                "author": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "invocationId": {
+                      "type": "string"
+                    },
+                    "origin": {
+                      "enum": [
+                        "human",
+                        "model",
+                        "automatic"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "origin",
+                    "invocationId"
+                  ],
+                  "type": "object"
+                },
                 "createdAt": {
                   "maxLength": 40,
                   "minLength": 1,
@@ -3275,6 +3562,7 @@
                 "id",
                 "documentId",
                 "createdAt",
+                "author",
                 "format",
                 "sha256",
                 "size",
@@ -3320,6 +3608,27 @@
         {
           "additionalProperties": false,
           "properties": {
+            "author": {
+              "additionalProperties": false,
+              "properties": {
+                "invocationId": {
+                  "type": "string"
+                },
+                "origin": {
+                  "enum": [
+                    "human",
+                    "model",
+                    "automatic"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "origin",
+                "invocationId"
+              ],
+              "type": "object"
+            },
             "createdAt": {
               "maxLength": 40,
               "minLength": 1,
@@ -3463,6 +3772,7 @@
             "id",
             "documentId",
             "createdAt",
+            "author",
             "format",
             "sha256",
             "size",
@@ -3475,6 +3785,27 @@
         {
           "additionalProperties": false,
           "properties": {
+            "author": {
+              "additionalProperties": false,
+              "properties": {
+                "invocationId": {
+                  "type": "string"
+                },
+                "origin": {
+                  "enum": [
+                    "human",
+                    "model",
+                    "automatic"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "origin",
+                "invocationId"
+              ],
+              "type": "object"
+            },
             "createdAt": {
               "maxLength": 40,
               "minLength": 1,
@@ -3616,6 +3947,7 @@
             "id",
             "documentId",
             "createdAt",
+            "author",
             "format",
             "sha256",
             "size",
@@ -4227,6 +4559,27 @@
         {
           "additionalProperties": false,
           "properties": {
+            "author": {
+              "additionalProperties": false,
+              "properties": {
+                "invocationId": {
+                  "type": "string"
+                },
+                "origin": {
+                  "enum": [
+                    "human",
+                    "model",
+                    "automatic"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "origin",
+                "invocationId"
+              ],
+              "type": "object"
+            },
             "createdAt": {
               "maxLength": 40,
               "minLength": 1,
@@ -4370,6 +4723,7 @@
             "id",
             "documentId",
             "createdAt",
+            "author",
             "format",
             "sha256",
             "size",
@@ -4382,6 +4736,27 @@
         {
           "additionalProperties": false,
           "properties": {
+            "author": {
+              "additionalProperties": false,
+              "properties": {
+                "invocationId": {
+                  "type": "string"
+                },
+                "origin": {
+                  "enum": [
+                    "human",
+                    "model",
+                    "automatic"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "origin",
+                "invocationId"
+              ],
+              "type": "object"
+            },
             "createdAt": {
               "maxLength": 40,
               "minLength": 1,
@@ -4523,6 +4898,7 @@
             "id",
             "documentId",
             "createdAt",
+            "author",
             "format",
             "sha256",
             "size",
@@ -5553,6 +5929,27 @@
         {
           "additionalProperties": false,
           "properties": {
+            "author": {
+              "additionalProperties": false,
+              "properties": {
+                "invocationId": {
+                  "type": "string"
+                },
+                "origin": {
+                  "enum": [
+                    "human",
+                    "model",
+                    "automatic"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "origin",
+                "invocationId"
+              ],
+              "type": "object"
+            },
             "createdAt": {
               "maxLength": 40,
               "minLength": 1,
@@ -5696,6 +6093,7 @@
             "id",
             "documentId",
             "createdAt",
+            "author",
             "format",
             "sha256",
             "size",
@@ -5708,6 +6106,27 @@
         {
           "additionalProperties": false,
           "properties": {
+            "author": {
+              "additionalProperties": false,
+              "properties": {
+                "invocationId": {
+                  "type": "string"
+                },
+                "origin": {
+                  "enum": [
+                    "human",
+                    "model",
+                    "automatic"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "origin",
+                "invocationId"
+              ],
+              "type": "object"
+            },
             "createdAt": {
               "maxLength": 40,
               "minLength": 1,
@@ -5849,6 +6268,7 @@
             "id",
             "documentId",
             "createdAt",
+            "author",
             "format",
             "sha256",
             "size",

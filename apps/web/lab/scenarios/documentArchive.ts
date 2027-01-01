@@ -109,6 +109,7 @@ function history(doc: Document): Revision[] {
       documentId: doc.id,
       format: doc.format,
       createdAt: parent ? ago(4) : doc.createdAt,
+      author: { origin: "human", invocationId: id },
       operation: parent ? "edit" : "import",
       ...(parent && { parent }),
       sha256: id,

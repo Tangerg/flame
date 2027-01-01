@@ -108,6 +108,8 @@ import type {
   ListFilesRequest,
   ListItemsRequest,
   ListResultsRequest,
+  ResultOrigins,
+  ResultOriginsRequest,
   ResultRecord,
   ListRequestsRequest,
   GetRequestRequest,
@@ -399,6 +401,7 @@ export interface Methods {
     get: (request: GetItemRequest, signal?: AbortSignal) => Promise<Item>;
     list: (request: ListItemsRequest, signal?: AbortSignal) => AutoPagingPromise<ItemPage>;
     result: (request: GetItemRequest, signal?: AbortSignal) => Promise<ResultRecord>;
+    resultOrigins: (request: ResultOriginsRequest, signal?: AbortSignal) => Promise<ResultOrigins>;
     results: (
       request: ListResultsRequest,
       signal?: AbortSignal,
@@ -754,6 +757,7 @@ export function createMethods(
     },
     items: {
       result: (request, signal) => call("items.result", request, signal),
+      resultOrigins: (request, signal) => call("items.resultOrigins", request, signal),
       results: (request, signal) => call("items.results", request, signal),
       get: (request, signal) => call("items.get", request, signal),
       list: (request, signal) => call("items.list", request, signal),

@@ -10,8 +10,10 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -37,6 +39,42 @@ func itemRecordSQL(columns string) string {
     JOIN sessions s ON s.id=h.session_id
     JOIN runs r ON r.run_id=h.run_id
     WHERE h.kind!='reasoning'`
+}
+
+// A fork copies history without executing a second invocation.
+const executedHere = `t.item_id=h.item_id AND t.session_id=h.session_id AND t.state=?`
+
+var resultTool = sqljson.New[tool.Identity]("tool_identity")
+
+// A plugin knows its invocation before Runtime commits the corresponding Item.
+// Look up the completed calls directly, without reading the result bodies.
+func (t *TranscriptStore) ResultOrigins(ctx context.Context, ids []string, includeChildren bool) ([]sessions.ResultOrigin, error) {
+	keys, err := json.Marshal(ids)
+	if err != nil {
+		return nil, err
+	}
+	query := `SELECT t.call_id, h.session_id, s.history_id, h.item_id, ` + recordedTool + `
+		FROM tool_invocations t
+		JOIN history_items h ON ` + executedHere + `
+		JOIN sessions s ON s.id=h.session_id
+		JOIN runs r ON r.run_id=h.run_id
+		WHERE t.call_id IN (SELECT value FROM json_each(?)) AND ` + completedToolResult
+	if !includeChildren {
+		query += " AND r.parent_run_id IS NULL"
+	}
+	var origins []sessions.ResultOrigin
+	err = t.db.eachRow(ctx, query, []any{runs.ToolInvocationCompleted, string(keys)}, func(row scanRow) error {
+		var origin sessions.ResultOrigin
+		if err := row.Scan(&origin.InvocationID, &origin.SessionID, &origin.HistoryID, &origin.ItemID, resultTool.Into(&origin.Tool)); err != nil {
+			return err
+		}
+		origins = append(origins, origin)
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("persistence: locate Tool results: %w", err)
+	}
+	return origins, nil
 }
 
 func (t *TranscriptStore) LastOrdinal(ctx context.Context, id identity.SessionID) (int64, error) {
@@ -111,9 +149,8 @@ func (t *TranscriptStore) walkItems(ctx context.Context, columns string, f sessi
 		if err != nil {
 			return sessions.ItemPosition{}, err
 		}
-		// A fork copies history without executing a second invocation.
 		query += " AND " + completedToolResult + " AND " + recordedTool + `=?
-            AND EXISTS (SELECT 1 FROM tool_invocations t WHERE t.item_id=h.item_id AND t.session_id=h.session_id AND t.state=?)`
+            AND EXISTS (SELECT 1 FROM tool_invocations t WHERE ` + executedHere + `)`
 		args = append(args, wanted.String(), runs.ToolInvocationCompleted)
 		if !after.ItemID.IsZero() {
 			query += " AND (h.tool_finished_at,h.item_id)" + comparison + "(?,?)"

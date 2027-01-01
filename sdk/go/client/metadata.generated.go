@@ -54,6 +54,7 @@ var methodMetadata = map[string]methodMeta{
 	"items.get":                   {Name: "items.get", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Item](), Event: nil, ResultNullable: false, ReturnsDecision: false},
 	"items.list":                  {Name: "items.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.ItemPage](), Event: nil, ResultNullable: false, ReturnsDecision: false},
 	"items.result":                {Name: "items.result", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.ResultRecord](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"items.resultOrigins":         {Name: "items.resultOrigins", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.ResultOrigins](), Event: nil, ResultNullable: false, ReturnsDecision: false},
 	"items.results":               {Name: "items.results", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.ResultRecord]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
 	"inputs.get":                  {Name: "inputs.get", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.InputRecord](), Event: nil, ResultNullable: false, ReturnsDecision: false},
 	"tasks.create":                {Name: "tasks.create", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.TaskTree](), Event: nil, ResultNullable: false, ReturnsDecision: true},

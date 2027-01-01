@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.ae33ba5e3085594f5f17be56ca3f9b14d8c05d7d318702a1d1587ba66360d977` · 135 methods
+Protocol `flame.rpc.94ba5ff754b15e9d63d3f4dfff8b1e8c591ce19baf9e0a07e5d0c64a47a69343` · 136 methods
 
 ## Methods
 
@@ -58,6 +58,7 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `items.get` | query | unary | none | none | — | — | `not_found`, `history_changed`, `item_not_committed` |
 | `items.list` | query | unary | none | cursor | — | `childRuns` | `not_found`, `history_changed`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `items.result` | query | unary | none | none | — | — | `not_found`, `history_changed`, `result_unavailable` |
+| `items.resultOrigins` | query | unary | none | none | — | `childRuns` | `capability_unavailable` |
 | `items.results` | query | unary | none | cursor | — | `childRuns` | `not_found`, `history_changed`, `source_changed`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `inputs.get` | query | unary | none | none | — | — | `not_found`, `history_changed`, `input_unavailable` |
 | `tasks.create` | command | unary | ownerRuntime | none | — | `git` | `not_found`, `workspace_changed`, `vcs_unavailable`, `launch_forbidden`, `task_conflict`, `capability_unavailable` |
@@ -552,6 +553,10 @@ TypeScript validator from this single registry projection.
 | `ListItemsRequest` | `runId` | `nonEmpty` |
 | `ListItemsRequest` | `runId` | `identity` |
 | `ListItemsRequest` | `runId` | `maxLength(256)` |
+| `ResultOriginsRequest` | `invocationIds` | `nonEmptyItems` |
+| `ResultOriginsRequest` | `invocationIds` | `maxItems(500)` |
+| `ResultOriginsRequest` | `invocationIds` | `identityItems` |
+| `ResultOriginsRequest` | `invocationIds` | `maxItemLength(256)` |
 | `ListResultsRequest` | `sessionId` | `nonEmpty` |
 | `ListResultsRequest` | `sessionId` | `identity` |
 | `ListResultsRequest` | `sessionId` | `maxLength(256)` |
@@ -1286,6 +1291,7 @@ available. Refusal is `capability_unavailable` — never a silent downgrade.
 | `runs.list` | `includeChildren` == `true` | `childRuns` |
 | `runs.list` | `parentRunId` present | `childRuns` |
 | `items.list` | `includeChildren` == `true` | `childRuns` |
+| `items.resultOrigins` | `includeChildren` == `true` | `childRuns` |
 | `items.results` | `includeChildren` == `true` | `childRuns` |
 | `tasks.create` | always | `git` |
 | `tasks.list` | always | `git` |

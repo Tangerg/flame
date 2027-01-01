@@ -45,6 +45,24 @@ type ItemPosition struct {
 	ItemID     identity.ItemID
 }
 
+type ResultOrigin struct {
+	InvocationID string
+	SessionID    identity.SessionID
+	HistoryID    string
+	ItemID       identity.ItemID
+	Tool         tool.Identity
+}
+
+func (c *QueryCoordinator) ResultOrigins(ctx context.Context, ids []string, includeChildren bool) ([]ResultOrigin, error) {
+	var origins []ResultOrigin
+	err := c.readSnapshot(ctx, func(ctx context.Context) error {
+		var err error
+		origins, err = c.transcript.ResultOrigins(ctx, ids, includeChildren)
+		return err
+	})
+	return origins, err
+}
+
 type ItemRecord struct {
 	transcript.Item
 	HistoryID     string
