@@ -97,6 +97,7 @@ export function PluginInternals({
             ),
           ],
           [t("plugins.digest"), mono(selected.digest)],
+          [t("plugins.log"), release.backend ? mono("plugins.log") : null],
         ]}
       />
       {dependent.length > 0 && (

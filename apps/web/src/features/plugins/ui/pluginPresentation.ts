@@ -1,4 +1,9 @@
-import type { PluginClientComponent, PluginLabel, Release } from "@flame/runtime-client/wire";
+import type {
+  BackendState,
+  PluginClientComponent,
+  PluginLabel,
+  Release,
+} from "@flame/runtime-client/wire";
 import { type InstalledPackage, packageScopedId } from "@/features/plugins/adapters/packages";
 import { DISTRIBUTION } from "@/features/plugins/adapters/pluginTasks";
 import { localizedText } from "@flame/component-sdk";
@@ -9,6 +14,10 @@ export interface ListedPlugin {
   readonly description: string;
   /** Installed by the person, not with Flame. */
   readonly isOwn: boolean;
+  /** All it does is translate Flame. */
+  readonly isLanguage: boolean;
+  /** There is something to set in it, or there are skills to choose from. */
+  readonly isConfigurable: boolean;
   readonly searchText: string;
   readonly viewId?: string;
   readonly settingsId?: string;
@@ -30,11 +39,14 @@ export function listedPlugin(installation: InstalledPackage, locale: string): Li
   const settings = only(release.components, "settingsPane");
   const view = only(release.components, "workspaceView");
   const { name, description } = labelIn(locale, selected);
+  const contents = releaseContents(release, locale);
   return {
     installation,
     name,
     description,
     isOwn: source.kind !== "catalog" || source.catalogId !== DISTRIBUTION,
+    isLanguage: contents.length === 1 && contents[0]!.kind === "languages",
+    isConfigurable: release.inputs.length + release.skills.length > 0,
     searchText: [name, description, selected.title, selected.name, selected.description]
       .join("\n")
       .toLowerCase(),
@@ -42,6 +54,29 @@ export function listedPlugin(installation: InstalledPackage, locale: string): Li
     settingsId: settings && packageScopedId(id, settings.id),
   };
 }
+
+/** The release that waits to be accepted. One of Flame's own is still to be fetched. */
+export function waitingUpdate({ installation }: ListedPlugin) {
+  const { distributionDigest, management, selected, source, staged } = installation;
+  if (staged) return { version: staged.packageVersion };
+  if (
+    management !== "distribution" ||
+    source.kind !== "catalog" ||
+    !distributionDigest ||
+    distributionDigest === selected.digest
+  ) {
+    return undefined;
+  }
+  const { entryId } = source;
+  return { choice: { catalogId: DISTRIBUTION, entryId, sha256: distributionDigest } };
+}
+
+/** It is in use, but not as it should be until the person does something. */
+export const needsAttention = (plugin: ListedPlugin, backend: BackendState | undefined) =>
+  plugin.installation.enabled &&
+  (plugin.installation.realization !== "available" ||
+    backend === "failed" ||
+    waitingUpdate(plugin) !== undefined);
 
 const CONTENTS = {
   views: ({ components }, locale) =>

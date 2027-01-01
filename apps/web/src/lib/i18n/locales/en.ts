@@ -408,6 +408,7 @@ export const en = {
   "plugins.file": "Plugin package",
   "plugins.file.choose": "Choose a ZIP file",
   "plugins.gone": "This plugin is no longer installed.",
+  "plugins.group.attention": "Needs attention",
   "plugins.group.flame": "Included with Flame",
   "plugins.group.own": "Installed by you",
   "plugins.id": "Package ID",
@@ -421,6 +422,7 @@ export const en = {
   "plugins.installing": "Installing plugin…",
   "plugins.isolated": "Runs isolated from your system",
   "plugins.isolation": "Permissions",
+  "plugins.log": "Log",
   "plugins.manifest": "Manifest",
   "plugins.omittedSkill": "The skill “{{name}}” isn’t valid and was left out. ({{reason}})",
   "plugins.open": "Open",
@@ -431,9 +433,8 @@ export const en = {
   "plugins.points.order": "Explicit contribution order (JSON array)",
   "plugins.points.target": "Target reference",
   "plugins.points.title": "Extension points",
-  "plugins.problem.files":
-    "This release’s files failed verification, so its components are unavailable.",
-  "plugins.problem.stopped": "Its program isn’t running. The reason is in plugins.log.",
+  "plugins.problem.files": "Its files are missing or damaged, so it can’t be used.",
+  "plugins.problem.stopped": "Its program isn’t running.",
   "plugins.problem.unsupported": "Its program can’t run on this system.",
   "plugins.refused.changed":
     "Something changed in the meantime. Check the current state and try again.",

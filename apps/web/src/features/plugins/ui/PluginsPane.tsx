@@ -1,4 +1,4 @@
-import { use, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { use, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import {
   Announcement,
   AsyncContent,
@@ -24,6 +24,7 @@ import { useRuntimeLocationLabel } from "@/features/connection/public/runtimeLoc
 import { useNotifications } from "@/features/notifications/public/notifier";
 import type { PackageChoice } from "@/features/plugins/adapters/packageSource";
 import {
+  configurationId,
   installationOf,
   packageId,
   useBackends,
@@ -56,7 +57,7 @@ import { CommandNotice } from "./CommandNotice";
 import { InstallDialog } from "./InstallDialog";
 import { PendingCommands } from "./PendingCommands";
 import { PluginErrors } from "./PluginErrors";
-import { labelIn, listedPlugin, type ListedPlugin } from "./pluginPresentation";
+import { labelIn, listedPlugin, needsAttention, type ListedPlugin } from "./pluginPresentation";
 import { PluginRow, type PluginTask } from "./PluginRow";
 import { PluginSettingsDialog } from "./PluginSettingsDialog";
 import { ProviderSelections } from "./ProviderSelections";
@@ -64,6 +65,13 @@ import { SharedEffectSettings } from "./SharedEffects";
 import { UpdateDialog } from "./UpdateDialog";
 
 type Task = { kind: "install" } | { kind: PluginTask; plugin: ListedPlugin };
+
+const GROUPS = [
+  { id: "attention", title: "plugins.group.attention" },
+  { id: "own", title: "plugins.group.own" },
+  { id: "flame", title: "plugins.group.flame" },
+  { id: "languages", title: "plugins.contents.languages" },
+] as const;
 
 export function PluginsPane() {
   const operations = useInstalledPlugins().useOperations();
@@ -114,6 +122,8 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const [newest, setNewest] = useState<string>();
+  const [urgent, setUrgent] = useState<ReadonlySet<string>>();
+  const [isSettled, setIsSettled] = useState(false);
   const installButton = useRef<HTMLButtonElement>(null);
   const triggers = useRef(new Map<string, HTMLButtonElement>());
   const landing = useRef<string>(undefined);
@@ -133,7 +143,9 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
   if (sought && task?.kind !== "install") setTask({ kind: "install" });
 
   const visible = useContentVisible();
-  const linked = installationOf(workspace.navigation.useViewTarget(WORKSPACE_SETTINGS_VIEW) ?? "");
+  const target = workspace.navigation.useViewTarget(WORKSPACE_SETTINGS_VIEW) ?? "";
+  const linked = installationOf(target);
+  const wantsSettings = !!linked && target === configurationId(linked);
   const [followed, setFollowed] = useState<string>();
   if (linked !== followed) {
     setFollowed(linked);
@@ -142,37 +154,40 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
       setExpanded((ids) => new Set(ids).add(linked));
     }
   }
-  const revealed = useRef<string>(undefined);
-  const isLinkedListed = installed.data?.some(({ id }) => id === linked);
-  useEffect(() => {
-    if (!linked) revealed.current = undefined;
-    if (!linked || !visible || !isLinkedListed || revealed.current === linked) return;
-    const trigger = triggers.current.get(linked);
-    if (!trigger || isConcealed(trigger)) return;
-    revealed.current = linked;
-    reveal(trigger);
-    trigger.focus({ preventScroll: true });
-  }, [linked, isLinkedListed, visible]);
 
   const { compare } = new Intl.Collator(locale, { numeric: true });
-  const plugins = installed.data
+  const all = installed.data
     ?.map((installation) => listedPlugin(installation, locale))
     .sort((a, b) => compare(a.name, b.name));
+  const backendOf = new Map(
+    backends.data?.map(({ installationId, state }) => [installationId, state]),
+  );
+  // Settled once for each visit: a row must not move while it is dealt with.
+  if (!visible && isSettled) setIsSettled(false);
+  if (visible && !isSettled && all && !backends.isPending) {
+    const waiting = all.filter((plugin) =>
+      needsAttention(plugin, backendOf.get(plugin.installation.id)),
+    );
+    setUrgent(new Set(waiting.map(({ installation }) => installation.id)));
+    setIsSettled(true);
+  }
+  const plugins = urgent && all;
+  const revealed = useRef<string>(undefined);
+  const isLinkedListed = plugins?.some(({ installation }) => installation.id === linked);
+  const groupOf = ({ installation, isLanguage, isOwn }: ListedPlugin) => {
+    if (urgent!.has(installation.id)) return "attention";
+    if (isOwn) return "own";
+    return isLanguage ? "languages" : "flame";
+  };
+  const isMixed = new Set(plugins?.map(groupOf)).size > 1;
   const query = search.trim().toLowerCase();
   const shown = plugins?.filter(({ searchText }) => searchText.includes(query)) ?? [];
-  const groups = [true, false]
-    .map((isOwn) => ({ isOwn, plugins: shown.filter((plugin) => plugin.isOwn === isOwn) }))
-    .filter((group) => group.plugins.length);
-  const isMixed = plugins?.some(({ isOwn }) => isOwn !== plugins[0]!.isOwn) === true;
+  const groups = Map.groupBy(shown, groupOf);
   const errorsOf = Map.groupBy(errors, ({ plugin }) => installationOf(plugin));
   const otherErrors = errors.filter(({ plugin }) => {
     const owner = installationOf(plugin);
     return !installed.data?.some(({ id }) => id === owner);
   });
-
-  const backendOf = new Map(
-    backends.data?.map(({ installationId, state }) => [installationId, state]),
-  );
 
   const installing = states.get(INSTALLING);
   const concerned = task && "plugin" in task ? task : undefined;
@@ -189,6 +204,24 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
     setSaid(undefined);
     setTask({ kind, plugin });
   };
+  const openLinkedSettings = useEffectEvent((opener: HTMLElement) => {
+    // The link has done its work, so that neither a reload nor the way back repeats it.
+    workspace.navigation.replaceViewTarget(WORKSPACE_SETTINGS_VIEW, packageId(linked!));
+    const plugin = plugins!.find(({ installation }) => installation.id === linked)!;
+    if (plugin.isConfigurable && !isHeld(states.get(linked!))) begin("configure", plugin, opener);
+  });
+  useEffect(() => {
+    if (!linked) revealed.current = undefined;
+    if (!linked || !visible || !isLinkedListed) return;
+    const trigger = triggers.current.get(linked);
+    if (!trigger || isConcealed(trigger)) return;
+    if (revealed.current !== linked) {
+      revealed.current = linked;
+      reveal(trigger);
+      trigger.focus({ preventScroll: true });
+    }
+    if (wantsSettings) openLinkedSettings(trigger);
+  }, [linked, wantsSettings, isLinkedListed, visible]);
   // A dialog that makes way for the next one is closed as well.
   const close = () => setTask((current) => (current === task ? undefined : current));
   // The person may have gone on to something else before the answer came.
@@ -253,7 +286,7 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
         }
         empty={
           !!plugins &&
-          !groups.length && {
+          !groups.size && {
             icon: iconGlyph("plug"),
             title: t(plugins.length ? "plugins.search.none" : "plugins.empty"),
           }
@@ -277,11 +310,11 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
           Array.from(settlement.failures, ([id, failure]) => (
             <RealizationFailure key={id} failure={failure} />
           ))}
-        {linked && installed.isSuccess && !isLinkedListed && (
+        {linked && plugins && !isLinkedListed && (
           <Notice status="warning">{t("plugins.gone")}</Notice>
         )}
         <AsyncContent
-          value={installed.data}
+          value={plugins}
           loading={<SkeletonList label={t("common.loading")} />}
           failure={
             installed.error
@@ -313,13 +346,10 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
           </Notice>
         )}
 
-        {groups.map((group) => (
-          <PanelSection
-            key={String(group.isOwn)}
-            title={isMixed && t(group.isOwn ? "plugins.group.own" : "plugins.group.flame")}
-          >
+        {GROUPS.filter(({ id }) => groups.has(id)).map((group) => (
+          <PanelSection key={group.id} title={isMixed && t(group.title)}>
             <RecordGroup variant="list">
-              {group.plugins.map((plugin) => {
+              {groups.get(group.id)!.map((plugin) => {
                 const { installation, viewId, settingsId } = plugin;
                 const { id } = installation;
                 return (
