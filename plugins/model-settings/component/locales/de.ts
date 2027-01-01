@@ -12,8 +12,9 @@ export const de: Record<string, string> = {
     "Das wurde inzwischen geändert. Prüfe die neueste Version und versuche es erneut.",
   "providers.group.configured": "Eingerichtet",
   "providers.group.available": "Verfügbar",
+  "providers.group.plan": "Abos",
   "providers.group.unavailable": "Nicht verfügbar",
-  "providers.group.unavailable.reason":
+  "providers.group.unavailable.note":
     "Kein aktiviertes Plugin bietet sie mehr an.",
   "providers.incomplete": "Einrichtung unvollständig",
   "providers.connection.launch": "Aus der Konfiguration von Flame",
@@ -22,6 +23,9 @@ export const de: Record<string, string> = {
   "providers.actions": "Weitere Aktionen für {{provider}}",
   "providers.connect": "Verbinden",
   "providers.connect.named": "{{provider}} verbinden",
+  "providers.signIn": "Anmelden",
+  "providers.signIn.named": "Bei {{provider}} anmelden",
+  "providers.account": "Konto verwalten",
   "providers.edit.title": "{{provider}}-Verbindung bearbeiten",
   "providers.disconnect": "Verbindung entfernen",
   "providers.disconnect.named": "{{provider}}-Verbindung entfernen",
@@ -31,12 +35,13 @@ export const de: Record<string, string> = {
   "providers.disconnect.managed":
     "Flame verwendet den verwalteten Schlüssel hier nicht mehr. Der Schlüssel selbst bleibt erhalten.",
   "providers.disconnect.address": "Die gespeicherte Basis-URL wird gelöscht.",
-  "providers.interactiveOnly":
-    "Nur für interaktive Unterhaltungen. Nicht für geplante Aufgaben, autonome Ziele oder Hilfsmodelle verfügbar.",
+  "providers.group.plan.note":
+    "Für Unterhaltungen, an denen du teilnimmst, nicht für geplante Aufgaben, selbstständige Ziele oder das Hilfsmodell.",
+  "providers.plan": "Nur für Unterhaltungen, an denen du teilnimmst.",
   "providers.test.unsupported":
     "Kein schreibgeschützter Verbindungstest verfügbar. Es wurde keine Anfrage gesendet.",
   "providers.test.notEntitled":
-    "Dieser Schlüssel hat keinen Abozugriff. Prüfe das Abo und den Arbeitsbereich.",
+    "Kein Abozugriff. Prüfe das Abo und den Arbeitsbereich.",
   "providers.test.quotaExhausted":
     "Ein Abolimit wurde erreicht. Prüfe die nächste Zurücksetzung und die Einstellungen für Mehrkosten.",
   "providers.goBalance":
@@ -45,7 +50,6 @@ export const de: Record<string, string> = {
     "Verwende einen M Plan-Aboschlüssel (sk-cp-). Sobald dein Kontingent aufgebraucht ist, kann MiniMax gekaufte Credits abbuchen.",
   "providers.mimoKeys":
     "Wähle den Cluster aus der MiMo-Konsole. Nur persönliche Schlüssel (tp-) lassen sich testen. Teamschlüssel (ttp-) kannst du ohne Test speichern und verwenden.",
-  "providers.chatgpt": "An- und Abmeldung unter Einstellungen → ChatGPT.",
   "providers.nano":
     "Verwende einen Schlüssel mit „Subscription only“. Bei aktiviertem Guthabenverbrauch sperrt Flame Anfragen.",
   "providers.poe":
@@ -59,6 +63,7 @@ export const de: Record<string, string> = {
   "providers.test.reachable": "Verbindung OK",
   "providers.test.invalidCredentials":
     "Der Anbieter hat den API-Schlüssel abgelehnt.",
+  "providers.test.signedOut": "Die Anmeldung ist nicht mehr gültig.",
   "providers.test.notConfigured":
     "Der Anbieter ist nicht vollständig eingerichtet oder ausgeschaltet.",
   "providers.test.timedOut": "Der Anbieter hat nicht rechtzeitig geantwortet.",

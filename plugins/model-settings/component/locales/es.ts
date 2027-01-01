@@ -13,8 +13,9 @@ export const es: Record<string, string> = {
     "Esto cambió entretanto. Revisa la versión más reciente e inténtalo de nuevo.",
   "providers.group.configured": "Configurados",
   "providers.group.available": "Disponibles",
+  "providers.group.plan": "Planes de suscripción",
   "providers.group.unavailable": "No disponibles",
-  "providers.group.unavailable.reason": "Ningún plugin activado los ofrece ya.",
+  "providers.group.unavailable.note": "Ningún plugin activado los ofrece ya.",
   "providers.incomplete": "Configuración incompleta",
   "providers.connection.launch": "De la configuración de Flame",
   "providers.connection.managed": "Clave gestionada",
@@ -22,6 +23,9 @@ export const es: Record<string, string> = {
   "providers.actions": "Más acciones para {{provider}}",
   "providers.connect": "Conectar",
   "providers.connect.named": "Conectar {{provider}}",
+  "providers.signIn": "Iniciar sesión",
+  "providers.signIn.named": "Iniciar sesión en {{provider}}",
+  "providers.account": "Gestionar la cuenta",
   "providers.edit.title": "Editar la conexión de {{provider}}",
   "providers.disconnect": "Eliminar conexión",
   "providers.disconnect.named": "Eliminar la conexión de {{provider}}",
@@ -31,12 +35,13 @@ export const es: Record<string, string> = {
   "providers.disconnect.managed":
     "Flame deja de usar aquí la clave gestionada. La clave en sí se conserva.",
   "providers.disconnect.address": "Se elimina la URL base guardada.",
-  "providers.interactiveOnly":
-    "Solo para conversaciones interactivas. No está disponible para tareas programadas, objetivos autónomos ni modelos auxiliares.",
+  "providers.group.plan.note":
+    "Para conversaciones en las que participas, no para tareas programadas, objetivos que avanzan solos ni el modelo auxiliar.",
+  "providers.plan": "Solo para conversaciones en las que participas.",
   "providers.test.unsupported":
     "No hay una prueba de solo lectura disponible. No se envió ninguna solicitud.",
   "providers.test.notEntitled":
-    "Esta clave no tiene acceso a la suscripción. Revisa el plan y el espacio de trabajo.",
+    "No hay acceso a la suscripción. Revisa el plan y el espacio de trabajo.",
   "providers.test.quotaExhausted":
     "Se alcanzó un límite de la suscripción. Revisa cuándo se restablece y los ajustes de cobro por exceso.",
   "providers.goBalance":
@@ -45,7 +50,6 @@ export const es: Record<string, string> = {
     "Usa una clave de suscripción de M Plan (sk-cp-). MiniMax puede descontar créditos comprados al agotarse la cuota.",
   "providers.mimoKeys":
     "Elige el clúster que aparece en la consola de MiMo. Solo se pueden probar las claves personales (tp-). Puedes guardar y usar las de equipo (ttp-) sin probarlas.",
-  "providers.chatgpt": "Inicia o cierra sesión en Ajustes → ChatGPT.",
   "providers.nano":
     "Usa una clave «Subscription only». Flame bloquea las solicitudes si se permite gastar saldo.",
   "providers.poe":
@@ -58,6 +62,7 @@ export const es: Record<string, string> = {
   "providers.test.previous": "Prueba de la conexión anterior",
   "providers.test.reachable": "Conexión correcta",
   "providers.test.invalidCredentials": "El proveedor rechazó la clave de API.",
+  "providers.test.signedOut": "La sesión ya no es válida.",
   "providers.test.notConfigured":
     "El proveedor no está bien configurado o está desactivado.",
   "providers.test.timedOut": "El proveedor no respondió a tiempo.",

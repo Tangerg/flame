@@ -12,9 +12,9 @@ export const en: Record<string, string> = {
     "This changed in the meantime. Check the latest version and try again.",
   "providers.group.configured": "Configured",
   "providers.group.available": "Available",
+  "providers.group.plan": "Subscription plans",
   "providers.group.unavailable": "Unavailable",
-  "providers.group.unavailable.reason":
-    "No enabled plugin offers them anymore.",
+  "providers.group.unavailable.note": "No enabled plugin offers them anymore.",
   "providers.incomplete": "Setup incomplete",
   "providers.connection.launch": "From Flame’s configuration",
   "providers.connection.managed": "Managed key",
@@ -22,6 +22,9 @@ export const en: Record<string, string> = {
   "providers.actions": "More actions for {{provider}}",
   "providers.connect": "Connect",
   "providers.connect.named": "Connect {{provider}}",
+  "providers.signIn": "Sign in",
+  "providers.signIn.named": "Sign in to {{provider}}",
+  "providers.account": "Manage account",
   "providers.edit.title": "Edit the {{provider}} connection",
   "providers.disconnect": "Remove connection",
   "providers.disconnect.named": "Remove the {{provider}} connection",
@@ -31,12 +34,13 @@ export const en: Record<string, string> = {
   "providers.disconnect.managed":
     "Flame stops using the managed key here. The key itself is kept.",
   "providers.disconnect.address": "The saved base URL is deleted.",
-  "providers.interactiveOnly":
-    "For interactive conversations only. Unavailable for scheduled tasks, autonomous goals and utility models.",
+  "providers.group.plan.note":
+    "For conversations you take part in, not for schedules, goals that run on their own or the utility model.",
+  "providers.plan": "Only for conversations you take part in.",
   "providers.test.unsupported":
     "No read-only connection test is available. No request was sent.",
   "providers.test.notEntitled":
-    "This key has no subscription access. Check the plan and workspace.",
+    "There is no subscription access here. Check the plan and the workspace.",
   "providers.test.quotaExhausted":
     "A subscription limit has been reached. Check the reset time and overage settings.",
   "providers.goBalance":
@@ -45,7 +49,6 @@ export const en: Record<string, string> = {
     "Use an M Plan subscription key (sk-cp-). MiniMax may deduct purchased Credits once your quota runs out.",
   "providers.mimoKeys":
     "Choose the cluster shown in the MiMo console. Test works only with personal keys (tp-). You can save and use team keys (ttp-) without testing.",
-  "providers.chatgpt": "Manage sign-in and sign-out in Settings → ChatGPT.",
   "providers.nano":
     "Use a Subscription only key. Flame blocks requests when the key allows balance spending.",
   "providers.poe":
@@ -58,6 +61,7 @@ export const en: Record<string, string> = {
   "providers.test.previous": "Previous connection test",
   "providers.test.reachable": "Connection OK",
   "providers.test.invalidCredentials": "The provider rejected the API key.",
+  "providers.test.signedOut": "The sign-in is no longer valid.",
   "providers.test.notConfigured":
     "The provider isn’t fully set up, or it’s turned off.",
   "providers.test.timedOut": "The provider didn’t answer in time.",
