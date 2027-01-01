@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Button,
   EmptyState,
@@ -12,10 +12,11 @@ import {
 } from "@flame/ui";
 import {
   bindOperations,
+  contributionTopic,
+  mutationSettlementIsUnknown,
   useCommands,
   useContextState,
-  contributionTopic,
-  watchRuntimeTopics,
+  useRuntimeSnapshot,
   type WorkbenchContext,
 } from "@flame/component-sdk";
 import {
@@ -32,8 +33,10 @@ import {
 } from "./methods.generated";
 
 type Review = MethodOutputs[typeof listMethod]["reviews"][number];
+type Analysis = MethodOutputs[typeof analyzeMethod];
 type UpdateResult = MethodOutputs[typeof updateMethod];
 type Status = MethodInputs[typeof updateMethod]["status"];
+
 const statusLabels = { open: "Open", resolved: "Resolved" } satisfies Record<
   Status,
   string
@@ -42,255 +45,121 @@ const statusOptions = reviewStatuses.map((value) => ({
   value,
   label: statusLabels[value],
 }));
-type Analysis = MethodOutputs[typeof analyzeMethod];
-type AnalyzerRead =
-  { type: "ready"; available: boolean } | { type: "failed"; message: string };
 
-type BoundContext = WorkbenchContext & {
-  readonly binding: NonNullable<WorkbenchContext["binding"]>;
-};
-type Inspection = {
-  pending: boolean;
-  reviews: Review[];
-  analyzers: AnalyzerRead;
-};
+/** Whether an analyzer is enabled for reviews of this status. */
+async function findAnalyzers(
+  { component, runtime }: WorkbenchContext,
+  reviewStatus: Status,
+  signal: AbortSignal,
+): Promise<{ available: boolean; error?: unknown }> {
+  const { installationId, release } = component;
+  try {
+    const { matches } = await runtime.bindings.point(
+      {
+        owner: { installationId, release },
+        pointId: analyzerPoint,
+        target: { scope: "installation", reference: installationId },
+        attributes: { reviewStatus },
+      },
+      signal,
+    );
+    return { available: matches.length > 0 };
+  } catch (error) {
+    return { available: false, error };
+  }
+}
+
+function resultMessage({ type }: UpdateResult) {
+  if (type === "updated") return "Status saved.";
+  return type === "revisionConflict"
+    ? "The review changed after you read it. Inspect the current revision before submitting another change."
+    : `The change was refused: ${type}.`;
+}
+
+function failureMessage(error: unknown) {
+  return error instanceof Error
+    ? error.message
+    : "The operation could not be completed.";
+}
 
 export function Board({ context }: { context: WorkbenchContext }) {
-  const bound = useMemo(() => {
+  const operations = useMemo(() => {
     if (!context.binding) {
       throw new Error("Reviews requires its declared callable contribution");
     }
-    return { ...context, binding: context.binding };
+    return bindOperations<MethodInputs, MethodOutputs>(
+      context,
+      CAPABILITY_JSON,
+      { scope: "installation", reference: context.binding.installationId },
+    );
   }, [context]);
-  const identity = `${bound.binding.installationId}/${bound.binding.release}/${bound.binding.contributionId}`;
-  return <ReviewsBoard key={identity} context={bound} />;
-}
-
-function ReviewsBoard({ context }: { context: BoundContext }) {
-  const operations = useMemo(
-    () =>
-      bindOperations<MethodInputs, MethodOutputs>(context, CAPABILITY_JSON, {
-        scope: "installation",
-        reference: context.binding.installationId,
-      }),
-    [context],
+  const inspection = useRuntimeSnapshot(
+    context,
+    [contributionTopic(context), { name: "bindings" }],
+    async (signal) => {
+      const { reviews } = await operations.query(listMethod, {}, signal);
+      const [first] = reviews;
+      const analyzers =
+        first && (await findAnalyzers(context, first.status, signal));
+      return { reviews, analyzers };
+    },
   );
-  const [current, setInspection] = useContextState<Inspection>(context);
-  const reviews = current?.reviews ?? [];
-  const analyzers = current?.analyzers;
-  const loading = current === undefined || current.pending;
-  const [analysis, setAnalysis] = useState<Analysis>();
-  const matchingAnalysis =
-    analysis &&
-    reviews.some(
-      (review) =>
-        review.id === analysis.review.id &&
-        String(review.revision) === String(analysis.review.revision),
-    )
-      ? analysis
-      : undefined;
-  const [analyzing, setAnalyzing] = useState(false);
-  const [message, setMessage] = useState<string>();
-  const [recoveryError, setRecoveryError] = useState<{
+  const { loading, reload } = inspection;
+  const { reviews = [], analyzers } = inspection.value ?? {};
+  const [status, setStatus] = useState<Status>("resolved");
+  const [message, setMessage] = useContextState<string>(context);
+  const [lookupError, setLookupError] = useContextState<{
     key: string;
     text: string;
-  }>();
+  }>(context);
+  const [analysis, setAnalysis] = useContextState<Analysis>(context);
+  const [analyzing, setAnalyzing] = useState(false);
   const commands = useCommands(context, operations, [updateMethod]);
-  const readCommands = () =>
-    context.signal.aborted ? [] : operations.commands(updateMethod);
   const locked = analyzing || commands.length > 0;
-  const recoverable = commands.filter(
-    (command) => command.state === "recoverable",
-  );
-  const [status, setStatus] = useState<Status>("resolved");
-  const lifetime = useRef<AbortController>(undefined);
-  const reading = useRef<AbortController>(undefined);
-
-  const refresh = useCallback(
-    (owner: AbortSignal) => {
-      reading.current?.abort();
-      const request = new AbortController();
-      reading.current = request;
-      const signal = AbortSignal.any([owner, request.signal]);
-      return operations
-        .query(listMethod, {}, signal)
-        .then(async (result) => {
-          let analyzers: AnalyzerRead = { type: "ready", available: false };
-          const review = result.reviews[0];
-          if (review) {
-            try {
-              const values = await context.track(() =>
-                context.runtime.bindings.point(
-                  {
-                    owner: {
-                      installationId: context.binding.installationId,
-                      release: context.binding.release,
-                    },
-                    pointId: analyzerPoint,
-                    target: {
-                      scope: "installation",
-                      reference: context.binding.installationId,
-                    },
-                    attributes: { reviewStatus: review.status },
-                  },
-                  signal,
-                ),
-              );
-              analyzers = {
-                type: "ready",
-                available: values.matches.length > 0,
-              };
-            } catch (error) {
-              analyzers = { type: "failed", message: failureMessage(error) };
-            }
-          }
-          if (signal.aborted) return;
-          setInspection({
-            pending: false,
-            reviews: result.reviews,
-            analyzers,
-          });
-        })
-        .catch((error) => {
-          if (!signal.aborted) {
-            setMessage(
-              `The current review could not be read: ${failureMessage(error)}`,
-            );
-            setInspection((previous) => ({
-              pending: false,
-              reviews: previous?.reviews ?? [],
-              analyzers: previous?.analyzers ?? {
-                type: "ready",
-                available: false,
-              },
-            }));
-          }
-        });
-    },
-    [context, operations, setInspection],
+  const analyzed = reviews.find(
+    ({ id, revision }) =>
+      id === analysis?.review.id &&
+      String(revision) === String(analysis.review.revision),
   );
 
-  function reload(owner: AbortSignal) {
-    setInspection((previous) => ({
-      pending: true,
-      reviews: previous?.reviews ?? [],
-      analyzers: previous?.analyzers ?? { type: "ready", available: false },
-    }));
-    return refresh(owner);
-  }
-
-  useEffect(() => {
-    const owner = new AbortController();
-    lifetime.current = owner;
-    const signal = AbortSignal.any([context.signal, owner.signal]);
-    void context
-      .track(() =>
-        watchRuntimeTopics(
-          context.runtime,
-          { topics: [contributionTopic(context), { name: "bindings" }] },
-          signal,
-          () => void refresh(signal),
-        ),
-      )
-      .catch((error: unknown) => {
-        if (signal.aborted) return;
-        setMessage(`Live review updates ended. ${failureMessage(error)}`);
-        void refresh(signal);
-      });
-    return () => owner.abort();
-  }, [context, refresh]);
-
-  async function observe(
-    key: string,
-    attempt: () => Promise<UpdateResult>,
-    owner: AbortSignal,
-  ) {
+  async function follow(key: string, answer: Promise<UpdateResult>) {
     setMessage(undefined);
-    setRecoveryError(undefined);
+    setLookupError(undefined);
+    let result: UpdateResult;
     try {
-      const result = await attempt();
-      if (owner.aborted) return;
-      setAnalysis(undefined);
-      setMessage(
-        result.type === "updated"
-          ? "Status saved."
-          : result.type === "revisionConflict"
-            ? "The review changed after you read it. Inspect the current revision before submitting another change."
-            : `The change was refused: ${result.type}.`,
-      );
-      if (result.type !== "updated") await reload(owner);
+      result = await answer;
     } catch (error) {
-      if (owner.aborted) return;
       const text = failureMessage(error);
-      if (
-        readCommands().some(
-          (command) =>
-            command.idempotencyKey === key && command.state === "recoverable",
-        )
-      ) {
-        setRecoveryError({ key, text });
+      if (mutationSettlementIsUnknown(error)) {
+        setLookupError({ key, text });
       } else {
         setMessage(`The change failed: ${text}`);
       }
-    }
-  }
-
-  function change(review: Review) {
-    const owner = lifetime.current;
-    if (!owner || owner.signal.aborted || analyzing) return;
-    const input = { id: review.id, expectedRevision: review.revision, status };
-    try {
-      if (readCommands().length > 0) return;
-      const command = operations.command(updateMethod, input);
-      void observe(
-        command.idempotencyKey,
-        () => command,
-        AbortSignal.any([owner.signal, context.signal]),
-      );
-    } catch (error) {
-      if (!context.signal.aborted && !owner.signal.aborted) {
-        setMessage(
-          `The change could not be admitted: ${failureMessage(error)}`,
-        );
-      }
-    }
-  }
-
-  function recover(key: string) {
-    const owner = lifetime.current;
-    if (!owner || owner.signal.aborted || analyzing) return;
-    const original = readCommands().find(
-      (command) => command.idempotencyKey === key,
-    );
-    if (original?.state !== "recoverable") return;
-    const signal = AbortSignal.any([owner.signal, context.signal]);
-    void observe(key, () => original.recover(signal), signal);
-  }
-
-  async function analyze() {
-    const owner = lifetime.current;
-    if (
-      !owner ||
-      analyzing ||
-      readCommands().length > 0 ||
-      loading ||
-      analyzers?.type !== "ready" ||
-      !analyzers.available
-    ) {
       return;
     }
-    const signal = AbortSignal.any([owner.signal, context.signal]);
+    if (context.signal.aborted) return;
+    setAnalysis(undefined);
+    setMessage(resultMessage(result));
+    if (result.type !== "updated") reload();
+  }
+
+  function change({ id, revision: expectedRevision }: Review) {
+    const command = operations.command(updateMethod, {
+      id,
+      expectedRevision,
+      status,
+    });
+    void follow(command.idempotencyKey, command);
+  }
+
+  function analyze() {
     setAnalyzing(true);
-    try {
-      const result = await operations.query(analyzeMethod, {}, signal);
-      if (!signal.aborted) setAnalysis(result);
-    } catch (error) {
-      if (!signal.aborted) {
-        setMessage(`Analysis failed: ${failureMessage(error)}`);
-      }
-    } finally {
-      if (!signal.aborted) setAnalyzing(false);
-    }
+    operations
+      .query(analyzeMethod, {})
+      .then(setAnalysis, (error: unknown) =>
+        setMessage(`Analysis failed: ${failureMessage(error)}`),
+      )
+      .finally(() => setAnalyzing(false));
   }
 
   return (
@@ -299,20 +168,15 @@ function ReviewsBoard({ context }: { context: BoundContext }) {
         <PanelTitle>Reviews</PanelTitle>
         <Button
           disabled={loading || analyzing}
-          onClick={() => {
-            const owner = lifetime.current;
-            if (owner) {
-              void reload(AbortSignal.any([owner.signal, context.signal]));
-            }
-          }}
+          onClick={reload}
           variant="ghost"
         >
           Refresh
         </Button>
-        {analyzers?.type === "ready" && analyzers.available && (
+        {analyzers?.available && (
           <Button
             disabled={loading || locked}
-            onClick={() => void analyze()}
+            onClick={analyze}
             variant="ghost"
           >
             Analyze
@@ -320,27 +184,42 @@ function ReviewsBoard({ context }: { context: BoundContext }) {
         )}
       </Toolbar>
       {loading && <p role="status">Reading current reviews…</p>}
-      {message && <p role="status">{message}</p>}
-      {analyzers?.type === "failed" && (
+      {inspection.error !== undefined && (
         <p role="alert">
-          Analyzer actions could not be resolved: {analyzers.message}
+          The current review could not be read:{" "}
+          {failureMessage(inspection.error)}
         </p>
       )}
-      {recoverable.map((command) => (
-        <Toolbar key={command.idempotencyKey} label="Original command recovery">
-          <Metadata>Command: {command.idempotencyKey}</Metadata>
-          {recoveryError?.key === command.idempotencyKey && (
-            <p role="alert">{recoveryError.text}</p>
-          )}
-          <Button
-            disabled={analyzing}
-            onClick={() => recover(command.idempotencyKey)}
-            variant="ghost"
-          >
-            Check original outcome
-          </Button>
-        </Toolbar>
-      ))}
+      {message && <p role="status">{message}</p>}
+      {analyzers?.error !== undefined && (
+        <p role="alert">
+          Analyzer actions could not be resolved:{" "}
+          {failureMessage(analyzers.error)}
+        </p>
+      )}
+      {commands.map(
+        (command) =>
+          command.state === "recoverable" && (
+            <Toolbar
+              key={command.idempotencyKey}
+              label="Original command recovery"
+            >
+              <Metadata>Command: {command.idempotencyKey}</Metadata>
+              {lookupError?.key === command.idempotencyKey && (
+                <p role="alert">{lookupError.text}</p>
+              )}
+              <Button
+                disabled={analyzing}
+                onClick={() =>
+                  void follow(command.idempotencyKey, command.recover())
+                }
+                variant="ghost"
+              >
+                Check original outcome
+              </Button>
+            </Toolbar>
+          ),
+      )}
       <RecordGroup aria-label="Current reviews">
         {!loading && !reviews.length && (
           <EmptyState
@@ -378,14 +257,12 @@ function ReviewsBoard({ context }: { context: BoundContext }) {
           </section>
         ))}
       </RecordGroup>
-      {matchingAnalysis && (
+      {analysis && analyzed && (
         <section aria-label="Analyzer findings">
-          <h2>
-            Findings for revision {String(matchingAnalysis.review.revision)}
-          </h2>
-          {!matchingAnalysis.findings.length && <p>No applicable findings.</p>}
+          <h2>Findings for revision {String(analysis.review.revision)}</h2>
+          {!analysis.findings.length && <p>No applicable findings.</p>}
           <ul>
-            {matchingAnalysis.findings.map((finding, index) => (
+            {analysis.findings.map((finding, index) => (
               <li key={`${finding.code}/${index}`}>
                 <RecordBody>{finding.message}</RecordBody>
                 <Metadata>
@@ -399,10 +276,4 @@ function ReviewsBoard({ context }: { context: BoundContext }) {
       )}
     </Panel>
   );
-}
-
-function failureMessage(error: unknown) {
-  return error instanceof Error
-    ? error.message
-    : "The operation could not be completed.";
 }
