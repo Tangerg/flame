@@ -4,6 +4,7 @@ package bootstrap
 
 import (
 	"context"
+	"encoding/base64"
 	json "encoding/json/v2"
 	"fmt"
 	"maps"
@@ -25,16 +26,34 @@ import (
 	"github.com/coder/websocket/wsjson"
 )
 
-func TestWorkspaceConsoleReleasesAnOpenTerminalBeforeShutdown(t *testing.T) {
+// A person's terminal belongs to its session. Its program goes on while nobody
+// looks at it, and whoever comes back sees what it wrote meanwhile.
+func TestAPersonsTerminalBelongsToItsSession(t *testing.T) {
 	temp := t.TempDir()
 	c := openConsole(t, func(cfg *assemblyConfig) {
 		cfg.environment = environment.With(cfg.environment, "SHELL=/bin/bash", "TMPDIR="+temp)
-		if err := os.WriteFile(filepath.Join(cfg.userHome, ".bashrc"), []byte("echo $$ > \"$HOME/terminal.pid\"\n"), 0o600); err != nil {
-			t.Fatal(err)
-		}
 	})
-	c.watch(c.session("Terminal"), "")
-	pid := waitPluginPID(t, filepath.Join(c.home, "terminal.pid"), 0, lifecycleWaitBudget(t))
+	work := func(session *protocol.SessionInfo, terminal, name string) (pid int) {
+		t.Helper()
+		person, file := c.watch(session, terminal), name+".pid"
+		person.types("echo $$ > " + file + "; until [ -e " + name + " ]; do sleep 0.01; done; echo went'' on\r")
+		pid = waitPluginPID(t, filepath.Join(c.folder, file), 0, lifecycleWaitBudget(t))
+		person.leaves()
+		return pid
+	}
+
+	session := c.session("Kept")
+	terminal := c.openTerminal(session)
+	pid := work(session, terminal, "kept")
+	if err := os.WriteFile(filepath.Join(c.folder, "kept"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c.watch(session, terminal).sees("went on")
+	c.must(delivery.SessionsDelete, deletionRequest(t, c.api, session.ID), fixtureCommandKey("delete the session"))
+	assertPluginExited(t, pid, time.Now().Add(lifecycleWaitBudget(t)))
+
+	session = c.session("Forgotten")
+	pid = work(session, c.openTerminal(session), "forgotten")
 	c.close()
 	assertPluginExited(t, pid, time.Now().Add(lifecycleWaitBudget(t)))
 	if files, err := os.ReadDir(temp); err != nil || len(files) > 0 {
@@ -280,6 +299,18 @@ func (c *consoleFixture) terminals(session string) []*testsupport.WorkspaceConso
 	return pluginOutput[testsupport.WorkspaceConsoleTerminalsV1Output](c.poMCPRuntime, c.request(testsupport.WorkspaceConsoleTerminalsV1Method, input), "").Terminals
 }
 
+// openTerminal opens a terminal of the person and returns its ID.
+func (c *consoleFixture) openTerminal(session *protocol.SessionInfo) string {
+	c.t.Helper()
+	input := testsupport.WorkspaceConsoleOpenV1Input{SessionId: session.ID, Project: session.ProjectID, Directory: c.directory(session)}
+	return pluginOutput[testsupport.WorkspaceConsoleOpenV1Output](c.poMCPRuntime, c.request(testsupport.WorkspaceConsoleOpenV1Method, input), fixtureCommandKey("open a terminal in "+session.ID)).Terminal
+}
+
+func (c *consoleFixture) directory(session *protocol.SessionInfo) string {
+	c.t.Helper()
+	return testWorkspace(c.t, c.api, session.WorkspaceID).Root.HostPath
+}
+
 // consolePerson has a terminal open in the Dock.
 type consolePerson struct {
 	t      *testing.T
@@ -288,16 +319,11 @@ type consolePerson struct {
 	shown  strings.Builder
 }
 
-// watch opens a terminal of the agent, or a new one without an ID.
 func (c *consoleFixture) watch(session *protocol.SessionInfo, terminal string) *consolePerson {
 	c.t.Helper()
 	const origin = "http://localhost"
 	input := testsupport.WorkspaceConsoleChannelV1Input{
-		SessionId: session.ID, Project: session.ProjectID, Directory: testWorkspace(c.t, c.api, session.WorkspaceID).Root.HostPath,
-		Surface: testsupport.WorkspaceConsoleChannelV1InputSurfaceTerminal, Origin: origin,
-	}
-	if terminal != "" {
-		input.Terminal = &terminal
+		SessionId: session.ID, Project: session.ProjectID, Directory: c.directory(session), Terminal: &terminal, Origin: origin,
 	}
 	address := pluginOutput[testsupport.WorkspaceConsoleChannelV1Output](c.poMCPRuntime, c.request(testsupport.WorkspaceConsoleChannelV1Method, input), "")
 	ctx, cancel := context.WithTimeout(c.t.Context(), lifecycleWaitBudget(c.t))
@@ -324,6 +350,14 @@ func (p *consolePerson) types(text string) {
 	p.sends(map[string]any{"type": "input", "data": text})
 }
 
+// leaves closes the view, as switching to another session does.
+func (p *consolePerson) leaves() {
+	p.t.Helper()
+	if err := p.socket.Close(websocket.StatusNormalClosure, ""); err != nil {
+		p.t.Fatal(err)
+	}
+}
+
 func (p *consolePerson) next() string {
 	p.t.Helper()
 	var event struct {
@@ -338,8 +372,12 @@ func (p *consolePerson) next() string {
 	switch event.Type {
 	case "error":
 		p.t.Fatalf("the terminal failed: %s", event.Message)
-	case "screen":
-		p.shown.WriteString(event.Data)
+	case "output":
+		written, err := base64.StdEncoding.DecodeString(event.Data)
+		if err != nil {
+			p.t.Fatal(err)
+		}
+		p.shown.Write(written)
 		p.sends(map[string]any{"type": "ack", "seq": event.Seq})
 	}
 	return event.Type

@@ -178,6 +178,9 @@ func (b *browser) input(ctx context.Context, p packet) (event, error) {
 }
 
 func (b *browser) stream(ctx context.Context, emit func(event) error) {
+	if emit(event{Type: eventReady}) != nil {
+		return
+	}
 	watching := false
 	for {
 		var request browserWatch

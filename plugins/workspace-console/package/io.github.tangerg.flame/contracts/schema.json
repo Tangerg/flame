@@ -58,13 +58,6 @@
         "sessionId": {
           "type": "string"
         },
-        "surface": {
-          "enum": [
-            "terminal",
-            "browser"
-          ],
-          "type": "string"
-        },
         "terminal": {
           "type": "string"
         }
@@ -73,7 +66,6 @@
         "sessionId",
         "directory",
         "project",
-        "surface",
         "origin"
       ],
       "type": "object"
@@ -93,6 +85,9 @@
     "CloseV1Input": {
       "additionalProperties": false,
       "properties": {
+        "idle": {
+          "type": "boolean"
+        },
         "terminal": {
           "type": "string"
         }
@@ -105,12 +100,86 @@
     "CloseV1Output": {
       "additionalProperties": false,
       "properties": {
+        "busy": {
+          "type": "boolean"
+        },
+        "terminal": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "terminal",
+        "busy"
+      ],
+      "type": "object"
+    },
+    "OpenV1Input": {
+      "additionalProperties": false,
+      "properties": {
+        "directory": {
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId",
+        "directory",
+        "project"
+      ],
+      "type": "object"
+    },
+    "OpenV1Output": {
+      "additionalProperties": false,
+      "properties": {
         "terminal": {
           "type": "string"
         }
       },
       "required": [
         "terminal"
+      ],
+      "type": "object"
+    },
+    "Shell": {
+      "additionalProperties": false,
+      "properties": {
+        "directory": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "openedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "running": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "shared": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "sessionId",
+        "number",
+        "directory",
+        "shared",
+        "openedAt"
       ],
       "type": "object"
     },
@@ -126,6 +195,12 @@
     "TerminalsV1Output": {
       "additionalProperties": false,
       "properties": {
+        "shells": {
+          "items": {
+            "$ref": "#/$defs/Shell"
+          },
+          "type": "array"
+        },
         "terminals": {
           "items": {
             "$ref": "#/$defs/AgentTerminal"
@@ -134,7 +209,8 @@
         }
       },
       "required": [
-        "terminals"
+        "terminals",
+        "shells"
       ],
       "type": "object"
     }

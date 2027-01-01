@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
@@ -16,8 +17,6 @@ const (
 	packetResize      packetType = "resize"
 	packetInput       packetType = "input"
 	packetAck         packetType = "ack"
-	packetDetach      packetType = "detach"
-	packetStop        packetType = "stop"
 	packetShare       packetType = "share"
 	packetWatch       packetType = "watch"
 	packetNavigate    packetType = "navigate"
@@ -38,6 +37,8 @@ const (
 type eventType string
 
 const (
+	// eventReady tells that the client shows all there was before it came. From
+	// then on it takes input and answers what programs ask their terminal.
 	eventReady    eventType = "ready"
 	eventOutput   eventType = "output"
 	eventExit     eventType = "exit"
@@ -45,7 +46,6 @@ const (
 	eventShared   eventType = "shared"
 	eventSnapshot eventType = "snapshot"
 	eventFrame    eventType = "frame"
-	eventScreen   eventType = "screen"
 )
 
 type channelCode string
@@ -54,7 +54,6 @@ const (
 	invalidPacket      channelCode = "invalid_packet"
 	surfaceUnavailable channelCode = "surface_unavailable"
 	staleDocument      channelCode = "stale_document"
-	resumeDenied       channelCode = "resume_denied"
 	inputDenied        channelCode = "input_denied"
 	navigationFailed   channelCode = "navigation_failed"
 	navigationTimeout  channelCode = "navigation_timeout"
@@ -75,7 +74,6 @@ type packet struct {
 	Document  uint64
 	Buttons   int
 	Count     int
-	Resume    string
 	Seq       uint64
 	Type      packetType
 	Data      string
@@ -92,23 +90,30 @@ type packet struct {
 }
 
 type event struct {
-	Code        channelCode `json:"code,omitempty"`
-	Document    uint64      `json:"document,omitempty"`
-	Scope       packetType  `json:"scope,omitempty"`
-	Resume      string      `json:"resume,omitempty"`
-	Seq         uint64      `json:"seq,omitempty"`
-	Type        eventType   `json:"type"`
-	Data        string      `json:"data,omitempty"`
-	Message     string      `json:"message,omitempty"`
-	ExitCode    *int        `json:"exitCode,omitempty"`
-	Reference   string      `json:"reference,omitempty"`
-	URL         string      `json:"url,omitempty"`
-	Title       string      `json:"title,omitempty"`
-	Width       int         `json:"width,omitempty"`
-	Height      int         `json:"height,omitempty"`
-	Back        bool        `json:"back,omitempty"`
-	Forward     bool        `json:"forward,omitempty"`
-	Unreachable bool        `json:"unreachable,omitempty"`
+	Code     channelCode `json:"code,omitempty"`
+	Document uint64      `json:"document,omitempty"`
+	Scope    packetType  `json:"scope,omitempty"`
+	Seq      uint64      `json:"seq,omitempty"`
+	// Start empties the terminal first. What follows was written before and
+	// wants no answers until the next eventReady.
+	Start       bool      `json:"start,omitempty"`
+	Type        eventType `json:"type"`
+	Data        string    `json:"data,omitempty"`
+	Message     string    `json:"message,omitempty"`
+	ExitCode    *int      `json:"exitCode,omitempty"`
+	Reference   string    `json:"reference,omitempty"`
+	URL         string    `json:"url,omitempty"`
+	Title       string    `json:"title,omitempty"`
+	Width       int       `json:"width,omitempty"`
+	Height      int       `json:"height,omitempty"`
+	Back        bool      `json:"back,omitempty"`
+	Forward     bool      `json:"forward,omitempty"`
+	Unreachable bool      `json:"unreachable,omitempty"`
+}
+
+// output is what a client writes to its terminal in the size it was made for.
+func output(columns, rows int, data []byte) event {
+	return event{Type: eventOutput, Width: columns, Height: rows, Data: base64.StdEncoding.EncodeToString(data)}
 }
 
 func problem(err error) event {
@@ -150,9 +155,6 @@ func readPacket(ctx context.Context, conn *websocket.Conn) (packet, error) {
 	switch p.Type {
 	case packetOpen, packetResize:
 		size()
-		if p.Type == packetOpen {
-			optional("resume", &p.Resume)
-		}
 	case packetInput:
 		read("data", &p.Data)
 	case packetAck:
@@ -160,7 +162,7 @@ func readPacket(ctx context.Context, conn *websocket.Conn) (packet, error) {
 		if p.Seq == 0 {
 			err = errInvalidPacket
 		}
-	case packetDetach, packetStop, packetReload, packetBack, packetForward:
+	case packetReload, packetBack, packetForward:
 	case packetNavigate:
 		read("url", &p.URL)
 	case packetText, packetKey:

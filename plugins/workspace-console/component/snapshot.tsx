@@ -19,13 +19,6 @@ import {
 import { fontSize } from "@flame/ui/tokens.stylex";
 import { catalogs } from "./catalogs";
 
-export type TerminalCapture = {
-  kind: "terminal";
-  label: string;
-  directory: string;
-  text: string;
-};
-
 export type PageCapture = {
   kind: "selection" | "inspect" | "diagnostics";
   label: string;
@@ -33,8 +26,6 @@ export type PageCapture = {
   title?: string;
   text: string;
 };
-
-type TextCapture = PageCapture | TerminalCapture;
 
 export type ScreenCapture = {
   kind: "screenshot";
@@ -111,14 +102,8 @@ type PreviewProps = PluginComponentProps & {
   finalFocus(): HTMLElement | false;
 };
 
-function reference(value: TextCapture) {
-  return {
-    label: value.label,
-    text:
-      value.kind === "terminal"
-        ? value.directory + "\n" + value.text
-        : [value.url, value.title, value.text].filter(Boolean).join("\n"),
-  };
+function reference({ label, url, title, text }: PageCapture) {
+  return { label, text: [url, title, text].filter(Boolean).join("\n") };
 }
 
 export function Snapshot({
@@ -127,7 +112,7 @@ export function Snapshot({
   finalFocus,
   context,
   locale,
-}: PreviewProps & { value?: TextCapture }) {
+}: PreviewProps & { value?: PageCapture }) {
   const t = useTranslator(catalogs, locale);
   const visible = useContentVisible();
   const [refused, setRefused] = useState(false);
@@ -139,11 +124,7 @@ export function Snapshot({
           open
           size="lg"
           title={value.label}
-          source={
-            value.kind === "terminal"
-              ? value.directory
-              : [value.title, value.url].filter(Boolean).join("\n")
-          }
+          source={[value.title, value.url].filter(Boolean).join("\n")}
           closeLabel={t("common.close")}
           onClose={dismiss}
           finalFocus={finalFocus}

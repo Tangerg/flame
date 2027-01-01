@@ -31,7 +31,10 @@ type screen struct {
 	// left counts the lines that ever scrolled off. The lines of an earlier era
 	// are no longer where they were.
 	left, era int
-	modes     map[ansi.Mode]bool
+	// modes are those that the program turned on or off.
+	modes map[ansi.Mode]bool
+	// under is the main screen while the alternate one covers it.
+	under covered
 
 	// written is the output since the model last typed, and known is the version
 	// of the screen that it last read or typed on.
@@ -53,7 +56,17 @@ func newScreen(columns, rows int) *screen {
 	})
 	s.emulator.SetCallbacks(cvt.Callbacks{
 		EnableMode:  func(mode ansi.Mode) { s.modes[mode] = true },
-		DisableMode: func(mode ansi.Mode) { delete(s.modes, mode) },
+		DisableMode: func(mode ansi.Mode) { s.modes[mode] = false },
+	})
+	s.emulator.RegisterCsiHandler(ansi.Command('?', 0, 'h'), func(params ansi.Params) bool {
+		for i := range params {
+			mode, _, _ := params.Param(i, 0)
+			// Once it has switched, the emulator shows nothing of the main screen.
+			if alternate := mode == ansi.ModeAltScreen.Mode() || mode == ansi.ModeAltScreenSaveCursor.Mode(); alternate && !s.emulator.IsAltScreen() {
+				s.under = covered{rows: s.rows(), cursor: s.clientCursor()}
+			}
+		}
+		return false
 	})
 	s.emulator.RegisterCsiHandler('J', func(params ansi.Params) bool {
 		if erased, _, _ := params.Param(0, 0); erased == 3 {
@@ -116,6 +129,7 @@ func (s *screen) resize(columns, rows int) []byte {
 		return nil
 	}
 	s.emulator.Resize(columns, rows)
+	s.under = covered{}
 	s.era++
 	s.notify()
 	return s.sent()

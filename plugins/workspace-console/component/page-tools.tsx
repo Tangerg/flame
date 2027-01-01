@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import { type RefObject, useRef, useState } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
   Bug,
@@ -9,8 +9,56 @@ import {
   TextSelect,
 } from "@flame/icons/react";
 import { ToolStrip } from "@flame/ui";
-import { ShareToggle } from "./share-toggle";
+import { ShareDialog } from "./share-dialog";
 import type { PageCapture, ScreenCapture } from "./snapshot";
+
+interface PageSharing {
+  /** What is on screen. */
+  document: number;
+  isShared: boolean;
+  onShare(enabled: boolean): void;
+}
+
+/** Asks for the page on show. The question goes when another one comes. */
+function ShareToggle({
+  document,
+  isShared,
+  onShare,
+  t,
+}: PageSharing & { t: Translate }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [asked, ask] = useState<number>();
+  return (
+    <>
+      <ToolStrip.Toggle
+        ref={trigger}
+        label={t("body")}
+        pressedLabel={t("unshare")}
+        aria-haspopup={isShared ? undefined : "dialog"}
+        pressed={isShared}
+        onPressedChange={(share) => {
+          if (share) {
+            ask(document);
+          } else {
+            onShare(false);
+          }
+        }}
+      />
+      <ShareDialog
+        open={asked === document && !isShared}
+        title={t("body")}
+        description={t("bodyDetail")}
+        finalFocus={trigger}
+        onCancel={() => ask(undefined)}
+        onShare={() => {
+          ask(undefined);
+          onShare(true);
+        }}
+        t={t}
+      />
+    </>
+  );
+}
 
 /** What can be done with the page on show. Each browser offers its own part of it. */
 export function PageTools({
@@ -43,9 +91,7 @@ export function PageTools({
         onDiagnose(): void;
       }
     | undefined;
-  share:
-    | { document: number; isShared: boolean; onShare(enabled: boolean): void }
-    | undefined;
+  share: PageSharing | undefined;
   onSelection(): void;
   onScreenshot: (() => void) | undefined;
   t: Translate;
@@ -98,14 +144,7 @@ export function PageTools({
           href={external}
         />
       )}
-      {share && (
-        <ShareToggle
-          {...share}
-          label={t("body")}
-          description={t("bodyDetail")}
-          t={t}
-        />
-      )}
+      {share && <ShareToggle {...share} t={t} />}
     </>
   );
 }

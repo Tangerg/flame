@@ -1,330 +1,393 @@
-import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
-import { type ILink, type IMarker, Terminal } from "@xterm/xterm";
-import type { WorkbenchContext } from "@flame/component-sdk";
-import type { Size } from "./channel";
+import { Terminal } from "@xterm/xterm";
+import { isFindKey } from "@flame/ui";
+import { font, fontSize } from "@flame/ui/tokens.stylex";
+import type { Output, Size } from "./channel";
+import { CommandMarks, readRows } from "./command-marks";
+import { cellSize, readColors, readFont } from "./screen-appearance";
+import {
+  addressTarget,
+  type Follow,
+  linksIn,
+  localAddresses,
+  whenPressed,
+} from "./screen-links";
 
-export function screenText(
-  term: Terminal,
-  first = term.buffer.active.viewportY,
-  end = first + term.rows,
-) {
-  const buffer = term.buffer.active;
-  const lines: string[] = [];
-  for (let index = first; index < Math.min(end, buffer.length); index++) {
-    const line = buffer.getLine(index);
-    if (!line) continue;
-    const value = line.translateToString(true);
-    if (line.isWrapped && lines.length) {
-      lines[lines.length - 1] += value;
-    } else {
-      lines.push(value);
-    }
-  }
-  return lines.join("\n").trimEnd();
-}
+/** The largest terminal that the console takes. */
+const LARGEST: Size = { width: 500, height: 300 };
+/** The width of the scroll bar, which also shows where found text is. */
+const RAIL_WIDTH = 10;
+/** How long a pane has to keep a size before its program hears of it. */
+const SETTLED_MS = 100;
+/** How many matches are marked and counted. */
+const MOST_FOUND = 1000;
+/** How many local addresses are offered. */
+const MOST_ADDRESSES = 4;
 
-export type CommandResult = {
-  directory: string;
-  status: number;
-  text: string;
-  marker: IMarker;
-  clipped: boolean;
+/** What a terminal answers on its own when a program asks it. */
+const ANSWER = /^\x1b(?:\[[?>]?[\d;$]*[cnRty]|[\]P].)/u;
+
+/** The keys of text fields, as shells know them. */
+const LINE_KEYS: Readonly<Record<string, string>> = {
+  ArrowLeft: "\x01",
+  ArrowUp: "\x01",
+  ArrowRight: "\x05",
+  ArrowDown: "\x05",
+  Backspace: "\x15",
+  Delete: "\x0b",
 };
 
-/**
- * Only a user click inspects scrollback. An address in a log is neither a
- * listening-port probe nor authority to navigate, read or forward its query.
- */
-export function localAddresses(term: Terminal) {
-  const origins = new Set<string>();
-  const text = screenText(term, 0, term.buffer.active.length);
-  const addresses =
-    /(?:https?:\/\/)?(?:localhost|127\.0\.0\.1|\[::1\]):\d{1,5}(?![\w.@-])/giu;
-  for (const match of text.matchAll(addresses)) {
-    if (match.index && /[\w.@-]/u.test(text[match.index - 1]!)) continue;
-    const origin = URL.parse(
-      match[0].includes("://") ? match[0] : "http://" + match[0],
-    );
-    if (origin) origins.add(origin.origin);
-  }
-  return [...origins];
+export interface Found {
+  /** The place of the match in sight, unless there are too many to count. */
+  current?: number;
+  total: number;
 }
 
-function workspacePath(root: string, cwd: string, file: string) {
-  const parts: string[] = [];
-  for (const part of (file.startsWith("/") ? file : cwd + "/" + file).split(
-    "/",
-  )) {
-    if (!part || part === ".") continue;
-    if (part === "..") {
-      parts.pop();
-    } else {
-      parts.push(part);
-    }
-  }
-  const path = "/" + parts.join("/");
-  const prefix = root.replace(/\/+$/u, "") + "/";
-  return path.startsWith(prefix) ? path.slice(prefix.length) : undefined;
-}
-
-type ScreenOptions = {
-  context: WorkbenchContext;
-  /** Where the shell starts. A link opens only files inside it. */
-  root: string;
-  fontSize: number;
+/** What a screen tells the view around it. */
+export interface ScreenEvents {
   onInput(data: string): void;
-  onSelection(hasSelection: boolean): void;
+  /** There is room for a terminal of another size now. */
+  onRoom(size: Size): void;
   onFind(): void;
-  /** The shell marks its prompts, so the end of a command can be told. */
-  onIntegrated(): void;
-  onDirectory(path: string): void;
-  onCompleted(result: CommandResult): void;
-};
-
-function integrate(
-  term: Terminal,
-  origin: HTMLElement,
-  { context, root, onIntegrated, onDirectory, onCompleted }: ScreenOptions,
-) {
-  let cwd = root;
-  const prompts = new Map<IMarker, string>();
-  let current: IMarker | undefined;
-  const change = (value: string) => {
-    if (!value.startsWith("/") || /[\x00-\x1f\x7f]/u.test(value)) return;
-    cwd = value;
-    onDirectory(value);
-  };
-  const osc7 = term.parser.registerOscHandler(7, (data) => {
-    try {
-      const url = new URL(data);
-      if (url.protocol === "file:") change(decodeURIComponent(url.pathname));
-    } catch (error) {
-      if (!(error instanceof TypeError || error instanceof URIError)) {
-        throw error;
-      }
-    }
-    return true;
-  });
-  const handle = (data: string) => {
-    if (data.startsWith("P;Cwd=")) {
-      change(data.slice(6));
-      return true;
-    }
-    if (term.buffer.active.type !== "normal") return false;
-    const [code, argument] = data.split(";");
-    if (code === "A") {
-      onIntegrated();
-      const mark = term.registerMarker();
-      prompts.set(mark, cwd);
-      mark.onDispose(() => prompts.delete(mark));
-      current = mark;
-    } else if (
-      code === "D" &&
-      current &&
-      argument &&
-      /^\d{1,3}$/u.test(argument) &&
-      Number(argument) <= 255
-    ) {
-      const buffer = term.buffer.active;
-      const text = screenText(
-        term,
-        Math.max(0, current.line),
-        buffer.baseY + buffer.cursorY + (buffer.cursorX ? 1 : 0),
-      );
-      if (text) {
-        onCompleted({
-          directory: prompts.get(current) ?? cwd,
-          status: Number(argument),
-          marker: current,
-          clipped: current.isDisposed,
-          text,
-        });
-      }
-      current = undefined;
-    }
-    return true;
-  };
-  const osc133 = term.parser.registerOscHandler(133, handle);
-  const osc633 = term.parser.registerOscHandler(633, handle);
-  const links = term.registerLinkProvider({
-    provideLinks(row, callback) {
-      const line = term.buffer.active.getLine(row - 1);
-      if (!line) return callback(undefined);
-      const text = line.translateToString(true);
-      let base = root;
-      for (const [mark, path] of prompts) {
-        if (mark.line >= row) break;
-        base = path;
-      }
-      const result: ILink[] = [];
-      const pattern =
-        /https?:\/\/[^\s<>"'\x1b]+|(?:localhost|127\.0\.0\.1|\[::1\]):\d{1,5}(?:\/[^\s<>"']*)?|(?:[\w./@+-]+\/)*[\w.-]+\.[\w-]+:\d+(?::\d+)?/giu;
-      for (const match of text.matchAll(pattern)) {
-        const value = match[0].replace(/[).,;\]]+$/u, "");
-        const file = /^(.+\.[\w-]+):(\d+)(?::\d+)?$/u.exec(value);
-        let activate: ILink["activate"];
-        if (file && !/^(?:https?:\/\/|127\.0\.0\.1:)/iu.test(value)) {
-          const relative = workspacePath(root, base, file[1]!);
-          const number = Number(file[2]);
-          if (
-            !relative ||
-            !context.workspaceFiles ||
-            !Number.isSafeInteger(number) ||
-            number <= 0
-          ) {
-            continue;
-          }
-          activate = () =>
-            context.workspaceFiles?.open(
-              relative,
-              origin,
-              () => {
-                term.focus();
-                return true;
-              },
-              number,
-            );
-        } else {
-          if (!context.views) continue;
-          const url = /^https?:/iu.test(value) ? value : "http://" + value;
-          if (!URL.canParse(url)) continue;
-          const address = new URL(url);
-          if (address.username || address.password) continue;
-          activate = () => context.views?.open("browser", address.href, origin);
-        }
-        // xterm uses cell coordinates. UTF-16 indices drift after wide glyphs.
-        const column = (offset: number) => {
-          let pos = 0;
-          for (let x = 0; x < line.length; x++) {
-            const cell = line.getCell(x);
-            if (!cell?.getWidth()) continue;
-            if (pos >= offset) return x;
-            pos += cell.getChars().length || 1;
-          }
-          return line.length;
-        };
-        result.push({
-          text: value,
-          range: {
-            start: { x: 1 + column(match.index), y: row },
-            end: { x: column(match.index + value.length), y: row },
-          },
-          activate,
-        });
-      }
-      callback(result);
-    },
-  });
-  return () => {
-    links.dispose();
-    osc7.dispose();
-    osc133.dispose();
-    osc633.dispose();
-    for (const mark of prompts.keys()) {
-      mark.dispose();
-    }
-  };
+  onFound(found: Found): void;
+  onCommandEnd(status: number): void;
+  follow: Follow;
 }
 
-function appearanceOf(element: HTMLElement) {
-  const style = getComputedStyle(element);
-  return {
-    fontFamily: style.fontFamily,
-    theme: {
-      background: style.backgroundColor,
-      foreground: style.color,
-      cursor: style.color,
-      cursorAccent: style.backgroundColor,
-      selectionBackground: style.getPropertyValue("--accent"),
-      selectionForeground: style.getPropertyValue("--accent-foreground"),
-    },
-  };
-}
+/** A terminal in an element, which gives it its room. */
+export class TerminalScreen {
+  readonly #terminal: Terminal;
+  readonly #search = new SearchAddon({ highlightLimit: MOST_FOUND });
+  readonly #events: ScreenEvents;
+  readonly #box: HTMLDivElement;
+  readonly #lifetime = new AbortController();
+  readonly commands: CommandMarks;
+  #settling: ReturnType<typeof setTimeout> | undefined;
+  #label = "";
+  #colors: ReturnType<typeof readColors> | undefined;
+  #isFinding = false;
+  #isKeyDown = false;
+  #room: Size | undefined;
+  /** Or else another window gave the terminal its size. */
+  #isOwnSize = true;
+  /** No program is there any more to hear of a size. */
+  #isOver = false;
+  /** The size that it has once everything is written that waits. */
+  #size: Size | undefined;
+  /** What programs asked before this view came is answered already. */
+  #isReplaying = true;
 
-export type TerminalScreen = {
-  terminal: Terminal;
-  search: SearchAddon;
-  fit: FitAddon;
-  setInput(label: string, isAccepted: boolean): void;
-  /** How many columns and rows there is room for. */
-  measure(fontSize: number): Size | undefined;
-  dispose(): void;
-};
-
-/** Shows a terminal in the element until it is disposed. */
-export function openScreen(
-  element: HTMLElement,
-  options: ScreenOptions,
-): TerminalScreen {
-  const terminal = new Terminal({
-    cursorBlink: true,
-    scrollback: 10000,
-    fontSize: options.fontSize,
-    lineHeight: 1.15,
-    macOptionIsMeta: true,
-    screenReaderMode: true,
-    // Programs choose their colors for a dark background.
-    minimumContrastRatio: 4.5,
-    ...appearanceOf(element),
-  });
-  const fit = new FitAddon();
-  terminal.loadAddon(fit);
-  const search = new SearchAddon();
-  terminal.loadAddon(search);
-  terminal.open(element);
-  const disconnect = integrate(terminal, element, options);
-  let isDisposed = false;
-  const selection = terminal.onSelectionChange(() => {
-    // A search that reselects the same range may only emit the initial clear.
-    queueMicrotask(() => {
-      if (!isDisposed) options.onSelection(terminal.hasSelection());
+  constructor(element: HTMLElement, directory: string, events: ScreenEvents) {
+    this.#events = events;
+    const box = element.ownerDocument.createElement("div");
+    Object.assign(box.style, {
+      height: "100%",
+      overflow: "hidden",
+      fontFamily: font.mono,
+      fontSize: fontSize.code,
     });
-  });
-  const input = terminal.onData(options.onInput);
-  terminal.attachCustomKeyEventHandler((event) => {
-    if (
-      (event.metaKey || (event.ctrlKey && event.shiftKey)) &&
-      event.key.toLowerCase() === "f"
-    ) {
-      if (event.type === "keydown") options.onFind();
+    element.append(box);
+    this.#box = box;
+
+    const terminal = new Terminal({
+      // Found text is marked with decorations, which are a proposal still.
+      allowProposedApi: true,
+      allowTransparency: true,
+      cursorBlink: true,
+      cursorStyle: "bar",
+      cursorInactiveStyle: "outline",
+      // Programs choose their colors for one ground, mostly a dark one.
+      minimumContrastRatio: 4.5,
+      overviewRuler: { width: RAIL_WIDTH },
+      screenReaderMode: true,
+      scrollback: 10_000,
+      linkHandler: {
+        allowNonHttpProtocols: true,
+        activate: (event, address) => {
+          const target = addressTarget(address);
+          const open = target && events.follow(target);
+          if (open) whenPressed(terminal, open)(event);
+        },
+      },
+    });
+    this.#terminal = terminal;
+    terminal.loadAddon(this.#search);
+    this.commands = new CommandMarks(terminal, directory, (status) => {
+      if (!this.#isReplaying) events.onCommandEnd(status);
+    });
+    terminal.registerLinkProvider(
+      linksIn(
+        terminal,
+        (row) => this.commands.directoryAt(row),
+        (target) => events.follow(target),
+      ),
+    );
+    terminal.attachCustomKeyEventHandler((event) => this.#press(event));
+    terminal.onData((data) => {
+      if (!this.#isReplaying || !ANSWER.test(data)) events.onInput(data);
+    });
+    terminal.onResize(() => this.#settle());
+    this.#search.onDidChangeResults(({ resultIndex, resultCount }) =>
+      events.onFound({
+        current: resultIndex < 0 ? undefined : resultIndex + 1,
+        total: resultCount,
+      }),
+    );
+
+    const resizes = new ResizeObserver(() => {
+      this.#place();
+      clearTimeout(this.#settling);
+      this.#settling = setTimeout(() => this.#measure(), SETTLED_MS);
+    });
+    resizes.observe(box);
+    const appearance = new MutationObserver(() => void this.#dress());
+    appearance.observe(element.ownerDocument.documentElement, {
+      attributes: true,
+      attributeFilter: ["class", "style", "data-theme"],
+    });
+    this.#lifetime.signal.addEventListener("abort", () => {
+      resizes.disconnect();
+      appearance.disconnect();
+    });
+    void this.#dress();
+  }
+
+  dispose() {
+    this.#lifetime.abort();
+    clearTimeout(this.#settling);
+    this.commands.dispose();
+    this.#terminal.dispose();
+    this.#box.remove();
+  }
+
+  /** Where the reader types, as soon as there is anything to see. */
+  get field(): HTMLElement | undefined {
+    return this.#terminal.textarea;
+  }
+
+  name(label: string) {
+    this.#label = label;
+    this.field?.setAttribute("aria-label", label);
+  }
+
+  /** Calls done when the output is on the screen. */
+  write({ data, width, height, start }: Output, done: () => void) {
+    if (start || this.#size?.width !== width || this.#size.height !== height) {
+      this.#size = { width, height };
+      // What came before belongs to the old size, and may still wait.
+      this.#terminal.write("", () => {
+        if (start) {
+          this.#isReplaying = true;
+          this.commands.forget();
+          this.#terminal.reset();
+        }
+        this.#resize({ width, height });
+      });
+    }
+    this.#terminal.write(data ? bytesOf(data) : "", done);
+  }
+
+  /** What is written from here on happens now. */
+  goLive(done: () => void) {
+    this.#terminal.write("", () => {
+      this.#isReplaying = false;
+      done();
+    });
+  }
+
+  /** The program is gone, and nothing can be typed any more. */
+  end() {
+    this.#terminal.write("\x1b[?25l", () => {
+      this.#isOver = true;
+      this.#fill();
+    });
+  }
+
+  get selection() {
+    return this.#terminal.getSelection();
+  }
+
+  /** What can be seen now. */
+  get visibleText() {
+    const { viewportY } = this.#terminal.buffer.active;
+    return readRows(this.#terminal, viewportY, viewportY + this.#terminal.rows);
+  }
+
+  /** The latest addresses of this computer on the screen and above it. */
+  get localAddresses() {
+    const { length } = this.#terminal.buffer.active;
+    return localAddresses(readRows(this.#terminal, 0, length), MOST_ADDRESSES);
+  }
+
+  /** Where the shell is, or was when it wrote what can be seen. */
+  get directory() {
+    return this.commands.directoryAt(this.#terminal.buffer.active.viewportY);
+  }
+
+  reveal(line: number) {
+    this.#terminal.scrollToLine(line);
+  }
+
+  /** Goes to the next match above the current one or below it. */
+  find(query: string, direction: "previous" | "next") {
+    if (!this.#colors) return;
+    if (!this.#isFinding) {
+      this.#isFinding = true;
+      this.#paint();
+    }
+    const { found, current } = this.#colors;
+    const decorations = {
+      matchBackground: found,
+      matchOverviewRuler: current,
+      activeMatchBackground: current,
+      activeMatchColorOverviewRuler: current,
+    };
+    if (direction === "next") {
+      this.#search.findNext(query, { decorations });
+    } else {
+      this.#search.findPrevious(query, { decorations });
+    }
+  }
+
+  stopFinding() {
+    this.#isFinding = false;
+    this.#search.clearDecorations();
+    this.#paint();
+  }
+
+  #press(event: KeyboardEvent) {
+    this.#isKeyDown = event.type !== "keyup";
+    if (event.type !== "keydown") return true;
+    if (isFindKey(event)) {
       event.preventDefault();
+      this.#events.onFind();
       return false;
     }
+    const { key, metaKey, ctrlKey, altKey, shiftKey } = event;
+    const line = LINE_KEYS[key];
+    if (line && metaKey && !ctrlKey && !altKey && !shiftKey) {
+      event.preventDefault();
+      this.#terminal.input(line);
+      return false;
+    }
+    if (altKey) {
+      // Some keyboards have their brackets, or the accents, only with Option.
+      this.#terminal.options.macOptionIsMeta = !/^(?:[!-~]|Dead)$/u.test(key);
+    }
     return true;
-  });
-  const appearance = new MutationObserver(() => {
-    Object.assign(terminal.options, appearanceOf(element));
-  });
-  appearance.observe(element.ownerDocument.documentElement, {
-    attributes: true,
-    attributeFilter: ["class", "style", "data-theme"],
-  });
-  return {
-    terminal,
-    search,
-    fit,
-    setInput(label, isAccepted) {
-      terminal.options.disableStdin = !isAccepted;
-      terminal.textarea?.setAttribute("aria-label", label);
-    },
-    measure(fontSize) {
-      if (terminal.options.fontSize !== fontSize) {
-        terminal.options.fontSize = fontSize;
-      }
-      const size = fit.proposeDimensions();
-      // The Dock can briefly lay out a retained pane at its collapsed width.
-      // Resizing to the addon's minimum would reflow the live terminal buffer.
-      if (!size || size.cols <= 2 || size.rows <= 1) return;
-      return { width: size.cols, height: size.rows };
-    },
-    dispose() {
-      isDisposed = true;
-      appearance.disconnect();
-      selection.dispose();
-      input.dispose();
-      disconnect();
-      terminal.dispose();
-    },
-  };
+  }
+
+  /**
+   * Takes what comes without a key, such as an emoji from its picker. The
+   * terminal leaves that out while it serves screen readers.
+   */
+  #insert({ data, inputType }: InputEvent) {
+    if (data && inputType === "insertText" && !this.#isKeyDown) {
+      this.#terminal.input(data);
+    }
+  }
+
+  /** Takes the font and the colors of the place, at first and after a change. */
+  async #dress() {
+    const { fonts } = this.#box.ownerDocument;
+    const face = readFont(this.#box);
+    // A font that comes later would leave the cells in the size of another one.
+    await Promise.allSettled([
+      fonts.load(face.fontSize + "px " + face.fontFamily),
+    ]);
+    if (this.#lifetime.signal.aborted) return;
+    Object.assign(this.#terminal.options, readFont(this.#box));
+    this.#colors = readColors(this.#box);
+    this.#paint();
+    if (!this.#terminal.element) {
+      this.#terminal.open(this.#box);
+      this.#terminal.textarea?.addEventListener("input", (event) =>
+        this.#insert(event as InputEvent),
+      );
+      this.name(this.#label);
+    }
+    this.#measure();
+  }
+
+  #paint() {
+    if (!this.#colors) return;
+    const { theme, current } = this.#colors;
+    this.#terminal.options.theme = this.#isFinding
+      ? { ...theme, selectionInactiveBackground: current }
+      : theme;
+  }
+
+  #measure() {
+    if (!this.#terminal.element) return;
+    const { offsetWidth, offsetHeight } = this.#box;
+    const cell = cellSize(this.#terminal.options);
+    const columns = Math.floor((offsetWidth - RAIL_WIDTH) / cell.width);
+    const rows = Math.floor(offsetHeight / cell.height);
+    // A pane that folds has no room for a moment, which no program should see.
+    if (columns <= 2 || rows <= 1) return;
+    const width = Math.min(columns, LARGEST.width);
+    const height = Math.min(rows, LARGEST.height);
+    if (this.#room?.width === width && this.#room.height === height) return;
+    this.#room = { width, height };
+    this.#fill();
+    this.#events.onRoom(this.#room);
+  }
+
+  #fill() {
+    if (this.#fits) {
+      this.#settle();
+    } else if (this.#isOver && this.#room) {
+      this.#resize(this.#room);
+    }
+    // Otherwise it follows when the program has heard of its room.
+  }
+
+  #resize({ width, height }: Size) {
+    // Its lines break elsewhere, and the selection would cover other text.
+    if (width !== this.#terminal.cols) this.#terminal.clearSelection();
+    this.#terminal.resize(width, height);
+  }
+
+  get #fits() {
+    const { cols, rows } = this.#terminal;
+    return this.#room?.width === cols && this.#room.height === rows;
+  }
+
+  #settle() {
+    this.#isOwnSize = this.#fits;
+    this.#box.style.overflow = this.#isOwnSize ? "hidden" : "auto";
+    this.#place();
+  }
+
+  /**
+   * Puts the lines where they will stand once the terminal has the size of its
+   * room, so that they do not jump then. The rows below the cursor go first.
+   */
+  #place() {
+    const { element, rows, options, buffer } = this.#terminal;
+    if (!element) return;
+    const { baseY, cursorY } = buffer.active;
+    const { height } = cellSize(options);
+    const added = Math.floor(this.#box.offsetHeight / height) - rows;
+    const below = rows - 1 - cursorY;
+    const shift =
+      added < 0
+        ? Math.min(0, added + below)
+        : below === 0
+          ? Math.min(added, baseY)
+          : 0;
+    element.style.marginBlockStart = this.#isOwnSize
+      ? shift * height + "px"
+      : "";
+    this.#box.scrollTop = this.#isOwnSize ? 0 : -shift * height;
+  }
+}
+
+function bytesOf(base64: string) {
+  const letters = atob(base64);
+  const bytes = new Uint8Array(letters.length);
+  for (let at = 0; at < letters.length; at++) {
+    bytes[at] = letters.charCodeAt(at);
+  }
+  return bytes;
 }

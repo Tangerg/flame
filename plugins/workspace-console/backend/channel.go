@@ -8,10 +8,8 @@ import (
 	"net/http"
 	"os"
 	"sync"
-	"sync/atomic"
 	"time"
 
-	"github.com/Tangerg/flame/plugins/workspace-console/internal/contract"
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 )
@@ -23,12 +21,6 @@ type channel struct {
 	socket  *websocket.Conn
 	ctx     context.Context
 	cancel  context.CancelFunc
-
-	writeFailed atomic.Bool
-	// orderly means the client ended the exchange and waits for the close frame.
-	orderly bool
-	// keep leaves the terminal running for a client that can still resume it.
-	keep bool
 }
 
 func (c *console) serve(w http.ResponseWriter, r *http.Request) {
@@ -37,18 +29,17 @@ func (c *console) serve(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "workspace channel unavailable", http.StatusForbidden)
 		return
 	}
-	defer c.connections.Done()
+	defer c.release(v)
 	socket, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: []string{originHost}})
 	if err != nil {
-		c.retire(v, false)
 		return
 	}
+	defer socket.CloseNow()
 	socket.SetReadLimit(64 << 10)
 	ctx, cancel := context.WithCancel(c.ctx)
+	defer cancel()
 	v.lifetime = ctx
-	connected := &channel{console: c, view: v, socket: socket, ctx: ctx, cancel: cancel}
-	defer connected.end()
-	connected.run()
+	(&channel{console: c, view: v, socket: socket, ctx: ctx, cancel: cancel}).run()
 }
 
 func (c *channel) run() {
@@ -61,16 +52,11 @@ func (c *channel) run() {
 	var streaming sync.WaitGroup
 	defer func() {
 		c.cancel()
-		c.release()
+		if err := c.view.surface.close(); err != nil {
+			slog.WarnContext(c.console.ctx, "workspace console: release surface", "error", err)
+		}
 		streaming.Wait()
 	}()
-	ready := event{Type: eventReady}
-	if c.view.resumable() {
-		ready.Resume = c.view.id
-	}
-	if c.emit(ready) != nil {
-		return
-	}
 	streaming.Go(func() {
 		c.view.surface.stream(c.ctx, c.emit)
 		c.cancel()
@@ -86,36 +72,25 @@ func (c *channel) open() error {
 	if err != nil {
 		return err
 	}
-	if first.Type != packetOpen || first.Width == 0 || first.Height == 0 || c.view.kind == contract.Terminal && !terminalSize(first) {
+	shown := c.view.terminal
+	if first.Type != packetOpen || first.Width == 0 || first.Height == 0 || shown != nil && !terminalSize(first) {
 		return errInvalidPacket
+	}
+	if shown != nil {
+		c.view.surface, err = shown.show(first.Width, first.Height)
+		return err
 	}
 	folder, err := os.Stat(c.view.directory)
 	if err != nil || !os.SameFile(c.view.folder, folder) {
 		return reject(surfaceUnavailable, "the workspace directory changed before opening")
 	}
-	if err := c.console.admit(c.view, first); err != nil {
+	// A nil *browser in the interface would count as a surface.
+	opened, err := openBrowser(c.ctx, c.console.data, c.console.chrome, first)
+	if err != nil {
 		return err
 	}
-	return c.attach(first)
-}
-
-// attach starts the surface, or resizes the terminal that the client came back for.
-func (c *channel) attach(first packet) (err error) {
-	v := c.view
-	switch {
-	case v.kind == contract.Browser:
-		v.surface, err = openBrowser(c.ctx, c.console.data, c.console.chrome, first)
-	case v.program != nil:
-		v.surface, err = watch(v.program, first.Width, first.Height)
-	case first.Resume == "":
-		v.surface, err = openTerminal(v.directory, first)
-	default:
-		first.Type = packetResize
-		if _, err = v.surface.input(c.ctx, first); err != nil {
-			err = errors.Join(err, v.surface.close())
-		}
-	}
-	return err
+	c.view.surface = opened
+	return nil
 }
 
 // receive answers one packet and reports whether the exchange goes on.
@@ -125,17 +100,9 @@ func (c *channel) receive() bool {
 		return c.emit(problem(errInvalidPacket)) == nil
 	}
 	if err != nil {
-		status := websocket.CloseStatus(err)
-		c.orderly = status == websocket.StatusNormalClosure || status == websocket.StatusNoStatusRcvd
-		c.keep = c.view.resumable() && !c.orderly && c.ctx.Err() == nil
 		return false
 	}
-	if message.Type == packetStop || message.Type == packetDetach && c.view.kind == contract.Terminal {
-		c.orderly = true
-		c.keep = message.Type == packetDetach && c.view.resumable()
-		return false
-	}
-	if message.Type == packetShare {
+	if message.Type == packetShare && c.view.terminal == nil {
 		return c.emit(c.console.share(c.view, message)) == nil
 	}
 	result, err := c.view.surface.input(c.ctx, message)
@@ -154,43 +121,11 @@ func (c *channel) emit(e event) error {
 	writing, cancel := context.WithTimeout(c.console.ctx, 3*time.Second)
 	defer cancel()
 	err := wsjson.Write(writing, c.socket, e)
-	if err != nil && c.ctx.Err() == nil {
-		c.writeFailed.Store(true)
-	}
 	if err == nil && e.Type == eventExit {
 		// End a completed PTY by handshake before canceling its blocked reader.
-		c.finish()
+		if err := c.socket.Close(websocket.StatusNormalClosure, ""); err != nil && !errors.Is(err, net.ErrClosed) {
+			slog.WarnContext(c.console.ctx, "workspace console: close channel", "error", err)
+		}
 	}
 	return err
-}
-
-// release closes the surface unless its client was cut off and may come back.
-func (c *channel) release() {
-	if c.view.resumable() && c.console.ctx.Err() == nil && !c.orderly && c.writeFailed.Load() {
-		c.keep = true
-	}
-	if c.keep {
-		return
-	}
-	if err := c.view.surface.close(); err != nil {
-		slog.WarnContext(c.console.ctx, "workspace console: release surface", "error", err)
-	}
-}
-
-// end retires the view first: a closed socket is the client's signal to resume, so
-// by then the detached PTY is published or the surface is gone.
-func (c *channel) end() {
-	c.cancel()
-	c.console.retire(c.view, c.keep)
-	if c.orderly {
-		c.finish()
-		return
-	}
-	_ = c.socket.CloseNow()
-}
-
-func (c *channel) finish() {
-	if err := c.socket.Close(websocket.StatusNormalClosure, ""); err != nil && !errors.Is(err, net.ErrClosed) {
-		slog.WarnContext(c.console.ctx, "workspace console: close channel", "error", err)
-	}
 }
