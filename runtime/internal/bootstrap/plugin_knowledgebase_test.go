@@ -37,8 +37,7 @@ func TestKnowledgeBaseQueriesReportInvalidInputs(t *testing.T) {
 	}{
 		{testsupport.KnowledgebaseListV1Method, map[string]string{"project": "two words"}, "invalid_project"},
 		{testsupport.KnowledgebaseReadV2Method, map[string]string{"project": "two words", "id": "sample"}, "invalid_project"},
-		{testsupport.KnowledgebaseListWorkV1Method, map[string]string{"project": "two words"}, "invalid_project"},
-		{testsupport.KnowledgebaseListClaimsV1Method, map[string]string{"project": "two words"}, "invalid_project"},
+		{testsupport.KnowledgebaseReviewProjectV1Method, map[string]string{"project": "two words"}, "invalid_project"},
 		{testsupport.KnowledgebaseSearchV2Method, map[string]any{"query": "  ", "limit": 1}, "invalid_search"},
 	} {
 		t.Run(tc.method, func(t *testing.T) {
@@ -48,11 +47,9 @@ func TestKnowledgeBaseQueriesReportInvalidInputs(t *testing.T) {
 			}
 		})
 	}
-	for _, method := range []string{testsupport.KnowledgebaseListClaimsV1Method, testsupport.KnowledgebaseListWorkV1Method} {
-		result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request(method, struct{}{}), protocol.CommandOptions{})
-		if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
-			t.Errorf("%s admitted a missing Project: %+v", method, result)
-		}
+	result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request(testsupport.KnowledgebaseReviewProjectV1Method, struct{}{}), protocol.CommandOptions{})
+	if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
+		t.Errorf("review admitted a missing Project: %+v", result)
 	}
 	for _, project := range []string{"", "research"} {
 		result := r.mustPluginOutput(request(testsupport.KnowledgebaseListV1Method, map[string]string{"project": project}), "")
@@ -66,7 +63,21 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 	kb := &knowledgeProvider{t: t, toolArguments: `{"query":"apple"}`, referenced: map[string]string{}, retrieved: map[string]string{}}
 	kb.toolName.Store("")
 	kb.toolOutput.Store("")
-	provider := httptest.NewServer(kb)
+	var pause atomic.Bool
+	embedding, release := make(chan struct{}), make(chan struct{})
+	resume := sync.OnceFunc(func() { close(release) })
+	defer resume()
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		if strings.HasSuffix(request.URL.Path, "/embeddings") && pause.Swap(false) {
+			close(embedding)
+			select {
+			case <-release:
+			case <-request.Context().Done():
+				return
+			}
+		}
+		kb.ServeHTTP(w, request)
+	}))
 	t.Cleanup(provider.Close)
 	cfg := testRuntimeConfig(t)
 	cfg.approvalMode = approval.ModeYolo
@@ -133,9 +144,37 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 	call(testsupport.KnowledgebaseImportV1Method, scoped, "knowledge-import-ledger")
 	runTask("", fixtureCommandKey("shared-apple-notes"), "Find the shared apple notes.")
 	runTask(orchard.ID, fixtureCommandKey("orchard-apple-notes"), "Find the orchard apple notes.")
+
+	// The old Project must lose access before the query embedding comes back.
+	destination := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Ledger archive"}, fixtureCommandKey("ledger-archive")).(*protocol.Project)
+	const moving = "Find the ledger during the move."
+	transfer := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: moving, ProjectID: orchard.ID}}, fixtureCommandKey("moving-ledger-session")).(*protocol.SessionInfo)
+	pause.Store(true)
+	var watch *sessionObservation
+	var startErr error
+	started := make(chan struct{})
+	go func() {
+		defer close(started)
+		_, watch, startErr = r.api.startObserved(t.Context(), transfer.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: moving}}, nil)
+	}()
+	waitForSignal(t, embedding, "the old Project's retrieval query")
+	call(testsupport.KnowledgebaseMoveV1Method, testsupport.KnowledgebaseMoveV1Input{
+		Id: scoped.Content.Id, Project: orchard.ID, TargetProject: destination.ID, ExpectedRevision: generatedNumber(t, "1"),
+	}, fixtureCommandKey("archive-ledger"))
+	resume()
+	waitForSignal(t, started, "the Run waiting for retrieval")
+	if startErr != nil {
+		t.Fatal(startErr)
+	}
+	awaitBoundary(t, watch, moving)
+	runTask(destination.ID, fixtureCommandKey("archived-ledger"), "Find the archived ledger.")
+
 	kb.mu.Lock()
 	defer kb.mu.Unlock()
-	for task, wantLedger := range map[string]bool{"Find the shared apple notes.": false, "Find the orchard apple notes.": true} {
+	for task, wantLedger := range map[string]bool{
+		"Find the shared apple notes.": false, "Find the orchard apple notes.": true,
+		moving: false, "Find the archived ledger.": true,
+	} {
 		for source, seen := range map[string]string{"context": kb.referenced[task], "search": kb.retrieved[task]} {
 			if !strings.Contains(seen, "docs/fruit.md") || strings.Contains(seen, "docs/ledger.md") != wantLedger {
 				t.Fatalf("%q %s crossed its Project boundary: %s", task, source, seen)

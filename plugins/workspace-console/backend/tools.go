@@ -187,9 +187,11 @@ func (c *console) readTerminal(ctx context.Context, input readInput) (terminalSt
 	}
 	var state terminalState
 	err = p.inTurn(ctx, func() error {
-		input.await(ctx, p.screen, p.ended)
+		if err := input.await(ctx, p.screen, p.ended); err != nil {
+			return err
+		}
 		state = p.look(input.HistoryLines)
-		return ctx.Err()
+		return nil
 	})
 	return state, err
 }
@@ -209,19 +211,22 @@ func (c *console) readShared(ctx context.Context, input readInput) (terminalStat
 	if shared == nil {
 		return terminalState{}, unavailable
 	}
-	input.await(ctx, shared.screen, shared.ended)
+	if err := input.await(ctx, shared.screen, shared.ended); err != nil {
+		return terminalState{}, err
+	}
 	if s.sharedProcess() == nil {
 		return terminalState{}, unavailable
 	}
-	return newTerminalState(s.id, shared.screen.read(input.HistoryLines)), ctx.Err()
+	return newTerminalState(s.id, shared.screen.read(input.HistoryLines)), nil
 }
 
-func (r readInput) await(ctx context.Context, shown *screen, ended <-chan struct{}) {
-	if r.WaitFor == "" && r.WaitSeconds == 0 {
-		return
+// Taking a snapshot acknowledges new output and, on an agent terminal, user input.
+func (r readInput) await(ctx context.Context, shown *screen, ended <-chan struct{}) error {
+	if r.WaitFor != "" || r.WaitSeconds != 0 {
+		limit := waitLimit(r.WaitSeconds)
+		shown.wait(ctx, ended, pause{until: r.WaitFor, idle: limit, limit: limit})
 	}
-	limit := waitLimit(r.WaitSeconds)
-	shown.wait(ctx, ended, pause{until: r.WaitFor, idle: limit, limit: limit})
+	return ctx.Err()
 }
 
 func (c *console) closeTerminal(ctx context.Context, input closeInput) (closedTerminal, error) {

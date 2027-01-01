@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/oolong/ui/core/program"
 )
 
@@ -350,9 +351,9 @@ const momentary = 200 * time.Millisecond
 
 // announcing takes the last notice away. The work of the runner it returns gets
 // one of its own when it lasts.
-func (r taskRunner) announcing(to notices, doing string) taskRunner {
-	to.tell("")
-	r.announce = func() { to.tell(doing) }
+func (r taskRunner) announcing(to control.Notices, doing string) taskRunner {
+	to.Tell("")
+	r.announce = func() { to.Tell(doing) }
 	return r
 }
 

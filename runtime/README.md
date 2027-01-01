@@ -549,6 +549,11 @@ Session and history IDs from `info.card.session`. Continue `items.next` with
 `items.list` in descending order and the original `includeChildren` choice.
 `itemLimit` and `itemBytes` bound a page.
 
+For new items in the same history, set `items.list`'s `afterOrdinal` to the
+decimal ordinal of the last item already read. Either order returns only items
+with larger ordinals. Keep the same bound on every page. Use `sessions.watch`
+to follow revisions to earlier items.
+
 To follow one turn, pass its `rootRunId` to `sessions.snapshot` or
 `sessions.watch`. History, queued inputs and previews then cover that Run
 and, by default, its descendants. Pass `includeChildren: false` for the root's
@@ -608,6 +613,12 @@ concerns candidate and selection changes, and each domain publishes its own
 catalog changes. A contribution subscription stays bound to its captured
 installation, release and contribution. Runtime rechecks that endpoint
 when the installation changes, even without a component.
+After a model calls a command Tool, Runtime invalidates the backend's
+contributions even if the outcome is unknown. Query Tools do not invalidate
+contributions.
+A backend can read through its bound providers. A change to their data or
+to the binding invalidates the consumer's own contribution topics. For
+example, editing a chart invalidates research views that read its revision.
 Unrelated component events do not revoke it. `mcp` concerns the servers that the
 user connected, and `backends` the programs of enabled plugins.
 A backend that stops being reachable, or becomes reachable after it turned a

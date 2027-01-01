@@ -23,10 +23,12 @@ type Graph struct {
 	root           plugin.Snapshot
 	collaborators  []identity.InstallationID
 	choices        []framehost.BindingChoice
-	configurations map[frame.InstallationID]framevalue.Digest
+	configurations map[plugin.Dependency]framevalue.Digest
 }
 
-func (g *Graph) Installation() plugin.Snapshot { return g.root }
+func (g *Graph) Snapshot() plugin.Snapshot { return g.root }
+
+func (g *Graph) Owner() plugin.Dependency { return g.root.Installation.Dependency() }
 
 func (g *Graph) Title() string { return g.root.Selected.Label().Title }
 
@@ -34,6 +36,12 @@ func (g *Graph) Unit() frame.UnitRef { return backendUnitRef(g.root) }
 
 // Collaborators are the plugins of the other backends that the Graph reaches.
 func (g *Graph) Collaborators() []identity.InstallationID { return slices.Clone(g.collaborators) }
+
+// DependsOn includes indirect providers at the exact release this graph uses.
+func (g *Graph) DependsOn(provider plugin.Dependency) bool {
+	_, found := g.configurations[provider]
+	return found && provider != g.Owner()
+}
 
 func (g *Graph) Equal(other *Graph) bool {
 	return g.Unit() == other.Unit() && maps.Equal(g.configurations, other.configurations) &&
@@ -110,7 +118,7 @@ func (g Graphs) enabled(which func(plugin.Release, plugin.Backend) bool) []ident
 // graph needs only the catalog, so a commit can check it inside Frame's
 // admission.
 func (c requirementCatalog) graph(root plugin.Snapshot) (*Graph, error) {
-	graph := &Graph{root: root, configurations: map[frame.InstallationID]framevalue.Digest{}}
+	graph := &Graph{root: root, configurations: map[plugin.Dependency]framevalue.Digest{}}
 	visiting := map[identity.InstallationID]bool{}
 	var visit func(plugin.Snapshot) error
 	visit = func(snapshot plugin.Snapshot) error {
@@ -129,7 +137,7 @@ func (c requirementCatalog) graph(root plugin.Snapshot) (*Graph, error) {
 		if err != nil {
 			return err
 		}
-		graph.configurations[unit.InstallationID] = framevalue.Hash(configuration)
+		graph.configurations[snapshot.Installation.Dependency()] = framevalue.Hash(configuration)
 		hosted, err := hostChoices(unit, snapshot.Selected.Isolated())
 		if err != nil {
 			return err
@@ -152,12 +160,12 @@ func (c requirementCatalog) graph(root plugin.Snapshot) (*Graph, error) {
 					if err := visit(collaborator); err != nil {
 						return fmt.Errorf("%s requires %s: %w", unit, choice.Slot, err)
 					}
-					if !slices.Contains(graph.collaborators, provider.Installation) {
-						graph.collaborators = append(graph.collaborators, provider.Installation)
-					}
 				}
 				graph.choices = append(graph.choices, choice)
 			}
+		}
+		if id != root.Installation.ID() {
+			graph.collaborators = append(graph.collaborators, id)
 		}
 		visiting[id] = false
 		return nil

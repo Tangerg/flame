@@ -74,14 +74,14 @@ func (m *mcpScreens) observeMCPAuthorization(reference mcp.AuthorizationReferenc
 func (m *mcpScreens) tellSignIn(attempt protocol.MCPAuthorization) {
 	server := attempt.Server
 	if attempt.State == protocol.MCPAuthorizationConnected {
-		m.tell("signed in to " + server)
+		m.Tell("signed in to " + server)
 		return
 	}
 	notice := "the sign-in to " + server + " " + string(attempt.State)
 	if attempt.Problem != nil {
 		notice += ": " + failure.Explain(attempt.Problem)
 	}
-	m.warn(notice)
+	m.Warn(notice)
 }
 
 func mcpAuthorizationDocument(detail protocol.MCPAuthDetail) readerDocument {

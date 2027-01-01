@@ -5,12 +5,13 @@ import (
 	"fmt"
 	"image"
 	"path"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
@@ -96,12 +97,12 @@ func (s *sessionHeader) draw(view grid.View, turn turnChoice, column int, contex
 	view = view.Sub(grid.Area(margin, 0, available, 1))
 	place := func(label string) image.Rectangle {
 		used := text.Width(label)
-		if used == 0 || used+controlGap+headerMinWidth > available {
+		if used == 0 || used+control.HintGap+headerMinWidth > available {
 			return image.Rectangle{}
 		}
 		area := grid.Area(available-used, 0, used, 1)
 		view.Text(area.Min.X, 0, label, theme.Muted)
-		available = area.Min.X - controlGap
+		available = area.Min.X - control.HintGap
 		return area.Add(image.Pt(margin, 0))
 	}
 	shown.context = place(context)
@@ -110,14 +111,14 @@ func (s *sessionHeader) draw(view grid.View, turn turnChoice, column int, contex
 	}
 	if turn.id != 0 {
 		first, _, _ := strings.Cut(strings.TrimSpace(turn.prompt), "\n")
-		label := append(text.Of(s.theme.Glyphs.Ascending+" ", theme.Accent), text.Of(statusLineText(first), theme.Text)...)
+		label := append(text.Of(s.theme.Glyphs.Ascending+" ", theme.Accent), text.Of(reading.OneLine(first), theme.Text)...)
 		label.Truncate(available, s.theme.Glyphs.Ellipsis).Draw(view, 0, 0)
 		shown.pin, shown.origin = grid.Area(0, 0, margin+available, 1), turn.origin
 		return shown
 	}
 	gap := "  " + s.theme.Glyphs.Bullet + "  "
 	title := text.Of("Flame", s.theme.Accent)
-	if name := statusLineText(s.session.Info.Title); name != "" {
+	if name := reading.OneLine(s.session.Info.Title); name != "" {
 		// A session title can contain most of the opening prompt. Leave room
 		// for the workspace even before the session has a shorter name.
 		title = append(title, text.Of("  "+name, s.theme.Text)...)
@@ -160,9 +161,9 @@ func (s *sessionHeader) drawGoal(view grid.View, deciding bool) {
 	if available <= 0 {
 		return
 	}
-	subject := text.Of(statusLineText(goal.Objective), s.theme.Muted)
+	subject := text.Of(reading.OneLine(goal.Objective), s.theme.Muted)
 	if reason := goal.Reason; reason != nil && reason.Code != goalworkflow.GoalReasonStoppedByUser {
-		subject = text.Of(statusLineText(goalReason(*reason)), s.theme.Text)
+		subject = text.Of(reading.OneLine(goalReason(*reason)), s.theme.Text)
 	}
 	x := prefix.Truncate(available, s.theme.Glyphs.Ellipsis).Draw(view, 0, 0)
 	remaining := available - x
@@ -200,13 +201,13 @@ func displayWorkspace(value workspace.Binding) string {
 
 // fitWorkspace keeps the directory's own name when the whole path has no room.
 func fitWorkspace(value workspace.Binding, width int, ellipsis string) string {
-	label := statusLineText(displayWorkspace(value))
+	label := reading.OneLine(displayWorkspace(value))
 	leaf := path.Base(strings.ReplaceAll(value.Path, "\\", "/"))
 	if text.Width(label) <= width || leaf == "." || leaf == "/" || leaf == value.Path {
 		return label
 	}
 	value.Path = ellipsis + "/" + leaf
-	return statusLineText(displayWorkspace(value))
+	return reading.OneLine(displayWorkspace(value))
 }
 
 func compactUsageLabel(usage protocol.UsageSummary, glyphs kit.Glyphs) string {
@@ -268,7 +269,7 @@ func (a *activityView) refresh() {
 
 func (a *app) showPlan() {
 	if len(a.activity.items()) == 0 {
-		a.status.tell("there is no plan in this session")
+		a.status.Tell("there is no plan in this session")
 		return
 	}
 	a.reader.open(&a.activity.plan, a.activity.document())
@@ -291,7 +292,7 @@ func planSteps(theme kit.Theme, items []protocol.PlanStep) kit.Stack {
 		if item.Status == protocol.PlanStatusCompleted {
 			style = theme.Muted
 		}
-		steps = append(steps, newMarkedText(text.Of(mark+" ", markStyle), item.Description, style))
+		steps = append(steps, reading.NewMarked(text.Of(mark+" ", markStyle), item.Description, style))
 	}
 	return steps
 }
@@ -338,7 +339,7 @@ func (a *activityView) stoppedAt() string {
 	case active < 0:
 		return fmt.Sprintf("Plan %d/%d", done, len(items))
 	default:
-		return fmt.Sprintf("Plan step %d/%d%s%s", active+1, len(items), format.Separator, statusLineText(items[active].Description))
+		return fmt.Sprintf("Plan step %d/%d%s%s", active+1, len(items), format.Separator, reading.OneLine(items[active].Description))
 	}
 }
 
@@ -360,7 +361,7 @@ func (a *activityView) Draw(view grid.View) {
 	}
 	heading := append(text.Of("Plan", a.theme.Strong), text.Of("  "+progress, a.theme.Subtle)...)
 	if height == 1 && active >= 0 {
-		heading = append(heading, text.Of("  "+statusLineText(items[active].Description), current)...)
+		heading = append(heading, text.Of("  "+reading.OneLine(items[active].Description), current)...)
 	}
 	heading.Truncate(width, a.theme.Glyphs.Ellipsis).Draw(view, 0, 0)
 
@@ -373,7 +374,7 @@ func (a *activityView) Draw(view grid.View) {
 		if index == active {
 			style, markStyle = current, marker
 		}
-		line := append(text.Of(mark+" ", markStyle), text.Of(statusLineText(item.Description), style)...)
+		line := append(text.Of(mark+" ", markStyle), text.Of(reading.OneLine(item.Description), style)...)
 		line.Truncate(width, a.theme.Glyphs.Ellipsis).Draw(view, 0, row)
 	}
 }
@@ -408,7 +409,7 @@ func centeredWindow(total, capacity, active int) (start, end int) {
 type statusView struct {
 	theme   kit.Theme
 	doing   string
-	notice  notice
+	notice  control.Notice
 	problem string
 	offline bool
 	session *sessionState
@@ -446,14 +447,14 @@ func (a *app) cancelClearsDraft() bool {
 	return !a.composer.vacant() && !a.runs.preparingSteer()
 }
 
-func (a *app) liveControl() keyHint {
-	if key := firstKey(a.keys.application, showLiveOutput); key != "" {
-		return keyHint{key: key, label: "live"}
+func (a *app) liveControl() control.Hint {
+	if key := control.FirstKey(a.keys.application, showLiveOutput); key != "" {
+		return control.Hint{Key: key, Label: "live"}
 	}
 	if a.settings.UI.Mouse {
-		return keyHint{label: "[live]"}
+		return control.Hint{Label: "[live]"}
 	}
-	return keyHint{}
+	return control.Hint{}
 }
 
 // Keep notices, live controls and unfinished plans beside the composer.
@@ -490,12 +491,12 @@ func (s *statusView) live() bool { return s.offline || s.phase == statusActive }
 
 // said is the notice, or else the problem that lasts. The search bar reports
 // its own count, so it stands in for a notice as well.
-func (s *statusView) said(finding bool) (markedText, bool) {
-	latest := s.notice.current()
-	if latest.empty() || finding {
-		latest = newWarning(s.problem)
+func (s *statusView) said(finding bool) (reading.Marked, bool) {
+	latest := s.notice.Current()
+	if latest.Empty() || finding {
+		latest = control.NewWarning(s.problem)
 	}
-	return latest.paragraph(s.theme, "  ", s.theme.Muted), !latest.empty()
+	return latest.Paragraph(s.theme, "  ", s.theme.Muted), !latest.Empty()
 }
 
 // rows are those of the state and of a notice, which stands below a live state
@@ -523,10 +524,10 @@ func (s *statusView) draw(view grid.View, room int, finding, atEnd bool) (used i
 	}
 	if said, noticed := s.said(finding); noticed {
 		if !s.live() {
-			drawNotice(view.Sub(grid.Area(0, 0, room, height)), said)
+			control.DrawNotice(view.Sub(grid.Area(0, 0, room, height)), said)
 			return room, cost
 		}
-		drawNotice(view.Sub(grid.Area(0, 1, width, height-1)), said)
+		control.DrawNotice(view.Sub(grid.Area(0, 1, width, height-1)), said)
 	}
 	view, width = view.Sub(grid.Area(0, 0, room, 1)), room
 	ellipsis := s.theme.Glyphs.Ellipsis
@@ -541,7 +542,7 @@ func (s *statusView) draw(view grid.View, room int, finding, atEnd bool) (used i
 	case s.phase == statusActive:
 		status := kit.Status{Spinner: s.spinner, Elapsed: liveDuration(s.session.activeSince)}
 		status.Theme = s.theme
-		status.Label = statusLineText(s.doing)
+		status.Label = reading.OneLine(s.doing)
 		n := status.Width()
 		if n > width && status.Elapsed != "" {
 			status.Elapsed = ""
@@ -549,8 +550,8 @@ func (s *statusView) draw(view grid.View, room int, finding, atEnd bool) (used i
 		}
 		used = min(width, n+1)
 		status.Draw(view.Sub(grid.Area(0, 0, used, 1)))
-		if label := runningDescendantsLabel(s.session.RunningDescendants()); label != "" && used+controlGap+text.Width(label) <= width {
-			used += controlGap + view.Text(used+controlGap, 0, label, s.theme.Subtle)
+		if label := runningDescendantsLabel(s.session.RunningDescendants()); label != "" && used+control.HintGap+text.Width(label) <= width {
+			used += control.HintGap + view.Text(used+control.HintGap, 0, label, s.theme.Subtle)
 		}
 	case atEnd && (s.outcome().Unanswered() || s.phase == statusFailed):
 	default:
@@ -569,7 +570,7 @@ func (s *statusView) draw(view grid.View, room int, finding, atEnd bool) (used i
 
 func (s *statusView) runState(width int, atEnd bool) text.Line {
 	outcome := s.outcome()
-	label := statusLineText(s.doing)
+	label := reading.OneLine(s.doing)
 	if s.phase == statusSettled {
 		label = cmp.Or(conversation.Ending(outcome.Kind), idleActivity)
 		if latest := "Latest run " + label; !atEnd && outcome.Kind != "" && statusTextColumn+text.Width(latest) <= width {
@@ -647,7 +648,7 @@ func (s *statusView) unreachable() { s.offline = true }
 // reached drops them, because whatever they were about is read again.
 func (s *statusView) reached() {
 	if s.offline {
-		s.offline, s.notice = false, notice{}
+		s.offline, s.notice = false, control.Notice{}
 	}
 }
 
@@ -656,28 +657,6 @@ func runningDescendantsLabel(count int) string {
 		return ""
 	}
 	return countedNoun(count, "subagent") + " active"
-}
-
-const statusLabelGap = "  "
-
-func joinStatusLabels(labels ...string) string {
-	return strings.Join(slices.DeleteFunc(labels, func(label string) bool { return label == "" }), statusLabelGap)
-}
-
-// fitStatusLabels leaves out the last labels rather than cut into one.
-func fitStatusLabels(joined string, width int) string {
-	for text.Width(joined) > width {
-		end := strings.LastIndex(joined, statusLabelGap)
-		if end < 0 {
-			break
-		}
-		joined = joined[:end]
-	}
-	return joined
-}
-
-func statusLineText(value string) string {
-	return text.Printable(strings.Join(strings.Fields(value), " "))
 }
 
 func contextLabel(contextTokens string) string {
@@ -761,25 +740,25 @@ func (s *statusView) stopping() bool { return s.phase == statusActive && s.doing
 // note replaces the state of the Run. Anything else the user asked for tells
 // about itself.
 func (s *statusView) note(label string) {
-	s.doing, s.notice = label, notice{}
+	s.doing, s.notice = label, control.Notice{}
 	s.phase = statusIdle
 }
 
-func (s *statusView) tell(message string) { s.notice = newNotice(message) }
+func (s *statusView) Tell(message string) { s.notice = control.NewNotice(message) }
 
-func (s *statusView) warn(message string) { s.notice = newWarning(message) }
+func (s *statusView) Warn(message string) { s.notice = control.NewWarning(message) }
 
 // dropReadNotice keeps a notice from covering an outcome for longer than it is
 // news.
 func (s *statusView) dropReadNotice() {
-	if s.notice.read() {
-		s.notice = notice{}
+	if s.notice.Read() {
+		s.notice = control.Notice{}
 	}
 }
 
 // fail leaves the reason to the conversation.
 func (s *statusView) fail(busy bool) {
-	s.doing, s.notice = "failed", notice{}
+	s.doing, s.notice = "failed", control.Notice{}
 	s.phase = statusFailed
 	if busy {
 		s.phase = statusActive

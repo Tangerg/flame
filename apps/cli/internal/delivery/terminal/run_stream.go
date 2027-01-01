@@ -65,7 +65,6 @@ func (r *runs) startQueuedRun(prompt authoring.Prompt) bool {
 	}
 	r.session.starting = true
 	r.transcript().echoPrompt(prompt.Message)
-	r.transcript().Follow()
 	r.status.active("starting")
 	return true
 }
@@ -149,7 +148,7 @@ func (r *runs) keepUnsent(prompt authoring.PromptID, failure error) {
 	if waits {
 		return
 	}
-	r.transcript().Append(presentError(r.transcript().theme, "Not sent: "+failure.Error()))
+	r.transcript().Append(presentError(r.transcript().Theme, "Not sent: "+failure.Error()))
 	r.status.fail(false)
 	r.link.raiseAttention(failureAttention())
 }
@@ -235,7 +234,7 @@ func (r *runs) fail(err error) {
 	}
 	r.prompts.dismiss()
 	r.transcript().rejectLivePresentation()
-	r.transcript().Append(presentError(r.transcript().theme, err.Error()))
+	r.transcript().Append(presentError(r.transcript().Theme, err.Error()))
 	blocked := r.runAdmissionBlocked()
 	r.status.fail(blocked)
 	r.syncAnimation()

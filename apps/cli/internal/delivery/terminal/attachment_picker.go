@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
@@ -24,14 +25,14 @@ func (a *app) attachFile(argument string, accept func()) error {
 	target := a.composer.Controller().Target()
 	dialog, err := a.attachmentDialog(a.composer.local, func(path string) {
 		if !target.Current(a.composer.Controller()) {
-			a.status.warn("the draft has changed, choose the file again")
+			a.status.Warn("the draft has changed, choose the file again")
 			return
 		}
 		if !a.focusPrompt() {
 			return
 		}
 		if err := a.composer.attachPath(path, nil, a.composer.flash); err != nil {
-			a.status.warn(err.Error())
+			a.status.Warn(err.Error())
 		}
 	})
 	if err != nil {
@@ -46,33 +47,33 @@ func (a *app) attachmentDialog(local *localFiles, choose func(string)) (modal, e
 	if err != nil {
 		return nil, err
 	}
-	var chooser *pickerDialog[namedFile]
-	query := func() string { return chooser.picker.Query().Text() }
-	chooser = newPickerDialog(pickerDialogConfig[namedFile]{
-		stack: a.stack, title: "Attach local file", verb: always[namedFile]("attach"),
-		pickerConfig: pickerConfig[namedFile]{
-			placeholder: "search the files in " + folder.name(), paths: true,
-			source: func(_ context.Context, query string, deliver func(base.Matches[namedFile])) {
-				known := a.names.search(folder, func() { chooser.refresh() })
+	var chooser *control.PickerDialog[namedFile]
+	query := func() string { return chooser.Picker.Query().Text() }
+	chooser = control.NewPickerDialog(control.PickerDialogConfig[namedFile]{
+		Stack: a.stack, Title: "Attach local file", Verb: control.Always[namedFile]("attach"),
+		PickerConfig: control.PickerConfig[namedFile]{
+			Placeholder: "search the files in " + folder.name(), Paths: true,
+			Source: func(_ context.Context, query string, deliver func(base.Matches[namedFile])) {
+				known := a.names.search(folder, func() { chooser.Refresh() })
 				if known != nil {
 					deliver(base.Matches[namedFile]{Items: rankFiles(known.files, query), Err: known.err})
 				}
 			},
-			label:   func(file namedFile) string { return file.path },
-			matched: func(file namedFile) ([]int, []int) { return file.matched(query()), nil },
-			empty:   func() string { return a.names.absence(query()) },
-			choose:  func(file namedFile) { choose(file.path) },
+			Label:   func(file namedFile) string { return file.path },
+			Matched: func(file namedFile) ([]int, []int) { return file.matched(query()), nil },
+			Empty:   func() string { return a.names.absence(query()) },
+			Choose:  func(file namedFile) { choose(file.path) },
 		},
 	})
-	chooser.search()
-	return chooser.dialog, nil
+	chooser.Search()
+	return chooser.Dialog, nil
 }
 
 func (a *app) showAttachments() error {
 	editor := a.composer.Controller()
 	files := composerAttachments(editor.Elements())
 	if len(files) == 0 {
-		a.status.tell("the draft has no attachments")
+		a.status.Tell("the draft has no attachments")
 		return nil
 	}
 	const showPath keymap.Action = "attachment path"
@@ -83,45 +84,45 @@ func (a *app) showAttachments() error {
 	detail := func(file composerAttachment) string {
 		return file.item.MIMEType + format.Separator + humanize.IBytes(uint64(file.item.Size))
 	}
-	theme := a.stack.theme
-	var picker *pickerDialog[composerAttachment]
-	picker = newPickerDialog(pickerDialogConfig[composerAttachment]{
-		stack: a.stack, title: fmt.Sprintf("Attachments · %d", len(files)),
-		verb: always[composerAttachment]("detach"),
-		pickerConfig: pickerConfig[composerAttachment]{
-			placeholder: "search attached files",
-			paths:       true,
-			label:       func(file composerAttachment) string { return file.item.Name },
-			detail:      detail,
-			previewRows: pathPreviewRows,
-			preview: func(file composerAttachment, width int) kit.Stack {
-				width -= previewInset(theme.Glyphs)
+	theme := a.stack.Theme
+	var picker *control.PickerDialog[composerAttachment]
+	picker = control.NewPickerDialog(control.PickerDialogConfig[composerAttachment]{
+		Stack: a.stack, Title: fmt.Sprintf("Attachments · %d", len(files)),
+		Verb: control.Always[composerAttachment]("detach"),
+		PickerConfig: control.PickerConfig[composerAttachment]{
+			Placeholder: "search attached files",
+			Paths:       true,
+			Label:       func(file composerAttachment) string { return file.item.Name },
+			Detail:      detail,
+			PreviewRows: pathPreviewRows,
+			Preview: func(file composerAttachment, width int) kit.Stack {
+				width -= control.PreviewInset(theme.Glyphs)
 				path := text.Of(text.SingleLine(file.item.Name), theme.Text)
-				if path.Width()+columnGap+text.Width(detail(file)) <= width {
+				if path.Width()+control.ColumnGap+text.Width(detail(file)) <= width {
 					return nil
 				}
-				return previewLines(path.Preview(width, pathPreviewRows, theme.Glyphs.Ellipsis), theme.Glyphs)
+				return control.PreviewLines(path.Preview(width, pathPreviewRows, theme.Glyphs.Ellipsis), theme.Glyphs)
 			},
-			choose: func(file composerAttachment) {
+			Choose: func(file composerAttachment) {
 				if !a.focusPrompt() {
 					return
 				}
 				if !a.composer.Controller().RemoveElement(file.element.ID) {
-					a.status.warn("the draft has changed, open the attachments again")
+					a.status.Warn("the draft has changed, open the attachments again")
 					return
 				}
 				a.flashPrompt("detached " + attachmentLabel(file.item.Name))
 			},
 		},
-		keys: &keys,
-		hints: func() []keyHint {
-			if _, ok := picker.picker.visibleChoice(); !ok {
+		Keys: &keys,
+		Hints: func() []control.Hint {
+			if _, ok := picker.Picker.Visible(); !ok {
 				return nil
 			}
-			return []keyHint{{key: firstKey(&keys, showPath), label: "path", action: showPath}}
+			return []control.Hint{{Key: control.FirstKey(&keys, showPath), Label: "path", Action: showPath}}
 		},
-		do: func(keymap.Action) bool {
-			if file, ok := picker.picker.List().PresentedCurrent(); ok {
+		Do: func(keymap.Action) bool {
+			if file, ok := picker.Picker.List().PresentedCurrent(); ok {
 				a.reader.open(nil, readerDocument{
 					Title: "Attachment path", Detail: detail(file),
 					Sections: []toolSection{{Style: toolSectionCode, Text: cmp.Or(file.item.Path, file.item.Name)}},
@@ -130,7 +131,7 @@ func (a *app) showAttachments() error {
 			return true
 		},
 	})
-	a.inputDialog = picker.dialog
-	picker.show(files)
+	a.inputDialog = picker.Dialog
+	picker.Show(files)
 	return nil
 }

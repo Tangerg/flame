@@ -26,7 +26,7 @@ func (a *app) showAgentHistory(d *agentDashboard) error {
 	current := a.agentDraftCurrent(d)
 	dialog, err := a.promptHistoryDialog(promptDraft{}, func(entry historyEntry) {
 		if !current() || !d.editor.Controller().Empty() {
-			d.notices.warn("the draft has changed, open the history again")
+			d.notices.Warn("the draft has changed, open the history again")
 			return
 		}
 		if d.focusEditor() {
@@ -41,12 +41,12 @@ func (a *app) chooseAgentAttachment(d *agentDashboard) error {
 	current := a.agentDraftCurrent(d)
 	dialog, err := a.attachmentDialog(d.editor.local, func(path string) {
 		if !current() {
-			d.notices.warn("another agent is selected now, choose the file again")
+			d.notices.Warn("another agent is selected now, choose the file again")
 			return
 		}
 		if d.focusEditor() {
-			if err := d.editor.attachPath(path, nil, d.notices.tell); err != nil {
-				d.notices.warn(err.Error())
+			if err := d.editor.attachPath(path, nil, d.notices.Tell); err != nil {
+				d.notices.Warn(err.Error())
 			}
 		}
 	})

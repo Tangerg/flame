@@ -83,6 +83,24 @@ func TestSessionSnapshotReopensHistoryWithinAnItemWindow(t *testing.T) {
 	if err != nil || len(initialItems.Data) != 1 || initialItems.NextCursor == "" {
 		t.Fatalf("read first user item: %+v, %v", initialItems, err)
 	}
+	recent := history
+	recent.AfterOrdinal = initialItems.Data[0].Ordinal
+	recent.Order = protocol.ItemOrderDesc
+	recent.Limit = new(turns - 2)
+	tail, err := client.ListItems(ctx, recent)
+	if err != nil || len(tail.Data) != turns-2 || tail.NextCursor == "" || tail.Data[0].RunID != completedRuns[turns-1] {
+		t.Fatalf("open the newer messages: %+v, %v", tail, err)
+	}
+	recent.Cursor = tail.NextCursor
+	previousMessages, err := client.ListItems(ctx, recent)
+	if err != nil || len(previousMessages.Data) != 1 || previousMessages.Data[0].RunID != completedRuns[1] || previousMessages.NextCursor != "" {
+		t.Fatalf("history crossed its lower bound: %+v, %v", previousMessages, err)
+	}
+	recent.AfterOrdinal = ""
+	if _, err := client.ListItems(ctx, recent); !errors.Is(err, protocol.ErrCursorInvalid) {
+		t.Fatalf("continued a cursor without its lower bound: %v", err)
+	}
+
 	encoded, err := json.Marshal(initialItems.Data[0])
 	if err != nil {
 		t.Fatal(err)

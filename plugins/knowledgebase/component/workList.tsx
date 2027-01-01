@@ -11,24 +11,19 @@ import {
 } from "@flame/ui";
 import { recordKey, type Opened } from "./address";
 import { NoMatch } from "./noMatch";
-import type { Claim, Work } from "./operations";
-import { workProblems } from "./problems";
-import { refusalText } from "./refusals";
+import type { ListedWork } from "./operations";
 import { contains } from "./search";
 
 function WorkRow({
   work,
-  claims,
   onOpen,
   t,
 }: {
-  work: Work;
-  claims: readonly Claim[];
+  work: ListedWork;
   onOpen(opened: Opened, row: HTMLElement): void;
   t: Translate;
 }) {
-  const { id, title, method, evidence } = work;
-  const problems = title ? workProblems(work, claims) : ["work.withheld.why"];
+  const { id, title, methodName, documentTitle, changes } = work;
   return (
     <RecordEntry
       recordId={recordKey("works", id)}
@@ -36,10 +31,14 @@ function WorkRow({
       title={title || t("work.withheld")}
       description={
         <RecordMeta>
-          {title && <span>{evidence?.title ?? method?.name}</span>}
-          {problems.map((problem) => (
-            <RecordMeta key={problem} tone="warning">
-              {t(problem)}
+          {title && <span>{documentTitle ?? methodName}</span>}
+          {changes.map((change) => (
+            <RecordMeta key={change} tone="warning">
+              {t(
+                change === "withheld"
+                  ? "work.withheld.why"
+                  : `work.changed.${change}`,
+              )}
             </RecordMeta>
           ))}
         </RecordMeta>
@@ -50,7 +49,6 @@ function WorkRow({
 
 export function WorkList({
   works,
-  claims,
   unread,
   search,
   addButton,
@@ -60,10 +58,8 @@ export function WorkList({
   onClear,
   t,
 }: {
-  works: readonly Work[];
-  claims: readonly Claim[];
-  /** Why the others could not be read. */
-  unread: readonly unknown[];
+  works: readonly ListedWork[];
+  unread: number;
   search: string;
   addButton: ReactNode;
   onOpen(opened: Opened, row: HTMLElement): void;
@@ -72,7 +68,7 @@ export function WorkList({
   onClear(): void;
   t: Translate;
 }) {
-  if (works.length === 0 && unread.length === 0) {
+  if (works.length === 0 && unread === 0) {
     return (
       <EmptyState
         icon={FileCheck}
@@ -82,39 +78,31 @@ export function WorkList({
       />
     );
   }
-  const shown = works.filter(({ title, method, evidence }) =>
-    contains(`${title} ${evidence?.title ?? ""} ${method?.name ?? ""}`, search),
+  const shown = works.filter(({ title, methodName, documentTitle }) =>
+    contains(`${title} ${documentTitle ?? ""} ${methodName ?? ""}`, search),
   );
-  const { current = [], recheck = [] } = Object.groupBy(
-    shown,
-    ({ state }) => state,
+  const { current = [], recheck = [] } = Object.groupBy(shown, ({ changes }) =>
+    changes.length ? "recheck" : "current",
   );
-  const rows = (listed: readonly Work[]) => (
+  const rows = (listed: readonly ListedWork[]) => (
     <RecordGroup variant="list">
       {listed.map((work) => (
-        <WorkRow
-          key={work.id}
-          work={work}
-          claims={claims}
-          onOpen={onOpen}
-          t={t}
-        />
+        <WorkRow key={work.id} work={work} onOpen={onOpen} t={t} />
       ))}
     </RecordGroup>
   );
   return (
     <>
-      {unread.length > 0 && (
+      {unread > 0 && (
         <Notice
           status="danger"
-          title={t("works.unread", { count: unread.length })}
           action={{
             label: t("common.retry"),
             onClick: onReload,
             isPending: isReloading,
           }}
         >
-          {refusalText(unread[0], t)}
+          {t("works.unread", { count: unread })}
         </Notice>
       )}
       {recheck.length > 0 && (

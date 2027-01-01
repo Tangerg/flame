@@ -11,6 +11,8 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -82,7 +84,7 @@ func (a *app) sendAgentPrompt(target agentTarget, message authoring.Message, att
 		delivery.attach = b.pane.dashboard
 	}
 	if to.Opening != nil {
-		b.tell("dispatching new agent")
+		b.Tell("dispatching new agent")
 		b.startAgentTurn(id, conversation.Session{})
 	} else {
 		b.checkAgentQueue(id)
@@ -262,7 +264,7 @@ func (b *sessionBrowser) agentStarted(id string, prompt authoring.Prompt, admitt
 		if b.dashboardOpen() {
 			b.pane.showOpening(admitted.SessionID, prompt.Message)
 		}
-		b.tell("agent dispatched")
+		b.Tell("agent dispatched")
 	}
 	b.refreshOpenCatalog()
 	b.leave(admitted.SessionID)
@@ -324,7 +326,7 @@ func (a *app) stopAgentRun(request protocol.CancelRunRequest) {
 		}
 		b.refreshOpenCatalog()
 	}) {
-		b.warn(slot.busy().Error())
+		b.Warn(slot.busy().Error())
 	}
 }
 
@@ -340,16 +342,16 @@ func (a *app) reviewAgentOpenings() {
 	b := a.sessions
 	prompts := b.pendingOpenings()
 	if len(prompts) == 0 {
-		b.tell("no pending new agents")
+		b.Tell("no pending new agents")
 		return
 	}
-	b.openings = newPickerDialog(pickerDialogConfig[authoring.Prompt]{
-		stack: b.stack, title: "Pending new agents", verb: always[authoring.Prompt]("review"),
-		pickerConfig: pickerConfig[authoring.Prompt]{
-			placeholder: "search prompts",
-			label:       func(prompt authoring.Prompt) string { return statusLineText(promptSummary(prompt.Message)) },
-			detail:      func(prompt authoring.Prompt) string { return workspaceName(prompt.Opening.Workspace) },
-			choose: func(prompt authoring.Prompt) {
+	b.openings = control.NewPickerDialog(control.PickerDialogConfig[authoring.Prompt]{
+		Stack: b.stack, Title: "Pending new agents", Verb: control.Always[authoring.Prompt]("review"),
+		PickerConfig: control.PickerConfig[authoring.Prompt]{
+			Placeholder: "search prompts",
+			Label:       func(prompt authoring.Prompt) string { return reading.OneLine(promptSummary(prompt.Message)) },
+			Detail:      func(prompt authoring.Prompt) string { return workspaceName(prompt.Opening.Workspace) },
+			Choose: func(prompt authoring.Prompt) {
 				content := prompt.Opening.Workspace + "\n\n" + prompt.Message.Text
 				if len(prompt.Message.Attachments) != 0 {
 					content += "\n\n" + strings.Join(attachmentLines(prompt.Message), "\n")
@@ -358,12 +360,12 @@ func (a *app) reviewAgentOpenings() {
 			},
 		},
 	})
-	b.openings.show(prompts)
+	b.openings.Show(prompts)
 }
 
 func (b *sessionBrowser) retryOpening(prompt authoring.PromptID) {
 	if !slices.ContainsFunc(b.pendingOpenings(), func(pending authoring.Prompt) bool { return pending.ID == prompt }) {
-		b.warn("the pending agent has changed, open the list again")
+		b.Warn("the pending agent has changed, open the list again")
 		return
 	}
 	id := string(prompt)

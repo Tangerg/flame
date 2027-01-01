@@ -1,6 +1,9 @@
 import {
   mutationSettlementIsUnknown,
   observeRuntimeSnapshot,
+  requireComponentSource,
+  SnapshotReads,
+  snapshotWithdrawn,
   type ComponentSource,
   type WorkbenchContext,
 } from "@flame/component-sdk";
@@ -25,7 +28,7 @@ export type SettingsContext = Pick<
 
 export interface Read<T> {
   readonly value?: T;
-  /** The last read failed. An earlier value stands. */
+  /** A failed refresh can leave an earlier authorized value. */
   readonly error?: unknown;
   readonly loading: boolean;
 }
@@ -109,7 +112,7 @@ const initial = (): Snapshot => ({
 export class ProviderSettings {
   readonly #source: ComponentSource;
   readonly #listeners = new Set<() => void>();
-  readonly #reads = new Map<keyof Values, AbortController>();
+  readonly #reads = new SnapshotReads<keyof Values>();
   #snapshot = initial();
 
   constructor(source: ComponentSource) {
@@ -118,9 +121,6 @@ export class ProviderSettings {
     source.signal.addEventListener(
       "abort",
       () => {
-        for (const read of this.#reads.values()) {
-          read.abort();
-        }
         this.#reads.clear();
         this.#update(initial());
       },
@@ -135,7 +135,7 @@ export class ProviderSettings {
   };
 
   observe(context: SettingsContext) {
-    this.#assert(context);
+    requireComponentSource(this.#source, context);
     // What an earlier visit was told has been read.
     this.#update({
       unwatched: undefined,
@@ -158,7 +158,21 @@ export class ProviderSettings {
           this.read(context, key, signal);
         }
       },
-      (error) => this.#update({ unwatched: error }),
+      (error) => {
+        if (!snapshotWithdrawn(error)) {
+          this.#update({ unwatched: error });
+          return;
+        }
+        this.#reads.clear();
+        const failed = { loading: false, error };
+        this.#update({
+          providers: failed,
+          models: failed,
+          utility: failed,
+          embedding: failed,
+          unwatched: error,
+        });
+      },
     );
   }
 
@@ -174,31 +188,26 @@ export class ProviderSettings {
     ) {
       return;
     }
-    this.#assert(context);
-    this.#reads.get(key)?.abort();
-    const controller = new AbortController();
-    this.#reads.set(key, controller);
-    const signal = AbortSignal.any([
-      controller.signal,
-      this.#source.signal,
-      context.signal,
-      parent,
-    ]);
-    this.#show(key, { ...this.#read(key), loading: true });
-    void context
-      .track(() => READERS[key](context.runtime, signal))
-      .then(
-        (value): Read<Values[K]> => ({ value, loading: false }),
-        (error: unknown): Read<Values[K]> => ({
-          value: this.#read(key).value,
-          error,
-          loading: false,
-        }),
-      )
-      .then((read) => {
-        if (this.#reads.get(key) === controller) this.#reads.delete(key);
-        if (!signal.aborted) this.#show(key, read);
-      });
+    requireComponentSource(this.#source, context);
+    void this.#reads.run(
+      key,
+      [parent, context.signal, this.#source.signal],
+      (signal) => {
+        const previous = this.#read(key);
+        this.#show(key, { ...previous, loading: true });
+        return context
+          .track(() => READERS[key](context.runtime, signal))
+          .then(
+            (value): Read<Values[K]> => ({ value, loading: false }),
+            (error: unknown): Read<Values[K]> => ({
+              value: snapshotWithdrawn(error) ? undefined : previous.value,
+              error,
+              loading: false,
+            }),
+          );
+      },
+      (read) => this.#show(key, read),
+    );
   }
 
   /** Saves a connection, then finds out whether it works. */
@@ -290,7 +299,7 @@ export class ProviderSettings {
     execute: () => MutationPromise<T>,
     accept: (context: SettingsContext, answer: T) => void,
   ): Promise<boolean> {
-    this.#assert(context);
+    requireComponentSource(this.#source, context);
     const resource =
       "role" in subject ? subject.role : (subject.test ?? subject.provider);
     if (isHeld(this.#snapshot.commands.get(resource))) {
@@ -303,7 +312,7 @@ export class ProviderSettings {
       error,
       isChecking,
       check: (context) => {
-        this.#assert(context);
+        requireComponentSource(this.#source, context);
         return settle(
           context,
           context.track(() => original.retry({ signal: context.signal })),
@@ -340,20 +349,6 @@ export class ProviderSettings {
       return true;
     };
     return settle(context, original, { phase: "running" });
-  }
-
-  #assert(context: SettingsContext) {
-    this.#source.signal.throwIfAborted();
-    context.signal.throwIfAborted();
-    const { component, runtimeIdentity } = this.#source;
-    if (
-      context.runtimeIdentity !== runtimeIdentity ||
-      context.component.installationId !== component.installationId ||
-      context.component.release !== component.release ||
-      context.component.componentId !== component.componentId
-    ) {
-      throw new Error("provider settings belong to another installed source");
-    }
   }
 
   #read<K extends keyof Values>(key: K): Read<Values[K]> {

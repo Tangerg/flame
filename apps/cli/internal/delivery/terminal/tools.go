@@ -282,7 +282,7 @@ func (t *toolScreens) switchTool(name string, enabled bool) error {
 				warnFailed(t, change.do+name, err)
 				return
 			}
-			t.tell(change.done + tool.Name + " for new runs")
+			t.Tell(change.done + tool.Name + " for new runs")
 		},
 	)
 	if !started {

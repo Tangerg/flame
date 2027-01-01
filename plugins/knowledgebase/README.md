@@ -65,8 +65,17 @@ for typed requests. A shared text import can use the following input.
    withdraws affected text and links from that Project.
 4. Accept a deliverable against current claim revisions and the exact native
    document revision. Revalidate after a change to either. A new head needs
-   a new acceptance. Use the `review-research-evidence` Skill to reuse a
-   reviewed method and inspect competing evidence.
+   a new acceptance. Open the deliverable to inspect its original claims and
+   method. A newer conclusion can supersede a claim whose quoted text is
+   still current. Use the `review-research-evidence` Skill to reuse a reviewed
+   method and inspect competing evidence.
+
+Project research and Work inbox use `review-project.v1` to read the material
+catalog, latest claims and deliverable summaries together. Both the review
+and an individual Work read check access after the deliverable provider
+answers. A provider failure leaves the other results available and reports
+how many deliverables could not be checked. A missing document is a reason
+to review its deliverable.
 
 **Work inbox** shows open requests and the latest failed, timed-out or lost
 root Run of each idle Session. Copying a Session keeps its history without
@@ -76,8 +85,9 @@ project name helps distinguish Sessions with the same title. A request shows
 the approval target, first plan step or first question and question count.
 Open it to answer in its Session or child transcript.
 Open a Run to see its project, timing, model and failure details. An interrupted refresh
-keeps earlier entries that could not be checked and offers a retry. Sessions
-already read replace their previous results, including resolved issues.
+keeps earlier entries that could not be checked and offers a retry. Losing
+access removes the affected entries. Sessions already read replace their
+previous results, including resolved issues.
 
 Each project shows how many conclusions, PDF pages and deliverables need
 review and whether background work is paused. If one check fails, the
@@ -94,15 +104,25 @@ stay in **Project research**.
 The corpus admits 32 active documents of up to 131,072 code points each.
 Indexing uses chunks up to 1,024 code points and batches up to 32 chunks.
 The [library](backend/library.go) publishes a revision and its complete index
-together. Changing the embedding provider, model or endpoint can yield
+together. The catalog records the page numbers still missing text at
+publication. A page correction updates that list and keeps the original
+extraction gaps. Listing materials reads only the catalog. Reading a passage
+loads its exact revision of the text.
+
+Changing the embedding provider, model or endpoint can yield
 `embedding_space_changed` even at the same dimension. Reindex the current
 revision from its stored content. Source reads remain available.
 
 Every message that starts a Run retrieves up to four chunks from the shared
 library and the Session's Project with its last 4,096 code points. The
 [context contribution](backend/context.go) places them beside the message as
-reference data. A library without documents needs no embedding. A failed lookup
-is logged and the Run starts without passages. Disable the package to stop
+reference data. An empty selection needs no embedding. After the query
+embedding returns, one snapshot determines which documents are visible,
+ranks the chunks and supplies the text of the best matches. A document
+moved out of the Project during the call cannot enter the reply.
+
+An embedding refusal or invalid index is logged and the Run starts without
+passages. A storage failure stops the read. Disable the package to stop
 automatic retrieval.
 
 Import and reindex check the revision before embedding, and the index and its

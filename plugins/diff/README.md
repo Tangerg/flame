@@ -26,7 +26,8 @@ The [reader](component/diffRead.ts) requests one `unified` comparison.
 Each change supplies the paths, status and counts. The
 [parser](component/visualDiff.ts) reads hunks for comments and keeps the
 original patch for copying. A file type change has two Git headers and
-one file in the review. A failed read keeps the last accepted comparison.
+one file in the review. An interrupted read keeps the last comparison.
+Loss of access clears it for this workspace.
 
 The page reads again when Runtime reports a change in the workspace. What
 another application saved is read when the window regains focus. Refresh remains

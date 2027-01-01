@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { FIELD_LIMITS, LIMITS } from "./limits";
 
-/** Who recorded a review or a comment: the original invocation, not a name. */
+/** The invocation that published a revision, review or comment. */
 export const authorSchema = z.strictObject({
   origin: z.enum(["human", "model", "automatic"]),
   invocationId: z.string(),

@@ -10,6 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -33,7 +34,7 @@ func (l *shellLog) document(theme kit.Theme, title, status string, live bool) re
 
 func shellStatus(state protocol.ShellState, exitCode *int, signal string) string {
 	if signal != "" {
-		return "stopped" + format.Separator + statusLineText(signal)
+		return "stopped" + format.Separator + reading.OneLine(signal)
 	}
 	if exitCode != nil {
 		return fmt.Sprintf("exit %d", *exitCode)
@@ -67,10 +68,10 @@ type shellReading struct {
 }
 
 func (a *app) openShell(sh protocol.Shell) {
-	title := statusLineText(sh.Title)
+	title := reading.OneLine(sh.Title)
 	r := a.reader
 	loading := readerDocument{Title: title, Detail: "loading", live: true,
-		body: kit.Stack{kit.NewParagraph("Reading command output…", r.pane.theme.Muted)}}
+		body: kit.Stack{kit.NewParagraph("Reading command output…", r.pane.Theme.Muted)}}
 	r.open(nil, loading)
 	r.pane.mode = readerOutput
 	r.returnTo(a.reopenShells)
@@ -112,7 +113,7 @@ func (a *app) openShell(sh protocol.Shell) {
 func (r *readerSurface) followRetainedCommand() {
 	if tool, ok := r.source.content.(*toolBlock); ok {
 		if call := tool.retainedCommand(); call != nil {
-			r.followShell(call.OutputPage.ShellID, statusLineText(cmp.Or(call.Summary, call.Command)))
+			r.followShell(call.OutputPage.ShellID, reading.OneLine(cmp.Or(call.Summary, call.Command)))
 		}
 	}
 }
@@ -121,7 +122,7 @@ func (a *app) followShell(id, title string) {
 	shell := &shellReading{ref: protocol.ShellKey{SessionID: a.session.Info.ID, ShellID: id}}
 	r := a.reader
 	r.shell = shell
-	theme := a.appearance.theme
+	theme := a.look.Theme
 	log := shellLog{decoder: text.Decoder{Base: theme.Text}}
 	// A shell can outlive its Run. Keep following until the document closes
 	// or the reader replaces it.
@@ -179,11 +180,11 @@ func (r *readerSurface) receiveShellOutput(log *shellLog, title string, page con
 	case errors.Is(err, protocol.ErrOutputReleased):
 		status = "the log is no longer kept"
 	case err != nil:
-		status = "could not read on: " + statusLineText(err.Error())
+		status = "could not read on: " + reading.OneLine(err.Error())
 	case page.Exit != nil && page.Exit.Problem != nil:
-		status = "incomplete · " + statusLineText(failure.Explain(page.Exit.Problem))
+		status = "incomplete · " + reading.OneLine(failure.Explain(page.Exit.Problem))
 	}
-	doc := log.document(r.pane.theme, title, status, live)
+	doc := log.document(r.pane.Theme, title, status, live)
 	switch {
 	case err != nil && r.source != nil && len(log.lines) == 0:
 		// The recorded page outlives a released handle or a Runtime restart.
@@ -214,16 +215,16 @@ func (a *app) confirmShell(action keymap.Action) {
 	r, d := a.reader, a.shellPicker
 	var ref protocol.ShellKey
 	var available func() bool
-	dialog, problem := r.dialog, r.pane.warn
-	if d.dialog.Foreground() {
-		sh, ok := d.picker.List().PresentedCurrent()
+	dialog, problem := r.dialog, r.pane.Warn
+	if d.Dialog.Foreground() {
+		sh, ok := d.Picker.List().PresentedCurrent()
 		if !ok || shellAction(sh) != action {
 			return
 		}
 		ref = protocol.ShellKey{SessionID: a.session.Info.ID, ShellID: sh.ID}
-		dialog, problem = d.dialog.Dialog, d.dialog.warn
+		dialog, problem = d.Dialog.Dialog, d.Dialog.Warn
 		available = func() bool {
-			selected, ok := d.picker.List().Current()
+			selected, ok := d.Picker.List().Current()
 			return ok && selected.ID == ref.ShellID && shellAction(selected) == action
 		}
 	} else {
@@ -291,11 +292,11 @@ func (a *app) controlShell(ref protocol.ShellKey, version string, action keymap.
 	problem := func(message string) {
 		switch {
 		case reading():
-			a.reader.pane.warn(message)
-		case a.shellPicker.dialog.Open():
-			a.shellPicker.dialog.warn(message)
+			a.reader.pane.Warn(message)
+		case a.shellPicker.Dialog.Open():
+			a.shellPicker.Dialog.Warn(message)
 		default:
-			a.status.warn(message)
+			a.status.Warn(message)
 		}
 	}
 	slot := shellControlSlot(ref, action)
@@ -308,7 +309,7 @@ func (a *app) controlShell(ref protocol.ShellKey, version string, action keymap.
 			if reading() {
 				a.reader.dismiss()
 			}
-			a.status.tell("discarded the log")
+			a.status.Tell("discarded the log")
 		}
 	}) {
 		problem(slot.busy().Error())

@@ -35,11 +35,25 @@ type LineRange struct {
 	LastLine  int `json:"lastLine" jsonschema:"minimum=1" jsonschema_description:"Last line, inclusive."`
 }
 
-func (r LineRange) lines(pages []string) ([]string, bool) {
-	if r.Page < 1 || r.Page > len(pages) || r.FirstLine < 1 || r.LastLine < r.FirstLine {
+// Split each selected page once, even when many citations or rows refer to it.
+type Lines struct {
+	pages []string
+	split [][]string
+}
+
+func IndexPages(pages []string) *Lines {
+	return &Lines{pages: pages, split: make([][]string, len(pages))}
+}
+
+func (r LineRange) lines(source *Lines) ([]string, bool) {
+	if r.Page < 1 || r.Page > len(source.pages) || r.FirstLine < 1 || r.LastLine < r.FirstLine {
 		return nil, false
 	}
-	lines := strings.Split(pages[r.Page-1], "\n")
+	i := r.Page - 1
+	if source.split[i] == nil {
+		source.split[i] = strings.Split(source.pages[i], "\n")
+	}
+	lines := source.split[i]
 	if r.LastLine > len(lines) {
 		return nil, false
 	}
@@ -52,8 +66,8 @@ type SourceRange struct {
 	LastColumn  int `json:"lastColumn,omitzero" jsonschema:"minimum=1" jsonschema_description:"Last character, inclusive, when the range is one line."`
 }
 
-func (r SourceRange) Excerpt(text string) (string, bool) {
-	lines, ok := r.lines(SourcePages(text))
+func (r SourceRange) Excerpt(pages *Lines) (string, bool) {
+	lines, ok := r.lines(pages)
 	if !ok {
 		return "", false
 	}
@@ -63,9 +77,19 @@ func (r SourceRange) Excerpt(text string) (string, bool) {
 	if len(lines) != 1 || r.FirstColumn < 1 || r.LastColumn < r.FirstColumn {
 		return "", false
 	}
-	columns := []rune(lines[0])
-	if r.LastColumn > len(columns) {
+	line := lines[0]
+	start, column := 0, 0
+	for offset := range line {
+		if column == r.LastColumn {
+			return line[start:offset], true
+		}
+		column++
+		if column == r.FirstColumn {
+			start = offset
+		}
+	}
+	if column != r.LastColumn {
 		return "", false
 	}
-	return string(columns[r.FirstColumn-1 : r.LastColumn]), true
+	return line[start:], true
 }

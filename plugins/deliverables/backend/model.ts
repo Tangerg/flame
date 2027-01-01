@@ -950,6 +950,18 @@ export async function queryProjection(
           ),
         }),
       );
+    case "list": {
+      const retained = schemas.list.parse(
+        await application.query(operation, input, signal),
+      );
+      return {
+        retained,
+        model: snakeKeys({
+          ...retained,
+          entries: retained.entries.map(({ headCall: _, ...entry }) => entry),
+        }),
+      };
+    }
     case "history": {
       const retained = schemas.history.parse(
         await application.query(operation, input, signal),

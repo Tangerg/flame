@@ -1,4 +1,4 @@
-import type { WorkbenchContext } from "@flame/component-sdk";
+import { snapshotWithdrawn, type WorkbenchContext } from "@flame/component-sdk";
 import {
   compareRuntimeInstants,
   latestSessionOutcome,
@@ -85,6 +85,7 @@ export async function readWorkInboxRuns(
     unread.clear();
   } catch (error) {
     signal.throwIfAborted();
+    if (snapshotWithdrawn(error)) throw error;
     failures.push(error);
   }
   const pending = new Map<string, Request>();
@@ -97,6 +98,7 @@ export async function readWorkInboxRuns(
         });
     } catch (error) {
       signal.throwIfAborted();
+      if (snapshotWithdrawn(error)) throw error;
       failures.push(error);
       for (const { request } of previous?.requests ?? []) {
         const { id, sessionId, rootRunId, runId } = request;

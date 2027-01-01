@@ -146,6 +146,9 @@ func (c *Client) ListItems(ctx context.Context, request protocol.ListItemsReques
 func (c *Client) GetItemResult(ctx context.Context, request protocol.GetItemRequest) (*protocol.ResultRecord, error) {
 	return c.invoke[protocol.GetItemRequest, *protocol.ResultRecord](ctx, "items.result", request, protocol.CommandOptions{})
 }
+func (c *Client) GetResultOrigins(ctx context.Context, request protocol.ResultOriginsRequest) (*protocol.ResultOrigins, error) {
+	return c.invoke[protocol.ResultOriginsRequest, *protocol.ResultOrigins](ctx, "items.resultOrigins", request, protocol.CommandOptions{})
+}
 func (c *Client) ListItemResults(ctx context.Context, request protocol.ListResultsRequest) (*protocol.Page[protocol.ResultRecord], error) {
 	return c.invoke[protocol.ListResultsRequest, *protocol.Page[protocol.ResultRecord]](ctx, "items.results", request, protocol.CommandOptions{})
 }

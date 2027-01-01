@@ -437,6 +437,25 @@ func TestEndedToolCallKeepsItsSession(t *testing.T) {
 	}
 }
 
+func TestInstalledToolReadsTheExactRecordID(t *testing.T) {
+	type input struct {
+		SourceValues map[string]any `json:"sourceValues"`
+	}
+	f := openCallingRuntime(t, approval.ModeYolo)
+	f.installTool(testsupport.Must(pluginsdk.NewQueryTool(fixtureTool, func(_ context.Context, in input) (string, error) {
+		return fmt.Sprint(in.SourceValues["recordId"]), nil
+	})), nil)
+	f.calls[0].Arguments = `{"source_values":{"recordId":9007199254740993}}`
+	run := f.start()
+	if outcome := run.end(); outcome.Kind != runoutcome.Completed {
+		t.Fatalf("Run = %s", generatedJSON(t, outcome))
+	}
+	call := run.lastCall()
+	if call.State != protocol.ItemSettled || len(call.Body.Result) != 1 || call.Body.Result[0].Text != "9007199254740993" {
+		t.Fatalf("the tool read %s", generatedJSON(t, call.Body))
+	}
+}
+
 func TestRunKeepsItsWorkspaceWhenTheDirectoryIsReplaced(t *testing.T) {
 	for _, name := range []string{"shell", "installed_tool", "lifecycle_hook", "open_file_root"} {
 		t.Run(name, func(t *testing.T) {

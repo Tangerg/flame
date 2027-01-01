@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -54,10 +55,10 @@ func (s *skillScreens) registerCommands(catalog *commandCatalog) {
 			continue
 		}
 		if err := catalog.add(extensions.HostNamespace, extensions.CommandDescriptor{
-			Name: skill.Name, Title: statusLineText(skill.Description), Category: commandCategorySkillUse,
+			Name: skill.Name, Title: reading.OneLine(skill.Description), Category: commandCategorySkillUse,
 			Arguments: extensions.Optional("[what to do]"),
 		}, "", nil, nil); err != nil {
-			s.warn(err.Error())
+			s.Warn(err.Error())
 		}
 	}
 }
@@ -182,7 +183,7 @@ func (s *skillScreens) changeSkillState(text wording, name string, state protoco
 				warnFailed(s, text.do+name, err)
 				return
 			}
-			s.tell(text.done + name)
+			s.Tell(text.done + name)
 		},
 	)
 	if !started {
@@ -293,15 +294,15 @@ func (s *skillScreens) decideSkillProposal(proposal protocol.SkillProposal, verd
 			}
 			switch {
 			case result.Problem != nil:
-				s.warn(text.done + ", but could not publish it: " + failure.Explain(result.Problem))
+				s.Warn(text.done + ", but could not publish it: " + failure.Explain(result.Problem))
 			case result.Decision == protocol.PublicationApproved && result.State != protocol.PublicationPublished:
-				s.tell(text.done + ", its publication is " + string(result.State))
+				s.Tell(text.done + ", its publication is " + string(result.State))
 			default:
-				s.tell(text.done)
+				s.Tell(text.done)
 			}
 		},
 	)
 	if !started {
-		s.warn(skillOperation.busy().Error())
+		s.Warn(skillOperation.busy().Error())
 	}
 }

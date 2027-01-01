@@ -107,20 +107,23 @@ oldest whose program has ended.
 | `workspace_console_write_terminal` | Types text, then presses keys such as `enter`, `up` or `ctrl+c`.    |
 | `workspace_console_close_terminal` | Ends the program and closes the terminal.                           |
 
-The first three return the screen as plain text, with the position of the
-cursor and the exit code of a program that has ended. They return once the
-program has written the text that the agent waits for or, without one, once the
-screen stops changing. Every call follows the approval mode and the Tool rules
-of the Session, so a person can change what the agent types before it reaches
-the program.
+The first three return plain text, the cursor position and the exit code of a
+program that has ended. Scrollback includes link labels. A wait for text looks
+in recent output since the agent last typed, with a 64 KiB window. It can
+match a word across color changes. Window titles and link destinations do not
+count. Without a search string, opening or typing waits for the screen to
+settle. A read returns immediately unless asked to wait.
+
+Every call follows the approval mode and the Tool rules of the Session, so a
+person can change what the agent types before it reaches the program.
 
 The Dock shows the terminals of the agent as tabs beside your own. You see the
 screen that the agent works with and can type at any time, for instance a
 password that the agent should not learn. What a program does not show, the
 agent cannot read. Once you have typed, the agent has to read the screen before
-it can type again. The program takes the size of the window in which somebody
-last clicked or typed. Closing a tab ends the program. Closing the window does
-not.
+it can type again. Canceling a read while it waits for output leaves your input
+unread. The program takes the size of the window in which somebody last clicked
+or typed. Closing a tab ends the program. Closing the window does not.
 
 The terminal client lists these terminals with `/agent-terminals` and closes
 them with `/agent-terminals close <id>`. Watching them and typing in them needs

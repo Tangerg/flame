@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -109,20 +110,20 @@ func rollbackLabel(request conversation.RollbackSession) string {
 	return label
 }
 
-func (a *app) newRollbackPicker() *pickerDialog[timelineEntry] {
-	return newPickerDialog(pickerDialogConfig[timelineEntry]{
-		stack: a.stack, title: "Go back to before", verb: always[timelineEntry]("choose"),
-		pickerConfig: pickerConfig[timelineEntry]{
-			placeholder: "search prompts",
-			label:       func(entry timelineEntry) string { return entry.label(a.prompt.theme.Glyphs) },
-			detail:      timelineEntry.detail,
-			choose: func(entry timelineEntry) {
+func (a *app) newRollbackPicker() *control.PickerDialog[timelineEntry] {
+	return control.NewPickerDialog(control.PickerDialogConfig[timelineEntry]{
+		Stack: a.stack, Title: "Go back to before", Verb: control.Always[timelineEntry]("choose"),
+		PickerConfig: control.PickerConfig[timelineEntry]{
+			Placeholder: "search prompts",
+			Label:       func(entry timelineEntry) string { return entry.label(a.prompt.theme.Glyphs) },
+			Detail:      timelineEntry.detail,
+			Choose: func(entry timelineEntry) {
 				scopes := []protocol.RollbackScope{protocol.RollbackHistory}
 				if a.runtime.SupportsFeature(protocol.FeatureCheckpoints) {
 					scopes = append(scopes, protocol.RollbackHistoryAndFiles, protocol.RollbackFiles)
 				}
 				if err := a.lifecycle.reviewRollback("Go back to before “"+entry.label(a.prompt.theme.Glyphs)+"”?", entry.Run.Key(), entry.Previous, scopes...); err != nil {
-					a.status.warn(err.Error())
+					a.status.Warn(err.Error())
 				}
 			},
 		},
@@ -134,7 +135,7 @@ func (a *app) rollBack(argument string) error {
 		return a.lifecycle.prepareSessionRollback(argument)
 	}
 	a.readTimeline(func(history timelineHistory) {
-		a.rollbacks.show(slices.Collect(history.roots()))
+		a.rollbacks.Show(slices.Collect(history.roots()))
 	})
 	return nil
 }
@@ -148,7 +149,7 @@ func (l *sessionLifecycle) rollBackSession(text wording, carryOut func(context.C
 	}, func(_ struct{}, err error) {
 		switch {
 		case errors.Is(err, mutation.ErrOutcomeUnknown):
-			l.status.warn(rollbackOutcomeNotice(err))
+			l.status.Warn(rollbackOutcomeNotice(err))
 		case err != nil:
 			warnFailed(l.status, text.do, err)
 		default:

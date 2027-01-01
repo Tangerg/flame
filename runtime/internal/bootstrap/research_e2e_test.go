@@ -182,6 +182,22 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		strings.Contains(foreign, method["instructions"]) {
 		t.Fatalf("a different Project received private Work: %s", foreign)
 	}
+	research := study.knowledgebase.source("knowledgebase-operations")
+	setDeliverables := func(enabled bool, key string) testsupport.KnowledgebaseReadWorkV1Output {
+		t.Helper()
+		changed := watchPluginData(study.runtime, research)
+		study.runtime.must(delivery.PluginsSetEnablement, study.runtime.enablement(study.deliverablesID, enabled), fixtureCommandKey(key))
+		changed()
+		return readWork()
+	}
+	if lost := setDeliverables(false, "disable-deliverables"); lost.State != "recheck" || lost.Artifact != nil || lost.Evidence != nil ||
+		!slices.Equal(lost.Changes, []testsupport.KnowledgebaseReadWorkV1OutputChangesItem{"gone"}) {
+		t.Fatalf("research still offered the disabled chart: %+v", lost)
+	}
+	if restored := setDeliverables(true, "enable-deliverables"); restored.State != "current" || restored.Evidence == nil {
+		t.Fatalf("research did not recover the enabled chart: %+v", restored)
+	}
+
 	operations, err := json.Marshal(map[string]any{"operations": []any{map[string]any{
 		"type": "setChartData", "id": element.ID, "expect": element.Chart.Data,
 		"data": map[string]any{"categories": []string{"Payments"}, "series": []any{map[string]any{"name": "Limit", "values": []int{20}}}},
@@ -189,10 +205,16 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	changed := watchPluginData(study.runtime, research)
 	study.nativeCall("edit", map[string]string{"id": documentID, "expectedRevision": revision, "operationsJSON": string(operations)}, fixtureCommandKey("update-research-chart"), &chart)
+	changed()
 	updatedRevision := chart.ID
 	if updatedRevision == "" || updatedRevision == revision {
 		t.Fatalf("editing the chart did not create a new native revision: %+v", chart)
+	}
+	if edited := readWork(); edited.State != "recheck" || edited.Evidence == nil || edited.Evidence.Head == nil ||
+		*edited.Evidence.Head != updatedRevision || !slices.Equal(edited.Changes, []testsupport.KnowledgebaseReadWorkV1OutputChangesItem{"document"}) {
+		t.Fatalf("research did not observe the new chart head: %+v", edited)
 	}
 	study.importSource("limit", study.project, "Overview\fLimit 20\nIndependent metric 12\f", 1, fixtureCommandKey("research-update-limit"))
 
@@ -260,6 +282,41 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		t.Fatalf("source update did not preserve original evidence and localize recheck: limit=%+v metric=%+v", limit, metric)
 	}
 
+	checkSummaries := func(wantLimit, wantMetric testsupport.KnowledgebaseClaimSummaryState) {
+		t.Helper()
+		result := study.call(testsupport.KnowledgebaseReviewProjectV1Method, map[string]any{"project": study.project}, "")
+		var project testsupport.KnowledgebaseReviewProjectV1Output
+		if err := json.Unmarshal(result.Output, &project); err != nil {
+			t.Fatal(err)
+		}
+		if project.Unread.String() != "0" || len(project.Works) != 2 || strings.Contains(string(result.Output), method["instructions"]) || strings.Contains(string(result.Output), `"excerpt"`) {
+			t.Fatalf("project review omitted work or included private detail: %s", result.Output)
+		}
+		for _, item := range project.Works {
+			if wantLimit == "unavailable" {
+				if item.Title != "" || item.MethodName != nil || item.DocumentTitle != nil || !slices.Equal(item.Changes, []testsupport.KnowledgebaseListedWorkChangesItem{"withheld"}) {
+					t.Fatalf("withdrawn summary retained derived data: %+v", item)
+				}
+			} else if item.Title != workTitle || item.MethodName == nil || *item.MethodName != method["name"] || item.DocumentTitle == nil ||
+				!slices.Equal(item.Changes, []testsupport.KnowledgebaseListedWorkChangesItem{"document", "claims"}) {
+				t.Fatalf("deliverable and citation changes not reported together: %+v", item)
+			}
+		}
+		claims := project.Claims
+		if len(claims) != 2 || claims[0].Id != "limit" || claims[0].State != wantLimit ||
+			claims[1].Id != "metric" || claims[1].State != wantMetric {
+			t.Fatalf("unexpected claim states: %s", result.Output)
+		}
+		for _, summary := range claims {
+			detail := read(summary.Id)
+			if string(summary.State) != string(detail.State) || (summary.Statement == nil) != (detail.Statement == nil) ||
+				summary.Statement != nil && *summary.Statement != *detail.Statement {
+				t.Fatalf("claim summary and evidence disagree: %+v %+v", summary, detail)
+			}
+		}
+	}
+	checkSummaries("recheck", "current")
+
 	inaccessible := study.refusal(testsupport.KnowledgebaseReadV2Method, map[string]any{"project": study.project, "id": "other", "page": 1}, "")
 	if inaccessible.Code != "not_found" {
 		t.Fatalf("same-title material escaped the Project boundary: %+v", inaccessible)
@@ -267,7 +324,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	study.call(testsupport.KnowledgebaseMoveV1Method, map[string]any{
 		"id": "limit", "project": study.project, "targetProject": study.otherProject, "expectedRevision": 2,
 	}, fixtureCommandKey("research-revoke"))
-	listed := study.call(testsupport.KnowledgebaseListClaimsV1Method, map[string]any{"project": study.project}, "")
+	listed := study.call(testsupport.KnowledgebaseReviewProjectV1Method, map[string]any{"project": study.project}, "")
 	if strings.Contains(string(listed.Output), "Limit is 30") || strings.Contains(string(listed.Output), "Independent metric is 12") {
 		t.Fatalf("claim list exposed stale source text: %+v", listed)
 	}
@@ -291,4 +348,18 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		t.Fatalf("revoked historical page remained readable: %+v", oldLink)
 	}
 
+	study.call(testsupport.KnowledgebaseMoveV1Method, map[string]any{
+		"id": "limit", "project": study.otherProject, "targetProject": study.project, "expectedRevision": 3,
+	}, fixtureCommandKey("research-restore"))
+	checkSummaries("recheck", "current")
+	private := study.refusal(testsupport.KnowledgebaseReadV2Method, map[string]any{
+		"project": study.project, "id": "limit", "revision": 3, "page": 2,
+	}, "")
+	if private.Code != "not_found" {
+		t.Fatalf("restoring access exposed another Project's revision: %+v", private)
+	}
+	study.call(testsupport.KnowledgebaseMoveV1Method, map[string]any{
+		"id": "check", "project": study.project, "targetProject": study.otherProject, "expectedRevision": 1,
+	}, fixtureCommandKey("research-revoke-check"))
+	checkSummaries("unavailable", "unavailable")
 }

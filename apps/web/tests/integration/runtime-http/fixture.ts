@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { appendFile, mkdir, writeFile, copyFile, cp, link, readFile } from "node:fs/promises";
 import { createConnection } from "node:net";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { afterAll, beforeAll, expect, inject } from "vitest";
 import {
@@ -82,7 +82,6 @@ function signalProcess(owner: ReturnType<typeof observeProcess>, signal: NodeJS.
 const runtimeListen = "127.0.0.1:0";
 const listenerAnnouncement = "[flame] http listening on ";
 const sandboxExecutable = "/usr/bin/sandbox-exec";
-const worktreeWriterName = "flame-worktree-writer";
 const unavailableIsolationProfile = `(version 1)(allow default)(deny file-read-metadata (literal "${sandboxExecutable}"))`;
 
 async function openRuntimeConnection(baseUrl: string, localToken: string) {
@@ -127,7 +126,12 @@ export function useRuntimeFixture({
   isolationUnavailable?: boolean;
   modelCatalog?: () => Promise<ModelCatalogResponse | undefined>;
 }) {
-  const environmentRoot = inject("runtimeHttpEnvironmentRoot");
+  const {
+    root: environmentRoot,
+    runtime: program,
+    cli,
+    companions,
+  } = inject("runtimeHttpDistribution");
   // Each Runtime needs its own store. Suite names can exceed the Unix socket
   // path limit or collide with another fixture in the same run.
   const suiteRoot = mkdtempSync(join(environmentRoot, "suite-"));
@@ -147,9 +151,9 @@ export function useRuntimeFixture({
   let providerGate: ProviderGate | undefined;
   let connection: Awaited<ReturnType<typeof openRuntimeConnection>> | undefined;
   let processOutput = "";
-  const runtimeExecutable = join(distribution, "flame-e2e");
-  const worktreeWriterExecutable = join(distribution, worktreeWriterName);
-  const cliExecutable = join(environmentRoot, "flame-cli-e2e");
+  const runtimeExecutable = join(distribution, program);
+  const worktreeWriterExecutable = join(distribution, companions.writer);
+  const cliExecutable = join(environmentRoot, cli);
 
   const current = () => {
     if (!connection) throw new Error("runtime client was not initialized");
@@ -232,7 +236,7 @@ export function useRuntimeFixture({
     const directory = join(runtimeStore, "runner");
     const socketPath = join(directory, "control.sock");
     const child = spawn(
-      join(distribution, "frame-runner"),
+      join(distribution, companions.runner),
       ["--directory", directory, "--socket", socketPath],
       { cwd: root, stdio: ["ignore", "pipe", "pipe"] },
     );
@@ -462,9 +466,11 @@ export function useRuntimeFixture({
         }),
       );
       await Promise.all([
-        ...["flame-e2e", "frame-runner", worktreeWriterName].map((name) =>
-          link(join(environmentRoot, name), join(distribution, name)),
-        ),
+        ...[program, ...Object.values(companions)].map(async (name) => {
+          const target = join(distribution, name);
+          await mkdir(dirname(target), { recursive: true });
+          await link(join(environmentRoot, name), target);
+        }),
         ...packages.map((name) =>
           cp(join(shippedPluginsDirectory, name), join(directory, name), { recursive: true }),
         ),

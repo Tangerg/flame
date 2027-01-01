@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"image"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -22,7 +24,7 @@ const (
 	// dashboardMinRows are what the list keeps beside the rows around it.
 	dashboardMinRows = 3
 	// Search, one agent and the decision it needs.
-	compactAgentRows = 2 + minPreviewRows
+	compactAgentRows = 2 + control.MinPreviewRows
 	// splitDashboardColumns are enough for the list and the preview side by side.
 	splitDashboardColumns = 84
 	stackedPreviewRows    = 10
@@ -30,7 +32,7 @@ const (
 
 // The dashboard is a page like the conversation: its composer and keys stand
 // where the conversation has its own.
-func (s *sessionCenterPane) page() scene.Element {
+func (s *sessionCenterPane) page(stack *control.Stack, front func() bool) scene.Element {
 	d := s.dashboard
 	// Continuing to type can keep the same row selected. Its late form
 	// must not take the next keystroke from the filter.
@@ -41,15 +43,15 @@ func (s *sessionCenterPane) page() scene.Element {
 	s.group = scene.NewGroup(scene.GroupConfig{
 		Items: []scene.Item{
 			paint(s.drawDashboardHeader), {Element: s.picker.Element()}, paint(s.drawAgent), paint(d.drawNotice), {Element: s.agentInput()},
-			{Element: scene.NewElement(keyHintRow(s.theme, s.dashboardHints, s.clickHint))}, {Element: d.completion.panel.Element()},
+			{Element: scene.NewElement(stack.HintRow(front, s.dashboardHints, s.clickHint))}, {Element: d.completion.panel.Element()},
 		},
 		Layout: func(scene.Space, []scene.Item) []image.Rectangle { return d.areas },
 		Element: scene.ElementConfig{
 			Paint:    func(frame scene.Frame) { frame.Fill(frame.Bounds(), grid.Style{}) },
-			Shortcut: onKey(s.handleKey),
+			Shortcut: control.OnKey(s.handleKey),
 			Preview: func(event scene.Event) scene.EventResult {
-				if key, ok := event.Input().(input.Key); ok && key.Down() && d.said.read() {
-					d.said = notice{}
+				if key, ok := event.Input().(input.Key); ok && key.Down() && d.said.Read() {
+					d.said = control.Notice{}
 				}
 				return event.Result(false)
 			},
@@ -60,8 +62,8 @@ func (s *sessionCenterPane) page() scene.Element {
 
 func (s *sessionCenterPane) prepareDashboard(space image.Point) {
 	d := s.dashboard
-	margin, gap := textMargin(space.X), rowGap(space.Y)
-	page := pageColumn(space, wideShellColumns)
+	margin, gap := textMargin(space.X), control.RowGap(space.Y)
+	page := control.PageColumn(space, wideShellColumns)
 	page.Min.Y, page.Max.Y = pageMargin(space.Y), space.Y-pageMargin(space.Y)
 	row := func(y, rows int) image.Rectangle {
 		return image.Rect(page.Min.X+margin, y, page.Max.X-margin, y+max(rows, 0))
@@ -70,13 +72,13 @@ func (s *sessionCenterPane) prepareDashboard(space image.Point) {
 	overhead, width := s.inputBox().Overhead(), page.Dx()
 	inputRows := overhead.Y + d.editor.HeightForWidth(max(0, width-overhead.X))
 	headerRows, noticeRows := 1+gap, d.noticeText().HeightForWidth(row(0, 1).Dx())
-	notice := d.said.current()
+	notice := d.said.Current()
 	needed := headerRows + dashboardMinRows + inputRows + hintRows
 	sideBySide := row(0, 1).Dx() >= splitDashboardColumns
 	if !sideBySide {
-		needed += minPreviewRows
+		needed += control.MinPreviewRows
 	}
-	if notice.empty() && page.Dy() < needed+noticeRows {
+	if notice.Empty() && page.Dy() < needed+noticeRows {
 		noticeRows = 0
 	}
 	if page.Dy() < needed+noticeRows {
@@ -84,7 +86,7 @@ func (s *sessionCenterPane) prepareDashboard(space image.Point) {
 	}
 	room := page.Dy() - headerRows - hintRows
 	// A dispatch receipt must not displace the decision that followed it.
-	if !sideBySide && s.preview != nil && len(s.preview.view.Interrupts) > 0 && !notice.warning {
+	if !sideBySide && s.preview != nil && len(s.preview.view.Interrupts) > 0 && !notice.Warning {
 		noticeRows = min(noticeRows, max(0, room-inputRows-compactAgentRows))
 	}
 	// Keep the recipient above the draft even when a warning takes the
@@ -105,7 +107,7 @@ func (s *sessionCenterPane) prepareDashboard(space image.Point) {
 	switch {
 	case sideBySide:
 		list.Max.X = body.Min.X + body.Dx()*9/20
-		preview.Min.X = list.Max.X + controlGap
+		preview.Min.X = list.Max.X + control.HintGap
 	case body.Dy() < compactAgentRows:
 		// Keep the search field and at least one agent in view.
 		preview = image.Rectangle{}
@@ -117,7 +119,7 @@ func (s *sessionCenterPane) prepareDashboard(space image.Point) {
 	// leave it behind while they browse other agents.
 	if d.areas != nil && list.Dy() < d.areas[dashboardListIndex].Dy() {
 		agents := s.picker.List()
-		if _, shown := chosenSession(s.picker.visibleChoice()); shown {
+		if _, shown := chosenSession(s.picker.Visible()); shown {
 			agents.Scroll().Reveal(agents.Selected(), agents.Selected())
 		}
 	}
@@ -148,7 +150,7 @@ func (s *sessionCenterPane) drawDashboardHeader(view grid.View) {
 	if text.Width(title) > width {
 		title = "Agents"
 	}
-	x := view.Text(0, 0, title, s.theme.Strong) + controlGap
+	x := view.Text(0, 0, title, s.theme.Strong) + control.HintGap
 	counts := make(map[protocol.SessionStatus]int)
 	for _, session := range s.listed() {
 		counts[s.standing(session)]++
@@ -177,12 +179,12 @@ func (s *sessionCenterPane) drawDashboardHeader(view grid.View) {
 	}
 }
 
-func (d *agentDashboard) noticeText() markedText {
-	return d.said.current().paragraph(d.theme, "", d.theme.Text)
+func (d *agentDashboard) noticeText() reading.Marked {
+	return d.said.Current().Paragraph(d.theme, "", d.theme.Text)
 }
 
 func (d *agentDashboard) drawNotice(view grid.View) {
-	drawNotice(view, d.noticeText())
+	control.DrawNotice(view, d.noticeText())
 }
 
 func (s *sessionCenterPane) drawAgent(view grid.View) {
@@ -196,7 +198,7 @@ func (s *sessionCenterPane) drawAgent(view grid.View) {
 	if height > stackedPreviewRows {
 		gap = 1
 	}
-	if _, visible := chosenSession(s.picker.visibleChoice()); !visible || s.dashboard.target.sessionID != session.ID {
+	if _, visible := chosenSession(s.picker.Visible()); !visible || s.dashboard.target.sessionID != session.ID {
 		rows = append(rows, s.previewLine(s.title(session), s.theme.Strong), gap)
 	}
 	// A short preview may have only enough room for the decision and its tool.
@@ -213,7 +215,7 @@ func (s *sessionCenterPane) drawAgent(view grid.View) {
 }
 
 func (s *sessionCenterPane) inputBox() kit.Box {
-	return kit.Box{Theme: quietFrame(s.theme), Frame: kit.Frame{Padding: layout.Symmetric(0, 1), FooterAlign: layout.End}}
+	return kit.Box{Theme: control.QuietFrame(s.theme), Frame: kit.Frame{Padding: layout.Symmetric(0, 1), FooterAlign: layout.End}}
 }
 
 func (s *sessionCenterPane) agentEditorArea(space image.Point) image.Rectangle {
@@ -248,9 +250,9 @@ func (s *sessionCenterPane) agentInput() scene.Element {
 			title, model := s.inputTitle(width)
 			files := attachmentCount(len(d.editor.Controller().Elements()), width)
 			if files != "" {
-				width -= text.Width(files + statusLabelGap)
+				width -= text.Width(files + control.LabelGap)
 			}
-			box.Title, box.Footer = title, joinStatusLabels(files, model.fit(width))
+			box.Title, box.Footer = title, control.JoinLabels(files, model.fit(width))
 			for _, label := range []*string{&box.Title, &box.Footer} {
 				if *label != "" {
 					*label = " " + *label + " "
@@ -271,7 +273,7 @@ func (s *sessionCenterPane) inputTitle(width int) (title string, footer modelCap
 		if text.Width(lead+name)+2 > width {
 			lead = "New in "
 		}
-		location := statusLineText(d.target.workspace)
+		location := reading.OneLine(d.target.workspace)
 		if text.Width(lead+name)+2 > width {
 			location = name
 			if text.Width(lead+name) > width {
@@ -279,7 +281,7 @@ func (s *sessionCenterPane) inputTitle(width int) (title string, footer modelCap
 			}
 		}
 		path := text.Of(location, d.theme.Strong)
-		return lead + pathEnd(path, width-text.Width(lead), d.theme.Glyphs.Ellipsis).String(), d.model
+		return lead + control.PathEnd(path, width-text.Width(lead), d.theme.Glyphs.Ellipsis).String(), d.model
 	}
 	session, ok := s.replyAgent()
 	if !ok {
@@ -306,25 +308,25 @@ func (s *sessionCenterPane) clickHint(action keymap.Action) {
 	}
 	switch action {
 	case base.Activate:
-		s.picker.activate(action)
+		s.picker.Activate(action)
 	default:
 		s.handleDashboardAction(action)
 	}
 }
 
-func (s *sessionCenterPane) dashboardGuideHint() keyHint {
+func (s *sessionCenterPane) dashboardGuideHint() control.Hint {
 	switch {
 	case s.dashboard.editor.popup.Pending():
 		return findingFiles
 	case s.dashboard.editor.Element().FocusedWithin():
-		return keyHint{}
+		return control.Hint{}
 	case !s.picker.Query().Empty():
 		if s.dashboard.mouse {
-			return keyHint{label: "[shortcuts]", action: showShortcuts, optional: true}
+			return control.Hint{Label: "[shortcuts]", Action: showShortcuts, Optional: true}
 		}
-		return keyHint{}
+		return control.Hint{}
 	default:
-		return keyHint{key: "?", label: "shortcuts", action: showShortcuts, optional: true}
+		return control.Hint{Key: "?", Label: "shortcuts", Action: showShortcuts, Optional: true}
 	}
 }
 
@@ -343,15 +345,15 @@ func (s *sessionCenterPane) agentSendVerb() string {
 	}
 }
 
-func (s *sessionCenterPane) dashboardHints(width int) ([]keyHint, keyHint) {
+func (s *sessionCenterPane) dashboardHints(width int) ([]control.Hint, control.Hint) {
 	d := s.dashboard
-	var hints []keyHint
+	var hints []control.Hint
 	hint := func(action keymap.Action, label string) {
-		hints = append(hints, keyHint{key: firstKey(d.keys, action), label: label, action: action})
+		hints = append(hints, control.Hint{Key: control.FirstKey(d.keys, action), Label: label, Action: action})
 	}
 	if d.openingReview != nil {
 		hint(agentBack, "cancel")
-		return hints, keyHint{label: "opening review"}
+		return hints, control.Hint{Label: "opening review"}
 	}
 	if d.editor.Element().FocusedWithin() {
 		if _, _, selected := d.editor.Controller().Selection(); selected {
@@ -364,7 +366,7 @@ func (s *sessionCenterPane) dashboardHints(width int) ([]keyHint, keyHint) {
 		case !open:
 			message, err := d.editor.message()
 			if err != nil {
-				return []keyHint{{label: statusLineText(err.Error())}}, s.dashboardGuideHint()
+				return []control.Hint{{Label: reading.OneLine(err.Error())}}, s.dashboardGuideHint()
 			}
 			var alternate string
 			if name, argument, command := parseSlashCommand(message.Text); command {
@@ -373,7 +375,7 @@ func (s *sessionCenterPane) dashboardHints(width int) ([]keyHint, keyHint) {
 				}
 			} else if message.IsEmpty() {
 				_, targeted := s.replyAgent()
-				if _, visible := chosenSession(s.picker.visibleChoice()); targeted && visible {
+				if _, visible := chosenSession(s.picker.Visible()); targeted && visible {
 					hint(sendPrompt, "open")
 				}
 			} else if verb := s.agentSendVerb(); message.HasInput() && verb != "" {
@@ -383,7 +385,7 @@ func (s *sessionCenterPane) dashboardHints(width int) ([]keyHint, keyHint) {
 			if enter, _ := d.keys.Action(input.Chord{Code: input.Enter}); enter == insertNewline && !message.IsEmpty() {
 				hint(insertNewline, "newline")
 			}
-			if firstKey(d.keys, agentSwitch) != "" {
+			if control.FirstKey(d.keys, agentSwitch) != "" {
 				hint(agentSwitch, "list")
 			} else {
 				hint(agentBack, "back")
@@ -403,12 +405,12 @@ func (s *sessionCenterPane) dashboardHints(width int) ([]keyHint, keyHint) {
 		}
 		return hints, s.dashboardGuideHint()
 	}
-	selected, visible := chosenSession(s.picker.visibleChoice())
+	selected, visible := chosenSession(s.picker.Visible())
 	waiting := visible && selected.Activity == protocol.SessionStatusWaiting
 	if waiting {
 		hint(agentSwitch, "review")
 	}
-	hints = append(hints, s.picker.hints(always[sessionRow]("open"))...)
+	hints = append(hints, s.picker.Hints(control.Always[sessionRow]("open"))...)
 	empty := s.picker.Query().Empty()
 	filtering := d.searching || !empty
 	switch {
@@ -419,7 +421,7 @@ func (s *sessionCenterPane) dashboardHints(width int) ([]keyHint, keyHint) {
 	}
 	switch {
 	case s.picker.List().Shown() == 0:
-		if firstKey(d.keys, agentSwitch) != "" {
+		if control.FirstKey(d.keys, agentSwitch) != "" {
 			hint(agentSwitch, "new")
 		} else {
 			hint(newSession, "new")
@@ -436,7 +438,7 @@ func (s *sessionCenterPane) dashboardHints(width int) ([]keyHint, keyHint) {
 	case !filtering:
 		hint(newSession, "new")
 	}
-	if s.catalog.traversal.Cursor() != "" && s.picker.showsEnd() {
+	if s.catalog.traversal.Cursor() != "" && s.picker.ShowsEnd() {
 		hint(agentMore, "more")
 	}
 	if !filtering {

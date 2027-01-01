@@ -48,22 +48,6 @@
     "output": "schema.json#/$defs/ImportV1Output"
   },
   {
-    "name": "flame.knowledgebase/list-claims.v1",
-    "kind": "query",
-    "target": "installation",
-    "description": "List a Project's latest research decisions and current evidence status.",
-    "input": "schema.json#/$defs/ListClaimsV1Input",
-    "output": "schema.json#/$defs/ListClaimsV1Output"
-  },
-  {
-    "name": "flame.knowledgebase/list-work.v1",
-    "kind": "query",
-    "target": "installation",
-    "description": "List saved Work identities and immutable method versions in one Project.",
-    "input": "schema.json#/$defs/ListWorkV1Input",
-    "output": "schema.json#/$defs/ListWorkV1Output"
-  },
-  {
     "name": "flame.knowledgebase/list.v1",
     "kind": "query",
     "target": "installation",
@@ -118,6 +102,14 @@
     "description": "Rebuild an existing document's embedding index from its stored original text at the inspected revision through the configured embedding role.",
     "input": "schema.json#/$defs/ReindexV1Input",
     "output": "schema.json#/$defs/ReindexV1Output"
+  },
+  {
+    "name": "flame.knowledgebase/review-project.v1",
+    "kind": "query",
+    "target": "installation",
+    "description": "Review visible materials, latest conclusions and Work in a Project. Changes identify why a Work needs review. Read a Work to obtain its exact citations and procedure.",
+    "input": "schema.json#/$defs/ReviewProjectV1Input",
+    "output": "schema.json#/$defs/ReviewProjectV1Output"
   },
   {
     "name": "flame.knowledgebase/search.v2",

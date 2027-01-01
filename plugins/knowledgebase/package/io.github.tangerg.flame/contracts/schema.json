@@ -215,12 +215,16 @@
         },
         "statement": {
           "type": "string"
+        },
+        "superseded": {
+          "type": "boolean"
         }
       },
       "required": [
         "id",
         "revision",
         "state",
+        "superseded",
         "acceptedAt",
         "evidence"
       ],
@@ -698,25 +702,6 @@
       ],
       "type": "object"
     },
-    "ListClaimsV1Input": {
-      "additionalProperties": false,
-      "properties": {
-        "project": {
-          "minLength": 1,
-          "type": "string"
-        }
-      },
-      "required": [
-        "project"
-      ],
-      "type": "object"
-    },
-    "ListClaimsV1Output": {
-      "items": {
-        "$ref": "#/$defs/ClaimSummary"
-      },
-      "type": "array"
-    },
     "ListV1Input": {
       "additionalProperties": false,
       "properties": {
@@ -728,7 +713,7 @@
     },
     "ListV1Output": {
       "items": {
-        "$ref": "#/$defs/Summary"
+        "$ref": "#/$defs/ListV1OutputSummary"
       },
       "type": "array"
     },
@@ -764,24 +749,100 @@
       ],
       "type": "object"
     },
-    "ListWorkV1Input": {
+    "ListV1OutputSummary": {
       "additionalProperties": false,
       "properties": {
+        "chunks": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "missingPdfPages": {
+          "items": {
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "pdf": {
+          "$ref": "#/$defs/ListV1OutputPDFSource"
+        },
         "project": {
-          "minLength": 1,
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        },
+        "space": {
+          "type": "string"
+        },
+        "title": {
           "type": "string"
         }
       },
       "required": [
-        "project"
+        "id",
+        "title",
+        "source",
+        "revision",
+        "chunks",
+        "space"
       ],
       "type": "object"
     },
-    "ListWorkV1Output": {
-      "items": {
-        "$ref": "#/$defs/WorkReceipt"
+    "ListedWork": {
+      "additionalProperties": false,
+      "properties": {
+        "changes": {
+          "items": {
+            "enum": [
+              "claims",
+              "document",
+              "gone",
+              "withheld"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "documentTitle": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "methodName": {
+          "type": "string"
+        },
+        "methodVersion": {
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "title": {
+          "type": "string"
+        }
       },
-      "type": "array"
+      "required": [
+        "id",
+        "revision",
+        "methodVersion",
+        "title",
+        "changes"
+      ],
+      "type": "object"
     },
     "Match": {
       "additionalProperties": false,
@@ -1081,12 +1142,16 @@
         },
         "statement": {
           "type": "string"
+        },
+        "superseded": {
+          "type": "boolean"
         }
       },
       "required": [
         "id",
         "revision",
         "state",
+        "superseded",
         "acceptedAt",
         "evidence"
       ],
@@ -1469,6 +1534,18 @@
         "artifact": {
           "$ref": "#/$defs/ReadWorkV1OutputArtifactRef"
         },
+        "changes": {
+          "items": {
+            "enum": [
+              "claims",
+              "document",
+              "gone",
+              "withheld"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        },
         "claims": {
           "items": {
             "$ref": "#/$defs/ClaimRead"
@@ -1504,6 +1581,7 @@
         "revision",
         "methodVersion",
         "title",
+        "changes",
         "state",
         "claims"
       ],
@@ -1714,6 +1792,137 @@
       ],
       "type": "object"
     },
+    "ReviewProjectV1Input": {
+      "additionalProperties": false,
+      "properties": {
+        "project": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "project"
+      ],
+      "type": "object"
+    },
+    "ReviewProjectV1Output": {
+      "additionalProperties": false,
+      "properties": {
+        "claims": {
+          "items": {
+            "$ref": "#/$defs/ClaimSummary"
+          },
+          "type": "array"
+        },
+        "materials": {
+          "items": {
+            "$ref": "#/$defs/ReviewProjectV1OutputSummary"
+          },
+          "type": "array"
+        },
+        "unread": {
+          "description": "Number of Works omitted because their deliverable provider failed.",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "works": {
+          "items": {
+            "$ref": "#/$defs/ListedWork"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "materials",
+        "claims",
+        "works",
+        "unread"
+      ],
+      "type": "object"
+    },
+    "ReviewProjectV1OutputPDFSource": {
+      "additionalProperties": false,
+      "properties": {
+        "gaps": {
+          "items": {
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "installationId": {
+          "type": "string"
+        },
+        "render": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "installationId",
+        "id",
+        "revision",
+        "render"
+      ],
+      "type": "object"
+    },
+    "ReviewProjectV1OutputSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "chunks": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "missingPdfPages": {
+          "items": {
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "pdf": {
+          "$ref": "#/$defs/ReviewProjectV1OutputPDFSource"
+        },
+        "project": {
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        },
+        "space": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "source",
+        "revision",
+        "chunks",
+        "space"
+      ],
+      "type": "object"
+    },
     "SearchV2Input": {
       "additionalProperties": false,
       "properties": {
@@ -1886,56 +2095,6 @@
       ],
       "type": "object"
     },
-    "Summary": {
-      "additionalProperties": false,
-      "properties": {
-        "chunks": {
-          "maximum": 9223372036854775807,
-          "minimum": -9223372036854775808,
-          "type": "integer"
-        },
-        "id": {
-          "type": "string"
-        },
-        "missingPdfPages": {
-          "items": {
-            "maximum": 9223372036854775807,
-            "minimum": -9223372036854775808,
-            "type": "integer"
-          },
-          "type": "array"
-        },
-        "pdf": {
-          "$ref": "#/$defs/ListV1OutputPDFSource"
-        },
-        "project": {
-          "type": "string"
-        },
-        "revision": {
-          "maximum": 9223372036854775807,
-          "minimum": -9223372036854775808,
-          "type": "integer"
-        },
-        "source": {
-          "type": "string"
-        },
-        "space": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "title",
-        "source",
-        "revision",
-        "chunks",
-        "space"
-      ],
-      "type": "object"
-    },
     "TableCell": {
       "additionalProperties": false,
       "properties": {
@@ -2023,28 +2182,6 @@
         "page",
         "line",
         "cells"
-      ],
-      "type": "object"
-    },
-    "WorkReceipt": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "methodVersion": {
-          "type": "string"
-        },
-        "revision": {
-          "maximum": 9223372036854775807,
-          "minimum": -9223372036854775808,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "id",
-        "revision",
-        "methodVersion"
       ],
       "type": "object"
     }

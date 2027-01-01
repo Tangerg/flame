@@ -8,7 +8,12 @@ import { removeFixtureDirectory } from "./fixtureDirectory";
 
 declare module "vitest" {
   export interface ProvidedContext {
-    runtimeHttpEnvironmentRoot: string;
+    runtimeHttpDistribution: {
+      root: string;
+      runtime: string;
+      cli: string;
+      companions: { runner: string; writer: string; sandbox: string; node: string };
+    };
   }
 }
 
@@ -19,52 +24,17 @@ export default async function prepareRuntimeHttp(project: TestProject) {
   // path must fit sun_path (104 bytes on macOS); os.tmpdir() there is too long.
   const base = process.platform === "win32" ? tmpdir() : "/tmp";
   const environmentRoot = await mkdtemp(join(base, "flame-e2e-"));
-  const runtimeDirectory = resolve(project.config.root, "../../runtime");
-  const os = process.platform === "win32" ? "windows" : process.platform;
-  const arch = process.arch === "x64" ? "amd64" : process.arch;
   const reclaim = () => removeFixtureDirectory(environmentRoot);
 
   try {
-    await execFileAsync(process.execPath, [
-      resolve(runtimeDirectory, "../tooling/node-companion.mjs"),
-      "--os",
-      os,
-      "--arch",
-      arch,
-      "--output",
+    const { stdout } = await execFileAsync(process.execPath, [
+      resolve(project.config.root, "../../tooling/product-distribution.mjs"),
       environmentRoot,
-      "--offline",
     ]);
-    await execFileAsync(
-      "go",
-      ["build", "-o", join(environmentRoot, "flame-e2e"), "./cmd/flame-runtime"],
-      { cwd: runtimeDirectory },
-    );
-    await execFileAsync(
-      "go",
-      [
-        "build",
-        "-o",
-        environmentRoot,
-        "github.com/Tangerg/frame/cmd/frame-runner",
-        "./cmd/flame-worktree-writer",
-      ],
-      { cwd: runtimeDirectory },
-    );
-    await execFileAsync("go", ["build", "-o", join(environmentRoot, "flame-cli-e2e"), "."], {
-      cwd: resolve(runtimeDirectory, "../apps/cli"),
-      env: { ...process.env, GOWORK: resolve(runtimeDirectory, "../go.work") },
+    project.provide("runtimeHttpDistribution", {
+      root: environmentRoot,
+      ...JSON.parse(stdout),
     });
-    await execFileAsync(process.execPath, [
-      resolve(runtimeDirectory, "../tooling/plugins/build-packages.mjs"),
-      "--os",
-      os,
-      "--arch",
-      arch,
-      "--output",
-      join(environmentRoot, "plugins"),
-    ]);
-    project.provide("runtimeHttpEnvironmentRoot", environmentRoot);
     return reclaim;
   } catch (failure) {
     try {

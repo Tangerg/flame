@@ -23,11 +23,11 @@ func (h *hookScreens) PrepareHookTrust(trusted bool) error {
 				return
 			}
 			if current.RepositoryRoot == "" {
-				h.tell("this workspace is not in a repository")
+				h.Tell("this workspace is not in a repository")
 				return
 			}
 			if current.Trusted == trusted {
-				h.tell("the hooks of " + current.RepositoryRoot + " are already " + hookTrust(trusted))
+				h.Tell("the hooks of " + current.RepositoryRoot + " are already " + hookTrust(trusted))
 				return
 			}
 			question, action := "Disable the hooks of this repository?", "Revoke trust"
@@ -59,9 +59,9 @@ func (h *hookScreens) setHookTrust(current workspace.RepositoryHookTrust, truste
 				warnFailed(h, "change the trust in the repository's hooks", err)
 				return
 			}
-			h.tell("the hooks of this repository are now " + hookTrust(trusted))
+			h.Tell("the hooks of this repository are now " + hookTrust(trusted))
 		},
 	) {
-		h.warn(hookOperation.busy().Error())
+		h.Warn(hookOperation.busy().Error())
 	}
 }

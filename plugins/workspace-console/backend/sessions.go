@@ -43,9 +43,9 @@ func (c *console) affected(event protocol.CatalogEvent) map[string]bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	sessions := make(map[string]bool)
+	changed := event.SessionID()
 	for _, t := range c.terminals {
-		session := t.identify().session
-		if event.Invalidate == nil || event.Invalidate.Topic.SessionID == "" || event.Invalidate.Topic.SessionID == session {
+		if session := t.identify().session; changed == "" || changed == session {
 			sessions[session] = true
 		}
 	}

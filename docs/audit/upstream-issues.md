@@ -360,7 +360,7 @@ A run of Chinese text without spaces also wraps as one word. When it does not
 fit beside the Latin word before it, the whole run moves down and the row above
 ends early, so mixed prose has a ragged right edge.
 
-Flame [reflows prose](../../apps/cli/internal/delivery/terminal/prose.go)
+Flame [reflows prose](../../apps/cli/internal/delivery/reading/prose.go)
 in submitted prompts and top-level Markdown paragraphs. It uses Unicode
 line breaks within Oolong's styled rows. Oolong still places the input
 caret, list markers, quotation bars and code.
@@ -453,3 +453,84 @@ The [connection form](../../apps/cli/internal/delivery/terminal/runtime_provider
 checks its answers when it is submitted and gives the first problem in the notice
 of the dialog. Give the checks back to the fields when the form no longer repeats
 them, then submit the empty form.
+
+## Oolong formulas
+
+`latex` v0.31.8 refuses a formula with `\left`, `\right`, `\big`, `\text`,
+`\mathrm`, `\boldsymbol`, `\le`, `\ge`, `\iff`, `\implies`, `\bmod`, `\pmod`,
+`\tag`, an accent such as `\hat`, or any environment. Every script takes a row of
+its own, so `H_0` is two rows high and cannot stand in a sentence. `markdown`
+v0.36.3 reads only `$$` alone on a line and has no hook for a formula in the
+text or for `\[`. Models write most of their formulas in these forms. The
+limits of `\sum` stand to its right instead of above and below it.
+
+Flame [rewrites the formulas](../../apps/cli/internal/delivery/reading/formula.go)
+into what `latex` accepts and sets those in a sentence itself. It splits aligned
+[equations](../../apps/cli/internal/delivery/reading/equation.go) into rows.
+`cases` and matrices still show their source.
+
+Move these rules out of Flame when `latex` knows the macros, can lay out a formula
+on one row, and `markdown` passes on formulas in the text. Check
+`$$f(x) = \begin{cases} x^2 & x > 0 \\ 0 & \text{otherwise} \end{cases}$$` and a
+table cell with `$|x|_2 \le 1$`.
+
+## Oolong emphasis beside Chinese punctuation
+
+`markdown` v0.36.3 follows CommonMark, which looks for a space or punctuation
+outside a closing mark that has punctuation inside. `**注意：**后面` and
+`这是**“引用”**说明` therefore show their asterisks. Chinese, Japanese and Korean
+write no space there.
+
+Flame puts an empty comment between the mark and the letter in the
+[source for Oolong](../../apps/cli/internal/delivery/reading/inline.go). Remove it
+when both examples are bold without it.
+
+## Oolong task lists
+
+`markdown` v0.36.3 draws the bullet of a list and then the box of a task, as in
+`• ○ write the test`. Nothing in its look leaves out one of the two for tasks only.
+
+Flame [draws the box in the place of the bullet](../../apps/cli/internal/delivery/reading/prose.go)
+and takes it out of the text. Remove this when a task has one sign.
+
+## Oolong unknown code languages
+
+`highlight` v0.28.6 asks Chroma for the language of a block and, for a name that
+Chroma does not have, compares it with the file patterns of all lexers. That takes
+4 ms, against 2 to 10 µs for a known name. `Lines` does it again for every
+update, so a streaming block in an unknown language pays it with each delta. Chroma
+then guesses a language from the text and colors it accordingly.
+
+Flame passes Mermaid sources as plain text. Other unknown names still take the
+slow way. Remove this entry when an unknown name is remembered and shown without
+colors.
+
+## Oolong tables
+
+`markdown` v0.36.3 gives every column of a table that is too wide the same width,
+so a path breaks inside a word while the column beside it stays half empty. At
+less than that it shows one value on each row. The cells are not available, only
+the rows that are drawn.
+
+Flame [reads the cells from a layout with room for all of them](../../apps/cli/internal/delivery/reading/tables.go)
+and fits the columns to their words and paths. Remove this when the columns of a
+wide table follow what stands in them.
+
+A `text.Row` has one range of text, and only whole rows can be joined. Two cells
+that wrap side by side would each need a range of their own. Search therefore
+misses a phrase that continues on the next row of a cell, and a selection takes
+the cells beside it, unless the cell is the last one on its row. Give each cell
+its own range when a row can have several. Check a search for `大的分潮` in a cell
+that wraps after `大`.
+
+## Oolong pictures of diagrams
+
+`WritePNG` of `mermaid` v0.30.4 uses an Arimo of Sketch that was cut down to 317
+characters. Chinese, Cyrillic, Polish or emoji labels become boxes, without an
+error and without a way to ask for the characters that the font has.
+
+Flame shows a picture only for a
+[source in Latin-1](../../apps/cli/internal/delivery/reading/diagram.go) and keeps
+the drawing with characters for all others. Remove the check when a font can be
+given to the picture or a missing character is an error. Check a flowchart with
+`A[读取常数]`.

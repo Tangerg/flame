@@ -10,6 +10,7 @@ import (
 	"unicode"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/oolong/ui/base"
 )
 
@@ -226,7 +227,7 @@ func (c *commandCatalog) refusal(name string, host *app) error {
 	return nil
 }
 
-func (c *commandCatalog) addLocal(command localCommand, shortcut string, host *app, to notices) error {
+func (c *commandCatalog) addLocal(command localCommand, shortcut string, host *app, to control.Notices) error {
 	if err := command.validate(); err != nil {
 		return err
 	}
@@ -236,7 +237,7 @@ func (c *commandCatalog) addLocal(command localCommand, shortcut string, host *a
 			err = command.Descriptor.Arguments.UsageError(command.Descriptor.Name)
 		}
 		if err != nil {
-			to.warn(err.Error())
+			to.Warn(err.Error())
 		}
 	}, command.Available)
 }
@@ -247,10 +248,10 @@ func (a *app) registerCommands() {
 		for _, command := range builtinCommands(currentWorkspacePath) {
 			var shortcut string
 			if command.Shortcut != "" {
-				shortcut = firstKey(a.keys.application, command.Shortcut)
+				shortcut = control.FirstKey(a.keys.application, command.Shortcut)
 			}
 			if err := a.commands.addLocal(command, shortcut, a, a.status); err != nil {
-				a.status.warn(err.Error())
+				a.status.Warn(err.Error())
 			}
 		}
 		a.extensions.registerCommands(&a.commands)
@@ -281,11 +282,11 @@ func (e *localExtensions) executeCommand(pluginID string, command extensions.Sla
 				warnFailed(e.status, "run /"+name, err)
 				return
 			}
-			e.status.tell(cmp.Or(strings.TrimSpace(result.Message), "completed /"+name))
+			e.status.Tell(cmp.Or(strings.TrimSpace(result.Message), "completed /"+name))
 		},
 	)
 	if !started {
-		e.status.warn("could not start /" + name)
+		e.status.Warn("could not start /" + name)
 		return
 	}
 	accept()
@@ -329,10 +330,10 @@ func (c *commandCatalog) invocation(name, argument string, host *app) (registere
 }
 
 func (a *app) runCommand(name, argument string, accept func()) {
-	a.status.tell("")
+	a.status.Tell("")
 	registration, err := a.commands.invocation(name, argument, a)
 	if err != nil {
-		a.status.warn(err.Error())
+		a.status.Warn(err.Error())
 		return
 	}
 	registration.run(argument, accept)

@@ -125,6 +125,9 @@ func TestTaskWorktreeCatalogReportsOnlyCommittedChanges(t *testing.T) {
 		t.Helper()
 		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: key}}, key).(*protocol.SessionInfo)
 		event := expect(protocol.TopicSessions)
+		if event.SessionID() != session.ID {
+			t.Fatalf("the catalog watch identified session %q, want %q", event.SessionID(), session.ID)
+		}
 		if event.Invalidate.Ref == nil || *event.Invalidate.Ref != (protocol.Ref{Type: "Session", ID: session.ID}) {
 			t.Fatalf("session notification = %+v; want %s", event, session.ID)
 		}

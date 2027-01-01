@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -216,12 +217,12 @@ func lineCount(files ...workspace.FileDiff) string {
 }
 
 // changedSource draws at most limit rows of a change.
-func changedSource(look terminalAppearance, file workspace.FileDiff, limit int) grid.Drawable {
+func changedSource(look reading.Look, file workspace.FileDiff, limit int) grid.Drawable {
 	if len(file.Rows) > 0 {
 		shown := file.Rows[:min(limit, len(file.Rows))]
 		return newDiff(look, file.Path, shown, len(file.Rows)-len(shown))
 	}
-	return kit.NewParagraph(withoutRows(file.Reason), look.theme.Muted)
+	return kit.NewParagraph(withoutRows(file.Reason), look.Theme.Muted)
 }
 
 func withoutRows(reason protocol.DiffReason) string {

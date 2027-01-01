@@ -109,6 +109,9 @@ acknowledgement, notifications and refusals against the dispatched request.
   `RpcProtocolError`.
   Open a new watch after a lost stream or a `historyChanged` reset. Clear the
   view on deletion or loss of access.
+- To read only newer Items, pass the last Item's decimal `ordinal` as
+  `afterOrdinal` to `items.list` in the same history. The bound applies in
+  either order. Use `sessions.watch` for changes to earlier Items.
 - A transport sends each event as the `params` of a `<method>.event`
   notification. For example, `sessions.watch.event` carries exactly one of
   `change`, `reset`, `preview` or `previewEnd`. The generated event types
@@ -160,6 +163,14 @@ result, `decodeToolResult("SearchResult", value)` checks the wire contract
 before projecting numbers. A search with `complete: false` can only report a
 lower bound, even when no paths remain in its queue.
 
+When a plugin has recorded the invocation IDs supplied by Runtime,
+`client.items.resultOrigins({ invocationIds, includeChildren })` returns
+`origins` keyed by ID. Each entry identifies the original Session, history,
+Item and Tool. Only successful calls still present in the requested scope
+appear. A fork does not acquire the source Session's results.
+Use `matchesPluginTool(tool, source, name)` to check a recorded result
+against the installation, release and declared Tool name of its reader.
+
 Use `client.content.stage(upload, signal)` and
 `client.content.read(ref, signal)` after discovery. The SDK reserves an upload key
 before dispatch. A repeat with the exact bytes, purpose, media type and name
@@ -200,6 +211,9 @@ expose `maximumPageSize` so full catalog reads can use the largest advertised
 page while still following the cursor through empty pages.
 
 `plugins.setManagement` updates the installation's startup policy.
+Plugin installation changes, `backends.restart` and `bindings.choose` accept
+an optional `AbortSignal` after the request. Closing the owner cancels its
+wait. A command already committed keeps its original receipt.
 `bindings.roles` and `bindings.compositions` expose the saved `choice` and
 currently `resolved` source. Send exact candidates and the observed version
 to `bindings.choose` or `bindings.compose`. Use `resolved` for new work.

@@ -17,6 +17,7 @@ import { readComponentModule, openComponentRealm } from "./componentRealm";
 import { chmod, cp, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { observeRuntimeSnapshot } from "@flame/component-sdk";
 import { readInstalledViewReference } from "@flame/component-sdk/view-reference";
 import { createWorkspace } from "@/features/workspace/adapters/workspace";
 import { createBrowserHost } from "@/platform/browserHost";
@@ -26,6 +27,7 @@ import { Lifetime } from "@frame/sdk";
 import {
   MutationJournalOwnershipError,
   RpcStreamError,
+  asSessionId,
   createFlameClient,
   createHttpTransport,
   mutationSettlementIsUnknown,
@@ -187,7 +189,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: installed contributions", () => {
   const fixture = useRuntimeFixture({
-    packages: ["knowledgebase", "deliverables"],
+    packages: ["knowledgebase", "deliverables", "providers"],
   });
 
   it("only shares Deliverables selections that reopen intact without the sender's Session", async () => {
@@ -211,6 +213,219 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: installed contributions", () =
     expect(readInstalledViewReference(link, page)).toEqual({ view, target });
     expect(navigation.viewReference(view, selection("文".repeat(250)))).toBeUndefined();
   });
+
+  it("locates a document review in the publishing Session even after a fork", async () => {
+    const { client, workspaceId } = fixture;
+    const installed = await fixture.packageNamed("flame.deliverables");
+    const component = installed.release.components.find(({ id }) => id === "deliverables")!;
+    const { identity: tool } = await fixture.awaitTool(
+      { installationId: installed.id },
+      "deliverables_create",
+    );
+    await client.rules.put({
+      spec: { tool, scope: "global", subject: { kind: "all" }, decision: "allow" },
+    });
+    const started = await client.runs.start({
+      target: { kind: "new", opening: { workspaceId } },
+      input: [{ kind: "text", text: "E2E_PUBLISH_DOCUMENT" }],
+    });
+    const run = await awaitRun(client, started);
+    expect(run.outcome?.kind).toBe("completed");
+    const { items } = await client.items.results({ ...runKey(started), tool });
+    expect(items).toHaveLength(1);
+
+    const lifetime = new Lifetime("document review");
+    onTestFinished(async () => {
+      expect(await lifetime.close()).toMatchObject({ status: "released", failures: [] });
+    });
+    const view = bindDeliverableOperations({
+      binding: operationBinding(installed, component),
+      runtime: client,
+      signal: lifetime.signal,
+      track: (operation) => trackComponentWork(lifetime, lifetime.signal, operation),
+    });
+    const list = async () => (await view.query(METHODS.list, { limit: 10 })).entries;
+    const document = (await list()).find((entry) => entry.headCall);
+    if (!document?.headCall) throw new Error("Missing Tool call for the published document");
+    const { invocationId } = document.headCall;
+    const { revision } = await view.query(METHODS.read, { id: document.id });
+    expect(revision).toMatchObject({
+      id: document.head,
+      operation: "create",
+      author: { origin: "model", invocationId },
+    });
+    await client.history.fork(
+      await client.history.preview({
+        ...sessionKey(started),
+        kind: "fork",
+        destination: { workspaceId, title: "Separate copy" },
+        boundary: { position: "through", runId: started.runId },
+      }),
+    );
+    const origins = async () =>
+      (await client.items.resultOrigins({ invocationIds: [invocationId] })).origins;
+    expect(await origins()).toEqual({
+      [invocationId]: { ...sessionKey(started), itemId: items[0]!.itemId, tool },
+    });
+    await client.sessions.delete(await fixture.deletionTarget(asSessionId(started.sessionId)));
+    expect(await origins()).toEqual({});
+
+    const edited = await view.command(METHODS.edit, {
+      id: document.id,
+      expectedRevision: document.head,
+      operationsJSON: JSON.stringify({
+        operations: [{ type: "appendParagraph", text: "Revised by hand" }],
+      }),
+    });
+    expect(edited.author.origin).toBe("human");
+    const current = (await list()).find((entry) => entry.id === document.id);
+    expect(current?.head).toBe(edited.id);
+    expect(current?.headCall).toBeUndefined();
+  }, 30_000);
+
+  it("reports a provider refusal with the same source and outcome on delivery and lookup", async () => {
+    const installed = await fixture.packageNamed("flame.deliverables");
+    if (!installed?.enabled) throw new Error("the distribution did not enable Deliverables");
+    const component = installed.release.components.find(({ id }) => id === "deliverables")!;
+    let reply: unknown;
+    const client = fixture.createRuntimeClient(async (url, init) => {
+      const response = await fetch(url, init);
+      if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "plugins.call") {
+        reply = await response.clone().json();
+      }
+      return response;
+    });
+    const lifetime = new Lifetime("deliverables");
+    try {
+      const view = bindDeliverableOperations({
+        binding: operationBinding(installed, component),
+        runtime: client,
+        signal: lifetime.signal,
+        track: (operation) => trackComponentWork(lifetime, lifetime.signal, operation),
+      });
+      const command = view.command(METHODS.copy, {
+        id: "0".repeat(64),
+        revision: "1".repeat(64),
+        title: "missing revision",
+      });
+      await expect(command).rejects.toMatchObject({ code: "revision_not_found" });
+      const evidence = await client.commands.get({ key: command.idempotencyKey });
+      expect(evidence).toMatchObject({
+        state: "accepted",
+        outcome: "failed",
+        body: { state: "included" },
+        decision: {
+          state: "failed",
+          failure: { code: "plugin_refused", plugin: { code: "revision_not_found" } },
+        },
+        receipt: {
+          operation: METHODS.copy,
+          source: { installationId: installed.id, release: installed.selected.digest },
+        },
+      });
+      expect(reply).toMatchObject({
+        result: {
+          state: "failed",
+          receipt: evidence.receipt,
+          failure: {
+            code: "plugin_refused",
+            recovery: "review",
+            plugin: {
+              source: evidence.receipt?.source,
+              operation: METHODS.copy,
+              code: "revision_not_found",
+            },
+          },
+        },
+      });
+      expect(reply).not.toHaveProperty("result.value");
+      expect(client.plugins.commands()).toEqual([]);
+    } finally {
+      await lifetime.close();
+      await client.close();
+    }
+  }, 30_000);
+
+  it("delivers the committed revision to the original matching view after recovery", async () => {
+    const installed = await fixture.packageNamed("flame.deliverables");
+    if (!installed?.enabled) throw new Error("the distribution did not enable Deliverables");
+    const component = installed.release.components.find(({ id }) => id === "deliverables")!;
+
+    const fault = faultUnaryResponse("plugins.call", "afterCommit");
+    let disconnected = true;
+    const client = fixture.createRuntimeClient((url, init) => {
+      if (!disconnected) return fetch(url, init);
+      if (fault.attempts() !== 0) throw new Error("the reply remains unavailable");
+      return fault.fetch(url, init);
+    });
+    const lifetime = new Lifetime("deliverables");
+    const settlements: PluginRecoveryResolution<Revision>[] = [];
+    const unrelated: unknown[] = [];
+    const announcements: PluginCommandChange[] = [];
+    const stop = client.plugins.subscribeCommands((change) => {
+      if (change.type === "resolved") announcements.push(change);
+    });
+    try {
+      const view = bindDeliverableOperations({
+        binding: operationBinding(installed, component),
+        runtime: client,
+        signal: lifetime.signal,
+        track: (operation) => trackComponentWork(lifetime, lifetime.signal, operation),
+      });
+      const title = "Receipt belongs to the original Deliverables view";
+      const command = view.command(METHODS.create, {
+        title,
+        format: "docx",
+        contentJSON: JSON.stringify({
+          title,
+          blocks: [{ type: "paragraph", runs: [{ text: "Committed once" }] }],
+        }),
+        provenance: { sources: [], assumptions: [], units: "", reproduction: "" },
+      });
+      const id = command.idempotencyKey;
+      view.observeRecovery(METHODS.create, id, (resolution) => settlements.push(resolution));
+      view.observeRecovery(METHODS.copy, id, (resolution) => unrelated.push(resolution));
+      await expect(command).rejects.toSatisfy(mutationSettlementIsUnknown);
+      expect(settlements).toEqual([]);
+      disconnected = false;
+      const original = client.plugins
+        .commands()
+        .find(({ idempotencyKey }) => idempotencyKey === id);
+      if (original?.state !== "recoverable") {
+        throw new Error("the original create was not retained");
+      }
+
+      // The caller can edit its display copy without rebinding the pending command.
+      original.binding.operation = METHODS.copy;
+      original.binding.source.installationId = "another-installation";
+      const decoderFailure = new Error("the recovering caller cannot read the result");
+      await expect(
+        original.recover(() => {
+          throw decoderFailure;
+        }),
+      ).rejects.toBe(decoderFailure);
+      const [resolution] = settlements;
+      expect(settlements).toHaveLength(1);
+      if (resolution?.type !== "confirmed") {
+        throw new Error("the originating view did not receive confirmation");
+      }
+      const retained = await view.query(METHODS.list, { limit: 10 });
+      const documents = retained.entries.filter((entry) => entry.title === title);
+      expect(documents).toMatchObject([
+        { id: resolution.output.documentId, head: resolution.output.id },
+      ]);
+      expect(client.plugins.commands()).toEqual([]);
+      expect(unrelated).toEqual([]);
+      expect(announcements).toEqual([
+        { type: "resolved", idempotencyKey: id, resolution: { type: "confirmed" } },
+      ]);
+    } finally {
+      stop();
+      const outcome = await lifetime.close();
+      await client.close();
+      expect(outcome).toMatchObject({ status: "released", failures: [] });
+    }
+  }, 30_000);
 
   it("resolves an exact dependency source and distinguishes optional absence from a stale owner", async () => {
     const reader = await fixture.packageNamed("flame.knowledgebase");
@@ -491,6 +706,21 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       topics: [{ name: "contribution", source: other.source }, { name: "sessions" }],
     });
     const { events } = await watchCatalog(fixture.client, request);
+    const signal = new AbortController().signal;
+    const observe = (read: (signal: AbortSignal) => void) => {
+      const failed = Promise.withResolvers<unknown>();
+      const stop = observeRuntimeSnapshot(
+        { runtime: fixture.client, signal, track: (start) => start(signal) },
+        request,
+        read,
+        failed.resolve,
+      );
+      onTestFinished(stop);
+      return failed.promise;
+    };
+    const started = Promise.withResolvers<AbortSignal>();
+    const revoked = observe(started.resolve);
+    const reading = await within(started.promise, "initial contribution read");
     const disabled = await plugins.setEnabled({ ...installationTarget(provider), enabled: false });
     try {
       const failure = await within(
@@ -503,6 +733,17 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       await expect(
         fixture.client.runtime.watch(request, AbortSignal.timeout(5000)),
       ).rejects.toMatchObject({ data: { code: "topic_invalid" } });
+      await expect(within(revoked, "revoked contribution read")).resolves.toMatchObject({
+        data: { code: "forbidden" },
+      });
+      let reads = 0;
+      const rejected = observe(() => {
+        reads++;
+      });
+      await expect(within(rejected, "inactive contribution")).resolves.toMatchObject({
+        data: { code: "topic_invalid" },
+      });
+      expect({ canceled: reading.aborted, reads }).toEqual({ canceled: true, reads: 0 });
       await expect(plugins.release(releaseID(disabled))).resolves.toEqual(provider.release);
       const created = await sessions.create({ workspaceId: fixture.workspaceId });
       await expect(
@@ -1333,150 +1574,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       retirement: { ...request, prior: "absent" },
     });
   });
-
-  it("reports a provider refusal with the same source and outcome on delivery and lookup", async () => {
-    const installed = await fixture.packageNamed("flame.deliverables");
-    if (!installed?.enabled) throw new Error("the distribution did not enable Deliverables");
-    const component = installed.release.components.find(({ id }) => id === "deliverables")!;
-    let reply: unknown;
-    const client = fixture.createRuntimeClient(async (url, init) => {
-      const response = await fetch(url, init);
-      if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "plugins.call") {
-        reply = await response.clone().json();
-      }
-      return response;
-    });
-    const lifetime = new Lifetime("deliverables");
-    try {
-      const view = bindDeliverableOperations({
-        binding: operationBinding(installed, component),
-        runtime: client,
-        signal: lifetime.signal,
-        track: (operation) => trackComponentWork(lifetime, lifetime.signal, operation),
-      });
-      const command = view.command(METHODS.copy, {
-        id: "0".repeat(64),
-        revision: "1".repeat(64),
-        title: "missing revision",
-      });
-      await expect(command).rejects.toMatchObject({ code: "revision_not_found" });
-      const evidence = await client.commands.get({ key: command.idempotencyKey });
-      expect(evidence).toMatchObject({
-        state: "accepted",
-        outcome: "failed",
-        body: { state: "included" },
-        decision: {
-          state: "failed",
-          failure: { code: "plugin_refused", plugin: { code: "revision_not_found" } },
-        },
-        receipt: {
-          operation: METHODS.copy,
-          source: { installationId: installed.id, release: installed.selected.digest },
-        },
-      });
-      expect(reply).toMatchObject({
-        result: {
-          state: "failed",
-          receipt: evidence.receipt,
-          failure: {
-            code: "plugin_refused",
-            recovery: "review",
-            plugin: {
-              source: evidence.receipt?.source,
-              operation: METHODS.copy,
-              code: "revision_not_found",
-            },
-          },
-        },
-      });
-      expect(reply).not.toHaveProperty("result.value");
-      expect(client.plugins.commands()).toEqual([]);
-    } finally {
-      await lifetime.close();
-      await client.close();
-    }
-  }, 30_000);
-
-  it("delivers the committed revision to the original matching view after recovery", async () => {
-    const installed = await fixture.packageNamed("flame.deliverables");
-    if (!installed?.enabled) throw new Error("the distribution did not enable Deliverables");
-    const component = installed.release.components.find(({ id }) => id === "deliverables")!;
-
-    const fault = faultUnaryResponse("plugins.call", "afterCommit");
-    let disconnected = true;
-    const client = fixture.createRuntimeClient((url, init) => {
-      if (!disconnected) return fetch(url, init);
-      if (fault.attempts() !== 0) throw new Error("the reply remains unavailable");
-      return fault.fetch(url, init);
-    });
-    const lifetime = new Lifetime("deliverables");
-    const settlements: PluginRecoveryResolution<Revision>[] = [];
-    const unrelated: unknown[] = [];
-    const announcements: PluginCommandChange[] = [];
-    const stop = client.plugins.subscribeCommands((change) => {
-      if (change.type === "resolved") announcements.push(change);
-    });
-    try {
-      const view = bindDeliverableOperations({
-        binding: operationBinding(installed, component),
-        runtime: client,
-        signal: lifetime.signal,
-        track: (operation) => trackComponentWork(lifetime, lifetime.signal, operation),
-      });
-      const title = "Receipt belongs to the original Deliverables view";
-      const command = view.command(METHODS.create, {
-        title,
-        format: "docx",
-        contentJSON: JSON.stringify({
-          title,
-          blocks: [{ type: "paragraph", runs: [{ text: "Committed once" }] }],
-        }),
-        provenance: { sources: [], assumptions: [], units: "", reproduction: "" },
-      });
-      const id = command.idempotencyKey;
-      view.observeRecovery(METHODS.create, id, (resolution) => settlements.push(resolution));
-      view.observeRecovery(METHODS.copy, id, (resolution) => unrelated.push(resolution));
-      await expect(command).rejects.toSatisfy(mutationSettlementIsUnknown);
-      expect(settlements).toEqual([]);
-      disconnected = false;
-      const original = client.plugins
-        .commands()
-        .find(({ idempotencyKey }) => idempotencyKey === id);
-      if (original?.state !== "recoverable") {
-        throw new Error("the original create was not retained");
-      }
-
-      // The caller can edit its display copy without rebinding the pending command.
-      original.binding.operation = METHODS.copy;
-      original.binding.source.installationId = "another-installation";
-      const decoderFailure = new Error("the recovering caller cannot read the result");
-      await expect(
-        original.recover(() => {
-          throw decoderFailure;
-        }),
-      ).rejects.toBe(decoderFailure);
-      const [resolution] = settlements;
-      expect(settlements).toHaveLength(1);
-      if (resolution?.type !== "confirmed") {
-        throw new Error("the originating view did not receive confirmation");
-      }
-      const retained = await view.query(METHODS.list, { limit: 10 });
-      const documents = retained.entries.filter((entry) => entry.title === title);
-      expect(documents).toMatchObject([
-        { id: resolution.output.documentId, head: resolution.output.id },
-      ]);
-      expect(client.plugins.commands()).toEqual([]);
-      expect(unrelated).toEqual([]);
-      expect(announcements).toEqual([
-        { type: "resolved", idempotencyKey: id, resolution: { type: "confirmed" } },
-      ]);
-    } finally {
-      stop();
-      const outcome = await lifetime.close();
-      await client.close();
-      expect(outcome).toMatchObject({ status: "released", failures: [] });
-    }
-  }, 30_000);
 
   it("stops with a window that never said goodbye and settles what it owed", async () => {
     const usage = await fixture.packageNamed("flame.usage");

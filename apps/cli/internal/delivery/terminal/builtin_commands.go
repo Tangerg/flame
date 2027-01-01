@@ -269,12 +269,12 @@ func (a *app) toggleVimMode() {
 	a.settings.UI.VimMode = !a.settings.UI.VimMode
 	a.transcript.keys = transcriptKeys(a.settings.UI.VimMode)
 	if a.settings.UI.VimMode {
-		a.status.tell("Vim mode on · Tab to read · i to type")
+		a.status.Tell("Vim mode on · Tab to read · i to type")
 	} else {
-		a.status.tell("Vim mode off")
+		a.status.Tell("Vim mode off")
 	}
 }
 
 func (a *app) ToggleToolDetails() {
-	a.status.tell(a.transcript.ToggleDetails())
+	a.status.Tell(a.transcript.ToggleDetails())
 }

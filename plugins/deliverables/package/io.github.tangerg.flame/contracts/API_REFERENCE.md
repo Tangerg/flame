@@ -1,6 +1,6 @@
 # `flame.deliverables.v1`
 
-Contract digest: `7395e4a04fd41b2e5cf0d8a7e2735a27ed712601eab3b5e501a9a84c9010ca10`
+Contract digest: `d46deb8362c2e9f740fbcdce58eba11a6496041c877f2134384faa7cde099350`
 
 | Method | Kind | Target | Description |
 | --- | --- | --- | --- |

@@ -24,6 +24,7 @@ const (
 type queryTranscriptReader interface {
 	TraceItems(context.Context, TrajectoryFilter, TrajectoryItems) error
 	LastOrdinal(context.Context, identity.SessionID) (int64, error)
+	ResultOrigins(context.Context, []string, bool) ([]ResultOrigin, error)
 	ItemsByID(context.Context, []identity.ItemID) (map[identity.ItemID]transcript.Item, error)
 
 	// WalkItems returns the position to resume after, or zero when the filter is exhausted.

@@ -41,6 +41,11 @@ revision to edit it, review changes, hand a selection to the Agent or export it.
   replies in progress stay on this device when local storage is available.
   Resolving a discussion leaves its replies under **All**. A new reply keeps
   it resolved until someone explicitly reopens it.
+- A Session can offer a document for review while its current revision
+  comes from a successful Tool call in that Session. Each revision records
+  its author's invocation. The list exposes `headCall` for model revisions
+  so the review panel can locate the original result without downloading
+  earlier revisions. A human edit replaces the head and clears the offer.
 - Creation and import capture the Project from the Run or active Session.
   Project lists filter discovery. A known document ID can still be opened
   directly. Archiving a Project leaves its documents intact.
@@ -222,6 +227,10 @@ as the [data policy](../../DEVELOPMENT.md#pre-release-data-policy) says.
 
 See [package builds](../README.md#build-a-distribution) and the
 [Research Artifact contract](../../sdk/go/plugin/researchartifact).
+A `flame.research-artifact/read.v2` query checks exact revisions in one
+Project and returns one result per selection in request order. A missing or
+out-of-Project revision occupies its own position with `available` set to
+`false`.
 The [model tools](backend/model.ts) project the [typed methods](contracts/methods.ts).
 Bundled licenses are in [third-party notices](package/THIRD_PARTY_NOTICES.txt).
 

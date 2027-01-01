@@ -76,13 +76,6 @@ func define() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	claimList, err := frame.NewTypedMethod[wire.ProjectScope, []wire.ClaimSummary](frame.MethodConfig{
-		Name: "flame.knowledgebase/list-claims.v1", Kind: frame.Query, Target: extension.ScopeInstallation,
-		Description: "List a Project's latest research decisions and current evidence status.",
-	})
-	if err != nil {
-		return nil, err
-	}
 	acceptWork, e1 := frame.NewTypedMethod[wire.WorkAccept, wire.WorkReceipt](frame.MethodConfig{
 		Name: wire.AcceptWork, Kind: frame.Command, Target: extension.ScopeInstallation,
 		Description: "Accept a reusable method version, current claim revisions, and exact native Project deliverable bytes.",
@@ -91,12 +84,12 @@ func define() (*plugincontract.Capability, error) {
 		Name: wire.ReadWork, Kind: frame.Query, Target: extension.ScopeInstallation,
 		Description: "Read the Work's original method, claim revisions and native evidence. Its status reflects current Project access and whether evidence or the deliverable needs recheck.",
 	})
-	listWork, e3 := frame.NewTypedMethod[wire.ProjectScope, []wire.WorkReceipt](frame.MethodConfig{
-		Name: wire.ListWork, Kind: frame.Query, Target: extension.ScopeInstallation,
-		Description: "List saved Work identities and immutable method versions in one Project.",
+	reviewProject, e3 := frame.NewTypedMethod[wire.ProjectScope, wire.ProjectReview](frame.MethodConfig{
+		Name: wire.ReviewProject, Kind: frame.Query, Target: extension.ScopeInstallation,
+		Description: "Review visible materials, latest conclusions and Work in a Project. Changes identify why a Work needs review. Read a Work to obtain its exact citations and procedure.",
 	})
 	if err := errors.Join(e1, e2, e3); err != nil {
 		return nil, err
 	}
-	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.knowledgebase.v1", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation}, importMethod.Method(), importPDF.Method(), correctPDF.Method(), reindexMethod.Method(), deleteMethod.Method(), listMethod.Method(), readMethod.Method(), readTable.Method(), searchMethod.Method(), claimAccept.Method(), claimRead.Method(), claimList.Method(), moveMethod.Method(), acceptWork.Method(), readWork.Method(), listWork.Method())
+	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.knowledgebase.v1", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation}, importMethod.Method(), importPDF.Method(), correctPDF.Method(), reindexMethod.Method(), deleteMethod.Method(), listMethod.Method(), readMethod.Method(), readTable.Method(), searchMethod.Method(), claimAccept.Method(), claimRead.Method(), moveMethod.Method(), acceptWork.Method(), readWork.Method(), reviewProject.Method())
 }

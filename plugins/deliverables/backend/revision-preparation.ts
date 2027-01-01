@@ -112,12 +112,11 @@ export class RevisionPreparation {
     const { title, format, project, provenance, operation, bytes } = source;
     const prepared = {
       revision: revision({
-        command: command.id,
+        command,
         documentId: digest(`document:${command.id}`),
         title,
         format,
         operation,
-        createdAt: command.at,
         bytes,
         provenance,
       }),
@@ -283,13 +282,12 @@ export class RevisionPreparation {
     const derived = await derive(source);
     const prepared = {
       revision: revision({
-        command: command.id,
+        command,
         documentId: id,
         title,
         format,
         parent: source.revision.id,
         ...origin,
-        createdAt: command.at,
         bytes: derived.bytes,
         provenance: derived.provenance ?? source.revision.provenance,
       }),

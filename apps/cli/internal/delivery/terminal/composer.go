@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/program"
@@ -40,7 +41,7 @@ type promptComposer struct {
 
 	after   func(time.Duration, func()) func()
 	scope   *program.Scope
-	notices notices
+	notices control.Notices
 	flash   func(string)
 	report  func(workbenchConcern, error)
 	cleared func()
@@ -118,10 +119,10 @@ func attachmentLabel(name string) string {
 	if folder, _, ok := strings.Cut(name, "/"); ok && folder != "" {
 		lead := text.Width(folder) + 1
 		if lead <= columns/3 && lead+2+text.Width(filepathBase(name)) <= columns {
-			return folder + "/" + pathEnd(path, columns-lead, "…").String()
+			return folder + "/" + control.PathEnd(path, columns-lead, "…").String()
 		}
 	}
-	return pathEnd(path, columns, "…").String()
+	return control.PathEnd(path, columns, "…").String()
 }
 
 func fileSpec(item authoring.Attachment, space bool) base.ElementSpec {
@@ -234,10 +235,10 @@ func (c *composerContent) slashCommand() (name, argument string, ok bool) {
 	return parseSlashCommand(value)
 }
 
-func newDraftSession(to notices) *base.EditSession {
+func newDraftSession(to control.Notices) *base.EditSession {
 	return base.NewEditSession(base.EditSessionConfig{AcceptElements: func(content base.EditContent) bool {
 		if _, err := contentMessage(content); err != nil {
-			to.warn(err.Error())
+			to.Warn(err.Error())
 			return false
 		}
 		return true
@@ -303,7 +304,7 @@ func editorDraft(editor *base.Editor) (workbench.Draft, error) {
 		if cursor.Compare(start) == 0 {
 			anchor = end
 		}
-	} else if cursor.Compare(draftEnd(snapshot.Content.Text())) == 0 {
+	} else if cursor.Compare(control.TextEnd(snapshot.Content.Text())) == 0 {
 		// A missing position opens at the end.
 		return draft, nil
 	}
@@ -341,11 +342,6 @@ func editorPosition(point workbench.DraftPoint, files []composerAttachment) text
 		}
 	}
 	return pos
-}
-
-func draftEnd(value string) text.Position {
-	lastLine := strings.LastIndexByte(value, '\n') + 1
-	return text.Position{Line: strings.Count(value, "\n"), Byte: len(value) - lastLine}
 }
 
 func installDraft(editor *base.Editor, draft workbench.Draft) {

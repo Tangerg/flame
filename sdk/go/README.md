@@ -116,6 +116,10 @@ reads report `protocol.ErrContentGone` for an unavailable reference.
   flow. Human-readable messages may change.
 - To pin or unpin a Session, use the preference version from the card you
   displayed. `ListSessions` and `WatchSession` both carry it in `Preferences.Version`.
+- On a Session catalog watch, use `CatalogEvent.SessionID()` to refresh the
+  affected Session. The topic repeats the subscription. The event's reference
+  can identify one Session even on a watch of the entire catalog. An empty ID
+  calls for a refresh of the subscribed scope.
 - A card's `LastRoot` carries the ID, ordinal and outcome together. Use
   `LastRootID()` for a command that needs only its ID. An inherited outcome
   belongs to the copied history of a fork.
@@ -137,6 +141,9 @@ reads report `protocol.ErrContentGone` for an unavailable reference.
   Only follow the Run in that history.
 - `GetModelRole` returns the selection version that `SetModelRole` requires.
   A nil `Model` clears a role and advances the version.
+- Set `ListItemsRequest.AfterOrdinal` to the last Item's `Ordinal` to read only
+  later Items in that history. Keep the bound when paging in either order.
+  Use `WatchSession` for changes to Items already read.
 - Follow each page's opaque cursor with the same query and filters, even
   when the page is empty. On `protocol.ErrCursorInvalid`, discard the
   partial result and request the first page again. A `protocol.List[T]`

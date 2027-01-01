@@ -186,7 +186,11 @@ memory. A folder visit has its own temporary reader outside the Session.
 - Register each read with its feature. Include the source in the cache identity
   and retire reads with their provider. Follow SDK pagination for complete
   lists. Workspace events invalidate affected reads, which then fetch current
-  state from Runtime.
+  state from Runtime. Plugin settings and view registration share one read
+  per catalog change. Taking a plugin out of the window affects only local
+  presentation. A plugin dialog keeps the installation version that
+  the person reviewed. Only its own command receipts advance the steps of
+  that task. A concurrent change requires a new review.
 - Register resources with the Dougong lifetime as they are acquired. A package
   attempt owns its views, themes and event iterator together. Join the old
   installation before starting another. All work of a contribution scope ends

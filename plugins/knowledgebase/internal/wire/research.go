@@ -60,6 +60,7 @@ type ClaimEvidence struct {
 
 type ClaimRead struct {
 	ClaimSummary
+	Superseded bool            `json:"superseded"`
 	AcceptedAt time.Time       `json:"acceptedAt"`
 	Reason     string          `json:"reason,omitempty"`
 	Evidence   []ClaimEvidence `json:"evidence"`

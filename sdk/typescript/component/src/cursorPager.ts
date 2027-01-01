@@ -1,4 +1,5 @@
 import type { PageDirection } from "@flame/ui";
+import { snapshotWithdrawn } from "./observation";
 
 interface PageValue {
   readonly next?: string;
@@ -40,6 +41,13 @@ export class CursorPager<T extends PageValue> {
 
   stop = () => this.#request?.abort();
 
+  /** Losing access discards the page and its continuation. */
+  withdraw(error: unknown) {
+    this.stop();
+    this.#requested = [];
+    this.#publish({ cursors: this.#requested, loading: false, error });
+  }
+
   move(direction: PageDirection) {
     const page = this.#page;
     if (!page || page.loading || this.signal.aborted) return;
@@ -72,9 +80,9 @@ export class CursorPager<T extends PageValue> {
       const value = await this.read(cursors.at(-1), signal);
       if (!signal.aborted) this.#publish({ value, cursors, loading: false });
     } catch (error) {
-      if (!signal.aborted) {
-        this.#publish({ ...retained, loading: false, error });
-      }
+      if (signal.aborted) return;
+      if (snapshotWithdrawn(error)) this.withdraw(error);
+      else this.#publish({ ...retained, loading: false, error });
     } finally {
       if (this.#request === request) this.#request = undefined;
     }

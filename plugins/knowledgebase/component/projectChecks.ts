@@ -1,4 +1,4 @@
-import type { WorkbenchContext } from "@flame/component-sdk";
+import { snapshotWithdrawn, type WorkbenchContext } from "@flame/component-sdk";
 
 export interface ProjectChecks<T> {
   values: Map<string, T>;
@@ -22,6 +22,7 @@ export async function checkProjects<T>(
     } catch (error) {
       signal.throwIfAborted();
       failures.set(id, error);
+      if (snapshotWithdrawn(error)) continue;
       const last = previous?.values.get(id);
       if (last !== undefined) {
         values.set(id, last);

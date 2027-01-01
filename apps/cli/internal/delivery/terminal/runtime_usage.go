@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/dustin/go-humanize"
 )
 
 type usageScreens struct {
@@ -100,7 +101,7 @@ func usageCells(usage protocol.UsageSummary) []string {
 	if usage.Tokens != nil {
 		tokens = *usage.Tokens
 	}
-	cells := []string{format.Thousands(usage.Calls)}
+	cells := []string{humanize.Comma(usage.Calls)}
 	for _, amount := range []string{tokens.Input, tokens.Output, tokens.CacheRead, tokens.CacheWrite, tokens.Reasoning} {
 		cells = append(cells, format.Digits(amount))
 	}
@@ -122,7 +123,7 @@ func usageCells(usage protocol.UsageSummary) []string {
 		{usage.Reported - usage.Priced, "without a price"},
 	} {
 		if gap.count > 0 {
-			gaps = append(gaps, format.Thousands(gap.count)+" "+gap.state)
+			gaps = append(gaps, humanize.Comma(gap.count)+" "+gap.state)
 		}
 	}
 	return append(cells, cost, strings.Join(gaps, format.Separator))

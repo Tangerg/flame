@@ -5,6 +5,7 @@ import (
 	json "encoding/json/v2"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -96,7 +97,10 @@ func TestEarlierSessionsAreFoundByWhatWasSaid(t *testing.T) {
 		Matches []struct {
 			SessionID string `json:"session_id"`
 			MessageID string `json:"message_id"`
+			Count     int    `json:"matching_messages"`
+			Excerpt   string `json:"excerpt"`
 		} `json:"matches"`
+		NextCursor string `json:"next_cursor"`
 	}
 	search := func(arguments map[string]any) (sessions []string, result matches) {
 		t.Helper()
@@ -116,25 +120,87 @@ func TestEarlierSessionsAreFoundByWhatWasSaid(t *testing.T) {
 	if sessions, _ = search(map[string]any{"query": "thursday", "all_projects": true}); !slices.Equal(sessions, []string{elsewhere.ID, release.ID}) {
 		t.Fatalf("the agent found %q in all projects", sessions)
 	}
-	var read struct {
+	type window struct {
 		Messages []struct {
-			Text string `json:"text"`
+			ID        string `json:"message_id"`
+			Text      string `json:"text"`
+			Truncated bool   `json:"truncated"`
 		} `json:"messages"`
+		Earlier string `json:"earlier_message_id"`
+		Later   string `json:"later_message_id"`
 	}
-	text := ask("sessions_read", map[string]any{"session_id": release.ID, "message_id": here.Matches[0].MessageID})
-	if err := json.Unmarshal([]byte(text), &read); err != nil || len(read.Messages) != 2 ||
-		read.Messages[0].Text != "发布窗口定在什么时候？" || read.Messages[1].Text != "We release on Thursdays, after the Café review." {
-		t.Fatalf("the agent read %q: %v", text, err)
+	around := func(sessionID, messageID string) window {
+		t.Helper()
+		input := map[string]any{"session_id": sessionID}
+		if messageID != "" {
+			input["message_id"] = messageID
+		}
+		var page window
+		if err := json.Unmarshal([]byte(ask("sessions_read", input)), &page); err != nil {
+			t.Fatal(err)
+		}
+		return page
+	}
+	read := around(release.ID, here.Matches[0].MessageID)
+	if len(read.Messages) != 2 || read.Messages[0].Text != "发布窗口定在什么时候？" || read.Messages[1].Text != "We release on Thursdays, after the Café review." {
+		t.Fatalf("the agent read %+v", read)
 	}
 
 	r.switchPlugin(installed, false, "stop searching")
 	say(release, "And the notes?", "Publish them on Thursday too.")
-	say(open("Notes", cfg.defaultWorkspacePath), "Who writes them?", "Ana, every Thursday.")
+	notes := open("Notes", cfg.defaultWorkspacePath)
+	say(notes, "Who writes them?", "Ana, every Thursday.")
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.switchPlugin(installed, true, "search again")
 	r.awaitTool(installed.ID, "sessions_search")
 	found("thursday", "Notes", "Release", "Elsewhere")
 	found("publish thursday", "Release")
+
+	first, page := search(map[string]any{"query": "thursday", "all_projects": true, "limit": 2})
+	if !slices.Equal(first, []string{notes.ID, release.ID}) || page.Matches[1].Count != 2 || page.NextCursor == "" {
+		t.Fatalf("newest matches: %+v", page)
+	}
+	older, rest := search(map[string]any{"query": "thursday", "all_projects": true, "limit": 2, "cursor": page.NextCursor})
+	if !slices.Equal(older, []string{elsewhere.ID}) || rest.NextCursor != "" {
+		t.Fatalf("older matches: %+v, want only %s", rest, elsewhere.ID)
+	}
+
+	_, newest := search(map[string]any{"query": "thursday", "session_id": release.ID, "limit": 1})
+	if len(newest.Matches) != 1 || newest.Matches[0].Count != 2 || newest.NextCursor == "" {
+		t.Fatalf("newest matching message: %+v", newest)
+	}
+	_, earlier := search(map[string]any{"query": "thursday", "session_id": release.ID, "limit": 1, "cursor": newest.NextCursor})
+	if len(earlier.Matches) != 1 || earlier.Matches[0].MessageID != here.Matches[0].MessageID || earlier.Matches[0].Count != 2 || earlier.NextCursor != "" {
+		t.Fatalf("earlier matching message: %+v", earlier)
+	}
+
+	guide := open("Handbook", cfg.defaultWorkspacePath)
+	const answer = "Open the [field**guide**](https://example.invalid/hiddendestination)."
+	say(guide, "Where are the instructions?", answer)
+	found("instructions", "Handbook")
+	if hidden, _ := search(map[string]any{"query": "hiddendestination"}); len(hidden) != 0 {
+		t.Errorf("a hidden link destination matched %v", hidden)
+	}
+	visible, match := search(map[string]any{"query": "fieldguide"})
+	if !slices.Equal(visible, []string{guide.ID}) || match.Matches[0].Excerpt != "Open the fieldguide." {
+		t.Fatalf("visible label: %+v", match)
+	}
+	if full := around(guide.ID, match.Matches[0].MessageID); len(full.Messages) != 2 || full.Messages[1].Text != answer {
+		t.Fatalf("the original message changed: %+v", full)
+	}
+
+	long := open("Long", cfg.defaultWorkspacePath)
+	const question = "Which messages surround the paginationmarker?"
+	say(long, question, strings.Repeat("details ", 3001))
+	found("paginationmarker", "Long")
+	last := around(long.ID, "")
+	if len(last.Messages) != 1 || !last.Messages[0].Truncated || last.Earlier == "" || last.Later != "" {
+		t.Fatal("the long answer should fill the page and point to the preceding question")
+	}
+	previous := around(long.ID, last.Earlier)
+	if len(previous.Messages) != 1 || previous.Messages[0].ID != last.Earlier || previous.Messages[0].Text != question || previous.Later != last.Messages[0].ID || previous.Earlier != "" {
+		t.Fatal("the preceding question should point back to the long answer")
+	}
 
 	rollback := reviewRollback(t, r.Endpoint(), release.ID, kept, protocol.RollbackHistory)
 	if _, err := callSessionRollback(t.Context(), r.Endpoint(), rollback, fixtureCommandKey("drop the notes")); err != nil {

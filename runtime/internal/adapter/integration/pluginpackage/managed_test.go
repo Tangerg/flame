@@ -15,7 +15,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
 )
 
-func TestMain(tests *testing.M) { os.Exit(disttest.Run(tests, testsupport.PrepareNode)) }
+func TestMain(tests *testing.M) { os.Exit(disttest.Run(tests, disttest.PrepareNode)) }
 
 func TestManagedNodeFixturePreservesExistingRuntimes(t *testing.T) {
 	executable, err := os.Executable()

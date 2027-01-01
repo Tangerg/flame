@@ -2,7 +2,7 @@ import type { ReactNode, RefObject } from "react";
 import type { Translate } from "@flame/component-sdk";
 import { FilterBar, isImeKey, RecordMeta, SegmentedControl } from "@flame/ui";
 import { PARTS, type Part } from "./address";
-import type { Claim, Work } from "./operations";
+import type { Claim, ListedWork } from "./operations";
 
 /** The parts of a project, how much in each needs another look, and the search in one. */
 export function PartsBar({
@@ -19,7 +19,7 @@ export function PartsBar({
 }: {
   part: Part;
   claims: readonly Claim[];
-  works: readonly Work[];
+  works: readonly ListedWork[];
   onPart(part: Part): void;
   field: RefObject<HTMLInputElement | null>;
   typed: string;
@@ -31,7 +31,7 @@ export function PartsBar({
   const attention = {
     materials: 0,
     claims: claims.filter(({ state }) => state !== "current").length,
-    works: works.filter(({ state }) => state === "recheck").length,
+    works: works.filter(({ changes }) => changes.length > 0).length,
   };
   return (
     <FilterBar

@@ -18,6 +18,8 @@ type entryDisclosure uint8
 const (
 	disclosureFixed entryDisclosure = iota
 	disclosureCollapsed
+	// A group of tools lists its calls before it shows what they returned.
+	disclosureListed
 	disclosureExpanded
 	// Only a subagent's reply follows a short tail while it arrives. Search
 	// temporarily requires all rows.
@@ -51,6 +53,10 @@ func (t *transcriptView) handleGesture(g base.TranscriptGesture) {
 		room := entryWidth(width, entry.subagent.depth)
 		if row < tool.heading().HeightForWidth(room) {
 			t.toggleSelected()
+		} else if member := tool.memberAt(row, room); member >= 0 && tool.rows[member].expandable() {
+			tool.rows[member].expanded = !tool.rows[member].expanded
+			t.projectEntry(g.Block)
+			t.page.Folded()
 		} else if !tool.expanded && tool.hasLog() && t.openOutput != nil {
 			t.openOutput(entry)
 		}
@@ -163,11 +169,15 @@ func (t *transcriptView) setSelectedExpanded(expanded bool) bool {
 	next := disclosureCollapsed
 	if expanded {
 		next = disclosureExpanded
+		if tool, ok := t.selectedBlock().(*toolBlock); ok && tool.grouped() && !tool.expanded {
+			next = disclosureListed
+		}
 	}
 	id := t.selectedID()
 	if t.selectedDisclosure() != disclosureFixed && t.entries[id].setDisclosure(next) {
 		t.projectEntry(id)
 		t.revealSelected()
+		t.page.Folded()
 	}
 	return true
 }
@@ -201,7 +211,7 @@ func (a *app) quoteSelection() {
 func (a *app) insertQuote(value string) {
 	value = strings.TrimRight(value, "\n")
 	if strings.TrimSpace(value) == "" {
-		a.status.warn("select text or a message to quote")
+		a.status.Warn("select text or a message to quote")
 		return
 	}
 	if !a.focusPrompt() {
@@ -238,7 +248,7 @@ func (t *transcriptView) selectedText() (string, error) {
 	}
 	switch block := t.selectedBlock().(type) {
 	case *markdownBlock:
-		return printableSource(block.source), nil
+		return printableSource(block.Source()), nil
 	case *userMessageBlock:
 		return printableSource(block.source), nil
 	case *toolBlock:
@@ -302,11 +312,11 @@ func (e *transcriptEntry) readerTarget(width int, mode readerMode) readerTarget 
 		if mode == readerSource {
 			return readerDocument{
 				Title:    e.title(assistantSpeaker) + " · Markdown",
-				Sections: []toolSection{{Style: toolSectionCode, Text: block.source}},
-				live:     block.streaming, alternate: "rendered",
+				Sections: []toolSection{{Style: toolSectionCode, Text: block.Source()}},
+				live:     block.Live(), alternate: "rendered",
 			}
 		}
-		return readerDocument{Title: e.title(assistantSpeaker), body: block.readerBody(), prose: true, live: block.streaming, alternate: "source"}
+		return readerDocument{Title: e.title(assistantSpeaker), body: block.Sections(), prose: true, live: block.Live(), alternate: "source"}
 	case *userMessageBlock:
 		return readerDocument{Title: e.title(block.speaker), Sections: []toolSection{{Style: toolSectionCode, Text: block.source}}}
 	}

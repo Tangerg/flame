@@ -55,7 +55,7 @@ func (m *mcpScreens) loadMCPServer(name string, apply func(protocol.MCPServer)) 
 				return
 			}
 			if !m.session.context.current(presentation) {
-				m.warn(repeatInSession)
+				m.Warn(repeatInSession)
 				return
 			}
 			apply(server)
@@ -99,10 +99,10 @@ func (m *mcpScreens) runMCPChange(change wording, command func(context.Context) 
 				warnFailed(m, change.do, err)
 				return
 			}
-			m.tell(change.done)
+			m.Tell(change.done)
 		},
 	)
 	if !started {
-		m.warn(mcpOperation.busy().Error())
+		m.Warn(mcpOperation.busy().Error())
 	}
 }

@@ -129,7 +129,7 @@ func (l *library) operations(contracts rpc.Contracts) ([]frame.Implementation, e
 	}
 	add(contracts.AcceptWork.ImplementInvocation(l.acceptWork))
 	add(query(contracts.ReadWork, l.readWork))
-	add(query(contracts.ListWork, l.store.listWork))
+	add(query(contracts.ReviewProject, l.reviewProject))
 	add(pluginstorage.CommandImplementation(l.store.db, contracts.Move, classify, func(ctx context.Context, input wire.MoveInput) (pluginstorage.CommandPlan[knowledge.Header], error) {
 		if err := requireHuman(ctx); err != nil {
 			return pluginstorage.CommandPlan[knowledge.Header]{}, err
@@ -138,7 +138,6 @@ func (l *library) operations(contracts rpc.Contracts) ([]frame.Implementation, e
 	}))
 	add(pluginstorage.CommandImplementation(l.store.db, contracts.AcceptClaim, classify, l.store.acceptClaim))
 	add(query(contracts.ReadClaim, l.store.readClaim))
-	add(query(contracts.ListClaims, l.store.listClaims))
 	add(contracts.Import.ImplementInvocation(l.importDocument))
 	add(contracts.ImportPDF.ImplementInvocation(l.importPDF))
 	add(contracts.CorrectPDF.ImplementInvocation(l.correctPDF))

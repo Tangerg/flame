@@ -1,9 +1,11 @@
 package terminal
 
 import (
+	"image"
 	"math"
 	"slices"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/content"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -25,6 +27,8 @@ type transcriptView struct {
 	surface         *kit.Transcript
 	content         *base.Transcript
 	scroll          *base.Scroll
+	page            *reading.Page
+	wheelRows       input.WheelAccumulator
 	selection       *base.Selection
 	pane            *scene.Group
 	reader          *readerSurface
@@ -101,7 +105,7 @@ func (t *transcriptView) toggleAll(action keymap.Action) entryDisclosure {
 		switch entry.disclosure(t.content.Layout().Width()) {
 		case disclosureFixed:
 			continue
-		case disclosureCollapsed:
+		case disclosureCollapsed, disclosureListed:
 			next = disclosureExpanded
 		}
 		entries = append(entries, id)
@@ -117,6 +121,7 @@ func (t *transcriptView) toggleAll(action keymap.Action) entryDisclosure {
 	if t.Focused() && slices.Contains(entries, t.selectedID()) {
 		t.revealSelected()
 	}
+	t.page.Folded()
 	return next
 }
 
@@ -132,10 +137,10 @@ func (t *transcriptView) ToggleDetails() string {
 	return "tool details collapsed"
 }
 
-func newTranscriptView(appearance terminalAppearance, retain int, details bool, media *transcriptMedia) *transcriptView {
+func newTranscriptView(look reading.Look, retain int, details bool, media *transcriptMedia) *transcriptView {
 	c := &transcriptView{
 		blockPresentation: blockPresentation{
-			terminalAppearance: appearance, look: markdownLook(appearance, media.runtime.Environment().Locale()),
+			Look: look,
 		},
 		media:  media,
 		retain: max(retain, minimumTranscriptRetain), details: details,
@@ -171,33 +176,27 @@ func (t *transcriptView) mount(pane *scene.Group) {
 	}
 }
 
-// The centered column leaves part of the terminal outside its pointer
-// targets. Let the same transcript consume wheel reports from that space.
-func scrollFromMargin(event scene.Event, transcript *base.Transcript) scene.EventResult {
-	mouse, ok := event.Input().(input.Mouse)
-	if ok && (mouse.Action == input.WheelUp || mouse.Action == input.WheelDown) {
-		return event.Result(transcript.Scroll().HandleWheel(mouse))
-	}
-	return event.Result(false)
-}
-
 func (t *transcriptView) wheel(event scene.Event) scene.EventResult {
-	if mouse, ok := event.Input().(input.Mouse); ok && mouse.Action == input.WheelUp {
-		t.scroll.HandleWheel(mouse)
-		t.atStart()
-		return event.Result(true)
+	mouse, ok := event.Input().(input.Mouse)
+	if !ok || mouse.Action != input.WheelUp && mouse.Action != input.WheelDown {
+		return event.Result(false)
 	}
-	return scrollFromMargin(event, t.content)
+	t.page.By(t.wheelRows.Accumulate(mouse))
+	if mouse.Action == input.WheelUp {
+		t.atStart()
+	}
+	return event.Result(true)
 }
 
 func (t *transcriptView) Draw(frame scene.Frame) {
 	columns, height := frame.Size()
-	window := t.surface.Draw(frame)
+	window := t.surface.Draw(frame.Sub(grid.Area(0, 0, columns, t.page.Rows())))
+	t.page.Shown(image.Pt(columns, height))
 	t.headerTurn, t.headerColumns = t.pinnedTurn(window), columns
 	t.endOffset = window.Content.EndRow() - window.BodyFrom - height
-	t.search.shown(frame, t.content, window, height, t.theme)
+	t.search.shown(frame, t.content, window, height, t.Theme)
 	if !t.scroll.FollowingEnd() && window.Content.Width() > transcriptEntryInset {
-		theme := t.theme
+		theme := t.Theme
 		theme.Glyphs.ScrollThumb = theme.Glyphs.ScrollTrack
 		drawScrollThumb(frame.View.Sub(grid.Area(columns-1, 0, 1, height)), theme,
 			window.Content.Height(), window.BodyFrom-window.Content.StartRow())
@@ -209,7 +208,23 @@ func drawScrollThumb(view grid.View, theme kit.Theme, total, offset int) {
 	_, height := view.Size()
 	theme.Glyphs.ScrollTrack, theme.Muted = kit.CellGlyph{}, theme.Subtle
 	bar := kit.Scrollbar{Total: total, Window: height, Offset: offset, Theme: theme}
-	bar.Draw(view)
+	keepTint(view, func() { bar.Draw(view) })
+}
+
+// keepTint draws in one column on the background that is there, such as the band
+// of a prompt.
+func keepTint(column grid.View, draw func()) {
+	_, height := column.Size()
+	tints := make([]grid.Style, height)
+	for row := range tints {
+		if cell, ok := column.CellAt(0, row); ok {
+			tints[row].BG = cell.Style.BG
+		}
+	}
+	draw()
+	for row, tint := range tints {
+		column.MergeStyle(0, row, tint)
+	}
 }
 
 func (t *transcriptView) paintSelectionMarker(window base.TranscriptView) {
@@ -224,15 +239,18 @@ func (t *transcriptView) paintSelectionMarker(window base.TranscriptView) {
 	if visible.Empty() || window.Content.Width() <= transcriptEntryInset {
 		return
 	}
-	style := t.theme.Subtle
+	style := t.Theme.Subtle
 	if t.Focused() {
-		style = t.theme.Accent
+		style = t.Theme.Accent
 	}
 	top, _, _ := window.Content.Extent(id)
 	first := max(visible.Min.Y, top+t.entries[id].lead.rows()-window.BodyFrom)
-	for row := first; row < visible.Max.Y; row++ {
-		window.Body.Text(0, row, t.theme.Glyphs.Vertical.String(), style)
-	}
+	rail := window.Body.Sub(grid.Area(0, first, 1, visible.Max.Y-first))
+	keepTint(rail, func() {
+		for row := range visible.Max.Y - first {
+			rail.Text(0, row, t.Theme.Glyphs.Vertical.String(), style)
+		}
+	})
 }
 
 func (t *transcriptView) Focus(has bool) {
@@ -299,11 +317,15 @@ func (t *transcriptView) Do(action keymap.Action) bool {
 		if action == halfPageUp {
 			delta = -delta
 		}
-		t.scroll.HalfPages(delta)
+		t.page.HalfPages(delta)
 		t.selectVisibleEdge(delta > 0)
 		return true
-	case base.ScrollUp, base.ScrollDown:
-		return t.scroll.Do(action)
+	case base.ScrollUp:
+		t.page.By(-1)
+		return true
+	case base.ScrollDown:
+		t.page.By(1)
+		return true
 	case base.Collapse:
 		return t.setSelectedExpanded(false)
 	case base.Expand:
@@ -379,15 +401,25 @@ func transcriptKeys(vim bool) *keymap.Map {
 	return keys
 }
 
+// Follow takes the reader to the end, from where new rows are followed.
 func (t *transcriptView) Follow() {
 	if !t.Focused() {
 		t.content.ClearCurrent()
 	}
-	t.scroll.ToBottom()
+	t.page.ToEnd()
 }
 
 func (t *transcriptView) Scroll(action keymap.Action) bool {
-	if !t.scroll.Do(action) {
+	switch action {
+	case scrollPageUp:
+		t.page.Pages(-1)
+	case scrollPageDown:
+		t.page.Pages(1)
+	case scrollTop:
+		t.page.ToStart()
+	case scrollBottom:
+		t.page.ToEnd()
+	default:
 		return false
 	}
 	if t.Focused() || t.selectedID() != 0 {
@@ -419,7 +451,7 @@ func (t *transcriptView) finishMarkdown(id base.BlockID, block *markdownBlock) {
 	}
 	images, err := t.media.diagrams(block, func() { t.projectEntry(id) })
 	if err != nil {
-		block.report(err)
+		block.Report(err)
 		t.projectEntry(id)
 		return
 	}
@@ -518,8 +550,8 @@ func (t *transcriptView) newEntry(body grid.Drawable, origin entryOrigin) *trans
 }
 
 func (t *transcriptView) workHeading(name string) grid.Drawable {
-	heading := append(text.Of(t.theme.Glyphs.Taken+" ", t.theme.Muted), text.Of(name, t.theme.Heading)...)
-	return kit.Split{Start: heading, Ellipsis: t.theme.Glyphs.Ellipsis}
+	heading := append(text.Of(t.Theme.Glyphs.Taken+" ", t.Theme.Muted), text.Of(name, t.Theme.Heading)...)
+	return kit.Split{Start: heading, Ellipsis: t.Theme.Glyphs.Ellipsis}
 }
 
 func (t *transcriptView) publishEntry(id base.BlockID, entry *transcriptEntry) {

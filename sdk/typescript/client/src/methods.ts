@@ -108,6 +108,8 @@ import type {
   ListFilesRequest,
   ListItemsRequest,
   ListResultsRequest,
+  ResultOrigins,
+  ResultOriginsRequest,
   ResultRecord,
   ListRequestsRequest,
   GetRequestRequest,
@@ -399,6 +401,7 @@ export interface Methods {
     get: (request: GetItemRequest, signal?: AbortSignal) => Promise<Item>;
     list: (request: ListItemsRequest, signal?: AbortSignal) => AutoPagingPromise<ItemPage>;
     result: (request: GetItemRequest, signal?: AbortSignal) => Promise<ResultRecord>;
+    resultOrigins: (request: ResultOriginsRequest, signal?: AbortSignal) => Promise<ResultOrigins>;
     results: (
       request: ListResultsRequest,
       signal?: AbortSignal,
@@ -541,18 +544,42 @@ export interface Methods {
       request?: ListPluginsRequest,
       signal?: AbortSignal,
     ) => AutoPagingPromise<Page<PluginInstallation>>;
-    install: (request: InstallPluginRequest) => MutationPromise<PluginInstallation>;
-    stage: (request: StagePluginRequest) => MutationPromise<PluginInstallation>;
-    select: (request: SelectPluginRequest) => MutationPromise<PluginInstallation>;
-    setManagement: (request: SetPluginManagementRequest) => MutationPromise<PluginInstallation>;
-    track: (request: SetPluginReleaseTrackingRequest) => MutationPromise<PluginInstallation>;
-    configure: (request: ConfigurePluginRequest) => MutationPromise<PluginInstallation>;
-    setEnabled: (request: SetPluginEnablementRequest) => MutationPromise<PluginInstallation>;
-    uninstall: (request: UninstallPluginRequest) => MutationPromise<Removed>;
+    install: (
+      request: InstallPluginRequest,
+      signal?: AbortSignal,
+    ) => MutationPromise<PluginInstallation>;
+    stage: (
+      request: StagePluginRequest,
+      signal?: AbortSignal,
+    ) => MutationPromise<PluginInstallation>;
+    select: (
+      request: SelectPluginRequest,
+      signal?: AbortSignal,
+    ) => MutationPromise<PluginInstallation>;
+    setManagement: (
+      request: SetPluginManagementRequest,
+      signal?: AbortSignal,
+    ) => MutationPromise<PluginInstallation>;
+    track: (
+      request: SetPluginReleaseTrackingRequest,
+      signal?: AbortSignal,
+    ) => MutationPromise<PluginInstallation>;
+    configure: (
+      request: ConfigurePluginRequest,
+      signal?: AbortSignal,
+    ) => MutationPromise<PluginInstallation>;
+    setEnabled: (
+      request: SetPluginEnablementRequest,
+      signal?: AbortSignal,
+    ) => MutationPromise<PluginInstallation>;
+    uninstall: (request: UninstallPluginRequest, signal?: AbortSignal) => MutationPromise<Removed>;
   };
   backends: {
     list: (request?: PageQuery, signal?: AbortSignal) => AutoPagingPromise<Page<BackendStatus>>;
-    restart: (request: RestartBackendRequest) => MutationPromise<BackendStatus>;
+    restart: (
+      request: RestartBackendRequest,
+      signal?: AbortSignal,
+    ) => MutationPromise<BackendStatus>;
   };
   providers: {
     list: (
@@ -754,6 +781,7 @@ export function createMethods(
     },
     items: {
       result: (request, signal) => call("items.result", request, signal),
+      resultOrigins: (request, signal) => call("items.resultOrigins", request, signal),
       results: (request, signal) => call("items.results", request, signal),
       get: (request, signal) => call("items.get", request, signal),
       list: (request, signal) => call("items.list", request, signal),
@@ -853,18 +881,18 @@ export function createMethods(
       invoke: (request, options) => invokePluginCommand(wire, request, options),
       catalog: (request, signal) => call("plugins.catalog", request ?? {}, signal),
       list: (request, signal) => call("plugins.list", request ?? {}, signal),
-      install: (request) => call("plugins.install", request),
-      stage: (request) => call("plugins.stage", request),
-      select: (request) => call("plugins.select", request),
-      setManagement: (request) => call("plugins.setManagement", request),
-      track: (request) => call("plugins.track", request),
-      configure: (request) => call("plugins.configure", request),
-      setEnabled: (request) => call("plugins.setEnabled", request),
-      uninstall: (request) => call("plugins.uninstall", request),
+      install: (request, signal) => call("plugins.install", request, signal),
+      stage: (request, signal) => call("plugins.stage", request, signal),
+      select: (request, signal) => call("plugins.select", request, signal),
+      setManagement: (request, signal) => call("plugins.setManagement", request, signal),
+      track: (request, signal) => call("plugins.track", request, signal),
+      configure: (request, signal) => call("plugins.configure", request, signal),
+      setEnabled: (request, signal) => call("plugins.setEnabled", request, signal),
+      uninstall: (request, signal) => call("plugins.uninstall", request, signal),
     },
     backends: {
       list: (request, signal) => call("backends.list", request ?? {}, signal),
-      restart: (request) => call("backends.restart", request),
+      restart: (request, signal) => call("backends.restart", request, signal),
     },
     providers: {
       list: (request, signal) => call("providers.list", request ?? {}, signal),

@@ -46,6 +46,7 @@ const revisionFacts = {
   id,
   documentId: id,
   createdAt: timestamp,
+  author,
   format: formatSchema,
   sha256: id,
   size: z.number().int().min(1).max(LIMITS.fileBytes),
@@ -206,6 +207,12 @@ export const schemas = Object.freeze({
     entries: z
       .array(
         header.extend({
+          headCall: z
+            .strictObject({
+              invocationId: author.shape.invocationId,
+              operation: z.enum(REVISION_OPERATIONS),
+            })
+            .optional(),
           openThreads: z.number().int().nonnegative(),
           pendingSuggestions: z.number().int().nonnegative(),
         }),

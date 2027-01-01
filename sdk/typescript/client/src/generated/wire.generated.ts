@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.ae33ba5e3085594f5f17be56ca3f9b14d8c05d7d318702a1d1587ba66360d977";
+export const PROTOCOL_VERSION = "flame.rpc.cc96151572bb9f3fb2d6a077eed21b113b12326fadfab827e691d2b5f8a16b88";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -1503,6 +1503,7 @@ export interface ListFilesRequest {
 }
 
 export interface ListItemsRequest {
+  afterOrdinal?: string;
   cursor?: string;
   historyId: string;
   includeChildren?: boolean;
@@ -2689,6 +2690,22 @@ export interface Restrictions {
   maxModelCalls?: number;
   readOnly?: boolean;
   tools?: ToolID[];
+}
+
+export interface ResultOrigin {
+  historyId: string;
+  itemId: string;
+  sessionId: string;
+  tool: ToolID;
+}
+
+export interface ResultOrigins {
+  origins: Record<string, ResultOrigin>;
+}
+
+export interface ResultOriginsRequest {
+  includeChildren?: boolean;
+  invocationIds: string[];
 }
 
 export type ResultRecord = { blocks: Block[]; content?: Content; historyId: string; itemId: string; sessionId: string; structured?: unknown; tool: ToolID } & ({ content?: never } | { structured?: never });

@@ -1,9 +1,8 @@
 package knowledge
 
 import (
-	"cmp"
 	"errors"
-	"math"
+	"iter"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -40,30 +39,31 @@ var (
 	ErrEmbeddingSpace   = errors.New("knowledge base: embedding space changed; reindex the documents")
 )
 
-// Project names the one Project whose Runs may retrieve the document; empty
-// shares it with every Run.
-type Content struct {
-	ID      string `json:"id" jsonschema:"minLength=1"`
-	Title   string `json:"title" jsonschema:"minLength=1"`
-	Source  string `json:"source" jsonschema:"minLength=1"`
-	Text    string `json:"text" jsonschema:"minLength=1"`
+// Metadata.Project is the only Project whose Runs may retrieve the document.
+// An empty Project shares it with every Run.
+type Metadata struct {
+	ID      string `json:"id"`
+	Title   string `json:"title"`
+	Source  string `json:"source"`
 	Project string `json:"project,omitzero"`
+}
+
+type Content struct {
+	Metadata
+	Text string `json:"text" jsonschema:"minLength=1"`
 }
 
 func (Content) JSONSchemaConstraints() jsonschema.Constraints {
 	return jsonschema.Constraints{Properties: map[string]jsonschema.Constraints{
-		"id":     {MaxLength: new(uint64(MaxIDRunes))},
-		"title":  {MaxLength: new(uint64(maxTitleRunes))},
-		"source": {MaxLength: new(uint64(maxSourceRunes))},
+		"id":     {MinLength: new(uint64(1)), MaxLength: new(uint64(MaxIDRunes))},
+		"title":  {MinLength: new(uint64(1)), MaxLength: new(uint64(maxTitleRunes))},
+		"source": {MinLength: new(uint64(1)), MaxLength: new(uint64(maxSourceRunes))},
 		"text":   {MaxLength: new(uint64(maxContentRunes))},
 	}}
 }
 
 type Header struct {
-	ID       string     `json:"id"`
-	Title    string     `json:"title"`
-	Source   string     `json:"source"`
-	Project  string     `json:"project,omitzero"`
+	Metadata
 	Revision int64      `json:"revision"`
 	Chunks   int        `json:"chunks"`
 	Space    string     `json:"space"`
@@ -75,12 +75,15 @@ type Summary struct {
 	MissingPDFPages []int `json:"missingPdfPages,omitzero"`
 }
 
-type SourceSnapshot struct {
-	Content   Content    `json:"content"`
-	Revision  int64      `json:"revision"`
-	Space     string     `json:"space"`
-	ChunkEnds []int      `json:"chunkEnds"`
-	PDF       *PDFSource `json:"pdf,omitzero"`
+// EntrySnapshot keeps the locations and gaps of one revision. Listing a
+// Project needs neither the original text nor the vectors.
+type EntrySnapshot struct {
+	Metadata
+	Revision        int64      `json:"revision"`
+	Space           string     `json:"space"`
+	ChunkEnds       []int      `json:"chunkEnds"`
+	PDF             *PDFSource `json:"pdf,omitzero"`
+	MissingPDFPages []int      `json:"missingPdfPages,omitzero"`
 }
 
 type Draft struct {
@@ -90,38 +93,53 @@ type Draft struct {
 }
 
 func NewDraft(content Content) (Draft, error) {
-	if err := validateContent(content); err != nil {
+	if err := content.Metadata.validate(); err != nil {
 		return Draft{}, err
+	}
+	if !validText(content.Text, maxContentRunes) {
+		return Draft{}, ErrInvalidDocument
 	}
 	return Draft{content: content, chunkEnds: packBlocks([]rune(content.Text))}, nil
 }
 
-func validateContent(content Content) error {
-	for _, field := range []struct {
-		value   string
-		maximum int
-	}{
-		{content.ID, MaxIDRunes}, {content.Title, maxTitleRunes}, {content.Source, maxSourceRunes}, {content.Text, maxContentRunes},
-	} {
-		if !utf8.ValidString(field.value) || strings.TrimSpace(field.value) == "" || utf8.RuneCountInString(field.value) > field.maximum {
-			return ErrInvalidDocument
-		}
+func validText(value string, limit int) bool {
+	return utf8.ValidString(value) && strings.TrimSpace(value) != "" && utf8.RuneCountInString(value) <= limit
+}
+
+func (m Metadata) validate() error {
+	if !validText(m.ID, MaxIDRunes) || !validText(m.Title, maxTitleRunes) || !validText(m.Source, maxSourceRunes) {
+		return ErrInvalidDocument
 	}
-	if _, err := identity.ParseOptionalProject(content.Project); err != nil {
+	if _, err := identity.ParseOptionalProject(m.Project); err != nil {
 		return ErrInvalidDocument.Wrap(err)
 	}
 	return nil
 }
 
 func (d Draft) Texts() []string {
-	text := []rune(d.content.Text)
-	chunks := make([]string, 0, len(d.chunkEnds))
-	start := 0
-	for _, end := range d.chunkEnds {
-		chunks = append(chunks, string(text[start:end]))
-		start = end
+	texts := make([]string, 0, len(d.chunkEnds))
+	for _, text := range chunks(d.content.Text, d.chunkEnds) {
+		texts = append(texts, text)
 	}
-	return chunks
+	return texts
+}
+
+// Chunk ends count Unicode code points. Slice the original text at their UTF-8 boundaries.
+func chunks(text string, ends []int) iter.Seq2[int, string] {
+	return func(yield func(int, string) bool) {
+		offset, position := 0, 0
+		for index, end := range ends {
+			start := offset
+			for position < end {
+				_, width := utf8.DecodeRuneInString(text[offset:])
+				offset += width
+				position++
+			}
+			if !yield(index, text[start:offset]) {
+				return
+			}
+		}
+	}
 }
 
 func (d Draft) Content() Content { return d.content }
@@ -134,6 +152,8 @@ type IndexedDraft struct {
 }
 
 func (d IndexedDraft) ID() string { return d.draft.content.ID }
+
+func (d IndexedDraft) Text() string { return d.draft.content.Text }
 
 func (d IndexedDraft) Vectors() []float32 { return slices.Clone(d.vectors) }
 
@@ -149,215 +169,165 @@ func (d Draft) Index(space string, vectors [][]float32) (IndexedDraft, error) {
 	return IndexedDraft{draft: d, space: space, vectors: slices.Concat(vectors...)}, nil
 }
 
-type Document struct {
-	draft    Draft
-	revision int64
-	space    string
-}
+// An Entry owns the revision and visibility of a document. Only operations
+// on its text need to load a full Document.
+type Entry struct{ source EntrySnapshot }
 
-func RestoreSource(snapshot SourceSnapshot) (Document, error) {
-	if err := validateContent(snapshot.Content); err != nil {
-		return Document{}, err
+// RestoreEntry takes ownership of the decoded snapshot.
+func RestoreEntry(s EntrySnapshot) (Entry, error) {
+	if err := s.Metadata.validate(); err != nil {
+		return Entry{}, err
 	}
-	// Vectors describe these exact source ranges. Re-running the latest
-	// chunker here could silently attach retained vectors to different text.
-	if snapshot.Space == "" || len(snapshot.ChunkEnds) == 0 || len(snapshot.ChunkEnds) > MaxChunks {
-		return Document{}, ErrInvalidIndex
+	if s.Revision <= 0 || s.Revision > exactint.Maximum {
+		return Entry{}, ErrInvalidDocument
 	}
-	length, start := utf8.RuneCountInString(snapshot.Content.Text), 0
-	for _, end := range snapshot.ChunkEnds {
-		if end <= start || end > length || end-start > chunkRunes {
-			return Document{}, ErrInvalidIndex
+	if s.Space == "" || len(s.ChunkEnds) == 0 || len(s.ChunkEnds) > MaxChunks {
+		return Entry{}, ErrInvalidIndex
+	}
+	start := 0
+	for _, end := range s.ChunkEnds {
+		if end <= start || end > maxContentRunes || end-start > chunkRunes {
+			return Entry{}, ErrInvalidIndex
 		}
 		start = end
 	}
-	if start != length {
-		return Document{}, ErrInvalidIndex
+	if s.PDF != nil && !s.PDF.valid(s.Project) {
+		return Entry{}, ErrInvalidDocument
 	}
-	if snapshot.PDF != nil && !snapshot.PDF.valid(snapshot.Content) {
-		return Document{}, ErrInvalidDocument
-	}
-	draft := Draft{content: snapshot.Content, chunkEnds: slices.Clone(snapshot.ChunkEnds), pdf: snapshot.PDF.clone()}
-	if snapshot.Revision <= 0 || snapshot.Revision > exactint.Maximum {
-		return Document{}, ErrInvalidDocument
-	}
-	return Document{draft: draft, revision: snapshot.Revision, space: snapshot.Space}, nil
+	return Entry{source: s}, nil
 }
 
-func (d Document) Replace(expected int64, indexed IndexedDraft) (Document, error) {
+func (d Entry) Exists() bool { return d.source.Revision != 0 }
+
+func (d Entry) Header() Header {
+	s := d.source
+	return Header{Metadata: s.Metadata, Revision: s.Revision, Chunks: len(s.ChunkEnds), Space: s.Space, PDF: s.PDF.clone()}
+}
+
+func (d Entry) Summary() Summary {
+	return Summary{Header: d.Header(), MissingPDFPages: slices.Clone(d.source.MissingPDFPages)}
+}
+
+func (d Entry) Snapshot() EntrySnapshot {
+	s := d.source
+	s.PDF = s.PDF.clone()
+	s.ChunkEnds = slices.Clone(s.ChunkEnds)
+	s.MissingPDFPages = slices.Clone(s.MissingPDFPages)
+	return s
+}
+
+func (d Entry) Replace(expected int64, indexed IndexedDraft) (Entry, error) {
 	if len(indexed.draft.chunkEnds) == 0 {
-		return Document{}, ErrInvalidDocument
+		return Entry{}, ErrInvalidDocument
 	}
 	if err := d.CheckDraftReplacement(expected, indexed.draft); err != nil {
-		return Document{}, err
+		return Entry{}, err
 	}
-	return Document{draft: indexed.draft, revision: d.revision + 1, space: indexed.space}, nil
+	draft := indexed.draft
+	next := EntrySnapshot{
+		Metadata: draft.content.Metadata, Revision: d.source.Revision + 1, Space: indexed.space,
+		ChunkEnds: draft.chunkEnds, PDF: draft.pdf,
+	}
+	if next.PDF != nil {
+		for index, page := range SourcePages(draft.content.Text) {
+			if strings.TrimSpace(page) == "" {
+				next.MissingPDFPages = append(next.MissingPDFPages, index+1)
+			}
+		}
+	}
+	return Entry{source: next}, nil
 }
 
-func (d Document) Move(expected int64, from, to string) (Document, error) {
-	if !d.Exists() || d.draft.content.Project != from || from == "" {
-		return Document{}, ErrNotFound
+func (d Entry) Move(expected int64, from, to string) (Entry, error) {
+	if !d.Exists() || d.source.Project != from || from == "" {
+		return Entry{}, ErrNotFound
 	}
 	if err := d.checkNextRevision(expected); err != nil {
-		return Document{}, err
+		return Entry{}, err
 	}
-	if d.draft.pdf != nil {
-		return Document{}, ErrPDFProject
+	if d.source.PDF != nil {
+		return Entry{}, ErrPDFProject
 	}
 	if _, err := identity.ParseProject(to); err != nil || from == to {
-		return Document{}, ErrInvalidDocument
+		return Entry{}, ErrInvalidDocument
 	}
-	d.draft.content.Project = to
-	d.revision++
+	d.source.Project = to
+	d.source.Revision++
 	return d, nil
 }
 
-func (d Document) CheckDraftReplacement(expected int64, draft Draft) error {
+func (d Entry) CheckDraftReplacement(expected int64, draft Draft) error {
 	if err := d.checkNextRevision(expected); err != nil {
 		return err
 	}
 	if !d.Exists() {
 		return nil
 	}
-	if draft.content.ID != d.draft.content.ID {
+	if draft.content.ID != d.source.ID {
 		return ErrInvalidDocument
 	}
-	if draft.content.Project != d.draft.content.Project {
+	if draft.content.Project != d.source.Project {
 		return ErrNotFound
 	}
-	if d.draft.pdf != nil && draft.pdf == nil {
+	if d.source.PDF != nil && draft.pdf == nil {
 		return ErrPDFProject
 	}
 	return nil
 }
 
-func (d Document) checkNextRevision(expected int64) error {
-	if expected != d.revision {
+func (d Entry) checkNextRevision(expected int64) error {
+	if expected != d.source.Revision {
 		return ErrRevisionConflict
 	}
 	// Advancing retains the current source alongside every earlier revision.
-	if d.revision > maxRetainedSourceRevisions {
+	if d.source.Revision > maxRetainedSourceRevisions {
 		return ErrCapacity
 	}
 	return nil
 }
 
-func (d Document) CheckDeletion(expected int64) error {
+func (d Entry) CheckDeletion(expected int64) error {
 	if !d.Exists() {
 		return ErrNotFound
 	}
-	if expected != d.revision {
+	if expected != d.source.Revision {
 		return ErrRevisionConflict
 	}
 	return nil
 }
 
+type Document struct {
+	entry Entry
+	text  string
+}
+
+// Vectors describe these exact ranges. Re-running the current chunker
+// could silently attach retained vectors to different text.
+func (d Entry) WithText(text string) (Document, error) {
+	if !utf8.ValidString(text) || strings.TrimSpace(text) == "" || d.source.PDF != nil && !strings.HasSuffix(text, string(pageBreak)) {
+		return Document{}, ErrInvalidDocument
+	}
+	ends := d.source.ChunkEnds
+	if ends[len(ends)-1] != utf8.RuneCountInString(text) {
+		return Document{}, ErrInvalidIndex
+	}
+	return Document{entry: d, text: text}, nil
+}
+
+func (d Document) Revision() int64 { return d.entry.source.Revision }
+
+func (d Document) Header() Header { return d.entry.Header() }
+
+func (d Document) Content() Content { return Content{Metadata: d.entry.source.Metadata, Text: d.text} }
+
 func (d Document) PrepareReindex(expected int64) (Draft, error) {
-	if !d.Exists() {
+	if !d.entry.Exists() {
 		return Draft{}, ErrNotFound
 	}
-	if err := d.checkNextRevision(expected); err != nil {
+	if err := d.entry.checkNextRevision(expected); err != nil {
 		return Draft{}, err
 	}
-	draft, err := NewDraft(d.draft.content)
-	draft.pdf = d.draft.pdf
+	draft, err := NewDraft(d.Content())
+	draft.pdf = d.entry.source.PDF
 	return draft, err
-}
-
-func (d Document) Content() Content { return d.draft.content }
-
-func (d Document) Exists() bool { return d.revision != 0 }
-
-func (d Document) Header() Header {
-	content := d.draft.content
-	return Header{
-		ID: content.ID, Title: content.Title, Source: content.Source, Project: content.Project,
-		Revision: d.revision, Chunks: len(d.draft.chunkEnds), Space: d.space, PDF: d.draft.pdf.clone(),
-	}
-}
-
-func (d Document) Summary() Summary {
-	summary := Summary{Header: d.Header()}
-	if d.draft.pdf == nil {
-		return summary
-	}
-	for index, page := range SourcePages(d.draft.content.Text) {
-		if strings.TrimSpace(page) == "" {
-			summary.MissingPDFPages = append(summary.MissingPDFPages, index+1)
-		}
-	}
-	return summary
-}
-
-func (d Document) SourceSnapshot() SourceSnapshot {
-	return SourceSnapshot{Content: d.draft.content, Revision: d.revision, Space: d.space, ChunkEnds: slices.Clone(d.draft.chunkEnds), PDF: d.draft.pdf.clone()}
-}
-
-type Match struct {
-	Document Header         `json:"document"`
-	Chunk    int            `json:"chunk"`
-	Start    SourcePosition `json:"start"`
-	Text     string         `json:"text"`
-	Score    float64        `json:"score"`
-}
-
-type IndexedDocument struct {
-	document Document
-	vectors  []float32
-}
-
-// WithVectors takes the vectors that were stored for this exact revision.
-func (d Document) WithVectors(vectors []float32) IndexedDocument {
-	return IndexedDocument{document: d, vectors: vectors}
-}
-
-func (d IndexedDocument) Search(space string, query []float32) ([]Match, error) {
-	if space != d.document.space {
-		return nil, ErrEmbeddingSpace
-	}
-	texts := d.document.draft.Texts()
-	queryNorm := vectorNorm(query)
-	if queryNorm == 0 || len(query)*len(texts) != len(d.vectors) {
-		return nil, ErrInvalidIndex
-	}
-	matches := make([]Match, 0, len(texts))
-	header := d.document.Header()
-	position := SourcePosition{PageLine: PageLine{Page: 1, Line: 1}, Column: 1}
-	for i, text := range texts {
-		vector := d.vectors[i*len(query) : (i+1)*len(query)]
-		var dot float64
-		for j, value := range vector {
-			dot += float64(value) * float64(query[j])
-		}
-		score := dot / (queryNorm * vectorNorm(vector))
-		if score > 0 {
-			matches = append(matches, Match{Document: header, Chunk: i + 1, Start: position, Text: text, Score: min(1, score)})
-		}
-		position.advance(text)
-	}
-	return matches, nil
-}
-
-func Rank(matches []Match, limit int) []Match {
-	slices.SortFunc(matches, func(a, b Match) int {
-		if order := cmp.Compare(b.Score, a.Score); order != 0 {
-			return order
-		}
-		if order := cmp.Compare(a.Document.ID, b.Document.ID); order != 0 {
-			return order
-		}
-		return cmp.Compare(a.Chunk, b.Chunk)
-	})
-	return matches[:min(limit, len(matches))]
-}
-
-func vectorNorm(vector []float32) float64 {
-	var sum float64
-	for _, value := range vector {
-		if math.IsNaN(float64(value)) || math.IsInf(float64(value), 0) {
-			return 0
-		}
-		sum += float64(value) * float64(value)
-	}
-	return math.Sqrt(sum)
 }

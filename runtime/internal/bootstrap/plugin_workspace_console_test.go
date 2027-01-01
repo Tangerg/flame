@@ -116,6 +116,98 @@ func TestTheAgentAndAPersonShareTheAgentsTerminal(t *testing.T) {
 	}
 }
 
+func TestTerminalWaitIgnoresTheWindowTitle(t *testing.T) {
+	c := openConsole(t)
+	session := c.session("Terminal title")
+	opened := c.use(session, openTerminalTool, map[string]any{
+		"command": `printf '\033]0;看 ready\007\033[36m姓\033[0m名? '; read -r name`, "wait_for": "姓名?",
+	})
+	if opened.Screen != "姓名?" || opened.Status != "running" {
+		t.Fatalf("opened terminal = %+v", opened)
+	}
+	start := time.Now()
+	c.use(session, readTerminalTool, map[string]any{
+		"terminal": opened.Terminal, "wait_for": "ready", "wait_seconds": 1,
+	})
+	if elapsed := time.Since(start); elapsed < time.Second {
+		t.Fatalf("the window title satisfied a wait for program output in %s", elapsed)
+	}
+}
+
+func TestTerminalHistoryShowsTheLinkLabel(t *testing.T) {
+	c := openConsole(t)
+	session := c.session("Scrollback")
+	opened := c.use(session, openTerminalTool, map[string]any{
+		"command": `
+printf '\033]8;;https://example.invalid/看/hidden\007manual\033]8;;\007\n'
+i=0
+while [ "$i" -lt 40 ]; do echo "line $i"; i=$((i+1)); done
+printf 'ready'
+read -r name`,
+		"wait_for": "ready",
+	})
+	read := c.use(session, readTerminalTool, map[string]any{"terminal": opened.Terminal, "history_lines": 40})
+	if !strings.HasPrefix(read.History, "manual\nline 0\n") {
+		t.Fatalf("scrollback = %q", read.History)
+	}
+}
+
+func TestCanceledTerminalReadLeavesThePersonsInputUnread(t *testing.T) {
+	c := openConsole(t)
+	session := c.session("Interrupted answer")
+	opened := c.use(session, openTerminalTool, map[string]any{
+		"command": `while printf 'name? '; read -r name; do echo "hello $name"; done`, "wait_for": "name? ",
+	})
+	person := c.watch(session, opened.Terminal)
+	person.sees("name?")
+
+	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
+	defer cancel()
+	watch := observeBefore(t, ctx, c.api, session.ID)
+	waiting := c.start(session, readTerminalTool, map[string]any{
+		"terminal": opened.Terminal, "wait_for": "finished",
+	})
+	var reading string
+	for event, err := range watch.changes {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if event.Change == nil {
+			continue
+		}
+		for _, item := range event.Change.Items {
+			if item.RunID == waiting.rootID && item.State == protocol.ItemOpen && item.Body.Tool != nil && item.Body.Tool.Name == readTerminalTool {
+				reading = item.ID
+			}
+		}
+		if reading != "" {
+			break
+		}
+	}
+	if reading == "" {
+		t.Fatal("the model did not start reading the terminal")
+	}
+	person.types("bob\r")
+	person.sees("hello bob")
+	c.must(delivery.RunsCancel, cancelRequest(t, c.api, waiting.rootID, ""), fixtureCommandKey("stop reading"))
+	awaitBoundary(t, waiting, "the canceled terminal read")
+	item := c.must(delivery.ItemsGet, protocol.GetItemRequest{SessionKey: session.Key(), ItemID: reading}, "").(*protocol.Item)
+	if item.State != protocol.ItemCanceled || item.Body.Problem == nil || item.Body.Problem.Code != protocol.ProblemToolCanceled || len(item.Body.Structured) != 0 {
+		t.Fatalf("the canceled read returned %+v", item)
+	}
+
+	write := map[string]any{"terminal": opened.Terminal, "text": "lee\n", "wait_for": "hello lee"}
+	if refusal := c.refusal(session, writeTerminalTool, write); !strings.Contains(refusal, "read it again") {
+		t.Fatalf("write after a canceled read: %s", refusal)
+	}
+	seen := c.use(session, readTerminalTool, map[string]any{"terminal": opened.Terminal})
+	if !seen.UserTyped || !strings.Contains(seen.Screen, "hello bob") {
+		t.Fatalf("the model read %+v", seen)
+	}
+	c.use(session, writeTerminalTool, write)
+	person.sees("hello lee")
+}
+
 // The program gets what a person made of the input, and the record tells it
 // from what the model wanted to type.
 func TestAPersonRevisesWhatTheAgentTypes(t *testing.T) {
@@ -262,6 +354,7 @@ type shownTerminal struct {
 	Status    string `json:"status"`
 	ExitCode  *int   `json:"exit_code"`
 	UserTyped bool   `json:"user_typed"`
+	History   string `json:"history"`
 	Screen    string `json:"screen"`
 }
 

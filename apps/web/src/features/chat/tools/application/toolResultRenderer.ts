@@ -1,3 +1,4 @@
+import { matchesPluginTool } from "@flame/runtime-client";
 import type { ToolResultRendererSpec } from "@/features/chat/public/tools/types";
 import type { ToolCall } from "@/features/agent/public/sessionView";
 import { tupleKey } from "@/lib/tupleKey";
@@ -14,10 +15,8 @@ export function toolRenderers(
     return {
       target: tupleKey(ref.origin, ref.installationId, ref.name, ref.fingerprint),
       candidates: renderers.filter(
-        ({ installationId, selector }) =>
-          installationId === ref.installationId &&
-          selector.kind === "pluginTool" &&
-          selector.name === ref.name,
+        ({ release, selector }) =>
+          selector.kind === "pluginTool" && matchesPluginTool(ref, release, selector.name),
       ),
     };
   }

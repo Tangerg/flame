@@ -128,9 +128,17 @@ it("follows what a conclusion cites into the next version of its material", asyn
     (error) => refusalCode(error) === "revision_conflict",
   );
   await accept(quotes.slice(0, 1));
-  await expect(operations.ask("claims", { project })).resolves.toMatchObject([
-    { id: conclusion.id, revision: 2, state: "current" },
-  ]);
+  const review = await operations.ask("review", { project });
+  expect(review.claims).toMatchObject([{ id: conclusion.id, revision: 2, state: "current" }]);
+  expect(review.works).toEqual([]);
+  expect(review.unread).toBe(0);
+  await expect(
+    operations.ask("claim", { project, id: conclusion.id, revision: 1 }),
+  ).resolves.toMatchObject({
+    revision: 1,
+    superseded: true,
+    state: "recheck",
+  });
 });
 
 it("distinguishes matching material titles without changing the documents", async () => {

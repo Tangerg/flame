@@ -7,7 +7,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -39,17 +41,17 @@ type timelineEntry struct {
 
 func (e timelineEntry) label(glyphs kit.Glyphs) string {
 	if e.Depth > 0 {
-		task := cmp.Or(statusLineText(e.Run.TaskLabel), "Subagent "+shortIdentity(e.Run.ID))
+		task := cmp.Or(reading.OneLine(e.Run.TaskLabel), "Subagent "+shortIdentity(e.Run.ID))
 		return strings.Repeat("  ", e.Depth-1) + glyphs.Bullet + " " + task
 	}
-	if prompt := statusLineText(e.Prompt); prompt != "" {
+	if prompt := reading.OneLine(e.Prompt); prompt != "" {
 		return prompt
 	}
 	if e.Run.GoalID != "" {
 		return goalRoundLabel
 	}
 	if request := e.Run.Compaction; request != nil {
-		return strings.Join(nonEmptyStrings([]string{compactionLabel, statusLineText(request.Direction)}), format.Separator)
+		return strings.Join(nonEmptyStrings([]string{compactionLabel, reading.OneLine(request.Direction)}), format.Separator)
 	}
 	return "Run " + shortIdentity(e.Run.ID)
 }
@@ -129,7 +131,7 @@ func (h timelineHistory) appendChildren(entries []timelineEntry, parent string, 
 }
 
 type timelineDialog struct {
-	*pickerDialog[timelineEntry]
+	*control.PickerDialog[timelineEntry]
 	history timelineHistory
 }
 
@@ -138,32 +140,32 @@ func (a *app) newTimelineDialog() *timelineDialog {
 	var keys keymap.Map
 	keys.Bind(forkRun, input.Alt.Rune('f'))
 	keys.SetPressOnly(forkRun, true)
-	t.pickerDialog = newPickerDialog(pickerDialogConfig[timelineEntry]{
-		stack: a.stack, title: "Timeline", verb: always[timelineEntry]("open"),
-		pickerConfig: pickerConfig[timelineEntry]{
-			placeholder: "search prompts",
-			label:       func(entry timelineEntry) string { return entry.label(a.stack.theme.Glyphs) },
-			detail:      timelineEntry.detail,
-			key:         func(entry timelineEntry) string { return entry.Run.ID },
-			choose:      a.openTimelineEntry,
+	t.PickerDialog = control.NewPickerDialog(control.PickerDialogConfig[timelineEntry]{
+		Stack: a.stack, Title: "Timeline", Verb: control.Always[timelineEntry]("open"),
+		PickerConfig: control.PickerConfig[timelineEntry]{
+			Placeholder: "search prompts",
+			Label:       func(entry timelineEntry) string { return entry.label(a.stack.Theme.Glyphs) },
+			Detail:      timelineEntry.detail,
+			Key:         func(entry timelineEntry) string { return entry.Run.ID },
+			Choose:      a.openTimelineEntry,
 		},
-		hints: func() []keyHint {
-			if _, ok := t.picker.visibleChoice(); !ok || a.runs.blocksAdmission() {
+		Hints: func() []control.Hint {
+			if _, ok := t.Picker.Visible(); !ok || a.runs.blocksAdmission() {
 				return nil
 			}
-			return []keyHint{{key: firstKey(&keys, forkRun), label: "fork", action: forkRun}}
+			return []control.Hint{{Key: control.FirstKey(&keys, forkRun), Label: "fork", Action: forkRun}}
 		},
-		keys: &keys,
-		do: func(keymap.Action) bool {
-			if entry, visible := t.picker.List().PresentedCurrent(); visible && !a.runs.blocksAdmission() {
+		Keys: &keys,
+		Do: func(keymap.Action) bool {
+			if entry, visible := t.Picker.List().PresentedCurrent(); visible && !a.runs.blocksAdmission() {
 				a.forkFromTimeline(entry)
 			}
 			return true
 		},
-		dismissed: func() {
+		Dismissed: func() {
 			t.history = timelineHistory{}
-			t.picker.Reset()
-			t.picker.List().SetItems(nil)
+			t.Picker.Reset()
+			t.Picker.List().SetItems(nil)
 		},
 	})
 	return t
@@ -181,26 +183,26 @@ func (a *app) openTimelineEntry(entry timelineEntry) {
 
 func (a *app) forkFromTimeline(entry timelineEntry) {
 	if entry.Run.Key() != a.session.Info.Key() {
-		a.timeline.dialog.warn(repeatInSession)
+		a.timeline.Dialog.Warn(repeatInSession)
 		return
 	}
-	a.timeline.dialog.Dismiss()
+	a.timeline.Dialog.Dismiss()
 	label := text.Of(entry.label(a.prompt.theme.Glyphs), grid.Style{}).Truncate(forkTitleColumns, a.prompt.theme.Glyphs.Ellipsis)
 	a.lifecycle.forkSession(entry.Run.ID, "Fork from "+label.String())
 }
 
 func (t *timelineDialog) observe(page protocol.ItemPage) {
-	if !t.dialog.Open() {
+	if !t.Dialog.Open() {
 		return
 	}
 	t.history.observe(page)
-	t.picker.List().SetItems(t.history.entries())
+	t.Picker.List().SetItems(t.history.entries())
 }
 
 func (a *app) ShowTimeline() {
 	a.readTimeline(func(history timelineHistory) {
 		a.timeline.history = history
-		a.timeline.show(history.entries())
+		a.timeline.Show(history.entries())
 	})
 }
 
@@ -224,14 +226,14 @@ func (a *app) readTimeline(show func(timelineHistory)) {
 				return
 			}
 			if len(history.runs) == 0 {
-				a.status.tell("this session has no runs yet")
+				a.status.Tell("this session has no runs yet")
 				return
 			}
 			history.observe(a.session.Items)
 			show(history)
 		},
 	) {
-		a.status.warn(sessionOutputOperation.busy().Error())
+		a.status.Warn(sessionOutputOperation.busy().Error())
 	}
 }
 

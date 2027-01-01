@@ -31,6 +31,12 @@ func StreamReply(t *testing.T, resume <-chan struct{}) http.HandlerFunc {
 				next = "`\n\n"
 				break
 			}
+			if strings.Contains(string(message.Content), "derive the mean") {
+				first = "**注意：**误差 $\\varepsilon_i$ 来自 \\(N_0\\) 次采样，每次 $5。\n\n" +
+					"```mermaid\nflowchart LR\n  A[采样] --> B[平均]\n```\n\n\\[ m = \\frac{s}{n} \\]\n\n下一步是 **加"
+				next = "权**。\n\n"
+				break
+			}
 			if strings.Contains(string(message.Content), "trace a long investigation") {
 				first = "Initial evidence\n\n" + strings.Repeat("- Reviewing the previous result and checking 中文换行\n", 12) + "\nInspecting"
 				break
@@ -209,6 +215,20 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 					"| 02 校验 | `cn-east-2` | 1 次超时 |\n" +
 					"| 03 归档 | `/volumes/backup/2026-12-27/上海节点/snapshots/logs/requests/last-valid.jsonl` | 35 行 |\n\n" +
 					"```sh\ngrep cn-east-2 data/inbox.log\n```"}, true
+			case strings.Contains(content, "explain the rollout"):
+				steps := func(name string) string {
+					var list strings.Builder
+					for i := range 12 {
+						fmt.Fprintf(&list, "- %s %02d\n", name, i+1)
+					}
+					return list.String()
+				}
+				return modelTurn{content: "Three parts.\n\n## Prepare\n\n" + steps("prepare") + "\n**Switch over**\n\n" + steps("switch") + "\n### Clean up\n\n" + steps("clean")}, true
+			case strings.Contains(content, "weigh the two caches"):
+				return modelTurn{content: "- 取舍：\n\n" +
+					"  | 方案 | 优点 | 位置 |\n  | --- | --- | --- |\n" +
+					"  | 本地 | 第二次打开几乎不用等，断网也能看到上次的结果，实现只要改一个模块。 | `src/cache/adapters/local-store.ts` |\n" +
+					"  | 远端 | 结果总是最新。 | `src/cache/remote.ts` |"}, true
 			case strings.Contains(content, "propose a read-only plan"):
 				return modelTurn{calls: []modelCall{{"enter_probe", "enter_plan_mode", "{}"}}}, true
 			case strings.Contains(content, "exercise a long session plan"):

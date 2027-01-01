@@ -150,13 +150,25 @@ export class Archive {
     return readPage(
       this.#db,
       `SELECT sequence,header,octet_length(header) AS size,
+        json_extract(revision,'$.author.origin') AS origin,
+        json_extract(revision,'$.author.invocationId') AS invocation,
+        json_extract(revision,'$.operation') AS operation,
         (SELECT count(*) FROM threads WHERE document_id=documents.id AND status='open') AS opened,
         (SELECT count(*) FROM suggestions WHERE document_id=documents.id AND status='pending') AS pending
-      FROM documents WHERE (? IS NULL OR project=?)`,
+      FROM documents
+      JOIN (SELECT id AS revision_id, revision FROM revisions)
+        ON revision_id=json_extract(header,'$.head')
+      WHERE (? IS NULL OR project=?)`,
       [project ?? null, project ?? null],
       page,
       (row) => ({
         ...HEADER.from(row.header),
+        ...(row.origin === "model" && {
+          headCall: {
+            invocationId: row.invocation as string,
+            operation: row.operation as Revision["operation"],
+          },
+        }),
         openThreads: Number(row.opened),
         pendingSuggestions: Number(row.pending),
       }),

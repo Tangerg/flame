@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -1354,6 +1355,51 @@ func TestInteractiveWrappedTableKeepsSearchCopyAndQuoteTogether(t *testing.T) {
 	quitInteractiveSession(t, s)
 }
 
+func TestInteractiveWideTableKeepsItsColumnsInAList(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 76, Rows: 24}, nil)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "weigh the two caches\r")
+	screen := waitForVisibleTerminalText(t, s, "completed", "src/cache/adapters/local-store.ts")
+	shown := strings.Join(screen.Rows(), "\n")
+	if !regexp.MustCompile(`本地 +│ 第二次打开.* │ src/cache/adapters/local-store\.ts`).MatchString(shown) ||
+		!regexp.MustCompile(`远端 +│ 结果总是最新。 +│ src/cache/remote\.ts`).MatchString(shown) {
+		t.Fatalf("a table with a long cell lost its columns:\n%s", shown)
+	}
+	if err := s.Resize(ptytest.Size{Cols: 54, Rows: 24}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, s, "方案: 本地", "位置: src/cache/adapters/local-store.ts", "方案: 远端")
+	quitInteractiveSession(t, s)
+}
+
+func TestInteractiveReaderStepsThroughTheSectionsOfAReply(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 16}, nil)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "explain the rollout\r")
+	waitForVisibleTerminalText(t, s, "completed", "Prepare")
+	writeTerminalInput(t, s, "\tv")
+	waitForVisibleTerminalText(t, s, "Three parts.", "[/] section")
+	writeTerminalInput(t, s, "]]")
+	waitForVisibleTerminalText(t, s, "Switch over", "switch 09")
+	writeTerminalInput(t, s, "\x1b[6~")
+	screen := waitForVisibleTerminalText(t, s, "↑ Switch over", "clean 05")
+	clickTerminalLabel(t, s, screen, "↑ Switch over")
+	waitForVisibleTerminalText(t, s, "Switch over", "switch 01", "switch 09")
+	writeTerminalInput(t, s, "[")
+	waitForVisibleTerminalText(t, s, "Prepare", "prepare 09")
+
+	writeTerminalInput(t, s, "\x1b")
+	waitForVisibleTerminalText(t, s, "tab prompt", "Reading 2/2")
+	writeTerminalInput(t, s, "\x1b[6~\x1b[6~")
+	waitForVisibleTerminalText(t, s, "Clean up", "switch 09")
+	// A closed reply leaves room for the prompt above it.
+	writeTerminalInput(t, s, "\x1b[D")
+	waitForVisibleTerminalText(t, s, "❯ explain the rollout", "▸ Three parts.", "completed")
+	quitInteractiveSession(t, s)
+}
+
 func TestInteractiveReaderKeepsAQuoteWhenAnEarlierTableReflows(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 100, Rows: 26}, nil)
@@ -1443,6 +1489,28 @@ func TestInteractiveQuotingLiveCodeLeavesOutThePartialFence(t *testing.T) {
 	quitInteractiveSession(t, s)
 }
 
+func TestInteractiveReplyShowsFormulasAndDiagramsWithoutTheirMarkup(t *testing.T) {
+	resume := make(chan struct{})
+	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, resume))
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 40}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "derive the mean\r")
+	live := waitForVisibleTerminalText(t, session, "注意：误差 εᵢ 来自 N₀ 次采样，每次 $5。", "│ 采样 │", "m = ───", "下一步是 加", "writing")
+	shown := strings.Join(live.Rows(), "\n")
+	for _, markup := range []string{"**", "$\\", "\\(", "\\[", "frac", "flowchart", "```"} {
+		if strings.Contains(shown, markup) {
+			t.Fatalf("a live reply showed the markup %q:\n%s", markup, shown)
+		}
+	}
+	close(resume)
+	waitForVisibleTerminalText(t, session, "completed", "下一步是 加权。")
+	writeTerminalInput(t, session, "\tv")
+	waitForVisibleTerminalText(t, session, "r source", "│ 采样 │")
+	writeTerminalInput(t, session, "r")
+	waitForVisibleTerminalText(t, session, "Markdown", `$\varepsilon_i$`, "flowchart LR", `\[ m = \frac{s}{n} \]`)
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveStreamingReplyKeepsEarlierEvidenceAccessible(t *testing.T) {
 	resume := make(chan struct{})
 	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, resume))
@@ -1450,11 +1518,15 @@ func TestInteractiveStreamingReplyKeepsEarlierEvidenceAccessible(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	const prompt = "trace a long investigation"
 	writeTerminalInput(t, session, prompt+"\r")
-	live := waitForVisibleTerminalText(t, session, "Inspecting", "writing", "ctrl+c stop")
+	live := waitForVisibleTerminalText(t, session, "❯ "+prompt, "Initial evidence", "below", "writing", "ctrl+c stop")
+	if strings.Contains(strings.Join(live.Rows(), "\n"), "Inspecting") {
+		t.Fatal("a long reply ran past its start before the reader followed it")
+	}
+	clickTerminalLabel(t, session, live, "below")
+	live = waitForVisibleTerminalText(t, session, "↑ "+prompt, "Inspecting")
 	if strings.Count(strings.Join(live.Rows(), "\n"), "Reviewing") < 3 {
 		t.Fatal("the streaming reply hid earlier steps that fit above the newest one")
 	}
-	waitForVisibleTerminalText(t, session, "↑ "+prompt, "Inspecting")
 	writeTerminalInput(t, session, "draft\x1b\r第二行\x1b\r保留!\x1b[D")
 	screen := waitForVisibleTerminalText(t, session, "第二行", "保留!", "f9 live")
 	clickTerminalLabel(t, session, screen, "f9 live")
@@ -1513,6 +1585,8 @@ func TestInteractiveWideMarginsScrollTheCurrentDocument(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 188, Rows: 18}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "trace a long investigation\r")
+	waitForVisibleTerminalText(t, session, "Initial evidence", "below", "writing", "f9 live")
+	writeTerminalInput(t, session, "\x1b[1;5F")
 	waitForVisibleTerminalText(t, session, "Inspecting", "writing", "f9 live")
 	writeTerminalInput(t, session, "\x1b[<64;4;8M")
 	reading := waitForVisibleTerminalText(t, session, "below", "ctrl+end")
@@ -3995,6 +4069,15 @@ func TestInteractiveTerminalExpandsOnlyTheRequestedReadWindows(t *testing.T) {
 	if strings.Contains(strings.Join(collapsed.Rows(), "\n"), "_WINDOW") {
 		t.Fatal("collapsed reads exposed the file contents")
 	}
+	writeTerminalInput(t, session, "\x1b[C")
+	listed := strings.Join(waitForVisibleTerminalText(t, session, "▾ 2 reads", "right expand").Rows(), "\n")
+	if strings.Count(listed, "▸ Read notes.txt") != 2 || strings.Contains(listed, "_WINDOW") {
+		t.Fatalf("an open group did not list its closed reads:\n%s", listed)
+	}
+	writeTerminalInput(t, session, "\x1b[C")
+	waitForVisibleTerminalText(t, session, "FIRST_WINDOW", "LAST_WINDOW", "left collapse")
+	writeTerminalInput(t, session, "\x1b[D")
+	waitForVisibleTerminalText(t, session, "branch completed", "Read notes.txt", "right expand")
 	writeTerminalInput(t, session, "\x0f")
 	expanded := waitForVisibleTerminalText(t, session, "FIRST_WINDOW", "LAST_WINDOW")
 	visible := strings.Join(expanded.Rows(), "\n")

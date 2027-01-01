@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/researchartifact"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/sqljson"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
@@ -37,19 +38,36 @@ type workVersion struct {
 	SHA256   string           `json:"sha256"`
 }
 
-func (l *library) readArtifact(ctx context.Context, project string, selected wire.ArtifactRef) (researchartifact.Evidence, error) {
-	return callArtifact(ctx, l, selected.InstallationID, l.artifacts.methods.Read, researchartifact.Request{
-		Project: project, ID: selected.ID, Revision: selected.Revision,
-	})
-}
-
-func callArtifact[Input, Output any](ctx context.Context, l *library, installation string, method frame.TypedMethod[Input, Output], input Input) (result Output, err error) {
-	for _, provider := range l.artifacts.providers {
+func (a artifactSources) provider(installation string) frame.Service {
+	for _, provider := range a.providers {
 		if string(provider.Source.InstallationID) == installation {
-			return method.Query(ctx, provider.Service, input)
+			return provider.Service
 		}
 	}
-	return result, nil
+	return frame.Service{}
+}
+
+func (a artifactSources) read(ctx context.Context, project, installation string, refs []researchartifact.Revision) ([]researchartifact.Evidence, error) {
+	provider := a.provider(installation)
+	if !provider.Valid() {
+		return make([]researchartifact.Evidence, len(refs)), nil
+	}
+	evidence, err := a.methods.Read.Query(ctx, provider, researchartifact.Request{Project: project, Revisions: refs})
+	if err != nil {
+		return nil, err
+	}
+	if len(evidence) != len(refs) {
+		return nil, errors.New("knowledge base: incomplete deliverable evidence")
+	}
+	return evidence, nil
+}
+
+func (l *library) readArtifact(ctx context.Context, project string, ref wire.ArtifactRef) (researchartifact.Evidence, error) {
+	evidence, err := l.artifacts.read(ctx, project, ref.InstallationID, []researchartifact.Revision{{ID: ref.ID, Revision: ref.Revision}})
+	if err != nil {
+		return researchartifact.Evidence{}, err
+	}
+	return evidence[0], nil
 }
 
 func (l *library) acceptWork(ctx context.Context, invocation frame.Invocation, input wire.WorkAccept) (wire.WorkReceipt, error) {
@@ -100,17 +118,28 @@ func (s *store) prepareWork(ctx context.Context, input wire.WorkAccept, document
 	if count >= 256 {
 		return empty, knowledge.ErrCapacity
 	}
+	claims := make([]claimRecord, 0, len(input.Claims))
 	seen := map[string]bool{}
 	for _, ref := range input.Claims {
 		if seen[ref.ID] {
 			return empty, errWorkInvalid
 		}
 		seen[ref.ID] = true
-		claim, err := s.readClaim(ctx, wire.ClaimReadInput{Project: input.Project, ID: ref.ID})
+		claim, err := s.selectClaim(ctx, input.Project, ref.ID, 0)
 		if err != nil {
 			return empty, err
 		}
-		if claim.State != wire.ClaimCurrent || claim.Revision != ref.Revision {
+		if claim.ref.Revision != ref.Revision {
+			return empty, knowledge.ErrRevisionConflict
+		}
+		claims = append(claims, claim)
+	}
+	views, err := s.reviewClaims(ctx, input.Project, claims, false)
+	if err != nil {
+		return empty, err
+	}
+	for _, claim := range views {
+		if claim.State != wire.ClaimCurrent {
 			return empty, knowledge.ErrRevisionConflict
 		}
 	}
@@ -131,88 +160,94 @@ func (s *store) prepareWork(ctx context.Context, input wire.WorkAccept, document
 	})
 }
 
-func (l *library) readWork(ctx context.Context, input wire.WorkRead) (wire.WorkView, error) {
-	view := wire.WorkView{State: "current", Claims: []wire.ClaimRead{}}
-	if err := requireProject(input.Project); err != nil {
-		return view, err
+type workRecord struct {
+	receipt wire.WorkReceipt
+	title   string
+	method  wire.ResearchMethod
+	saved   workVersion
+}
+
+const workSelection = `SELECT w.id,w.revision,w.title,w.method_version,w.work,m.method
+	FROM research_work w JOIN research_methods m ON m.project=w.project AND m.version=w.method_version
+	WHERE w.project=?`
+
+func scanWork(scan func(...any) error) (workRecord, error) {
+	var w workRecord
+	err := scan(&w.receipt.ID, &w.receipt.Revision, &w.title, &w.receipt.MethodVersion, storedWork.Into(&w.saved), storedMethod.Into(&w.method))
+	return w, err
+}
+
+func (w workRecord) review(claims []wire.ClaimRead, evidence researchartifact.Evidence) wire.WorkView {
+	view := wire.WorkView{
+		WorkSummary: wire.WorkSummary{WorkReceipt: w.receipt, Changes: []wire.WorkChange{}},
+		State:       "recheck",
+		Claims:      claims,
 	}
-	view.ID = input.ID
-	var method wire.ResearchMethod
-	var saved workVersion
-	var hidden bool
-	err := l.store.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
-		err := l.store.db.Executor(ctx).QueryRowContext(ctx, `SELECT w.revision,w.title,w.method_version,w.work,m.method
-			FROM research_work w JOIN research_methods m USING(project)
-			WHERE w.method_version=m.version AND w.project=? AND w.id=? AND (?=0 OR w.revision=?)
-			ORDER BY w.revision DESC LIMIT 1`, input.Project, input.ID, input.Revision, input.Revision).
-			Scan(&view.Revision, &view.Title, &view.MethodVersion, storedWork.Into(&saved), storedMethod.Into(&method))
-		if errors.Is(err, sql.ErrNoRows) {
-			return knowledge.ErrNotFound
+	changed := false
+	for _, claim := range claims {
+		if claim.State == wire.ClaimUnavailable {
+			view.Changes = []wire.WorkChange{wire.WorkWithheld}
+			return view
 		}
-		if err != nil {
-			return err
+		changed = changed || claim.Superseded || claim.State == wire.ClaimRecheck
+	}
+	view.Title, view.Method = w.title, &w.method
+	if !evidence.Available || evidence.AcceptedSHA256 != w.saved.SHA256 {
+		view.Changes = append(view.Changes, wire.DocumentUnavailable)
+	} else {
+		view.Artifact, view.Evidence = &w.saved.Artifact, &evidence
+		if evidence.Head != w.saved.Artifact.Revision {
+			view.Changes = append(view.Changes, wire.DocumentChanged)
 		}
-		for _, ref := range saved.Claims {
-			exact, err := l.store.readClaim(ctx, wire.ClaimReadInput{Project: input.Project, ID: ref.ID, Revision: ref.Revision})
+	}
+	if changed {
+		view.Changes = append(view.Changes, wire.ClaimsChanged)
+	}
+	if len(view.Changes) == 0 {
+		view.State = "current"
+	}
+	return view
+}
+
+func (l *library) readWork(ctx context.Context, input wire.WorkRead) (wire.WorkView, error) {
+	if err := requireProject(input.Project); err != nil {
+		return wire.WorkView{}, err
+	}
+	// The artifact call may outlive a material's Project grant. Select the
+	// immutable Work first and review its exact claims only after the call.
+	var w workRecord
+	err := l.store.db.Read(ctx, func(reader framesqlite.Reader) error {
+		var err error
+		w, err = scanWork(reader.QueryRowContext(ctx, workSelection+
+			` AND w.id=? AND (?=0 OR w.revision=?) ORDER BY w.revision DESC LIMIT 1`, input.Project, input.ID, input.Revision, input.Revision).Scan)
+		return err
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return wire.WorkView{}, knowledge.ErrNotFound
+	}
+	if err != nil {
+		return wire.WorkView{}, err
+	}
+	evidence, err := l.readArtifact(ctx, input.Project, w.saved.Artifact)
+	if err != nil {
+		return wire.WorkView{}, err
+	}
+	var view wire.WorkView
+	err = l.store.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
+		claims := make([]claimRecord, 0, len(w.saved.Claims))
+		for _, ref := range w.saved.Claims {
+			exact, err := l.store.selectClaim(ctx, input.Project, ref.ID, ref.Revision)
 			if err != nil {
 				return err
 			}
-			var head int64
-			if err := l.store.db.Executor(ctx).QueryRowContext(ctx, `SELECT MAX(revision) FROM research_claims WHERE project=? AND id=?`, input.Project, ref.ID).Scan(&head); err != nil {
-				return err
-			}
-			if exact.State != wire.ClaimCurrent || head != ref.Revision {
-				view.State = "recheck"
-			}
-			hidden = hidden || exact.State == wire.ClaimUnavailable
-			view.Claims = append(view.Claims, exact)
+			claims = append(claims, exact)
 		}
-		return nil
-	})
-	if err != nil {
-		return view, err
-	}
-	if hidden {
-		view.Title = ""
-		return view, nil
-	}
-	view.Method = &method
-	evidence, err := l.readArtifact(ctx, input.Project, saved.Artifact)
-	if err != nil {
-		return view, err
-	}
-	if !evidence.Available || evidence.AcceptedSHA256 != saved.SHA256 {
-		view.State = "recheck"
-		return view, nil
-	}
-	if evidence.Head != saved.Artifact.Revision {
-		view.State = "recheck"
-	}
-	view.Artifact, view.Evidence = &saved.Artifact, &evidence
-	return view, nil
-}
-
-func (s *store) listWork(ctx context.Context, input wire.ProjectScope) ([]wire.WorkReceipt, error) {
-	result := []wire.WorkReceipt{}
-	if err := requireProject(input.Project); err != nil {
-		return result, err
-	}
-	err := s.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
-		rows, err := s.db.Executor(ctx).QueryContext(ctx, `SELECT w.id,w.revision,w.method_version FROM research_work w
-			WHERE w.project=? AND w.revision=(SELECT MAX(h.revision) FROM research_work h WHERE h.project=w.project AND h.id=w.id)
-			ORDER BY w.rowid DESC`, input.Project)
+		reviewed, err := l.store.reviewClaims(ctx, input.Project, claims, true)
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var work wire.WorkReceipt
-			if err := rows.Scan(&work.ID, &work.Revision, &work.MethodVersion); err != nil {
-				return err
-			}
-			result = append(result, work)
-		}
-		return rows.Err()
+		view = w.review(reviewed, evidence)
+		return nil
 	})
-	return result, err
+	return view, err
 }

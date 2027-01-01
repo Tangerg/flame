@@ -403,23 +403,12 @@ export class VisualResearch {
         return this.#read(input as Input<"material">);
       case METHODS.search:
         return this.#search(input as Input<"search">);
-      case METHODS.claims:
-        if ((input as Input<"claims">).project !== PROJECT) return [];
-        return this.#heads().map(({ id, revision }) => {
-          const { state, statement } = this.#claim(id, revision);
-          return { id, revision, state, statement };
-        }) satisfies Output<"claims">;
+      case METHODS.review:
+        return this.#review(input as Input<"review">);
       case METHODS.claim: {
         const { id, revision } = input as Input<"claim">;
         return this.#claim(id, revision);
       }
-      case METHODS.works:
-        if ((input as Input<"works">).project !== PROJECT) return [];
-        return this.#works.map(({ id, revision }) => ({
-          id,
-          revision,
-          methodVersion: "0".repeat(64),
-        })) satisfies Output<"works">;
       case METHODS.work:
         return this.#work((input as Input<"work">).id);
       case METHODS.importText:
@@ -683,6 +672,30 @@ export class VisualResearch {
     return { kept, text: passageText(pagesOf(text)[page - 1] ?? "", passage) };
   }
 
+  #review(input: Input<"review">): Output<"review"> {
+    const materials = this.#list(input);
+    if (input.project !== PROJECT) return { materials, claims: [], works: [], unread: 0 };
+    const claims = this.#heads().map(({ id, revision }) => {
+      const { state, statement } = this.#claim(id, revision);
+      return { id, revision, state, statement };
+    });
+    if (this.state === "unread")
+      return { materials, claims, works: [], unread: this.#works.length };
+    const works = this.#works.map(({ id }) => {
+      const { revision, methodVersion, title, method, evidence, changes } = this.#work(id);
+      return {
+        id,
+        revision,
+        methodVersion,
+        title,
+        methodName: method?.name,
+        documentTitle: evidence?.title,
+        changes,
+      };
+    });
+    return { materials, claims, works, unread: 0 };
+  }
+
   #claim(id: string, revision?: number): ClaimText {
     const claim = this.#claims.findLast(
       (claim) => claim.id === id && (revision === undefined || claim.revision === revision),
@@ -702,7 +715,12 @@ export class VisualResearch {
         }
       );
     });
-    const known = { id, revision: claim.revision, acceptedAt: claim.acceptedAt };
+    const known = {
+      id,
+      revision: claim.revision,
+      acceptedAt: claim.acceptedAt,
+      superseded: this.#claims.some((other) => other.id === id && other.revision > claim.revision),
+    };
     const shown = evidence.filter((item) => item !== undefined);
     if (shown.length < evidence.length) return { ...known, state: "unavailable", evidence: [] };
     return {
@@ -723,19 +741,21 @@ export class VisualResearch {
     const claims = work.claims.map(({ id, revision }) => this.#claim(id, revision));
     const known = { id, revision: work.revision, methodVersion: "0".repeat(64), claims };
     if (claims.some(({ state }) => state === "unavailable")) {
-      return { ...known, title: "", state: "recheck" };
+      return { ...known, title: "", state: "recheck", changes: ["withheld"] };
     }
     const document = this.#documents.get(work.artifact.id);
-    const heads = new Map(this.#heads().map(({ id, revision }) => [id, revision]));
-    const isCurrent =
-      claims.every(
-        ({ id, revision, state }) => state === "current" && heads.get(id) === revision,
-      ) && document?.head === work.artifact.revision;
+    const changes: Work["changes"] = [];
+    if (!document) changes.push("gone");
+    else if (document.head !== work.artifact.revision) changes.push("document");
+    if (claims.some(({ state, superseded }) => superseded || state !== "current")) {
+      changes.push("claims");
+    }
     return {
       ...known,
       title: work.title,
       method: work.method,
-      state: isCurrent ? "current" : "recheck",
+      state: changes.length ? "recheck" : "current",
+      changes,
       ...(document && {
         artifact: work.artifact,
         evidence: { available: true, ...document },

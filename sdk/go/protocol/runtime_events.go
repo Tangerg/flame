@@ -117,6 +117,18 @@ func (e CatalogEvent) Affects(names ...TopicName) bool {
 	return e.Invalidate != nil && slices.Contains(names, e.Invalidate.Topic.Name)
 }
 
+// SessionID identifies the affected Session when the event narrows the
+// change to one. An empty ID means to refresh the subscribed scope.
+func (e CatalogEvent) SessionID() string {
+	if e.Invalidate == nil {
+		return ""
+	}
+	if ref := e.Invalidate.Ref; ref != nil && ref.Type == "Session" {
+		return ref.ID
+	}
+	return e.Invalidate.Topic.SessionID
+}
+
 func (t Topic) Equal(other Topic) bool {
 	return t.Name == other.Name && t.SessionID == other.SessionID && t.ProjectID == other.ProjectID &&
 		t.WorkspaceID == other.WorkspaceID && t.WatchID == other.WatchID &&

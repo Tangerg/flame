@@ -107,7 +107,7 @@ export async function visualRenderers(runtimeClient: () => FlameClient, genui = 
             id: `visual:${renderer.key}`,
             title: { text: entry.title },
             inlineResult: "inlineResult" in entry && entry.inlineResult === true,
-            installationId: sources.component.installationId,
+            release: sources.component,
             selector,
             component: (props) =>
               createElement(RecordedToolComponent, {

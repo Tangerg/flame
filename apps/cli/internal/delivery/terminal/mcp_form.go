@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/scene"
@@ -27,7 +28,7 @@ func (m *mcpScreens) openMCPServerForm(mode mcpFormMode, server protocol.MCPServ
 			return
 		}
 		if !m.session.context.current(presentation) {
-			m.warn(repeatInSession)
+			m.Warn(repeatInSession)
 			return
 		}
 		flow := newMCPFormFlow(mode, server)
@@ -35,7 +36,7 @@ func (m *mcpScreens) openMCPServerForm(mode mcpFormMode, server protocol.MCPServ
 		flow.workspaceID = m.session.Workspace.ID
 		m.showMCPFormStep(flow)
 	}) {
-		m.warn(mcpOperation.busy().Error())
+		m.Warn(mcpOperation.busy().Error())
 	}
 }
 
@@ -52,13 +53,13 @@ func (m *mcpScreens) showMCPFormStep(flow *mcpFormFlow) {
 	}
 	fields, secretFields, capture := m.mcpFormFields(flow)
 	flow.secretFields = append(flow.secretFields, secretFields...)
-	var dialog *dialogFrame
+	var dialog *control.Dialog
 	// A step's callbacks act only while this step is the one presented.
 	superseded := func() bool {
 		return m.form != flow || flow.dialog != dialog || flow.state != mcpFormEditing
 	}
-	config := formDialogConfig{title: flow.title(), submit: flow.submitLabel, leave: "back"}
-	config.FormConfig = base.FormConfig{Fields: fields, Gap: formGap, Submit: func(base.SubmissionID) (scene.ActionState, error) {
+	config := control.FormConfig{Title: flow.title(), Fields: fields, Verb: flow.submitLabel, Leave: "back"}
+	config.Submit = func(base.SubmissionID) (scene.ActionState, error) {
 		if superseded() {
 			return scene.Unchanged, nil
 		}
@@ -69,8 +70,8 @@ func (m *mcpScreens) showMCPFormStep(flow *mcpFormFlow) {
 		}
 		m.submitMCPForm(flow)
 		return scene.Applied, nil
-	}}
-	config.closeRequest = func() {
+	}
+	config.CloseRequest = func() {
 		if superseded() {
 			return
 		}
@@ -82,11 +83,11 @@ func (m *mcpScreens) showMCPFormStep(flow *mcpFormFlow) {
 		m.closeMCPForm(flow)
 	}
 	step, total := flow.progress()
-	config.note = fmt.Sprintf("%d of %d", step, total)
+	config.Note = fmt.Sprintf("%d of %d", step, total)
 	if step == 1 {
-		config.leave = "cancel"
+		config.Leave = "cancel"
 	}
-	dialog = m.stack.form(config)
+	dialog = m.stack.Form(config)
 	flow.dialog = dialog
 	dialog.Show()
 }
@@ -119,28 +120,28 @@ func (m *mcpFormFlow) submitLabel() string {
 func (m *mcpScreens) submitMCPForm(flow *mcpFormFlow) {
 	submission, err := flow.prepare(m.service)
 	if err != nil {
-		flow.dialog.warn(err.Error())
+		flow.dialog.Warn(err.Error())
 		return
 	}
 	if submission == nil {
 		m.closeMCPForm(flow)
-		m.tell("nothing to change")
+		m.Tell("nothing to change")
 		return
 	}
 	if !m.tasks.admissionMutation(mcpOperation, submission.work, func(result mcpFormResult, err error) {
 		m.settleMCPForm(flow, submission.text, result, err)
 	}) {
-		flow.dialog.warn(mcpOperation.busy().Error())
+		flow.dialog.Warn(mcpOperation.busy().Error())
 		return
 	}
 	flow.state = mcpFormPending
 	m.showMCPFormSubmission(flow)
-	flow.dialog.tell(submission.text.doing)
+	flow.dialog.Tell(submission.text.doing)
 }
 
 // settleMCPForm opens the form again when there is a reason to submit it again.
 func (m *mcpScreens) settleMCPForm(flow *mcpFormFlow, text wording, result mcpFormResult, err error) {
-	var to notices = m
+	var to control.Notices = m
 	unready := flow.mode == mcpFormProbe && result.status.State != protocol.MCPServerReady
 	switch {
 	case flow.state == mcpFormClosed:
@@ -157,13 +158,13 @@ func (m *mcpScreens) settleMCPForm(flow *mcpFormFlow, text wording, result mcpFo
 	case flow.mode == mcpFormProbe:
 		tellServerTest(to, result.tested, result.status)
 	default:
-		to.tell(text.done)
+		to.Tell(text.done)
 	}
 }
 
 func (m *mcpScreens) showMCPFormSubmission(flow *mcpFormFlow) {
 	flow.dialog.Dismiss()
-	flow.dialog = m.stack.form(formDialogConfig{title: "Submitting MCP form", closeRequest: func() {
+	flow.dialog = m.stack.Form(control.FormConfig{Title: "Submitting MCP form", CloseRequest: func() {
 		if flow.state == mcpFormPending {
 			m.closeMCPForm(flow)
 		}
@@ -223,14 +224,14 @@ func secret[T comparable](s *mcpFieldSet, label, placeholder string, value *stri
 
 func (s *mcpFieldSet) line(label string, config base.EditorConfig, value *string, check func(string) error) (*base.Editor, *base.Field) {
 	config.Initial, config.Clipboard = *value, s.clipboard
-	editor, field := lineField(label, config, check)
+	editor, field := control.LineField(label, config, check)
 	s.capture = append(s.capture, func() { *value = editor.Text() })
 	s.fields = append(s.fields, field)
 	return editor, field
 }
 
 func choiceField[T comparable](s *mcpFieldSet, label string, options []base.Option[T], value *T) *base.Select[T] {
-	choice := base.NewSelect(base.SelectConfig[T]{Initial: *value, OptionsConfig: base.OptionsConfig[T]{Items: options, Row: drawOption[T](s.theme)}})
+	choice := base.NewSelect(base.SelectConfig[T]{Initial: *value, OptionsConfig: base.OptionsConfig[T]{Items: options, Row: control.DrawOption[T](s.theme)}})
 	s.capture = append(s.capture, func() { *value = choice.Value() })
 	s.fields = append(s.fields, base.NewField(base.FieldConfig{Label: label, Control: choice}))
 	return choice
@@ -240,7 +241,7 @@ func (s *mcpFieldSet) generalFields(flow *mcpFormFlow) {
 	draft := &flow.draft
 	updating := flow.mode == mcpFormUpdate
 	if !updating {
-		s.text("Server name", "docs", &draft.name, requiredText)
+		s.text("Server name", "docs", &draft.name, control.Required)
 	}
 	choiceField(s, "Enabled", []base.Option[bool]{{Label: "Enabled", Value: true}, {Label: "Disabled", Value: false}}, &draft.enabled)
 	s.text("Description", "Optional description", &draft.description, nil)
@@ -254,12 +255,12 @@ func (s *mcpFieldSet) generalFields(flow *mcpFormFlow) {
 
 func (s *mcpFieldSet) httpFields(flow *mcpFormFlow) {
 	draft := &flow.draft
-	s.text("HTTP URL", "https://mcp.example/tools", &draft.url, requiredText)
+	s.text("HTTP URL", "https://mcp.example/tools", &draft.url, control.Required)
 	secretOptions := mcpSecretOptions(flow.mode)
 	authorizationMode := choiceField(s, "Authorization change", secretOptions, &draft.authorizationMode)
 	secret(s, "Authorization value", "Bearer …", &draft.authorization, authorizationMode, func(value string) error {
 		if authorizationMode.Value().SetsValue() {
-			return requiredText(value)
+			return control.Required(value)
 		}
 		return nil
 	})

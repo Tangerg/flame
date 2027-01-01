@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 	"strconv"
 	"strings"
 	"sync"
@@ -16,30 +15,29 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
+// An empty SessionID from the subscription covers the entire catalog.
+const allSessions = ""
+
 // follower brings the index to what Runtime has.
 type follower struct {
 	index *history.Index
 	setup backend.Setup
 	wake  chan struct{}
 
-	mu sync.Mutex
-	// Each change gets a number, so one that arrives while its Session is being
-	// read asks for another read. A read that failed leaves its number for the
-	// next round.
-	changes uint64
-	catalog uint64
-	stale   map[string]uint64
+	mu      sync.Mutex
+	reading bool
+	stale   map[string]bool
 }
 
 func newFollower(index *history.Index, setup backend.Setup) *follower {
-	return &follower{index: index, setup: setup, wake: make(chan struct{}, 1), changes: 1, catalog: 1, stale: make(map[string]uint64)}
+	return &follower{index: index, setup: setup, wake: make(chan struct{}, 1), stale: map[string]bool{allSessions: true}}
 }
 
 // behind reports that the index lacks something Runtime has.
 func (f *follower) behind() bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.catalog != 0 || len(f.stale) > 0
+	return f.reading || len(f.stale) > 0
 }
 
 func (f *follower) start(ctx context.Context) error {
@@ -63,12 +61,7 @@ func (f *follower) start(ctx context.Context) error {
 
 func (f *follower) changed(event protocol.CatalogEvent) {
 	f.mu.Lock()
-	f.changes++
-	if event.Invalidate != nil && event.Invalidate.Topic.SessionID != "" {
-		f.stale[event.Invalidate.Topic.SessionID] = f.changes
-	} else {
-		f.catalog = f.changes
-	}
+	f.stale[event.SessionID()] = true
 	f.mu.Unlock()
 	select {
 	case f.wake <- struct{}{}:
@@ -90,70 +83,63 @@ func (f *follower) follow(ctx context.Context) {
 }
 
 func (f *follower) catchUp(ctx context.Context) error {
+	// Changes during this read belong to the next one, even for the same Session.
 	f.mu.Lock()
-	catalog, stale := f.catalog, maps.Clone(f.stale)
+	stale := f.stale
+	f.stale = make(map[string]bool)
+	f.reading = true
 	f.mu.Unlock()
-	var failures []error
-	if catalog != 0 {
-		unread, err := f.readCatalog(ctx)
-		if err != nil {
-			return err
+
+	unread := make(map[string]error)
+	if stale[allSessions] {
+		if err := f.readCatalog(ctx, unread); err != nil {
+			unread[allSessions] = err
 		}
-		f.mu.Lock()
-		if f.catalog == catalog {
-			f.catalog = 0
+	} else {
+		for id := range stale {
+			if err := f.refresh(ctx, id); err != nil {
+				unread[id] = err
+			}
 		}
-		for id, err := range unread {
-			failures = append(failures, err)
-			f.stale[id] = max(f.stale[id], catalog)
-		}
-		f.mu.Unlock()
 	}
-	for id, change := range stale {
-		if err := f.refresh(ctx, id); err != nil {
-			failures = append(failures, err)
-			continue
-		}
-		f.mu.Lock()
-		if f.stale[id] == change {
-			delete(f.stale, id)
-		}
-		f.mu.Unlock()
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.reading = false
+	var failures []error
+	for id, err := range unread {
+		f.stale[id] = true
+		failures = append(failures, err)
 	}
 	return errors.Join(failures...)
 }
 
-// readCatalog reads every Session and returns why some could not be read.
-func (f *follower) readCatalog(ctx context.Context) (unread map[string]error, err error) {
-	var cards []protocol.SessionCard
+func (f *follower) readCatalog(ctx context.Context, unread map[string]error) error {
+	var ids []string
 	var pages pagination.Traversal
 	for done := false; !done; done = pages.Cursor() == "" {
 		page, err := f.setup.Runtime.ListSessions(ctx, protocol.ListSessionsRequest{PageQuery: protocol.PageQuery{Cursor: pages.Cursor()}})
 		if err != nil {
-			return nil, err
+			return err
 		}
-		cards = append(cards, page.Data...)
 		if err := pages.Advance(page.NextCursor); err != nil {
-			return nil, err
+			return err
 		}
-	}
-	ids := make([]string, len(cards))
-	for i, card := range cards {
-		ids[i] = card.ID
-	}
-	if err := f.index.Retain(ctx, ids); err != nil {
-		return nil, err
-	}
-	unread = make(map[string]error)
-	for _, card := range cards {
-		if err := f.read(ctx, card); err != nil {
-			if ctx.Err() != nil {
-				return nil, err
+		for _, card := range page.Data {
+			session, ok := searchable(card)
+			if !ok {
+				continue
 			}
-			unread[card.ID] = err
+			ids = append(ids, session.ID)
+			if err := f.read(ctx, session); err != nil {
+				if ctx.Err() != nil {
+					return err
+				}
+				unread[session.ID] = err
+			}
 		}
 	}
-	return unread, nil
+	return f.index.Retain(ctx, ids)
 }
 
 func (f *follower) refresh(ctx context.Context, id string) error {
@@ -164,15 +150,25 @@ func (f *follower) refresh(ctx context.Context, id string) error {
 	if err != nil {
 		return fmt.Errorf("session %s: %w", id, err)
 	}
-	return f.read(ctx, info.SessionCard)
+	session, ok := searchable(info.SessionCard)
+	if !ok {
+		return f.index.Forget(ctx, id)
+	}
+	return f.read(ctx, session)
 }
 
-func (f *follower) read(ctx context.Context, card protocol.SessionCard) error {
-	session := history.Session{
-		ID: card.ID, HistoryID: card.HistoryID, LastRoot: card.LastRootID(),
-		Title: card.Title, ProjectID: card.ProjectID, WorkspaceID: card.WorkspaceID,
+func searchable(card protocol.SessionCard) (history.Session, bool) {
+	if card.LastRoot == nil {
+		return history.Session{}, false
 	}
-	known, newest, err := f.index.Session(ctx, card.ID)
+	return history.Session{
+		ID: card.ID, HistoryID: card.HistoryID, LastRoot: card.LastRoot.ID,
+		Title: card.Title, ProjectID: card.ProjectID, WorkspaceID: card.WorkspaceID,
+	}, true
+}
+
+func (f *follower) read(ctx context.Context, session history.Session) error {
+	known, newest, err := f.index.Session(ctx, session.ID)
 	if err != nil || known == session {
 		return err
 	}
@@ -187,7 +183,7 @@ func (f *follower) read(ctx context.Context, card protocol.SessionCard) error {
 		err = f.index.Keep(ctx, session, said)
 	}
 	if err != nil {
-		return fmt.Errorf("session %s: %w", card.ID, err)
+		return fmt.Errorf("session %s: %w", session.ID, err)
 	}
 	return nil
 }
@@ -195,13 +191,15 @@ func (f *follower) read(ctx context.Context, card protocol.SessionCard) error {
 // said returns the messages after the ordinal. A message can still change until
 // its Run has finished.
 func (f *follower) said(ctx context.Context, key protocol.SessionKey, after int64) ([]history.Said, error) {
+	request := protocol.ListItemsRequest{
+		SessionKey: key, AfterOrdinal: strconv.FormatInt(after, 10),
+		Kind: []protocol.ItemKind{protocol.ItemUser, protocol.ItemAssistant}, Order: protocol.ItemOrderDesc, IncludeChildren: new(false),
+	}
 	var said []history.Said
 	var pages pagination.Traversal
 	for done := false; !done; done = pages.Cursor() == "" {
-		page, err := f.setup.Runtime.ListItems(ctx, protocol.ListItemsRequest{
-			SessionKey: key, PageQuery: protocol.PageQuery{Cursor: pages.Cursor()},
-			Kind: []protocol.ItemKind{protocol.ItemUser, protocol.ItemAssistant}, Order: protocol.ItemOrderDesc, IncludeChildren: new(false),
-		})
+		request.Cursor = pages.Cursor()
+		page, err := f.setup.Runtime.ListItems(ctx, request)
 		if err != nil {
 			return nil, err
 		}
@@ -210,18 +208,16 @@ func (f *follower) said(ctx context.Context, key protocol.SessionKey, after int6
 			finished[run.ID] = run.Status == protocol.RunStatusFinished
 		}
 		for _, item := range page.Data {
+			if !finished[item.RunID] {
+				continue
+			}
 			ordinal, err := strconv.ParseInt(item.Ordinal, 10, 64)
 			if err != nil {
 				return nil, fmt.Errorf("the ordinal of %s: %w", item.ID, err)
 			}
-			if ordinal <= after {
-				return said, nil
-			}
-			if finished[item.RunID] {
-				said = append(said, history.Said{
-					Message: history.Message{ItemID: item.ID, Ordinal: ordinal, Author: item.Kind, SentAt: item.CreatedAt},
-					Text:    messageText(item),
-				})
+			message := history.Message{ItemID: item.ID, Ordinal: ordinal, Author: item.Kind, SentAt: item.CreatedAt}
+			if visible := message.Visible(messageText(item)); strings.TrimSpace(visible) != "" {
+				said = append(said, history.Said{Message: message, VisibleText: visible})
 			}
 		}
 		if err := pages.Advance(page.NextCursor); err != nil {

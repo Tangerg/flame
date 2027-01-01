@@ -1,11 +1,14 @@
 package wire
 
-import "github.com/Tangerg/flame/sdk/go/plugin/researchartifact"
+import (
+	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
+	"github.com/Tangerg/flame/sdk/go/plugin/researchartifact"
+)
 
 const (
-	AcceptWork = "flame.knowledgebase/accept-work.v1"
-	ReadWork   = "flame.knowledgebase/read-work.v1"
-	ListWork   = "flame.knowledgebase/list-work.v1"
+	AcceptWork    = "flame.knowledgebase/accept-work.v1"
+	ReadWork      = "flame.knowledgebase/read-work.v1"
+	ReviewProject = "flame.knowledgebase/review-project.v1"
 )
 
 type ClaimRef struct {
@@ -55,9 +58,36 @@ type WorkReceipt struct {
 	MethodVersion string `json:"methodVersion"`
 }
 
+type WorkChange string
+
+const (
+	ClaimsChanged       WorkChange = "claims"
+	DocumentChanged     WorkChange = "document"
+	DocumentUnavailable WorkChange = "gone"
+	WorkWithheld        WorkChange = "withheld"
+)
+
+func (WorkChange) JSONSchemaEnum() []string {
+	return []string{string(ClaimsChanged), string(DocumentChanged), string(DocumentUnavailable), string(WorkWithheld)}
+}
+
 type WorkSummary struct {
 	WorkReceipt
-	Title string `json:"title"`
+	Title   string       `json:"title"`
+	Changes []WorkChange `json:"changes"`
+}
+
+type ListedWork struct {
+	WorkSummary
+	MethodName    string `json:"methodName,omitempty"`
+	DocumentTitle string `json:"documentTitle,omitempty"`
+}
+
+type ProjectReview struct {
+	Materials []knowledge.Summary `json:"materials"`
+	Claims    []ClaimSummary      `json:"claims"`
+	Works     []ListedWork        `json:"works"`
+	Unread    int                 `json:"unread" jsonschema:"minimum=0" jsonschema_description:"Number of Works omitted because their deliverable provider failed."`
 }
 
 type WorkView struct {

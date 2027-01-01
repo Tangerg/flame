@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -40,11 +41,11 @@ type agentDashboard struct {
 	review          func()
 	openingReview   *agentReviewTarget
 	stopRun         func(conversation.Card, protocol.CancelRunRequest)
-	notices         notices
+	notices         control.Notices
 
 	theme            kit.Theme
 	areas            []image.Rectangle
-	said             notice
+	said             control.Notice
 	previewWorkspace string
 }
 
@@ -91,7 +92,7 @@ func (a *app) showDashboard() {
 		})
 	}
 	if err := a.registerAgentCommands(d); err != nil {
-		a.status.warn(err.Error())
+		a.status.Warn(err.Error())
 		return
 	}
 	b.showCatalog(d)
@@ -130,7 +131,7 @@ func (s *sessionCenterPane) selectAgent(selected conversation.Card, changed bool
 		}
 		if lostTarget {
 			s.focusOverview()
-			d.notices.tell("selection changed · previous reply draft kept")
+			d.notices.Tell("selection changed · previous reply draft kept")
 		}
 	}
 }

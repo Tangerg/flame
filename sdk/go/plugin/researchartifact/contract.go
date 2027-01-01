@@ -9,7 +9,11 @@ import (
 )
 
 type Request struct {
-	Project  string `json:"project" jsonschema:"minLength=1,maxLength=256"`
+	Project   string     `json:"project" jsonschema:"minLength=1,maxLength=256"`
+	Revisions []Revision `json:"revisions" jsonschema:"minItems=1,maxItems=256"`
+}
+
+type Revision struct {
 	ID       string `json:"id" jsonschema:"pattern=^[a-f0-9]{64}$"`
 	Revision string `json:"revision" jsonschema:"pattern=^[a-f0-9]{64}$"`
 }
@@ -39,7 +43,7 @@ type PDFExtraction struct {
 }
 
 type Methods struct {
-	Read       frame.TypedMethod[Request, Evidence]
+	Read       frame.TypedMethod[Request, []Evidence]
 	ExtractPDF frame.TypedMethod[PDFRequest, PDFExtraction]
 }
 
@@ -57,9 +61,9 @@ type publication struct {
 }
 
 var published = sync.OnceValues(func() (publication, error) {
-	read, err := frame.NewTypedMethod[Request, Evidence](frame.MethodConfig{
-		Name: "flame.research-artifact/read.v1", Kind: frame.Query, Target: extension.ScopeInstallation,
-		Description: "Verify the requested Project document revision and return its content digest and the current revision ID.",
+	read, err := frame.NewTypedMethod[Request, []Evidence](frame.MethodConfig{
+		Name: "flame.research-artifact/read.v2", Kind: frame.Query, Target: extension.ScopeInstallation,
+		Description: "Verify exact document revisions in one Project. Return one result per selection in request order, including unavailable revisions.",
 	})
 	if err != nil {
 		return publication{}, err

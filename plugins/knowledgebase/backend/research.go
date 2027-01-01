@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -27,43 +28,130 @@ type claimVersion struct {
 	AcceptedAt time.Time               `json:"acceptedAt"`
 }
 
-func (s *store) readEvidence(ctx context.Context, project string, citation wire.MaterialCitation) (wire.ClaimEvidence, error) {
-	current, original, err := s.resolveSource(ctx, project, citation.DocumentID, citation.Revision)
-	if err != nil {
-		return wire.ClaimEvidence{}, err
-	}
-	before, valid := citation.Excerpt(original.Content().Text)
-	if !valid {
-		return wire.ClaimEvidence{}, errClaimInvalid
-	}
-	after, present := citation.Excerpt(current.Content().Text)
-	return wire.ClaimEvidence{
-		MaterialCitation: citation, Title: original.Content().Title, Source: original.Content().Source,
-		Excerpt: before, NeedsRecheck: !present || before != after,
-	}, nil
+type claimRecord struct {
+	ref        wire.ClaimRef
+	superseded bool
+	value      claimVersion
 }
 
-func (s *store) renderClaim(ctx context.Context, project, id string, revision int64, source claimVersion) (wire.ClaimRead, error) {
-	view := wire.ClaimRead{
-		ClaimSummary: wire.ClaimSummary{ID: id, Revision: revision, State: wire.ClaimCurrent, Statement: source.Statement},
-		AcceptedAt:   source.AcceptedAt, Reason: source.Reason, Evidence: []wire.ClaimEvidence{},
+const claimSelection = `SELECT r.id,r.revision,r.claim,EXISTS(
+	SELECT 1 FROM research_claims h WHERE h.project=r.project AND h.id=r.id AND h.revision>r.revision)
+	FROM research_claims r WHERE r.project=?`
+
+func scanClaim(scan func(...any) error) (claimRecord, error) {
+	var c claimRecord
+	err := scan(&c.ref.ID, &c.ref.Revision, storedClaim.Into(&c.value), &c.superseded)
+	return c, err
+}
+
+func (s *store) selectClaim(ctx context.Context, project, id string, revision int64) (claimRecord, error) {
+	c, err := scanClaim(s.db.Executor(ctx).QueryRowContext(ctx, claimSelection+
+		` AND r.id=? AND (?=0 OR r.revision=?) ORDER BY r.revision DESC LIMIT 1`, project, id, revision, revision).Scan)
+	if errors.Is(err, sql.ErrNoRows) {
+		return claimRecord{}, knowledge.ErrNotFound
 	}
-	for _, citation := range source.Citations {
-		evidence, err := s.readEvidence(ctx, project, citation)
-		if errors.Is(err, knowledge.ErrNotFound) {
-			// The statement and reason may quote revoked material.
-			view.State, view.Statement, view.Reason, view.Evidence = wire.ClaimUnavailable, "", "", []wire.ClaimEvidence{}
-			return view, nil
+	return c, err
+}
+
+type materialRevision struct {
+	id       string
+	revision int64
+}
+
+type citationCheck struct {
+	claim *wire.ClaimRead
+	ref   *wire.MaterialCitation
+	index int
+}
+
+func (s *store) reviewSource(ctx context.Context, project string, key materialRevision, checks []citationCheck) error {
+	current, original, err := s.resolveSource(ctx, project, key.id, key.revision)
+	if errors.Is(err, knowledge.ErrNotFound) {
+		for _, check := range checks {
+			check.claim.State = wire.ClaimUnavailable
 		}
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	content := original.Content()
+	cited := knowledge.IndexPages(knowledge.SourcePages(content.Text))
+	var latest *knowledge.Lines
+	if current.Revision() != original.Revision() {
+		latest = knowledge.IndexPages(knowledge.SourcePages(current.Content().Text))
+	}
+	for _, check := range checks {
+		before, valid := check.ref.Excerpt(cited)
+		if !valid {
+			return errClaimInvalid
+		}
+		var changed bool
+		if latest != nil {
+			after, present := check.ref.Excerpt(latest)
+			changed = !present || before != after
+		}
+		if changed && check.claim.State == wire.ClaimCurrent {
+			check.claim.State = wire.ClaimRecheck
+		}
+		if check.claim.Evidence != nil {
+			check.claim.Evidence[check.index] = wire.ClaimEvidence{
+				MaterialCitation: *check.ref, Title: content.Title, Source: content.Source,
+				Excerpt: before, NeedsRecheck: changed,
+			}
+		}
+	}
+	return nil
+}
+
+// Review citations together within one project snapshot. Grouping by revision
+// lets all selections share a page index without caching the whole library.
+func (s *store) reviewClaims(ctx context.Context, project string, claims []claimRecord, details bool) ([]wire.ClaimRead, error) {
+	var visible map[string]int64
+	if !details && len(claims) > 0 {
+		var err error
+		visible, err = s.visibleRevisions(ctx, project)
 		if err != nil {
-			return wire.ClaimRead{}, err
+			return nil, err
 		}
-		if evidence.NeedsRecheck {
-			view.State = wire.ClaimRecheck
-		}
-		view.Evidence = append(view.Evidence, evidence)
 	}
-	return view, nil
+	views := make([]wire.ClaimRead, len(claims))
+	pending := make(map[materialRevision][]citationCheck)
+	for i, c := range claims {
+		v := &views[i]
+		v.ID, v.Revision = c.ref.ID, c.ref.Revision
+		v.AcceptedAt, v.Superseded = c.value.AcceptedAt, c.superseded
+		v.State = wire.ClaimCurrent
+		if details {
+			v.Evidence = make([]wire.ClaimEvidence, len(c.value.Citations))
+		} else if slices.ContainsFunc(c.value.Citations, func(ref wire.MaterialCitation) bool { return visible[ref.DocumentID] == 0 }) {
+			v.State = wire.ClaimUnavailable
+			continue
+		}
+		for j := range c.value.Citations {
+			ref := &c.value.Citations[j]
+			// Acceptance already checked every selection at the cited revision.
+			if details || visible[ref.DocumentID] != ref.Revision {
+				key := materialRevision{ref.DocumentID, ref.Revision}
+				pending[key] = append(pending[key], citationCheck{v, ref, j})
+			}
+		}
+	}
+	for key, checks := range pending {
+		if err := s.reviewSource(ctx, project, key, checks); err != nil {
+			return nil, err
+		}
+	}
+	// The statement and reason may quote any revoked passage.
+	for i := range views {
+		v := &views[i]
+		if v.State == wire.ClaimUnavailable {
+			v.Evidence = []wire.ClaimEvidence{}
+			continue
+		}
+		v.Statement, v.Reason = claims[i].value.Statement, claims[i].value.Reason
+	}
+	return views, nil
 }
 
 func (s *store) acceptClaim(ctx context.Context, input wire.ClaimAcceptInput) (pluginstorage.CommandPlan[wire.ClaimReceipt], error) {
@@ -95,17 +183,18 @@ func (s *store) acceptClaim(ctx context.Context, input wire.ClaimAcceptInput) (p
 		return empty, knowledge.ErrCapacity
 	}
 	newVersion := claimVersion{Statement: input.Statement, Reason: input.Reason, Citations: input.Citations, AcceptedAt: time.Now().UTC()}
-	view, err := s.renderClaim(ctx, input.Project, input.ID, head+1, newVersion)
+	candidate := claimRecord{ref: wire.ClaimRef{ID: input.ID, Revision: head + 1}, value: newVersion}
+	views, err := s.reviewClaims(ctx, input.Project, []claimRecord{candidate}, true)
 	if err != nil {
 		return empty, err
 	}
-	switch view.State {
+	switch views[0].State {
 	case wire.ClaimUnavailable:
 		return empty, knowledge.ErrNotFound
 	case wire.ClaimRecheck:
 		return empty, knowledge.ErrRevisionConflict
 	}
-	for _, citation := range view.Evidence {
+	for _, citation := range views[0].Evidence {
 		if strings.TrimSpace(citation.Excerpt) == "" {
 			return empty, errClaimInvalid
 		}
@@ -122,51 +211,37 @@ func (s *store) readClaim(ctx context.Context, input wire.ClaimReadInput) (resul
 		return result, err
 	}
 	err = s.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
-		var claim claimVersion
-		var revision int64
-		err := s.db.Executor(ctx).QueryRowContext(ctx,
-			`SELECT revision,claim FROM research_claims WHERE project=? AND id=? AND (?=0 OR revision=?) ORDER BY revision DESC LIMIT 1`,
-			input.Project, input.ID, input.Revision, input.Revision).Scan(&revision, storedClaim.Into(&claim))
-		if errors.Is(err, sql.ErrNoRows) {
-			return knowledge.ErrNotFound
-		}
+		c, err := s.selectClaim(ctx, input.Project, input.ID, input.Revision)
 		if err != nil {
 			return err
 		}
-		result, err = s.renderClaim(ctx, input.Project, input.ID, revision, claim)
-		return err
+		views, err := s.reviewClaims(ctx, input.Project, []claimRecord{c}, true)
+		if err != nil {
+			return err
+		}
+		result = views[0]
+		return nil
 	})
 	return result, err
 }
 
-func (s *store) listClaims(ctx context.Context, input wire.ProjectScope) ([]wire.ClaimSummary, error) {
-	if err := requireProject(input.Project); err != nil {
+// A Project needs the latest decision for each claim and the exact older
+// decisions still cited by its Work. Only those revisions need a review.
+func (s *store) projectClaims(ctx context.Context, project string, cited map[wire.ClaimRef]bool) ([]claimRecord, error) {
+	rows, err := s.db.Executor(ctx).QueryContext(ctx, claimSelection+` ORDER BY r.id`, project)
+	if err != nil {
 		return nil, err
 	}
-	result := []wire.ClaimSummary{}
-	err := s.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
-		rows, err := s.db.Executor(ctx).QueryContext(ctx,
-			`SELECT r.id, r.revision, r.claim FROM research_claims r JOIN
-			 (SELECT id, MAX(revision) AS revision FROM research_claims WHERE project=? GROUP BY id) h
-			 ON r.id=h.id AND r.revision=h.revision WHERE r.project=? ORDER BY r.id`, input.Project, input.Project)
+	defer rows.Close()
+	var claims []claimRecord
+	for rows.Next() {
+		c, err := scanClaim(rows.Scan)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var id string
-			var revision int64
-			var claim claimVersion
-			if err := rows.Scan(&id, &revision, storedClaim.Into(&claim)); err != nil {
-				return err
-			}
-			view, err := s.renderClaim(ctx, input.Project, id, revision, claim)
-			if err != nil {
-				return err
-			}
-			result = append(result, view.ClaimSummary)
+		if !c.superseded || cited[c.ref] {
+			claims = append(claims, c)
 		}
-		return rows.Err()
-	})
-	return result, err
+	}
+	return claims, rows.Err()
 }

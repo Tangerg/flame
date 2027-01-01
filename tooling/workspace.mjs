@@ -15,6 +15,7 @@ import { prepareNodeArchive } from "./node-companion.mjs";
 import { checkAll, root, run } from "./repository.mjs";
 import {
   goWorkspaceMembers,
+  hostTarget,
   prepareGoDependencies,
   productBuildEnvironment,
   workspaceGoEnvironment,
@@ -557,12 +558,6 @@ async function checkNative() {
     await rm(output, { recursive: true, force: true });
   }
   await checkAll(await goMemberChecks(true));
-}
-
-function hostTarget() {
-  return JSON.parse(
-    run("go", ["env", "-json", "GOOS", "GOARCH"], root, process.env, true),
-  );
 }
 
 async function buildProduct(kind) {

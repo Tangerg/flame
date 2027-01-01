@@ -5,6 +5,7 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"strconv"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
@@ -206,6 +207,12 @@ func (h *handler) ListItems(ctx context.Context, in protocol.ListItemsRequest) (
 	if err != nil {
 		return nil, err
 	}
+	if in.AfterOrdinal != "" {
+		f.Beyond, err = strconv.ParseInt(in.AfterOrdinal, 10, 64)
+		if err != nil {
+			return nil, protocol.ErrInvalidParams
+		}
+	}
 	for _, kind := range in.Kind {
 		f.Kinds = append(f.Kinds, string(kind))
 	}
@@ -222,6 +229,21 @@ func (h *handler) ListItems(ctx context.Context, in protocol.ListItemsRequest) (
 		return nil, wireItemScopeError(wirePageError(err))
 	}
 	return h.presentHistory(ctx, in.SessionKey, window.items, page, h.runControls(page.Runs))
+}
+
+func (h *handler) GetResultOrigins(ctx context.Context, in protocol.ResultOriginsRequest) (*protocol.ResultOrigins, error) {
+	origins, err := h.Queries.ResultOrigins(ctx, in.InvocationIDs, includeChildren(in.IncludeChildren))
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]protocol.ResultOrigin, len(origins))
+	for _, origin := range origins {
+		out[origin.InvocationID] = protocol.ResultOrigin{
+			SessionKey: protocol.SessionKey{SessionID: origin.SessionID.String(), HistoryID: origin.HistoryID},
+			ItemID:     origin.ItemID.String(), Tool: presentToolID(origin.Tool),
+		}
+	}
+	return &protocol.ResultOrigins{Origins: out}, nil
 }
 
 func (h *handler) ListItemResults(ctx context.Context, in protocol.ListResultsRequest) (*protocol.Page[protocol.ResultRecord], error) {

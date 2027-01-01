@@ -8,12 +8,10 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -72,7 +70,6 @@ func (l *Lease) callTool(ctx context.Context, listed Tool, invocation toolcontra
 	if err != nil {
 		return toolcontract.Result{}, rejected(err)
 	}
-	defer l.backends.config.Publish.Notify(invalidation.Notice{Resource: invalidation.PluginData, Source: extension.ContributionSource{InstallationID: installation.String(), Release: l.release.Digest().String()}})
 	result, err := l.sendToolCall(ctx, captured.ID, listed.definition.Effect, pluginsdk.ToolCall{Name: listed.definition.Name, Arguments: []byte(invocation.Arguments()), Execution: execution})
 	if err != nil {
 		return toolcontract.Result{}, err
@@ -108,10 +105,6 @@ func (l *Lease) sendToolCall(ctx context.Context, callID string, effect toolcont
 	if err != nil {
 		return result, err
 	}
-	admitted, err := framevalue.ParseJSON(call.Arguments)
-	if err != nil {
-		return result, err
-	}
 	if effect == toolcontract.EffectSafe {
 		err := l.Call(ctx, process.ToolsExport, func(ctx context.Context, tools frame.Service) error {
 			var err error
@@ -120,6 +113,11 @@ func (l *Lease) sendToolCall(ctx context.Context, callID string, effect toolcont
 		})
 		return result, queryError(ctx, call.Name, err)
 	}
+	admitted, err := framevalue.ParseJSON(call.Arguments)
+	if err != nil {
+		return result, err
+	}
+	defer l.backends.DataChanged(l.actor.Dependency(), "")
 	ended, err := settle(ctx, l, process.ToolsExport,
 		func(ctx context.Context, tools frame.Service) (*pluginsdk.ToolResult, error) {
 			result, err := methods.Call.Command(ctx, tools, command, call)
@@ -169,7 +167,7 @@ func (l *Lease) listTools(ctx context.Context) ([]Tool, error) {
 	if err := tool.ValidateCount(len(catalog.Tools)); err != nil {
 		return nil, err
 	}
-	release := plugin.Dependency{InstallationID: installation, Digest: l.release.Digest()}
+	release := l.actor.Dependency()
 	result := make([]Tool, 0, len(catalog.Tools))
 	for _, definition := range catalog.Tools {
 		if err := tool.ValidateDefinition(definition); err != nil {

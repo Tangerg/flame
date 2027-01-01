@@ -3,6 +3,7 @@ package terminal
 import (
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/scene"
@@ -76,9 +77,9 @@ func (p *promptView) drawEditor(frame scene.Frame) {
 	x := text.Width(suggestion.prefix)
 	hint := ""
 	room := frame.Bounds().Dx() - line.Width()
-	keys := []string{firstKey(editor.Bindings().Map(), base.MoveRight, p.keys)}
+	keys := []string{control.FirstKey(editor.Bindings().Map(), base.MoveRight, p.keys)}
 	if !p.interrupts.parked() {
-		keys = append(keys, firstKey(p.focus, base.FocusNext, p.keys))
+		keys = append(keys, control.FirstKey(p.focus, base.FocusNext, p.keys))
 	}
 	for _, key := range keys {
 		if key == "" {

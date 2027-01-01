@@ -6,6 +6,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
@@ -43,7 +44,16 @@ func registerItemConditions(s *Shapes) {
 		{When: whenPresent("content"), Forbidden: []string{"structured"}},
 	}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ItemReadWindow](), Constraints: []FieldConstraint{{Field: "itemBytes", Kind: ConstraintPositive}}})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListItemsRequest](), Constraints: resourceIDs("runId")})
+	s.valueConstraint(FieldConstraintSpec{
+		GoType:      typeOf[protocol.ListItemsRequest](),
+		Constraints: append(resourceIDs("runId"), wideField("afterOrdinal")),
+	})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ResultOriginsRequest](), Constraints: []FieldConstraint{
+		{Field: "invocationIds", Kind: ConstraintNonEmptyItems},
+		{Field: "invocationIds", Kind: ConstraintMaxItems, Limit: pagination.MaximumPageSize},
+		{Field: "invocationIds", Kind: ConstraintIdentityItems},
+		{Field: "invocationIds", Kind: ConstraintMaxItemLength, Limit: protocol.MaximumResourceIdentityCharacters},
+	}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListResultsRequest](), Constraints: resourceIDs("sessionId", "historyId", "runId")})
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.ListResultsRequest](), Rules: []ConditionalRule{
 		{When: whenPresent("historyId"), Required: []string{"sessionId"}},

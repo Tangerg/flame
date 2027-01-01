@@ -24,7 +24,7 @@ import type { Opened } from "./address";
 import { ReferenceMenu } from "./referenceMenu";
 import { EvidenceRow } from "./evidenceRow";
 import { revisionOf, type Draft } from "./draft";
-import type { Claim, ClaimText, Material, Operations } from "./operations";
+import type { ClaimText, Material, Operations } from "./operations";
 import { evidencePlace, findAgain, quotesOf } from "./passages";
 import { refusalCode, refusalText } from "./refusals";
 
@@ -34,7 +34,6 @@ export function ClaimPage({
   project,
   id,
   revision,
-  head,
   materials,
   isDrafting,
   isAccepting,
@@ -53,8 +52,6 @@ export function ClaimPage({
   id: string;
   /** Absent for whichever version is the newest one. */
   revision: number | undefined;
-  /** The newest version. */
-  head: Claim | undefined;
   materials: readonly Material[];
   /** Another conclusion is being written. */
   isDrafting: boolean;
@@ -96,7 +93,6 @@ export function ClaimPage({
   if (refusalCode(reading.error) === "not_found") {
     return <EmptyState icon={Lightbulb} title={t("claim.gone")} />;
   }
-  const isNewest = !head || claim?.revision === head.revision;
   return (
     <>
       <SnapshotStatus
@@ -108,7 +104,7 @@ export function ClaimPage({
       {claim && (
         <>
           <RecordActions>
-            {isNewest && (
+            {!claim.superseded && (
               <Tooltip disabled={!isDrafting}>
                 <Button
                   variant="tertiary"
@@ -130,7 +126,7 @@ export function ClaimPage({
               t={t}
             />
           </RecordActions>
-          {!isNewest ? (
+          {claim.superseded ? (
             <Notice
               status="warning"
               action={{ label: t("version.showNewest"), onClick: onNewest }}

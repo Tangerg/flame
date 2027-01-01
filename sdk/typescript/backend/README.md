@@ -58,7 +58,9 @@ the resources it needs.
 A model Tool is a query or a command. Register a read with
 `handlers.queryTool` and an effect with `handlers.commandTool`. A command
 Tool requires setup to return a receipt store. This lets the Host recover
-the reply after a lost connection.
+the reply after a lost connection. Runtime notifies contribution readers
+after a command Tool runs. A query sends no such notification.
+
 The descriptor requires a stable `name`, a short action `title`
 for people, a `description` whose first line explains when to use it, and an
 object `inputSchema`. Use `toolSummary` on the backend for the directory's

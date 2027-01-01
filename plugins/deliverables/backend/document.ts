@@ -8,6 +8,7 @@ import {
   type Provenance,
 } from "../contracts/capability";
 import type { Format } from "../contracts/content";
+import type { Command } from "./command";
 import { refusal } from "./refusal";
 
 export function digest(bytes: Uint8Array | string): string {
@@ -35,12 +36,11 @@ export type Origin =
 
 export function revision(
   input: Origin & {
-    command: string;
+    command: Command;
     documentId: string;
     title: string;
     format: Format;
     parent?: string;
-    createdAt: string;
     bytes: Uint8Array;
     provenance: Provenance;
   },
@@ -48,7 +48,7 @@ export function revision(
   const hash = digest(input.bytes);
   const id = digest(
     canonicalJSON({
-      command: input.command,
+      command: input.command.id,
       documentId: input.documentId,
       parent: input.parent ?? null,
       hash,
@@ -58,7 +58,8 @@ export function revision(
     id,
     documentId: input.documentId,
     ...(input.parent ? { parent: input.parent } : {}),
-    createdAt: input.createdAt,
+    createdAt: input.command.at,
+    author: input.command.author,
     operation: input.operation,
     ...(input.operation === "restore" ? { restored: input.restored } : {}),
     format: input.format,

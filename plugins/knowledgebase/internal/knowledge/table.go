@@ -50,7 +50,7 @@ type TableGap struct {
 }
 
 func ReadTable(text string, selection TableSelection) (Table, error) {
-	pages := SourcePages(text)
+	pages := IndexPages(SourcePages(text))
 	headerRange := LineRange{Page: selection.Header.Page, FirstLine: selection.Header.Line, LastLine: selection.Header.Line}
 	heading, found := headerRange.lines(pages)
 	if !found || len(selection.Ranges) == 0 {

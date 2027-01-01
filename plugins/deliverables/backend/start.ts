@@ -186,17 +186,21 @@ function registerArtifacts(
   artifact: Capability,
   application: Application,
 ) {
-  const artifactInput = z.strictObject({
-    project: z.string().min(1).max(256),
-    id: schemas.header.shape.id,
-    revision: schemas.selected.shape.revision,
+  const project = z.string().min(1).max(256);
+  const selection = z.strictObject({
+    project,
+    revisions: z.array(schemas.selected).min(1).max(256),
   });
   handlers.implement(
-    artifact.portable.method("flame.research-artifact/read.v1"),
-    (value) => decodeInput(artifactInput, value),
-    (_context, value) => application.researchEvidence(value),
+    artifact.portable.method("flame.research-artifact/read.v2"),
+    (value) => decodeInput(selection, value),
+    (_context, value) =>
+      value.revisions.map((ref) =>
+        application.researchEvidence(value.project, ref),
+      ),
   );
-  const pdfInput = artifactInput.extend({
+  const pdfInput = schemas.selected.extend({
+    project,
     render: schemas.assessmentInput.shape.assessmentId,
   });
   handlers.implement(

@@ -173,6 +173,8 @@ import type {
   RestartBackendRequest,
   RestorePreview,
   Restored,
+  ResultOrigins,
+  ResultOriginsRequest,
   ResultRecord,
   RetireCommandRequest,
   Retirement,
@@ -309,6 +311,7 @@ const METHOD_NAMES = [
   "items.get",
   "items.list",
   "items.result",
+  "items.resultOrigins",
   "items.results",
   "inputs.get",
   "tasks.create",
@@ -467,6 +470,7 @@ const VALUE_METHOD_NAMES = [
   "items.get",
   "items.list",
   "items.result",
+  "items.resultOrigins",
   "items.results",
   "inputs.get",
   "tasks.create",
@@ -895,6 +899,13 @@ export const WIRE_METHOD_POLICY = {
     pagination: "cursor",
   },
   "items.result": {
+    operation: "query",
+    response: "unary",
+    idempotency: "none",
+    returnsDecision: false,
+    pagination: "none",
+  },
+  "items.resultOrigins": {
     operation: "query",
     response: "unary",
     idempotency: "none",
@@ -1653,6 +1664,9 @@ export const WIRE_CAPABILITY_POLICY: {
   "items.list": [
     { when: [{ field: "includeChildren", operator: "true" }], requires: ["childRuns"] },
   ],
+  "items.resultOrigins": [
+    { when: [{ field: "includeChildren", operator: "true" }], requires: ["childRuns"] },
+  ],
   "items.results": [
     { when: [{ field: "includeChildren", operator: "true" }], requires: ["childRuns"] },
   ],
@@ -1889,6 +1903,7 @@ export interface WireShapes {
   "items.get": { params: GetItemRequest; result: Item };
   "items.list": { params: ListItemsRequest; result: ItemPage };
   "items.result": { params: GetItemRequest; result: ResultRecord };
+  "items.resultOrigins": { params: ResultOriginsRequest; result: ResultOrigins };
   "items.results": { params: ListResultsRequest; result: PageOfResultRecord };
   "inputs.get": { params: GetInputRequest; result: InputRecord };
   "tasks.create": { params: CreateTaskRequest; result: TaskTree };

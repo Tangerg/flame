@@ -8,6 +8,7 @@ import {
 import {
   type WorkspaceComponentContext,
   observeRuntimeSnapshot,
+  snapshotWithdrawn,
 } from "@flame/component-sdk";
 import type { Comparison, ComparisonMode } from "@flame/runtime-client/wire";
 import { parseVisualDiff, readVisualDiff, type VisualDiff } from "./visualDiff";
@@ -73,7 +74,7 @@ export function diffWorkspace(
 
 /**
  * One read at a time: a new comparison or refresh aborts the read it supersedes, and
- * a failed read keeps the last accepted diff.
+ * a failed refresh keeps the last authorized diff.
  */
 export function useDiffRead({
   runtime,
@@ -106,6 +107,19 @@ export function useDiffRead({
   useLayoutEffect(() => {
     accepted.current = read.accepted;
   });
+  const failed = useCallback(
+    (cause: unknown) => {
+      const error = { cause, mode };
+      if (snapshotWithdrawn(cause)) {
+        reading.current?.abort();
+        kept.delete(workspaceId);
+        setRead({ loading: false, error });
+      } else {
+        setRead((previous) => ({ ...previous, loading: false, error }));
+      }
+    },
+    [kept, workspaceId, mode],
+  );
   const refresh = useCallback(async () => {
     reading.current?.abort();
     const controller = new AbortController();
@@ -122,13 +136,10 @@ export function useDiffRead({
       setRead({ loading: false, accepted: next });
       return true;
     } catch (cause) {
-      if (!signal.aborted) {
-        const error = { cause, mode };
-        setRead((previous) => ({ ...previous, loading: false, error }));
-      }
+      if (!signal.aborted) failed(cause);
       return false;
     }
-  }, [runtime, componentSignal, track, mode, workspaceId, kept]);
+  }, [runtime, componentSignal, track, mode, workspaceId, kept, failed]);
   useEffect(() => {
     if (!visible) return;
     setObservationFailed(false);
@@ -136,7 +147,10 @@ export function useDiffRead({
       { runtime, track, signal: componentSignal },
       { topics: [{ name: "workspace", workspaceId, watchId: "diff" }] },
       () => void refresh(),
-      () => setObservationFailed(true),
+      (error) => {
+        if (snapshotWithdrawn(error)) failed(error);
+        else setObservationFailed(true);
+      },
     );
     // The Runtime reports its own edits and Git's. What another application
     // saved is read when the reader comes back.
@@ -151,6 +165,6 @@ export function useDiffRead({
       document.removeEventListener("visibilitychange", returned);
       reading.current?.abort();
     };
-  }, [componentSignal, runtime, track, visible, workspaceId, refresh]);
+  }, [componentSignal, runtime, track, visible, workspaceId, refresh, failed]);
   return { read, refresh, observationFailed };
 }

@@ -119,7 +119,7 @@ func (l *library) read(ctx context.Context, input wire.ReadInput) (wire.Document
 		if input.Page != 0 {
 			return wire.DocumentRead{}, errReadSelection
 		}
-		excerpt, found := input.Range.Excerpt(text)
+		excerpt, found := input.Range.Excerpt(knowledge.IndexPages(pages))
 		if !found {
 			return wire.DocumentRead{}, errReadSelection
 		}
@@ -149,28 +149,22 @@ func (l *library) search(ctx context.Context, input wire.SearchInput) ([]knowled
 	if strings.TrimSpace(input.Query) == "" || utf8.RuneCountInString(input.Query) > knowledge.MaxQueryRunes || input.Limit < 1 || input.Limit > knowledge.MaxResults {
 		return nil, errInvalidSearch
 	}
-	documents, err := l.store.indexedDocuments(ctx, input.Project)
+	// A document may be moved or deleted during the host call. Only check
+	// whether an embedding is needed here. Read the index and sources together afterwards.
+	found, err := l.store.hasDocuments(ctx, input.Project)
 	if err != nil {
 		return nil, err
 	}
-	return l.rank(ctx, documents, input.Query, input.Limit)
-}
-
-func (l *library) rank(ctx context.Context, documents []knowledge.IndexedDocument, query string, limit int) ([]knowledge.Match, error) {
-	matches := []knowledge.Match{}
-	if len(documents) == 0 {
-		return matches, nil
+	if !found {
+		return []knowledge.Match{}, nil
 	}
-	result, err := l.embed(ctx, []string{query})
+	result, err := l.embed(ctx, []string{input.Query})
 	if err != nil {
 		return nil, embeddingFailure(err)
 	}
-	for _, document := range documents {
-		found, err := document.Search(result.Space, result.Vectors[0])
-		if err != nil {
-			return nil, err
-		}
-		matches = append(matches, found...)
+	ranking, err := knowledge.NewRanking(result.Space, result.Vectors[0], input.Limit)
+	if err != nil {
+		return nil, err
 	}
-	return knowledge.Rank(matches, limit), nil
+	return l.store.matches(ctx, input.Project, ranking)
 }
