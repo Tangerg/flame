@@ -110,8 +110,8 @@ type ItemBody struct {
 	Effects    []Effect       `json:"effects,omitzero"`
 	Problem    *FailureData   `json:"problem,omitzero"`
 
-	// For an edit or apply_patch revised at approval, these replace the
-	// submitted Arguments in full. The tool result records what took effect.
+	// For a call revised at approval, these replace the submitted Arguments in
+	// full. The tool result records what took effect.
 	EditedArguments jsontext.Value `json:"editedArguments,omitzero"`
 
 	Asker  *question.Asker  `json:"asker,omitzero"`

@@ -105,9 +105,10 @@ Read the Run outcome to distinguish cancellation from failure.
 The Workbench keeps observing after a stop request until Runtime reports the
 outcome. A Run that finished before cancellation can still show as completed.
 
-In JSON and NDJSON, `outcome.kind` describes the ending. `output` holds what a
-tool call returned, also when it failed, and `feedback` what the user wrote when
-they denied it. A call with the status `unknown` may have taken effect, and its
+In JSON and NDJSON, `outcome.kind` describes the ending. The `arguments` of a
+tool call include what the user edited at approval. `output` holds what the
+call returned, also when it failed, and `feedback` what the user wrote when they
+denied it. A call with the status `unknown` may have taken effect, and its
 `problem.message` says why nobody knows. Run summaries include `stopping` and
 `recovering`.
 The Session picker keeps inherited failures out of its alerts. Open the
@@ -474,9 +475,9 @@ problem once. Adjacent reads and searches share a fold that names their
 targets, or counts them when the list is long. Press `v` for the full
 reader. It opens on what the call returned. A running or retained command
 opens at its output. Press `r` to switch to the arguments, times and
-complete result. If you edited a shell command before approving it, the
-reader shows the reviewed command above the original proposal. The request
-total includes any time spent waiting for approval. Pressing `F9` just after
+complete result. If you edited a call before approving it, the reader shows
+the approved arguments above the original proposal. The request total
+includes any time spent waiting for approval. Pressing `F9` just after
 approval follows the output as soon as the command starts. If Runtime moves
 the command to the background, the open reader keeps following the same
 process.

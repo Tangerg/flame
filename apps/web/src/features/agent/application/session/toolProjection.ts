@@ -209,8 +209,7 @@ export function projectToolCall(
   const submitted = asRecord(body.arguments) ?? {};
   const editedArgs = asRecord(body.editedArguments);
   const args = editedArgs ?? submitted;
-  // The transcript retains the submitted arguments. Its description can refer
-  // to a different command after the owner edits the approval.
+  // The description can still tell what the submitted command was for.
   const tool: ToolPresentation = {
     name: source.name,
     source,
@@ -221,7 +220,7 @@ export function projectToolCall(
         : source.name === "shell"
           ? {
               command: body.target,
-              description: body.target === args.command ? args.description : undefined,
+              description: body.target === submitted.command ? args.description : undefined,
             }
           : source.name === "read" || source.name === "edit"
             ? { ...args, path: body.target }

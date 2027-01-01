@@ -43,6 +43,7 @@ const (
 	commandSection   = "Command"
 	patchSection     = "Requested patch"
 	argumentsSection = "Proposed arguments"
+	approvedSection  = "Approved arguments"
 	requestSection   = "Request"
 	problemSection   = "Problem"
 	reasonSection    = "Reason"
@@ -426,11 +427,16 @@ func toolSections(call conversation.ToolCall, preview []toolSection, detail tool
 	if detail == fullToolDetail || (len(preview) == 0 && (!answered || toolRejected(call))) {
 		if call.ArgumentsText != "" {
 			sections = append(sections, toolSection{Title: argumentsSection, Style: toolSectionCode, Text: call.ArgumentsText})
+		} else if len(call.ProposedJSON) != 0 {
+			sections = append(sections, jsonSection(approvedSection, prettyJSON(call.ArgumentsJSON)))
 		} else if len(call.ArgumentsJSON) != 0 {
 			sections = append(sections, jsonSection(argumentsSection, prettyJSON(call.ArgumentsJSON)))
 		}
 	}
 	if detail == fullToolDetail {
+		if len(call.ProposedJSON) != 0 {
+			sections = append(sections, jsonSection(argumentsSection, prettyJSON(call.ProposedJSON)))
+		}
 		if metadata := requestMetadata(call); len(metadata) > 0 {
 			sections = append(sections, toolSection{Title: requestSection, Style: toolSectionCode, Text: strings.Join(metadata, "\n")})
 		}

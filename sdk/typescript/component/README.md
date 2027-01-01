@@ -136,9 +136,9 @@ operations. `PluginComponentProps` defaults to the workbench context for
 client and installation components. A component never receives the host's
 transport or permission to manage its installation.
 
-For a captured built-in file edit, read `toolResult.editedArgs` when present
-to display the approved version. `toolResult.args` preserves the proposal.
-Read the result and status to find out what was applied.
+Read `toolResult.editedArgs` when present to display what the owner approved
+in place of the proposal in `toolResult.args`. The result and the status tell
+what was applied.
 
 Workspace declarations list distinct `resources`. Use
 `WorkspaceComponentProps<"changes">` for a diff viewer. Compose independent

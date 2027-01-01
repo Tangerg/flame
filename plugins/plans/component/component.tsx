@@ -42,11 +42,11 @@ export function PlanProgress({
 /** Show a committed plan or the literal refusal for this proposal. */
 export function PlanUpdate({ context, locale }: ToolResultComponentProps) {
   const t = useTranslator(catalogs, locale);
-  const { args, result, status } = context.toolResult;
+  const { args, editedArgs, result, status } = context.toolResult;
   if (status !== "ok") {
     return <RecordBody>{recordedResultText(result)}</RecordBody>;
   }
-  const steps = args.steps as Plan;
+  const steps = (editedArgs ?? args).steps as Plan;
   return steps.length ? (
     <Steps items={steps} statusLabel={t} />
   ) : (
