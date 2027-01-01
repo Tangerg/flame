@@ -262,6 +262,38 @@ catalog model when it exposes the same information. Compare the generated
 references and replay captured answers on both versions, including
 positional arguments, validation and inline children.
 
+## React Compiler results
+
+`babel-plugin-react-compiler` 1.0.0 writes three forms wrong, and nothing
+reports it.
+
+- In a function inside a component, `const id = next.current++` takes the new
+  value ([react/react#35205](https://github.com/react/react/issues/35205)).
+- A block whose result is kept forgets a local that it increased. After
+  `if (!entry.read) unread++` in a loop that also builds a list, `unread` is
+  zero in every render that skips the loop
+  ([react/react#38138](https://github.com/react/react/issues/38138)).
+  `unread += 1` is remembered.
+- In `{ first: useRef(null) }`, the hook moves into the block that keeps the object.
+  Only the first render calls it, and the next one fails with another number of
+  hooks. A list and JSX do the same. No report is known in the React repository. The
+  Rust port in Oxc had the same fault
+  ([oxc-project/oxc#27422](https://github.com/oxc-project/oxc/issues/27422)).
+
+In Flame the second tab of the terminal was named "Terminal 3".
+[`compileReact`](../../sdk/typescript/build/react.mjs) puts the operand or the
+name of the hook in parentheses in these places. The compiler does not take that
+form, so it leaves the function as written, and the build warns with the place.
+
+Remove `losesStep`, `losesRef` and the build test when a release gives the examples
+their written result.
+
+Two rarer faults stay open. A kept block that depends on a local and changes it
+compares the next first value with the last final one. `[x, (x = y)]` can refer to a
+name that nothing declares
+([react/react#38905](https://github.com/react/react/issues/38905)). No component of
+Flame is written in either way.
+
 ## TanStack Hotkeys recording guard
 
 The [recording guard](https://github.com/TanStack/hotkeys/blob/main/packages/hotkeys/src/_recording-guard.ts)

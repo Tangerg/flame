@@ -151,6 +151,20 @@ test("bundles typed literal requests and leaves raw template data intact", async
   assert.equal(entry.text, "plain \nline");
 });
 
+test("keeps the value a property had before it was increased", async (t) => {
+  const { output } = await build(t, "entry.js", {
+    "entry.js": `function useNothing() {}
+    export function useTwoNumbers() {
+      useNothing();
+      const box = { next: 1 };
+      const take = () => box.next++;
+      return take() * 10 + take();
+    }`,
+  });
+  const { useTwoNumbers } = await import(pathToFileURL(output));
+  assert.equal(useTwoNumbers(), 12);
+});
+
 for (const dependency of ["node:fs", "fs", "missing-author-dependency"]) {
   test(`refuses the unpackaged browser dependency ${dependency}`, async (t) => {
     await assert.rejects(

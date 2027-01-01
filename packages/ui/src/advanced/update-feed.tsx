@@ -120,14 +120,9 @@ export function UpdateFeed({
     content.current?.focus({ preventScroll: true }),
   );
   const shown = groups.filter((group) => group.entries.length > 0);
-  let unread = 0;
-  let clearable = false;
-  for (const group of shown) {
-    for (const entry of group.entries) {
-      if (!entry.read) unread++;
-      if (entry.state !== "running") clearable = true;
-    }
-  }
+  const entries = shown.flatMap((group) => group.entries);
+  const unread = entries.filter((entry) => !entry.read).length;
+  const clearable = entries.some((entry) => entry.state !== "running");
   function open(action: FeedAction) {
     const origin = opener.current;
     if (!origin) return;
