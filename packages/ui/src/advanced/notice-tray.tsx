@@ -14,6 +14,7 @@ import { useFocusExit, handoffFocus } from "../focus";
 import { Icon, type IconGlyph } from "../basic/font-scale";
 import type { NoticeCommand } from "../basic/notice";
 import { useNoticeActionFocus } from "../notice-focus";
+import { onResize } from "../resize";
 import { ScrollRegion } from "../basic/scroll-region";
 import { themeTransition } from "../theme-motion";
 import { Spinner } from "../basic/spinner";
@@ -90,16 +91,18 @@ function Tray({
         region.parentElement?.closest<HTMLElement>('[role="region"]'),
       );
     };
-    const measure = () => {
-      const present = region.clientHeight > 0;
-      if (!present) release();
-      setOccupied(present);
-    };
-    const observer = new ResizeObserver(measure);
-    observer.observe(region);
-    measure();
+    let present: boolean | undefined;
+    const stop = onResize([region], () => {
+      const next = region.clientHeight > 0;
+      if (next === present) return;
+      present = next;
+      return () => {
+        if (!next) release();
+        setOccupied(next);
+      };
+    });
     return () => {
-      observer.disconnect();
+      stop();
       release();
     };
   }, [visible]);
