@@ -89,21 +89,53 @@ func (c *ConversationStore) readRange(ctx context.Context, sessionID identity.Se
 	return out, nil
 }
 
-func (c *ConversationStore) Last(ctx context.Context, sessionID identity.SessionID) (chat.Message, bool, error) {
+// ToolFeedback answers the latest model response in order. Without a reply
+// for missing results, the round stays open until every call has answered.
+func (c *ConversationStore) ToolFeedback(
+	ctx context.Context, sessionID identity.SessionID, runID identity.RunID, missing conversation.UnansweredReply,
+) ([]chat.Message, error) {
 	if err := validateResource("read conversation", sessionID); err != nil {
-		return chat.Message{}, false, err
+		return nil, err
 	}
-	return scopedPair(ctx, c.db.read, func(ctx context.Context) (chat.Message, bool, error) {
+	return scopedValue(ctx, c.db.read, func(ctx context.Context) ([]chat.Message, error) {
+		q := c.db.connection(ctx)
 		var seq int64
 		var message chat.Message
-		err := c.db.connection(ctx).QueryRowContext(ctx, `SELECT seq, message FROM messages WHERE session_id = ? ORDER BY seq DESC LIMIT 1`, sessionID).Scan(&seq, storedMessage.Into(&message))
+		err := q.QueryRowContext(ctx, `
+			SELECT seq, message FROM messages
+			WHERE seq = (SELECT max(seq) FROM messages WHERE session_id = ?1)
+			  AND tool_call_count > 0
+			  AND (?3 OR tool_call_count <= (SELECT count(*) FROM tool_invocations
+			       WHERE source_message_seq = messages.seq AND run_id = ?2))`, sessionID, runID, missing != nil).
+			Scan(&seq, storedMessage.Into(&message))
 		if errors.Is(err, sql.ErrNoRows) {
-			return chat.Message{}, false, nil
+			return nil, nil
 		}
 		if err != nil {
-			return chat.Message{}, false, fmt.Errorf("persistence: read newest message row %d: %w", seq, err)
+			return nil, fmt.Errorf("persistence: read tool round: %w", err)
 		}
-		return message, true, nil
+		if err := message.Validate(); err != nil {
+			return nil, fmt.Errorf("persistence: stored tool round: %w", err)
+		}
+		calls := message.ToolCalls()
+		rows, err := q.QueryContext(ctx, `SELECT model_result FROM tool_invocations
+			WHERE source_message_seq = ? AND run_id = ? AND session_id = ?`, seq, runID, sessionID)
+		if err != nil {
+			return nil, fmt.Errorf("persistence: read unpublished tool results: %w", err)
+		}
+		defer rows.Close()
+		results := make([]chat.ToolResult, 0, len(calls))
+		for rows.Next() {
+			var result chat.ToolResult
+			if err := rows.Scan(modelResult.Into(&result)); err != nil {
+				return nil, fmt.Errorf("persistence: read unpublished tool result: %w", err)
+			}
+			results = append(results, result)
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+		return conversation.CloseToolRound(calls, results, missing)
 	})
 }
 
@@ -120,7 +152,7 @@ func (c *ConversationStore) Write(ctx context.Context, sessionID identity.Sessio
 	return c.db.write(ctx, func(ctx context.Context) error {
 		q := c.db.connection(ctx)
 		for _, msg := range messages {
-			if _, err := q.ExecContext(ctx, `INSERT INTO messages(session_id, message) VALUES (?, ?)`, sessionID, storedMessage.Of(msg)); err != nil {
+			if _, err := q.ExecContext(ctx, `INSERT INTO messages(session_id, tool_call_count, message) VALUES (?, ?, ?)`, sessionID, len(msg.ToolCalls()), storedMessage.Of(msg)); err != nil {
 				return fmt.Errorf("persistence: append message: %w", err)
 			}
 		}

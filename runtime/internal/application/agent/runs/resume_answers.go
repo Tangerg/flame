@@ -39,7 +39,7 @@ func (p Pending) settledAnswers(sessionID identity.SessionID, items map[identity
 		if resolution.Type() != open.Type() {
 			return nil, fmt.Errorf("runs: accepted continuation item %q has a resolution of another kind", item.ID())
 		}
-		answer := InterruptAnswer{ItemID: item.ID(), MemberID: open.MemberID, RequestID: open.RequestID, Resolution: resolution}
+		answer := InterruptAnswer{ItemID: item.ID(), MemberID: open.MemberID, WaitID: open.WaitID, Resolution: resolution}
 		if open.Approval != nil {
 			prompt, err := open.Approval.promptFor(item)
 			if err != nil {

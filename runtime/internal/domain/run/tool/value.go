@@ -6,10 +6,10 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/content"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
@@ -65,21 +65,12 @@ func (a Arguments) Canonical() string {
 
 func (a Arguments) Equal(other Arguments) bool { return a.Canonical() == other.Canonical() }
 
-func (a Arguments) Map() map[string]any {
-	var value map[string]any
-	if err := json.Unmarshal([]byte(a.Canonical()), &value, exactNumbers); err != nil {
+func (a Arguments) Fields() map[string]jsontext.Value {
+	var value map[string]jsontext.Value
+	if err := json.Unmarshal([]byte(a.Canonical()), &value); err != nil {
 		panic(fmt.Sprintf("tool: corrupt Arguments invariant: %v", err))
 	}
 	return value
-}
-
-func (a Arguments) StringField(name string) (string, bool) {
-	value, exists := a.Map()[name]
-	if !exists {
-		return "", false
-	}
-	text, ok := value.(string)
-	return text, ok
 }
 
 func (Arguments) JSONSchemaModel() any { return map[string]any{} }
@@ -95,71 +86,54 @@ func (a *Arguments) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// Result keeps the producer's choice of structured data or content. A JSON
+// document can itself look like a string or a list of media blocks. The
+// zero value is a returned result with no content.
 type Result struct {
-	raw string
+	output toolcontract.Output
 }
 
-func NewResult(value any) (Result, error) {
-	encoded, err := json.Marshal(value, canonicalJSON)
-	if err != nil {
+// TakeResult takes ownership of one presentation. The separate model text
+// of a structured result belongs to the model conversation.
+func TakeResult(output toolcontract.Output) (Result, error) {
+	if len(output.Details) != 0 {
+		if len(output.Content) != 0 {
+			return Result{}, fmt.Errorf("%w: a recorded result cannot have both details and content", errInvalidResult)
+		}
+		data := jsontext.Value(output.Details)
+		if err := data.Format(canonicalJSON); err != nil {
+			return Result{}, fmt.Errorf("%w: %w", errInvalidResult, err)
+		}
+		output.Details = []byte(data)
+	} else if err := output.Validate(); err != nil {
 		return Result{}, fmt.Errorf("%w: %w", errInvalidResult, err)
 	}
-	// A native string has no member order or number spelling to normalize.
-	if _, text := value.(string); text {
-		return Result{raw: string(encoded)}, nil
-	}
-	return ParseResult(encoded)
+	return Result{output: output}, nil
 }
 
-func ParseResult(data []byte) (Result, error) {
-	encoded, err := jsontext.AppendFormat(nil, data, canonicalJSON)
-	if err != nil {
-		return Result{}, fmt.Errorf("%w: %w", errInvalidResult, err)
-	}
-	return Result{raw: string(encoded)}, nil
+func (r Result) Output() toolcontract.Output { return r.output.Clone() }
+
+func (r Result) IsText() bool {
+	return len(r.output.Content) > 0 && !slices.ContainsFunc(r.output.Content, func(block content.Block) bool { return block.Kind == content.Media })
 }
 
-func (r Result) Any() any {
-	var value any
-	if err := json.Unmarshal([]byte(r.Canonical()), &value, exactNumbers); err != nil {
-		panic(fmt.Sprintf("tool: corrupt Result invariant: %v", err))
-	}
-	return value
+func (r Result) Equal(other Result) bool { return reflect.DeepEqual(r.output, other.output) }
+
+func (Result) JSONSchemaModel() any { return toolcontract.Output{}.JSONSchemaModel() }
+
+func (r Result) MarshalJSONTo(encoder *jsontext.Encoder) error {
+	return r.output.MarshalJSONTo(encoder)
 }
 
-func (r Result) IsText() bool { return r.Canonical()[0] == '"' }
-
-// Content is what a Tool returned together with media. Text and structured output
-// have none.
-func (r Result) Content() []content.Block {
+func (r *Result) UnmarshalJSONFrom(decoder *jsontext.Decoder) error {
 	var output toolcontract.Output
-	if err := json.Unmarshal([]byte(r.Canonical()), &output); err != nil || len(output.Details) != 0 {
-		return nil
+	if err := output.UnmarshalJSONFrom(decoder); err != nil {
+		return err
 	}
-	if !slices.ContainsFunc(output.Content, func(block content.Block) bool { return block.Kind == content.Media }) {
-		return nil
-	}
-	return output.Content
-}
-
-func (r Result) Canonical() string {
-	if r.raw == "" {
-		return "null"
-	}
-	return r.raw
-}
-
-func (r Result) Equal(other Result) bool { return r.Canonical() == other.Canonical() }
-
-func (r Result) MarshalJSON() ([]byte, error) { return []byte(r.Canonical()), nil }
-
-func (r *Result) UnmarshalJSON(data []byte) error {
-	parsed, err := ParseResult(data)
+	value, err := TakeResult(output)
 	if err != nil {
 		return err
 	}
-	*r = parsed
+	*r = value
 	return nil
 }
-
-var exactNumbers = framevalue.Numbers()

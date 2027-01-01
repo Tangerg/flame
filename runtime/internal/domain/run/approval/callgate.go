@@ -8,11 +8,10 @@ import (
 )
 
 type ToolCallInput struct {
-	Mode                   Mode
-	Tool                   tool.Ref
+	Tool                   tool.Identity
 	RequireApproval        bool
 	FileMutation           tool.FileMutationScope
-	Arguments              tool.Arguments
+	Subject                string
 	ScriptRequiresApproval bool
 }
 
@@ -71,12 +70,12 @@ func (c PromptCause) Risk() RiskLevel {
 
 func (c PromptCause) Valid() bool { return c.Risk() != "" }
 
-func (t ToolCallInput) Plan() ToolCallPlan {
+func (t ToolCallInput) Plan(mode Mode) ToolCallPlan {
 	var command string
-	if t.Tool.MatchField() == tool.MatchCommand {
-		command, _ = t.Arguments.StringField(string(tool.MatchCommand))
+	if t.Tool.Ref.MatchField() == tool.MatchCommand {
+		command = t.Subject
 	}
-	action := GateFor(t.Tool.SafetyClass(), t.Mode, t.reviewable(command))
+	action := GateFor(t.Tool.Ref.SafetyClass(), mode, t.reviewable(command))
 	if action == GateDeny {
 		return ToolCallPlan{action: GateDeny, denial: DenialPlanMode}
 	}
@@ -94,7 +93,7 @@ func (t ToolCallInput) Plan() ToolCallPlan {
 
 // Script declarations lack the actual arguments. Only review concrete local calls.
 func (t ToolCallInput) reviewable(command string) bool {
-	switch t.Tool.SafetyClass() {
+	switch t.Tool.Ref.SafetyClass() {
 	case tool.SafetyClassWrite:
 		return t.FileMutation == tool.FileMutationWithinWorkspace
 	case tool.SafetyClassExec:
@@ -124,13 +123,13 @@ func (t ToolCallInput) escalation(command string) PromptCause {
 }
 
 func (t ToolCallInput) promptCause() PromptCause {
-	switch t.Tool.SafetyClass() {
+	switch t.Tool.Ref.SafetyClass() {
 	case tool.SafetyClassSafe:
 		return PromptHook
 	case tool.SafetyClassWrite:
 		return PromptWorkspaceWrite
 	case tool.SafetyClassExec:
-		if t.Tool.Source().Kind() == tool.BuiltInKind {
+		if t.Tool.Ref.Source().Kind() == tool.BuiltInKind {
 			return PromptWorkspaceCommand
 		}
 		return PromptExternalTool
@@ -139,6 +138,18 @@ func (t ToolCallInput) promptCause() PromptCause {
 	default:
 		return ""
 	}
+}
+
+// A fresh policy decision takes precedence over an in-flight review.
+func (t ToolCallPlan) AfterReview(allowed bool) ToolCallPlan {
+	if t.action != GateReview {
+		return t
+	}
+	if allowed {
+		return ToolCallPlan{action: GatePass}
+	}
+	t.action = GatePrompt
+	return t
 }
 
 // A saved denial survives a switch to automatic approval. A saved allowance

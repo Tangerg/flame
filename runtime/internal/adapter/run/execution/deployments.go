@@ -28,7 +28,17 @@ type interactionDeploymentSet struct {
 type interactionLayer struct {
 	program  scoperun.Program[interaction.Input, interaction.Output]
 	delegate scoperun.Program[scoperun.Payload, scoperun.Payload]
-	observed map[tool.Identity]*observedInteractionTool
+	observed map[string]*observedInteractionTool
+}
+
+// Names select a Tool within a layer. A retained call also has to match
+// the source and authority originally bound to that name.
+func (l interactionLayer) capturedTool(start runs.ToolCallStarted) *observedInteractionTool {
+	owner := l.observed[start.ToolName]
+	if owner == nil || owner.offer.Identity != start.Tool {
+		return nil
+	}
+	return owner
 }
 
 func (l interactionLayer) delegateTarget(name string) (scoperun.Program[scoperun.Payload, scoperun.Payload], bool) {

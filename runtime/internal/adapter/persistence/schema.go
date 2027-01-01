@@ -523,6 +523,7 @@ func currentSchema() []string {
 		`CREATE TABLE IF NOT EXISTS messages (
 			seq        INTEGER PRIMARY KEY AUTOINCREMENT,
 			session_id TEXT    NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+			tool_call_count INTEGER NOT NULL CHECK (tool_call_count >= 0),
 			` + storedMessage.Definition() + `
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_messages_session

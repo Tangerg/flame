@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	runinput "github.com/Tangerg/flame/runtime/internal/adapter/run/input"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
@@ -18,16 +17,12 @@ const interactionBarrierPauseReason = "runtime human-input tree barrier"
 func (i *InteractionExecutor) CancelRunningSubtree(
 	ctx context.Context,
 	ref runs.ExecutorRef,
-	memberID string,
+	processID scoperun.ProcessID,
 	reason string,
 ) error {
 	session, err := i.session(ref)
 	if err != nil {
 		return err
-	}
-	processID, err := scoperun.ParseProcessID(memberID)
-	if err != nil {
-		return fmt.Errorf("execution: parse running interaction member: %w", err)
 	}
 	root, err := session.claimSubtreeCancellation(ctx, processID)
 	if err != nil {
@@ -129,10 +124,7 @@ func (i *interactionSession) pendingInputs(inspection scoperun.TreeInspection) [
 	return inputs
 }
 
-func inputRequestID(wait scoperun.WaitID) string {
-	return "input:" + scoperun.ComputeDigest([]byte(wait.String())).String()
-}
-
+// The checkpoint records this order before the Run tree groups waits by member.
 func (i *interactionSession) memberInterruptions(inspection scoperun.TreeInspection) ([]runs.MemberInterruption, error) {
 	pendingInputs := i.pendingInputs(inspection)
 	interruptions := make([]runs.MemberInterruption, 0, len(pendingInputs))
@@ -147,14 +139,11 @@ func (i *interactionSession) memberInterruptions(inspection scoperun.TreeInspect
 			return nil, fmt.Errorf("decode interaction member %s prompt: %w", member.String(), err)
 		}
 		interruptions = append(interruptions, runs.MemberInterruption{
-			MemberID: member.String(), RequestID: inputRequestID(wait), Interrupt: prompt,
+			MemberID: member, WaitID: wait, Interrupt: prompt,
 		})
 	}
 	slices.SortFunc(interruptions, func(left, right runs.MemberInterruption) int {
-		if order := strings.Compare(left.MemberID, right.MemberID); order != 0 {
-			return order
-		}
-		return strings.Compare(left.RequestID, right.RequestID)
+		return compareWaits(left.WaitID, right.WaitID)
 	})
 	return interruptions, nil
 }

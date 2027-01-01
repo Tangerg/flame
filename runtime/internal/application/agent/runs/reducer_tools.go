@@ -1,7 +1,6 @@
 package runs
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -12,29 +11,18 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
+// Once admitted, an open call is immutable across speculative reductions.
 type openTool struct {
-	callID            string
-	sourceCallID      string
-	effect            toolcontract.Effect
-	modelCallSequence uint64
-	toolCallIndex     uint32
-	item              transcript.Item
-	attemptInvocation transcript.ToolInvocation
-	// Zero until the Tool runs.
-	attemptStartedAt time.Time
+	start     ToolCallStarted
+	item      transcript.Item
+	startedAt time.Time
 }
 
 func (t *openTool) startedAs(start ToolCallStarted) bool {
-	return t.modelCallSequence == start.ModelCallSequence && t.toolCallIndex == start.ToolCallIndex &&
-		t.sourceCallID == start.SourceCallID && t.effect == start.Effect && t.attemptInvocation.Equal(start.invocation())
-}
-
-type toolPosition struct {
-	modelCallSequence uint64
-	toolCallIndex     uint32
+	return t.start.ComparePosition(start) == 0 && t.start.SourceCallID == start.SourceCallID &&
+		t.start.Effect == start.Effect && t.start.invocation().Equal(start.invocation())
 }
 
 func (r *reducer) prepareToolCall(prepared ToolCallPrepared) (reduction, error) {
@@ -56,21 +44,23 @@ func (r *reducer) adoptToolAttempt(started ToolCallStarted, attempt OwnedToolAtt
 		attempt.SessionID != r.cfg.Opened.SessionID() {
 		return fmt.Errorf("%w: restored tool attempt %q differs from its durable item", errExecutorContract, started.CallID)
 	}
-	ref, err := r.openToolCall(started)
+	ref, err := r.newToolCall(started)
 	if err != nil {
 		return err
 	}
-	ref.attemptStartedAt = attempt.StartedAt
+	ref.startedAt = attempt.StartedAt
+	r.tools[started.CallID] = ref
 	delete(r.restoredToolAttempts, started.CallID)
 	return nil
 }
 
 func (r *reducer) startToolCall(started ToolCallStarted) (reduction, error) {
-	ref, err := r.openToolCall(started)
+	ref, err := r.newToolCall(started)
 	if err != nil {
 		return reduction{}, fmt.Errorf("%w: tool call start: %w", errExecutorContract, err)
 	}
-	ref.attemptStartedAt = r.now()
+	ref.startedAt = r.now()
+	r.tools[started.CallID] = ref
 	out := r.durable()
 	commit := out.commit
 	commit.Items = []ItemWrite{{item: ref.item}}
@@ -82,17 +72,14 @@ func (r *reducer) startToolCall(started ToolCallStarted) (reduction, error) {
 
 func (t *openTool) attempt(segmentID identity.SegmentID, state ToolInvocationState, finishedAt time.Time) ToolAttempt {
 	return ToolAttempt{
-		CallID: t.callID, SourceCallID: t.sourceCallID, Effect: t.effect, ItemID: t.item.ID(), SegmentID: segmentID,
-		State: state, StartedAt: t.attemptStartedAt, FinishedAt: finishedAt,
+		CallID: t.start.CallID, SourceCallID: t.start.SourceCallID, Effect: t.start.Effect, ItemID: t.item.ID(), SegmentID: segmentID,
+		State: state, StartedAt: t.startedAt, FinishedAt: finishedAt,
 	}
 }
 
 func (r *reducer) takeTools() []*openTool {
 	ordered := slices.SortedFunc(maps.Values(r.tools), func(a, b *openTool) int {
-		if byModelCall := cmp.Compare(a.modelCallSequence, b.modelCallSequence); byModelCall != 0 {
-			return byModelCall
-		}
-		return cmp.Compare(a.toolCallIndex, b.toolCallIndex)
+		return a.start.ComparePosition(b.start)
 	})
 	clear(r.tools)
 	return ordered
@@ -110,8 +97,8 @@ func (r *reducer) abandonTools(out *reduction, ending run.Ending, unknownCalls m
 	}
 	for _, ref := range r.takeTools() {
 		finishedAt := r.now()
-		failure := unansweredToolCall(ending, ref.effect, unknownCalls[ref.callID])
-		settlement, err := ref.item.FailToolCall(ref.attemptInvocation, nil, failure, ref.attemptStartedAt, finishedAt)
+		failure := unansweredToolCall(ending, ref.start.Effect, unknownCalls[ref.start.CallID])
+		settlement, err := ref.item.FailToolCall(ref.start.invocation(), nil, failure, ref.startedAt, finishedAt)
 		if err != nil {
 			return err
 		}
@@ -125,9 +112,6 @@ func (r *reducer) abandonTools(out *reduction, ending run.Ending, unknownCalls m
 
 func (r *reducer) finishToolResult(result ToolResultCommitted) (reduction, error) {
 	start := result.Start
-	if start.ModelCallSequence == 0 {
-		return reduction{}, errors.New("runs: result publication requires model attribution")
-	}
 	exact := result.Publication.ModelResult
 	if exact.ID != start.SourceCallID || exact.Name != start.ToolName {
 		return reduction{}, errors.New("runs: model-attributed tool result differs from its source call")
@@ -142,7 +126,7 @@ func (r *reducer) finishToolResult(result ToolResultCommitted) (reduction, error
 		}
 	} else {
 		var err error
-		ref, err = r.openToolCall(start)
+		ref, err = r.newToolCall(start)
 		if err != nil {
 			return reduction{}, fmt.Errorf("%w: tool call start: %w", errExecutorContract, err)
 		}
@@ -152,7 +136,7 @@ func (r *reducer) finishToolResult(result ToolResultCommitted) (reduction, error
 	if err := r.completeTool(&out, ref, result.Presentation, finishedAt); err != nil {
 		return reduction{}, fmt.Errorf("%w: tool call end: %w", errExecutorContract, err)
 	}
-	delete(r.tools, ref.callID)
+	delete(r.tools, start.CallID)
 	out.commit.ToolInvocations = []ToolInvocationCommit{{
 		ToolAttempt: ref.attempt(r.cfg.Opened.ActiveSegmentID(), state, finishedAt),
 		Publication: &result.Publication,

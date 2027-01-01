@@ -16,9 +16,9 @@ import (
 )
 
 const (
-	itemContentPrefix = "item."
-	toolResultPart    = -1
-	completeBodyPart  = -2
+	itemContentPrefix    = "item."
+	structuredResultPart = -1
+	completeBodyPart     = -2
 )
 
 // References authenticate a source and its bytes. They never grant access
@@ -64,7 +64,7 @@ func (h *handler) readItemContent(ctx context.Context, ref string) (operation.St
 	}
 	call, called := item.ToolCall()
 	switch {
-	case called && source.Part >= toolResultPart:
+	case called && source.Part >= structuredResultPart:
 		var recorded bool
 		if value.Data, value.MediaType, recorded = recordedResult(call.Invocation.Result, source.Part); !recorded {
 			return empty, protocol.ErrContentGone
@@ -121,11 +121,11 @@ func recordedResult(result *tool.Result, part int) (data []byte, mediaType strin
 	if result == nil {
 		return nil, "", false
 	}
-	if part == toolResultPart {
-		data, mediaType = toolResultBytes(*result)
-		return data, mediaType, true
+	output := result.Output()
+	if part == structuredResultPart {
+		return output.Details, "application/json", len(output.Details) != 0
 	}
-	parts := result.Content()
+	parts := output.Content
 	if part >= len(parts) {
 		return nil, "", false
 	}

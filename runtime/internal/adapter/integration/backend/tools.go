@@ -113,10 +113,6 @@ func (l *Lease) sendToolCall(ctx context.Context, callID string, effect toolcont
 		})
 		return result, queryError(ctx, call.Name, err)
 	}
-	admitted, err := framevalue.ParseJSON(call.Arguments)
-	if err != nil {
-		return result, err
-	}
 	defer l.backends.DataChanged(l.actor.Dependency(), "")
 	ended, err := settle(ctx, l, process.ToolsExport,
 		func(ctx context.Context, tools frame.Service) (*pluginsdk.ToolResult, error) {
@@ -124,7 +120,11 @@ func (l *Lease) sendToolCall(ctx context.Context, callID string, effect toolcont
 			return &result, err
 		},
 		func(ctx context.Context, lease *Lease) (ended *pluginsdk.ToolResult, _ error) {
-			err := lease.read(ctx, process.ToolsExport, func(ctx context.Context, tools frame.Service) error {
+			admitted, err := framevalue.ParseJSON(call.Arguments)
+			if err != nil {
+				return nil, err
+			}
+			err = lease.read(ctx, process.ToolsExport, func(ctx context.Context, tools frame.Service) error {
 				var err error
 				ended, err = pluginsdk.ReadToolReceipt(ctx, tools, callID, call.Name, admitted)
 				return err

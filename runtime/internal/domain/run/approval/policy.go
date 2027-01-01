@@ -158,6 +158,6 @@ type RememberRequest struct {
 	SessionID   identity.SessionID
 	WorkspaceID string
 	Tool        tool.Identity
-	Arguments   tool.Arguments
+	Input       tool.ApprovalTarget
 	Decision    Decision
 }

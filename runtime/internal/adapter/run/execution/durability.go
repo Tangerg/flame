@@ -156,9 +156,7 @@ func (i *interactionSession) commitTree(ctx context.Context, update runs.Executi
 			return err
 		}
 	}
-	if err := orderExecutionFacts(settled.fact.Facts); err != nil {
-		return err
-	}
+	orderExecutionFacts(settled.fact.Facts)
 	if err := i.persistSettledTree(ctx, settled.fact); err != nil {
 		return fmt.Errorf("execution: commit execution tree: %w", scopeCommitConflict(err))
 	}
@@ -181,7 +179,7 @@ func (i *interactionSession) persistSettledTree(ctx context.Context, fact runs.E
 	if fact.AdvancesHeadOnly() {
 		return i.saveExecutionTree(ctx, fact.Update)
 	}
-	return i.commitFact(ctx, i.rootID.String(), fact)
+	return i.commitFact(ctx, i.rootID, fact)
 }
 
 type settledTree struct {
@@ -251,18 +249,7 @@ func (i *interactionSession) saveExecutionTree(ctx context.Context, update runs.
 	return nil
 }
 
-func orderExecutionFacts(facts []runs.ExecutorEvent) error {
-	if len(facts) < 2 {
-		return nil
-	}
-	depths := make(map[string]uint32, len(facts))
-	for _, fact := range facts {
-		id, err := scoperun.ParseProcessID(fact.MemberID)
-		if err != nil {
-			return fmt.Errorf("execution: order member facts: %w", err)
-		}
-		depths[fact.MemberID] = id.Depth()
-	}
+func orderExecutionFacts(facts []runs.ExecutorEvent) {
 	// Own results precede the child's terminal, which precedes its parent's result.
 	rank := func(fact runs.ExecutorEvent) int {
 		if _, result := fact.Payload.(runs.ToolResultCommitted); result {
@@ -271,10 +258,9 @@ func orderExecutionFacts(facts []runs.ExecutorEvent) error {
 		return 1
 	}
 	slices.SortStableFunc(facts, func(a, b runs.ExecutorEvent) int {
-		if order := cmp.Compare(depths[b.MemberID], depths[a.MemberID]); order != 0 {
+		if order := cmp.Compare(b.MemberID.Depth(), a.MemberID.Depth()); order != 0 {
 			return order
 		}
 		return rank(a) - rank(b)
 	})
-	return nil
 }

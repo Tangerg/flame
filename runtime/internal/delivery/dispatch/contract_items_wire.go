@@ -30,7 +30,7 @@ func registerItemUnions(s *Shapes) {
 		{Tag: string(protocol.BodyTool), Required: []string{"tool", "target", "childIds", "effects"}, Optional: []string{"title", "arguments", "editedArguments", "result", "structured", "resultRef", "problem", "resolution"}},
 		{Tag: string(protocol.BodyQuestion), Required: []string{"fields"}, Optional: []string{"asker", "resolution"}},
 		{Tag: string(protocol.BodyPlanReview), Required: []string{"plan"}, Optional: []string{"resolution"}},
-		{Tag: string(protocol.BodyCompaction), Required: []string{"throughItemId", "summary"}},
+		{Tag: string(protocol.BodyCompaction), Required: []string{"summary"}},
 		{Tag: string(protocol.BodyDeferred), Required: []string{"content"}},
 		{Tag: string(protocol.BodyRestricted)},
 	}})

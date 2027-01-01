@@ -54,7 +54,7 @@ func (c *QueryCoordinator) CheckTrajectory(ctx context.Context, f TrajectoryFilt
 }
 
 func (c *QueryCoordinator) checkTrajectory(ctx context.Context, f TrajectoryFilter) error {
-	if err := c.checkHistory(ctx, f.SessionID, f.HistoryID); err != nil {
+	if err := c.sessions.CheckHistory(ctx, f.SessionID, f.HistoryID); err != nil {
 		return err
 	}
 	if !f.RunID.IsZero() {
@@ -86,7 +86,7 @@ func (c *QueryCoordinator) ExportTrajectory(
 	ctx context.Context, id identity.SessionID, historyID string, children bool, dst TrajectoryExport,
 ) error {
 	return c.readSnapshot(ctx, func(ctx context.Context) error {
-		if err := c.checkHistory(ctx, id, historyID); err != nil {
+		if err := c.sessions.CheckHistory(ctx, id, historyID); err != nil {
 			return err
 		}
 		records, bytes, err := c.sessions.TrajectoryExportSize(ctx, id)

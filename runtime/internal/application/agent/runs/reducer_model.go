@@ -16,21 +16,14 @@ type modelCall struct {
 	reasoning *openText
 }
 
-func (m *modelCall) clone() *modelCall {
-	if m == nil {
-		return nil
-	}
-	return &modelCall{id: m.id, text: m.text.clone(), reasoning: m.reasoning.clone()}
-}
-
 func (r *reducer) startModelCall(started ModelCallStarted) (reduction, error) {
 	if err := modelcall.ValidateID(started.CallID); err != nil {
 		return reduction{}, fmt.Errorf("%w: model call start: %w", errExecutorContract, err)
 	}
-	if r.modelCall != nil {
+	if r.modelCall.id != "" {
 		return reduction{}, fmt.Errorf("%w: model call %q started before %q ended", errExecutorContract, started.CallID, r.modelCall.id)
 	}
-	r.modelCall = &modelCall{id: started.CallID}
+	r.modelCall = modelCall{id: started.CallID}
 	hasInput := started.Opening || len(started.Inputs) != 0
 	if !hasInput && started.Context == nil {
 		return reduction{}, nil
@@ -65,7 +58,7 @@ func (r *reducer) startModelCall(started ModelCallStarted) (reduction, error) {
 }
 
 func (r *reducer) finishModelCall(id string, message *chat.Message, observed ModelObservation) (reduction, error) {
-	if r.modelCall == nil || r.modelCall.id != id {
+	if r.modelCall.id == "" || r.modelCall.id != id {
 		return reduction{}, fmt.Errorf("%w: model call %q ended without a start", errExecutorContract, id)
 	}
 	out := r.durable()
@@ -90,10 +83,10 @@ func (r *reducer) finishModelCall(id string, message *chat.Message, observed Mod
 // message replaced it.
 func (r *reducer) endModelCall(out *reduction, observed ModelObservation) error {
 	call := r.modelCall
-	if call == nil {
+	if call.id == "" {
 		return nil
 	}
-	r.modelCall = nil
+	r.modelCall = modelCall{}
 	for _, visible := range []struct {
 		text      string
 		stream    *openText
@@ -103,16 +96,12 @@ func (r *reducer) endModelCall(out *reduction, observed ModelObservation) error 
 		{observed.Text, call.text, transcript.NewIncompleteAgentMessage},
 	} {
 		if visible.text == "" && visible.stream != nil {
-			visible.text = visible.stream.text()
+			visible.text = visible.stream.content.String()
 		}
 		if visible.text == "" {
 			continue
 		}
-		stream, err := r.openTextStream(visible.stream)
-		if err != nil {
-			return fmt.Errorf("%w: retain an unfinished answer: %w", errReducerInvariant, err)
-		}
-		item, err := visible.construct(stream.itemIdentity(), visible.text)
+		item, err := visible.construct(r.textIdentity(visible.stream), visible.text)
 		if err != nil {
 			return fmt.Errorf("%w: retain an unfinished answer: %w", errReducerInvariant, err)
 		}

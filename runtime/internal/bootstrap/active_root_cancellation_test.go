@@ -215,7 +215,7 @@ func TestLaterStopOfARunningRootJoinsTheFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	history := readWaitingChildScopeLog(t, home)
-	if controls := waitingChildHostControls(history, history.Root.String()); controls != 1 {
+	if controls := hostCancellationCount(history, history.Root); controls != 1 {
 		t.Errorf("the original Run has %d durable cancellation controls, want one", controls)
 	}
 	restarted, _, _ := openProtocolRuntime(t, newReplyStub("the canceled Run must remain settled"))
@@ -254,7 +254,7 @@ func TestRootCancellationWaitsForAPauseThatIsStillSettling(t *testing.T) {
 	reply, err = stopRun(ctx, host, request, stopKey(activeRootCancelKey))
 	requireStopEnded(t, reply, err, request.RunID, runoutcome.Canceled, request.Reason)
 	history := readWaitingChildScopeLog(t, home)
-	if controls := waitingChildHostControls(history, history.Root.String()); controls != 0 {
+	if controls := hostCancellationCount(history, history.Root); controls != 0 {
 		t.Fatalf("the parked cancellation also submitted %d live controls", controls)
 	}
 }

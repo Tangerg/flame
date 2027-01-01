@@ -8,6 +8,7 @@ import (
 	"log/slog"
 
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
+	scoperun "github.com/Tangerg/scope/agent/run"
 	"go.opentelemetry.io/otel/trace"
 )
 
@@ -69,12 +70,10 @@ func (s *segmentPump) processEvent(event ExecutorEvent) bool {
 		refuseEvent(event.Payload, err)
 		return true
 	}
-	if err := event.Validate(); err != nil {
-		refuseEvent(event.Payload, err)
-		s.fail(err)
-		return false
-	}
 	switch payload := event.Payload.(type) {
+	case nil:
+		s.fail(errors.New("executor event payload is required"))
+		return false
 	case executionFactCommit:
 		admission, err := s.handleAuthoritativeFact(event.MemberID, payload.fact)
 		payload.complete(admission, err)
@@ -90,41 +89,33 @@ func (s *segmentPump) processEvent(event ExecutorEvent) bool {
 			s.failure = &payload
 		}
 		return false
-	case ExecutionFact:
-		if err := s.handleNotification(event.MemberID, payload); err != nil {
+	default:
+		if err := s.handleNotification(event); err != nil {
 			s.fail(err)
 			return false
 		}
 		return true
-	default:
-		s.fail(fmt.Errorf("runs: unsupported executor payload %T", event.Payload))
-		return false
 	}
 }
 
-func (s *segmentPump) authoritativeRoute(memberID string, fact ExecutionFact) (*executorRoute, error) {
-	route, err := s.routes.resolve(memberID)
-	if err != nil {
-		return nil, err
-	}
-	if prepared, ok := fact.(ToolCallPrepared); ok {
-		if err := prepared.Context.ValidateOwnership(s.routes.root.memberID, s.spec.SessionID); err != nil {
-			return nil, err
-		}
-	}
-	return route, nil
-}
-
-func (s *segmentPump) handleAuthoritativeFact(memberID string, fact ExecutionFact) (CallAdmission, error) {
+func (s *segmentPump) handleAuthoritativeFact(memberID scoperun.ProcessID, fact ExecutionFact) (CallAdmission, error) {
 	var admission CallAdmission
-	if tree, ok := fact.(ExecutionTreeSettled); ok {
-		return admission, s.commitExecutionTree(tree)
-	}
-	route, err := s.authoritativeRoute(memberID, fact)
+	route, err := s.routes.resolve(memberID)
 	if err != nil {
 		return admission, err
 	}
-	if err := s.publishFact(route, route.reducer.clone(), fact); err != nil {
+	switch f := fact.(type) {
+	case ExecutionTreeSettled:
+		if route != s.routes.root {
+			return admission, errors.New("runs: only the root can settle the execution tree")
+		}
+		return admission, s.commitExecutionTree(f)
+	case ToolCallPrepared:
+		if err := f.Context.ValidateOwnership(s.routes.root.memberID, s.spec.SessionID); err != nil {
+			return admission, err
+		}
+	}
+	if err := s.publishFact(route, fact); err != nil {
 		return admission, err
 	}
 	var call string
@@ -169,17 +160,23 @@ func (s *segmentPump) handleTreeBarrier(event ExecutorEvent, barrier TreeInterru
 	return !root.parked()
 }
 
-func (s *segmentPump) handleNotification(memberID string, fact ExecutionFact) error {
-	switch fact.(type) {
-	case MessageDelta, ReasoningDelta, ToolOutputDelta, ToolCallStarted:
-	default:
-		return fmt.Errorf("runs: %T requires a commit receipt", fact)
-	}
-	route, err := s.routes.resolve(memberID)
+func (s *segmentPump) handleNotification(event ExecutorEvent) error {
+	route, err := s.routes.resolve(event.MemberID)
 	if err != nil {
 		return err
 	}
-	return s.publishFact(route, route.reducer, fact)
+	if start, ok := event.Payload.(ToolCallStarted); ok {
+		// Reopening a delegate call has no dispatcher waiting for admission.
+		return s.publishFact(route, start)
+	}
+	preview, err := route.reducer.stream(event.Payload)
+	if err != nil {
+		return err
+	}
+	if preview.text != "" {
+		s.segments.publications.previews.publish(s.spec.SessionID, s.spec.RunID, route.runID, preview)
+	}
+	return nil
 }
 
 // Deferred directly so recover() sees the panic; it keeps one Run's impossible

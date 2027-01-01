@@ -1,7 +1,7 @@
-# `flame.code-mode.v1`
+# `flame.code-mode.v2`
 
-Contract digest: `8578679c02b185d9a3f37d4b202a8c6f3e7bf50f23c4d3ee9ec428235a00d727`
+Contract digest: `2573d0162bafa192c7932d8b5f48841b31ce7bddfb40036f9269bfe05b1d1c3c`
 
 | Method | Kind | Target | Description |
 | --- | --- | --- | --- |
-| `flame.code-mode/run.v1` | query | session | Run JavaScript with the tools captured for the original Run call. |
+| `flame.code-mode/run.v2` | query | session | Run JavaScript with the tools captured for the original Run call. |

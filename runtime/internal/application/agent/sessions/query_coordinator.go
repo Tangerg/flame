@@ -33,6 +33,7 @@ type queryTranscriptReader interface {
 
 type querySessionReader interface {
 	HistoryID(context.Context, identity.SessionID) (string, error)
+	CheckHistory(context.Context, identity.SessionID, string) error
 	TrajectoryExportSize(context.Context, identity.SessionID) (records, bytes int64, err error)
 	TraceRunsAndCalls(context.Context, TrajectoryFilter, TrajectoryList) error
 	ExportRunsAndCalls(context.Context, identity.SessionID, bool, TrajectoryExport) error
@@ -99,24 +100,13 @@ func NewQueryCoordinator(deps QueryDependencies) (*QueryCoordinator, error) {
 	}, nil
 }
 
-func (c *QueryCoordinator) checkHistory(ctx context.Context, id identity.SessionID, history string) error {
-	current, err := c.sessions.HistoryID(ctx, id)
-	if err != nil {
-		return err
-	}
-	if current != history {
-		return ErrHistoryChanged
-	}
-	return nil
-}
-
 // A list may start without a history. Bind its cursor to the one it reads.
 func (c *QueryCoordinator) bindPageHistory(ctx context.Context, id identity.SessionID, history *string) error {
 	if id.IsZero() {
 		return nil
 	}
 	if *history != "" {
-		return c.checkHistory(ctx, id, *history)
+		return c.sessions.CheckHistory(ctx, id, *history)
 	}
 	current, err := c.sessions.HistoryID(ctx, id)
 	if err != nil {
@@ -133,7 +123,7 @@ func (c *QueryCoordinator) Run(ctx context.Context, runID identity.RunID, sessio
 		if err != nil {
 			return err
 		}
-		if err := c.checkHistory(ctx, sessionID, historyID); err != nil {
+		if err := c.sessions.CheckHistory(ctx, sessionID, historyID); err != nil {
 			return err
 		}
 		value = work

@@ -74,7 +74,7 @@ func (a ApprovalPrompt) Validate() error {
 	if !a.Tool.Ref.CalledAs(a.Name) {
 		return errors.New("runs: approval names another tool than its source")
 	}
-	if err := ValidateInvocation(a.CallID); err != nil {
+	if err := validateInvocation(a.CallID); err != nil {
 		return fmt.Errorf("runs: approval: %w", err)
 	}
 	if a.InputSchema == "" {
@@ -103,27 +103,28 @@ func (q QuestionPrompt) Question() transcript.Question {
 	return transcript.Question{Asker: q.Asker, Fields: q.Fields, Review: q.Review}
 }
 
-func (a ApprovalPrompt) EffectiveArguments(edited *tool.Arguments) (tool.Arguments, error) {
+func (a ApprovalPrompt) EffectiveTarget(edited *tool.Arguments) (tool.ApprovalTarget, error) {
 	arguments := a.Arguments
 	if edited != nil {
 		arguments = *edited
 		if err := a.validateEdits(arguments); err != nil {
-			return tool.Arguments{}, err
+			return tool.ApprovalTarget{}, err
 		}
 	}
 	schema, err := jsonschema.Parse([]byte(a.InputSchema))
 	if err != nil {
-		return tool.Arguments{}, fmt.Errorf("%w: approval input schema: %w", ErrExecutorStateLost, err)
+		return tool.ApprovalTarget{}, fmt.Errorf("%w: approval input schema: %w", ErrExecutorStateLost, err)
 	}
 	if err := schema.Validate([]byte(arguments.Canonical())); err != nil {
-		return tool.Arguments{}, fmt.Errorf("%w: effective arguments do not satisfy the captured tool schema: %w", ErrInvalidInterruptResponse, err)
+		return tool.ApprovalTarget{}, fmt.Errorf("%w: effective arguments do not satisfy the captured tool schema: %w", ErrInvalidInterruptResponse, err)
 	}
-	if _, err := a.Tool.Ref.ApprovalSubject(arguments); err != nil {
-		return tool.Arguments{}, fmt.Errorf("%w: %w", ErrInvalidInterruptResponse, err)
+	target, err := a.Tool.Ref.ApprovalTarget(arguments)
+	if err != nil {
+		return tool.ApprovalTarget{}, fmt.Errorf("%w: %w", ErrInvalidInterruptResponse, err)
 	}
-	return arguments, nil
+	return target, nil
 }
 
-func (a ApprovalPrompt) Remember(sessionID identity.SessionID, workspaceID string, effective tool.Arguments, scope approval.Scope, decision approval.Decision) approval.RememberRequest {
-	return approval.RememberRequest{Scope: scope, SessionID: sessionID, WorkspaceID: workspaceID, Tool: a.Tool, Decision: decision, Arguments: effective}
+func (a ApprovalPrompt) Remember(sessionID identity.SessionID, workspaceID string, effective tool.ApprovalTarget, scope approval.Scope, decision approval.Decision) approval.RememberRequest {
+	return approval.RememberRequest{Scope: scope, SessionID: sessionID, WorkspaceID: workspaceID, Tool: a.Tool, Decision: decision, Input: effective}
 }

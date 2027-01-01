@@ -23,6 +23,8 @@ type preparedCall struct {
 	arguments  tool.Arguments
 	failure    error
 	input      *toolcontract.InputRequest
+	script     []*observedInteractionTool
+	subject    string
 	// approved reports that the user approved the call, by answering its prompt
 	// or through a remembered rule, rather than the policy passing it.
 	approved        bool
@@ -36,7 +38,7 @@ func refuseCall(arguments tool.Arguments, reason string) preparedCall {
 // prepare returns the call to run, the input it needs first, or the decision
 // that refuses it. An error is a fault that kept the call from being decided.
 func (o *observedInteractionTool) prepare(ctx context.Context, bound toolcontract.Invocation, call toolDispatch) (preparedCall, error) {
-	callID, arguments := call.id.String(), call.proposed
+	callID, arguments := call.id, call.proposed
 	admission := toolcontract.Admission{IdempotencyKey: bound.IdempotencyKey()}
 	if continued, ok := bound.Continuation(); ok {
 		return o.resumePreparedTool(callID, continued, admission)
@@ -89,8 +91,8 @@ func (o *observedInteractionTool) resumePreparedTool(callID string, continued to
 		admission.Continuation = &continued
 		return o.bindCall(arguments, admission)
 	case runs.ApprovalPrompt:
-		if err := validateToolApprovalPrompt(o.authorizationRequest(callID, arguments), prompt); err != nil {
-			return preparedCall{}, err
+		if prompt.CallID != callID || prompt.Tool != o.offer.Identity || prompt.InputSchema != string(o.Definition().InputSchema.JSON()) {
+			return preparedCall{}, errors.New("execution: tool approval prompt differs from its invocation")
 		}
 		return o.resolveToolApproval(arguments, resolution, admission)
 	default:
@@ -110,13 +112,6 @@ func (o *observedInteractionTool) resolveToolApproval(arguments tool.Arguments, 
 	call, err := o.bindCall(arguments, admission)
 	if err != nil || call.failure != nil {
 		return call, err
-	}
-	_, err = o.offer.Identity.Ref.ApprovalSubject(arguments)
-	if errors.Is(err, tool.ErrInvalidArguments) {
-		return refuseCall(arguments, "invalid effective arguments: "+run.Diagnostic(err)), nil
-	}
-	if err != nil {
-		return preparedCall{}, fmt.Errorf("derive its approved subject: %w", err)
 	}
 	call.approved = true
 	call.revisedFileEdit = o.offer.Identity.Ref.IsFileEdit() && verdict.EditedArguments() != nil

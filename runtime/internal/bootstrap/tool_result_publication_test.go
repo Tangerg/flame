@@ -18,6 +18,7 @@ import (
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
@@ -26,7 +27,56 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
+
+func TestToolResultKeepsItsDeclaredForm(t *testing.T) {
+	for name, data := range map[string]string{
+		"image record": `{"content":[{"kind":"media","media":{"mime":"image/png","source":{"bytes":"iVBORw0KGgo=","kind":"bytes"}}}]}`,
+		"string":       `"Paris"`,
+		"null":         `null`,
+		"empty":        "",
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := openCallingRuntime(t, approval.ModeYolo)
+			r.installTool(testsupport.Must(pluginsdk.NewQueryTool(fixtureTool, func(context.Context, valueInput) (toolcontract.Output, error) {
+				if data == "" {
+					return toolcontract.Output{}, nil
+				}
+				return toolcontract.NewJSONOutput([]byte(data))
+			})), nil)
+			run := r.start()
+			if outcome := run.end(); outcome.Kind != runoutcome.Completed {
+				t.Fatalf("run: %+v", outcome)
+			}
+			check := func(item protocol.Item) {
+				t.Helper()
+				if item.Body.Tool == nil || item.Body.Result == nil || len(item.Body.Result) != 0 || string(item.Body.Structured) != data {
+					t.Fatalf("item shows %s and %+v, want structured %q", item.Body.Structured, item.Body.Result, data)
+				}
+			}
+			item := run.lastCall()
+			check(item)
+			results := r.must(delivery.ItemsResults, protocol.ListResultsRequest{
+				SessionID: r.session.ID, HistoryID: r.session.HistoryID, Tool: *item.Body.Tool,
+			}, "").(*protocol.Page[protocol.ResultRecord])
+			if len(results.Data) != 1 || results.Data[0].Blocks == nil || len(results.Data[0].Blocks) != 0 || string(results.Data[0].Structured) != data {
+				t.Errorf("result page shows %+v, want structured %q", results.Data, data)
+			}
+			archive, err := r.api.exportArchive(t.Context(), r.session.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			restored, err := restoreArchive(t.Context(), r.Endpoint(), *archive)
+			if err != nil {
+				t.Fatal(err)
+			}
+			check(*r.must(delivery.ItemsGet, protocol.GetItemRequest{
+				SessionKey: restored.Session.Key(), ItemID: item.ID,
+			}, "").(*protocol.Item))
+		})
+	}
+}
 
 func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
 	home := disttest.TempDirectory(t)
@@ -227,7 +277,7 @@ func checkToolResultArchive(t *testing.T, host *poMCPRuntime, archive protocol.A
 	tool := &archive.Items[owner].Body
 	tool.Result = []protocol.Block{{Kind: protocol.BlockText, Text: "short preview"}}
 	tool.ResultRef, tool.Structured = nil, nil
-	attachment.Result = []byte(`"short preview"`)
+	attachment.Output = generatedJSON(t, toolcontract.NewTextOutput("short preview")).Bytes()
 	if _, err := restoreArchive(t.Context(), host.Endpoint(), archive); err != nil {
 		t.Fatal(err)
 	}
@@ -257,12 +307,12 @@ func checkToolResultArchive(t *testing.T, host *poMCPRuntime, archive protocol.A
 			if err != nil {
 				t.Fatal(err)
 			}
-			attachment.Result = []byte("null")
+			attachment.Output = []byte(`{"details":null}`)
 		} else if item.Body.Tool != nil {
 			item.Body.Result, item.Body.Structured, item.Body.ResultRef = nil, nil, nil
 			for n := range archive.ToolResults {
 				if archive.ToolResults[n].ItemID == item.ID {
-					archive.ToolResults[n].Result = []byte("null")
+					archive.ToolResults[n].Output = nil
 				}
 			}
 		}

@@ -71,11 +71,7 @@ func (i *interactionModel) prepare(ctx context.Context, preparation interaction.
 	if len(request.Messages) < 2 || !reflect.DeepEqual(request.Messages[0], i.instructions) {
 		return interaction.PreparedContext{}, fmt.Errorf("execution: model context lost its frozen instructions or its conversation (messages=%d)", len(request.Messages))
 	}
-	id, err := modelInvocationID(invocation)
-	if err != nil {
-		return interaction.PreparedContext{}, err
-	}
-	calling, err := i.session.modelCallContext(ctx, invocation, id.String())
+	calling, err := i.session.modelCallContext(ctx, invocation, modelInvocationID(invocation))
 	if err != nil {
 		return interaction.PreparedContext{}, err
 	}

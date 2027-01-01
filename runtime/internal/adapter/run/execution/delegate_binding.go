@@ -1,7 +1,6 @@
 package execution
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -71,21 +70,17 @@ func (b runBindings) forgetCalls(parent scoperun.ProcessID) {
 
 // The child Run owns what it changed, so the call that started it has no effect
 // of its own.
-func newDelegateCall(child scoperun.ProcessID, sequence uint64, index uint32, call chat.ToolCall, arguments tool.Arguments) (*delegateCall, error) {
+func newDelegateCall(child scoperun.ProcessID, sequence uint64, index uint32, call chat.ToolCall, arguments tool.Arguments) *delegateCall {
 	parent, _ := child.Parent()
-	id, err := logicalToolCallID(parent, sequence, index, call.ID, call.Name)
-	if err != nil {
-		return nil, err
-	}
 	return &delegateCall{
 		child: child,
 		start: runs.ToolCallStarted{
-			CallID: id.String(), ModelCallSequence: sequence,
+			CallID: logicalToolCallID(parent, sequence, index), ModelCallSequence: sequence,
 			ToolCallIndex: index, SourceCallID: call.ID,
 			Tool: delegateTool, ToolName: call.Name, Title: builtin.DelegateTask.Title(),
 			Input: transcript.AdmittedInput(arguments), Effect: toolcontract.EffectSafe,
 		},
-	}, nil
+	}
 }
 
 func (i *interactionSession) registerDelegateCalls(
@@ -115,10 +110,7 @@ func (i *interactionSession) registerDelegateCalls(
 		if err != nil {
 			return err
 		}
-		pending, err := newDelegateCall(child, invocation.sequence, uint32(index), call, arguments)
-		if err != nil {
-			return err
-		}
+		pending := newDelegateCall(child, invocation.sequence, uint32(index), call, arguments)
 		pending.launch = &childLaunch{program: target.Ref()}
 		i.state.mu.Lock()
 		i.state.bindings.calls[child] = pending
@@ -156,7 +148,7 @@ func (i *interactionSession) continuedDelegateTools() ([]runs.ExecutorEvent, err
 		return nil, nil
 	}
 	type reopenedTool struct {
-		memberID string
+		memberID scoperun.ProcessID
 		start    runs.ToolCallStarted
 	}
 	var reopened []reopenedTool
@@ -172,16 +164,13 @@ func (i *interactionSession) continuedDelegateTools() ([]runs.ExecutorEvent, err
 		if i.state.bindings.members[owner].IsZero() {
 			return nil, fmt.Errorf("execution: resumed delegate call has no owner for %s", parent)
 		}
-		reopened = append(reopened, reopenedTool{memberID: owner.String(), start: call.start})
+		reopened = append(reopened, reopenedTool{memberID: owner, start: call.start})
 	}
 	slices.SortFunc(reopened, func(left, right reopenedTool) int {
-		if parent := strings.Compare(left.memberID, right.memberID); parent != 0 {
+		if parent := strings.Compare(left.memberID.String(), right.memberID.String()); parent != 0 {
 			return parent
 		}
-		if call := cmp.Compare(left.start.ModelCallSequence, right.start.ModelCallSequence); call != 0 {
-			return call
-		}
-		return cmp.Compare(left.start.ToolCallIndex, right.start.ToolCallIndex)
+		return left.start.ComparePosition(right.start)
 	})
 	events := make([]runs.ExecutorEvent, len(reopened))
 	for index, value := range reopened {

@@ -201,24 +201,33 @@ func (i Item) AbandonToolCall(failure tool.Failure, finishedAt time.Time) (Repla
 	return i.settleToolCall(call.Invocation, nil, &failure, ItemIncomplete, time.Time{}, finishedAt)
 }
 
-func (i Item) AwaitingAcknowledgement() bool {
+var ErrNoUnknownOutcome = errors.New("transcript: item has no unknown outcome")
+
+func (i Item) unknownOutcome() (ToolCallBody, bool) {
 	call, ok := i.body.(ToolCallBody)
-	return ok && call.OutcomeUnknown() && call.AcknowledgedAt.IsZero()
+	return call, ok && call.OutcomeUnknown()
 }
 
-// AcknowledgeOutcome lets work go on without knowing what the call did. The
-// outcome itself stays unknown.
-func (i Item) AcknowledgeOutcome(at time.Time) (Replacement, error) {
-	if !i.AwaitingAcknowledgement() {
-		return Replacement{}, errors.New("transcript: tool call has no unknown outcome to acknowledge")
+func (i Item) AwaitingAcknowledgement() bool {
+	call, ok := i.unknownOutcome()
+	return ok && call.AcknowledgedAt.IsZero()
+}
+
+// AcknowledgeOutcome leaves the outcome unknown. A repeat needs no write.
+func (i Item) AcknowledgeOutcome(at time.Time) (*Replacement, error) {
+	call, ok := i.unknownOutcome()
+	if !ok {
+		return nil, ErrNoUnknownOutcome
 	}
-	call := i.body.(ToolCallBody)
-	// The clock may have been set back since the call ended.
-	if at.Before(call.FinishedAt) {
-		at = call.FinishedAt
+	if !call.AcknowledgedAt.IsZero() {
+		return nil, nil
 	}
 	call.AcknowledgedAt = at.UTC()
-	return i.replacedBy(i.with(i.status, call))
+	change, err := i.replacedBy(i.with(i.status, call))
+	if err != nil {
+		return nil, err
+	}
+	return &change, nil
 }
 
 func (i Item) ResolveToolApproval(resolution approval.Resolution, stamp DecisionStamp) (Replacement, error) {
@@ -406,6 +415,14 @@ func (i Item) OccurredAt() time.Time         { return i.identity.OccurredAt }
 func (i Item) Kind() ItemKind                { return i.body.Kind() }
 
 func (i Item) Body() Body { return i.body.clone() }
+
+func (i Item) ToolFailure() (tool.Failure, bool) {
+	call, ok := i.body.(ToolCallBody)
+	if !ok || call.Failure == nil {
+		return tool.Failure{}, false
+	}
+	return *call.Failure, true
+}
 
 func (i Item) ToolCall() (ToolCallBody, bool) {
 	call, ok := i.body.(ToolCallBody)

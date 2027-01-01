@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
 func (s *Segments) resumedExecutorRoutes(ctx context.Context, spec segmentSpec, continuation *treeContinuation) (*executorRoutes, error) {
@@ -60,7 +61,7 @@ func validateResumedRouteRequest(spec segmentSpec, continuation *treeContinuatio
 	return nil
 }
 
-func (spec segmentSpec) resumedRoute(opened run.Run, memberID string, at time.Time) (*executorRoute, error) {
+func (spec segmentSpec) resumedRoute(opened run.Run, memberID scoperun.ProcessID, at time.Time) (*executorRoute, error) {
 	var resumed *run.Replacement
 	if spec.restoresSegments() {
 		if opened.State() != run.Running {

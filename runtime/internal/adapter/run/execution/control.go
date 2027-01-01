@@ -36,14 +36,6 @@ func stopReason(termination scoperun.Termination) string {
 	return termination.Reason()
 }
 
-func waitingStop(request runs.WaitingSubtreeCancellationRequest) (scoperun.Cancellation, error) {
-	target, err := scoperun.ParseProcessID(request.MemberID())
-	if err != nil {
-		return scoperun.Cancellation{}, err
-	}
-	return stopCancellation(target, request.Reason()), nil
-}
-
 // A tree the Runtime cannot continue is stopped with its loss, so every member
 // reads the loss from its own termination.
 func lossCancellation(root scoperun.ProcessID, loss run.Loss) scoperun.Cancellation {

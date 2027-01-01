@@ -735,9 +735,11 @@ submit key names the decision. When the heading offers the opposite
 decision, click it to select that choice for this request only.
 Press `Enter` to submit. Before a remembered decision or an edit applies,
 confirm what the rule covers or the arguments that will run.
-**Edit arguments first** opens the tool arguments. Save with
-`Ctrl+S` to compare the replacement with the original. The choices then say
-which of the two they cover. Allowing uses the edited arguments and any
+**Edit arguments first** opens the tool arguments. You can replace individual
+values within the editable fields. Keep the same keys and array positions.
+The path for `read` and `edit` stays fixed, as do the tools for `run_script`.
+Save with `Ctrl+S` to compare the replacement with the original. The choices
+then say which of the two they cover. Allowing uses the edited arguments and any
 remembered rule applies to that request. Denying applies to the original
 request and discards the edits. If the preview fails, the form keeps the
 edit and shows the reason. Press `Ctrl+F` for details, including the list of

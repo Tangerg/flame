@@ -39,7 +39,7 @@ func projectRequest(req protocol.Request, block *conversation.Block) (conversati
 			title = "Approve edit"
 		}
 		return conversation.Approval{ReviewTarget: reviewTarget(req), Title: title, Tool: block.Tool, Risk: p.Risk.Level,
-			Reasons: p.Risk.Reasons, EditablePaths: req.Options.EditablePaths, Remember: req.Options.Remember}, nil
+			Reasons: p.Risk.Reasons, EditableFields: req.Options.EditableFields, Remember: req.Options.Remember}, nil
 	case protocol.RequestQuestion:
 		return conversation.Question{ReviewTarget: reviewTarget(req), Asker: req.Options.Asker, Fields: req.Options.Fields}, nil
 	case protocol.RequestPlanReview:

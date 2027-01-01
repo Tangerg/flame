@@ -4,38 +4,42 @@ package contracts
 
 import framevalue "github.com/Tangerg/frame/sdk/go/value"
 
-type RunV1OutputStatus string
+type RunV2OutputStatus string
 
 const (
-	RunV1OutputStatusCompleted           RunV1OutputStatus = "completed"
-	RunV1OutputStatusFailed              RunV1OutputStatus = "failed"
-	RunV1OutputStatusTimedOut            RunV1OutputStatus = "timedOut"
-	RunV1OutputStatusCallLimitExceeded   RunV1OutputStatus = "callLimitExceeded"
-	RunV1OutputStatusOutputLimitExceeded RunV1OutputStatus = "outputLimitExceeded"
-	RunV1OutputStatusResultLimitExceeded RunV1OutputStatus = "resultLimitExceeded"
-	RunV1OutputStatusCanceled            RunV1OutputStatus = "canceled"
+	RunV2OutputStatusCompleted           RunV2OutputStatus = "completed"
+	RunV2OutputStatusFailed              RunV2OutputStatus = "failed"
+	RunV2OutputStatusTimedOut            RunV2OutputStatus = "timedOut"
+	RunV2OutputStatusCallLimitExceeded   RunV2OutputStatus = "callLimitExceeded"
+	RunV2OutputStatusOutputLimitExceeded RunV2OutputStatus = "outputLimitExceeded"
+	RunV2OutputStatusResultLimitExceeded RunV2OutputStatus = "resultLimitExceeded"
+	RunV2OutputStatusCanceled            RunV2OutputStatus = "canceled"
 )
 
-func (RunV1OutputStatus) JSONSchemaEnum() []string {
-	return []string{string(RunV1OutputStatusCompleted), string(RunV1OutputStatusFailed), string(RunV1OutputStatusTimedOut), string(RunV1OutputStatusCallLimitExceeded), string(RunV1OutputStatusOutputLimitExceeded), string(RunV1OutputStatusResultLimitExceeded), string(RunV1OutputStatusCanceled)}
+func (RunV2OutputStatus) JSONSchemaEnum() []string {
+	return []string{string(RunV2OutputStatusCompleted), string(RunV2OutputStatusFailed), string(RunV2OutputStatusTimedOut), string(RunV2OutputStatusCallLimitExceeded), string(RunV2OutputStatusOutputLimitExceeded), string(RunV2OutputStatusResultLimitExceeded), string(RunV2OutputStatusCanceled)}
 }
 
-type Observation struct {
+type Call struct {
 	Arguments string `json:"arguments"`
-	Received  *bool  `json:"received,omitzero"`
 	Tool      string `json:"tool"`
 }
 
-type RunV1Input struct {
+type Observation struct {
+	Pending  *Call `json:"pending,omitzero"`
+	Received *bool `json:"received,omitzero"`
+}
+
+type RunV2Input struct {
 	Script string  `json:"script"`
 	Tools  []*Tool `json:"tools"`
 }
 
-type RunV1Output struct {
+type RunV2Output struct {
 	Calls  []*Observation    `json:"calls"`
 	Error  *string           `json:"error,omitzero"`
 	Output *string           `json:"output,omitzero"`
-	Status RunV1OutputStatus `json:"status"`
+	Status RunV2OutputStatus `json:"status"`
 }
 
 type Tool struct {
@@ -45,6 +49,6 @@ type Tool struct {
 	OutputSchema framevalue.JSON `json:"outputSchema,omitzero"`
 }
 
-const CapabilityJSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"Run JavaScript with the tools captured for the original Run call.\",\"input\":{\"$defs\":{\"Tool\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"inputSchema\":true,\"name\":{\"type\":\"string\"},\"outputSchema\":true},\"required\":[\"name\",\"inputSchema\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"script\":{\"maxLength\":65536,\"minLength\":1,\"type\":\"string\"},\"tools\":{\"items\":{\"$ref\":\"#/$defs/Tool\"},\"minItems\":1,\"type\":\"array\"}},\"required\":[\"script\",\"tools\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.code-mode/run.v1\",\"output\":{\"$defs\":{\"Observation\":{\"additionalProperties\":false,\"properties\":{\"arguments\":{\"type\":\"string\"},\"received\":{\"type\":\"boolean\"},\"tool\":{\"type\":\"string\"}},\"required\":[\"tool\",\"arguments\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"calls\":{\"items\":{\"$ref\":\"#/$defs/Observation\"},\"type\":\"array\"},\"error\":{\"type\":\"string\"},\"output\":{\"type\":\"string\"},\"status\":{\"enum\":[\"completed\",\"failed\",\"timedOut\",\"callLimitExceeded\",\"outputLimitExceeded\",\"resultLimitExceeded\",\"canceled\"],\"type\":\"string\"}},\"required\":[\"status\",\"calls\"],\"type\":\"object\"},\"target\":\"session\"}],\"protocol\":\"io.github.tangerg.flame/plugin/2\",\"reference\":\"flame.code-mode.v1\",\"scope\":\"session\"}"
+const CapabilityJSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"Run JavaScript with the tools captured for the original Run call.\",\"input\":{\"$defs\":{\"Tool\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"inputSchema\":true,\"name\":{\"type\":\"string\"},\"outputSchema\":true},\"required\":[\"name\",\"inputSchema\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"script\":{\"maxLength\":65536,\"minLength\":1,\"type\":\"string\"},\"tools\":{\"items\":{\"$ref\":\"#/$defs/Tool\"},\"minItems\":1,\"type\":\"array\"}},\"required\":[\"script\",\"tools\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.code-mode/run.v2\",\"output\":{\"$defs\":{\"Call\":{\"additionalProperties\":false,\"properties\":{\"arguments\":{\"type\":\"string\"},\"tool\":{\"type\":\"string\"}},\"required\":[\"tool\",\"arguments\"],\"type\":\"object\"},\"Observation\":{\"additionalProperties\":false,\"properties\":{\"pending\":{\"$ref\":\"#/$defs/Call\"},\"received\":{\"type\":\"boolean\"}},\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"calls\":{\"items\":{\"$ref\":\"#/$defs/Observation\"},\"type\":\"array\"},\"error\":{\"type\":\"string\"},\"output\":{\"type\":\"string\"},\"status\":{\"enum\":[\"completed\",\"failed\",\"timedOut\",\"callLimitExceeded\",\"outputLimitExceeded\",\"resultLimitExceeded\",\"canceled\"],\"type\":\"string\"}},\"required\":[\"status\",\"calls\"],\"type\":\"object\"},\"target\":\"session\"}],\"protocol\":\"io.github.tangerg.flame/plugin/2\",\"reference\":\"flame.code-mode.v2\",\"scope\":\"session\"}"
 
-const RunV1Method = "flame.code-mode/run.v1"
+const RunV2Method = "flame.code-mode/run.v2"

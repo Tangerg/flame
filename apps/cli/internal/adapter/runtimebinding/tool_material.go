@@ -303,7 +303,7 @@ func projectToolResult(call *conversation.ToolCall) error {
 // writtenFields lists the fields of an object that holds a text of several
 // lines, such as a screen or a page. JSON keeps such a text on one line.
 func writtenFields(encoded []byte) (string, bool) {
-	decoder := jsontext.NewDecoder(bytes.NewReader(encoded))
+	decoder := jsontext.NewDecoder(bytes.NewBuffer(encoded))
 	if token, err := decoder.ReadToken(); err != nil || token.Kind() != jsontext.KindBeginObject {
 		return "", false
 	}
@@ -331,7 +331,10 @@ func writtenFields(encoded []byte) (string, bool) {
 }
 
 func scriptOutput(result builtin.ScriptResult) string {
-	lines := []string{result.Output}
+	var lines []string
+	if result.Output != "" {
+		lines = append(lines, result.Output)
+	}
 	if result.Status != builtin.ScriptCompleted {
 		lines = append(lines, string(result.Status))
 	}
@@ -345,7 +348,7 @@ func scriptOutput(result builtin.ScriptResult) string {
 		}
 		lines = append(lines, line)
 	}
-	return strings.TrimSpace(strings.Join(lines, "\n"))
+	return strings.Join(lines, "\n")
 }
 
 func decodeBuiltin[T any](encoded []byte) (T, bool) {

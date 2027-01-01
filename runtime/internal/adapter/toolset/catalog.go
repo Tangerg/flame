@@ -2,6 +2,7 @@ package toolset
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 
@@ -45,32 +46,35 @@ func (r *Resolver) Catalog(ctx context.Context, sessionID identity.SessionID, ro
 	return catalog, nil
 }
 
-func (r *Resolver) InvokeDiagnostic(ctx context.Context, root session.Workspace, ref tool.Ref, arguments tool.Arguments) (_ tool.Result, err error) {
+func (r *Resolver) InvokeDiagnostic(ctx context.Context, root session.Workspace, ref tool.Ref, arguments tool.Arguments) (_ jsontext.Value, err error) {
 	name, _ := ref.BuiltIn()
 	direct, release, err := r.openDiagnostic(root, name)
 	if err != nil {
-		return tool.Result{}, err
+		return nil, err
 	}
 	defer func() { err = errors.Join(err, release()) }()
 	binding, err := toolcontract.Bind(toolcontract.Wrap(direct, r.telemetry.Call))
 	if err != nil {
-		return tool.Result{}, fmt.Errorf("toolset: bind direct tool %q: %w", name, err)
+		return nil, fmt.Errorf("toolset: bind direct tool %q: %w", name, err)
 	}
 	proposed, err := binding.Contract().Prepare(toolcontract.Request{Name: string(name), Arguments: arguments.Canonical()}, toolcontract.Admission{})
 	if err != nil {
-		return tool.Result{}, fmt.Errorf("%w: direct tool %q: %w", tool.ErrInvalidArguments, name, err)
+		return nil, fmt.Errorf("%w: direct tool %q: %w", tool.ErrInvalidArguments, name, err)
 	}
 	normalized, err := normalizeDirectArguments(root.Path(), name, proposed)
 	if err != nil {
-		return tool.Result{}, err
+		return nil, err
 	}
 	invocation, err := binding.Contract().Prepare(toolcontract.Request{Name: string(name), Arguments: normalized}, toolcontract.Admission{})
 	if err != nil {
-		return tool.Result{}, fmt.Errorf("toolset: prepare direct tool %q: %w", name, err)
+		return nil, fmt.Errorf("toolset: prepare direct tool %q: %w", name, err)
 	}
 	result, err := binding.Call(ctx, invocation)
 	if err != nil {
-		return tool.Result{}, err
+		return nil, err
 	}
-	return tool.ParseResult(result.Output.Details)
+	if len(result.Output.Details) == 0 {
+		return nil, fmt.Errorf("toolset: diagnostic %q returned no structured output", name)
+	}
+	return jsontext.Value(result.Output.Details), nil
 }

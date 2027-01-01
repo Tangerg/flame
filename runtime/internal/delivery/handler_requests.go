@@ -159,14 +159,17 @@ func presentRequest(policy *approvals.RuntimePolicy, row sessions.RequestRow, ac
 		return out, nil
 	}
 	if a := row.Request.Approval; a != nil {
-		arguments := a.Arguments
-		proposed := proposal(row, arguments)
-		choices, err := rememberChoices(policy, row, arguments, proposed.Digest)
+		target, err := a.Tool.Ref.ApprovalTarget(a.Arguments)
+		if err != nil {
+			return protocol.Request{}, err
+		}
+		proposed := proposal(row, target)
+		choices, err := rememberChoices(policy, row, target, proposed.Digest)
 		if err != nil {
 			return protocol.Request{}, err
 		}
 		out.Kind = protocol.RequestApproval
-		out.Options = protocol.RequestOptions{Proposal: &proposed, EditablePaths: a.EditablePaths(arguments), Remember: choices}
+		out.Options = protocol.RequestOptions{Proposal: &proposed, EditableFields: a.EditableFields(), Remember: choices}
 		return out, nil
 	}
 	asked, ok := item.Question()
@@ -183,11 +186,12 @@ func presentRequest(policy *approvals.RuntimePolicy, row sessions.RequestRow, ac
 	return out, nil
 }
 
-func proposal(row sessions.RequestRow, args tool.Arguments) protocol.Proposal {
+func proposal(row sessions.RequestRow, target tool.ApprovalTarget) protocol.Proposal {
+	args := target.Arguments()
 	a := row.Request.Approval
 	id := presentToolID(a.Tool)
-	label := toolTarget(a.Tool.Ref, a.Name, args)
-	cause := a.Risk(args)
+	label := toolTarget(a.Tool.Ref, a.Name, target)
+	cause := a.Risk(target)
 	level := protocol.RiskLevel(cause.Risk())
 	if cause == approval.PromptCatastrophicCommand {
 		level = protocol.RiskCritical
@@ -199,19 +203,15 @@ func proposal(row sessions.RequestRow, args tool.Arguments) protocol.Proposal {
 	}
 }
 
-func rememberChoices(policy *approvals.RuntimePolicy, row sessions.RequestRow, args tool.Arguments, digest string) ([]protocol.RememberChoice, error) {
+func rememberChoices(policy *approvals.RuntimePolicy, row sessions.RequestRow, reviewed tool.ApprovalTarget, digest string) ([]protocol.RememberChoice, error) {
 	a := row.Request.Approval
-	value, err := a.Tool.Ref.ApprovalSubject(args)
-	if err != nil {
-		return []protocol.RememberChoice{}, nil
-	}
-	subject := policy.InvocationSubject(a.Tool.Ref, row.Set.WorkspaceID, value)
+	subject := policy.InvocationSubject(a.Tool.Ref, row.Set.WorkspaceID, reviewed.Subject())
 	var choices []protocol.RememberChoice
 	for _, scope := range []approval.Scope{approval.ScopeSession, approval.ScopeWorkspace, approval.ScopeGlobal} {
 		if scope == approval.ScopeWorkspace && row.Set.WorkspaceID == "" {
 			continue
 		}
-		target, err := a.Remember(row.Set.Root.SessionID(), row.Set.WorkspaceID, args, scope, approval.Allow).Target()
+		target, err := a.Remember(row.Set.Root.SessionID(), row.Set.WorkspaceID, reviewed, scope, approval.Allow).Target()
 		if err != nil {
 			return nil, err
 		}

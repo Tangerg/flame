@@ -44,9 +44,9 @@ func (r *reducer) settledEnding(reported run.Ending) run.Ending {
 
 func (r *reducer) unresolvedWork() (run.LossReason, bool) {
 	for _, call := range r.tools {
-		if call.effect != toolcontract.EffectSafe {
+		if call.start.Effect != toolcontract.EffectSafe {
 			return run.LossUnresolvedEffects, true
 		}
 	}
-	return run.LossUnresolvedModelCall, r.modelCall != nil
+	return run.LossUnresolvedModelCall, r.modelCall.id != ""
 }

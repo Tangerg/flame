@@ -23,6 +23,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/scope/agent/interaction"
+	scoperun "github.com/Tangerg/scope/agent/run"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
@@ -30,11 +31,11 @@ type observedInteractionTool struct {
 	offer         *toolset.Offer
 	contract      toolcontract.Contract
 	session       *interactionSession
-	authorizer    interactionToolAuthorizer
+	authorizer    *ToolAuthorizer
 	hooks         *WorkingContextComposer
 	offloadPolicy toolResultOffloadPolicy
 	// scriptCatalog holds every Tool of the Run when this Tool is run_script.
-	scriptCatalog map[tool.Identity]*observedInteractionTool
+	scriptCatalog map[string]*observedInteractionTool
 }
 
 // keepsReceipts reports whether the source can still say how a call ended after
@@ -78,7 +79,7 @@ func (o *observedInteractionTool) Call(ctx context.Context, bound toolcontract.I
 	ctx, mutatedPaths := toolset.TrackFileMutations(ctx)
 	ran, err := o.perform(ctx, call, item, prepared)
 	if err == nil && ran.InputRequest != nil {
-		o.session.suspendToolCall(call.id.String())
+		o.session.suspendToolCall(call.id)
 		return ran, nil
 	}
 	failure, ended := toolcontract.ClassifyFailure(err)
@@ -86,7 +87,7 @@ func (o *observedInteractionTool) Call(ctx context.Context, bound toolcontract.I
 		return toolcontract.Result{}, err
 	}
 	projection := o.projectToolResult(ran.Output, failure, mutatedPaths())
-	o.session.presentToolCall(call.id.String(), projection.presentation)
+	o.session.presentToolCall(call.id, projection.presentation)
 	if projection.failure.Kind() != toolcontract.FailureKindRejected {
 		o.runAfterToolUseHook(ctx, call.id, prepared.arguments, projection.output, projection.failure.Kind())
 	}
@@ -117,8 +118,8 @@ func neverRan(ctx context.Context, cause error) error {
 // toolDispatch is one call as Scope dispatched it.
 type toolDispatch struct {
 	invocation interaction.ToolInvocation
-	id         runs.InvocationID
-	memberID   string
+	id         string
+	memberID   scoperun.ProcessID
 	runID      identity.RunID
 	proposed   tool.Arguments
 }
@@ -131,10 +132,6 @@ func (o *observedInteractionTool) dispatched(ctx context.Context, bound toolcont
 	if !dispatched || invocation.IdempotencyKey() != bound.IdempotencyKey() || invocation.ToolCall().Name != o.contract.Name() {
 		return toolDispatch{}, errors.New("execution: tool invocation differs from its dispatch")
 	}
-	id, err := toolInvocationID(invocation)
-	if err != nil {
-		return toolDispatch{}, err
-	}
 	process := invocation.Effect.ID().Process
 	member, runID := o.session.state.member(process)
 	if runID.IsZero() {
@@ -144,12 +141,12 @@ func (o *observedInteractionTool) dispatched(ctx context.Context, bound toolcont
 	if err != nil {
 		return toolDispatch{}, err
 	}
-	return toolDispatch{invocation: invocation, id: id, memberID: member.String(), runID: runID, proposed: proposed}, nil
+	return toolDispatch{invocation: invocation, id: toolInvocationID(invocation), memberID: member, runID: runID, proposed: proposed}, nil
 }
 
 func (o *observedInteractionTool) callContext(ctx context.Context, call toolDispatch) context.Context {
 	ctx = executionctx.WithRun(runExecutionContext(ctx, o.session.start), call.runID)
-	ctx = operation.Adopt(ctx, call.id.String(), extension.Model, callerID("member", call.memberID))
+	ctx = operation.Adopt(ctx, call.id, extension.Model, callerID("member", call.memberID.String()))
 	ctx = executionctx.WithCallLifetime(ctx, o.session.callLifetime(call.invocation.Effect.ID().Process))
 	return runinput.WithCapabilities(ctx, o.session.start.InterruptTypes)
 }
@@ -183,9 +180,9 @@ func (o *observedInteractionTool) begin(ctx context.Context, call toolDispatch, 
 func (o *observedInteractionTool) capture(call toolDispatch, prepared preparedCall) toolCallCapture {
 	effect, proposal := call.invocation.Effect.ID(), call.invocation.ToolCall()
 	capture := toolCallCapture{
-		MemberID: call.memberID, ProcessID: effect.Process,
+		ProcessID: effect.Process,
 		Start: runs.ToolCallStarted{
-			CallID: call.id.String(), ModelCallSequence: call.invocation.ModelCallSequence(), ToolCallIndex: call.invocation.ToolCallIndex(),
+			CallID: call.id, ModelCallSequence: call.invocation.ModelCallSequence(), ToolCallIndex: call.invocation.ToolCallIndex(),
 			SourceCallID: proposal.ID, Tool: o.offer.Identity, ToolName: proposal.Name, Title: o.Definition().Title,
 			Input: transcript.AdmittedInput(prepared.arguments), Effect: o.contract.Effect(),
 		},
@@ -196,7 +193,7 @@ func (o *observedInteractionTool) capture(call toolDispatch, prepared preparedCa
 	return capture
 }
 
-func (i *interactionSession) commitToolStart(ctx context.Context, memberID string, start runs.ExecutionFact) (runs.CallAdmission, error) {
+func (i *interactionSession) commitToolStart(ctx context.Context, memberID scoperun.ProcessID, start runs.ExecutionFact) (runs.CallAdmission, error) {
 	admission, err := i.publishFact(ctx, memberID, start)
 	if err != nil {
 		return runs.CallAdmission{}, err
@@ -221,16 +218,14 @@ func (o *observedInteractionTool) perform(ctx context.Context, call toolDispatch
 	if name, ok := o.offer.Identity.Ref.BuiltIn(); ok && name.ResultShape() == extension.ResultShapeCommand {
 		ctx = executionctx.WithToolOutput(ctx, item, func(text string) bool {
 			return o.session.lifetime.offer(runs.ExecutorEvent{
-				MemberID: call.memberID, Payload: runs.ToolOutputDelta{CallID: call.id.String(), Text: text},
+				MemberID: call.memberID, Payload: runs.ToolOutputDelta{CallID: call.id, Text: text},
 			})
 		})
 	}
-	if o.scriptCatalog != nil {
-		tools, err := o.scriptTools(call.id, call.memberID, prepared.arguments, prepared.approved)
-		if err != nil {
-			return toolcontract.Result{}, neverRan(ctx, err)
-		}
-		ctx = toolset.WithScriptTools(ctx, tools)
+	if prepared.script != nil {
+		ctx = toolset.WithScriptTools(ctx, scriptTools{
+			callID: call.id, memberID: call.memberID, targets: prepared.script, approved: prepared.approved,
+		})
 	}
 	return o.run(ctx, prepared.invocation)
 }
@@ -300,7 +295,7 @@ func (o *observedInteractionTool) presentOutput(output toolcontract.Output, fail
 	if err != nil {
 		return projectedToolResult{}, err
 	}
-	projection.presentation.Result = result
+	projection.presentation.Result = &result
 	if failure != nil {
 		// Scope settles a failure from Failure.Output, so the projection goes there.
 		projection.failure, err = toolcontract.NewFailure(toolcontract.FailureConfig{
@@ -312,7 +307,7 @@ func (o *observedInteractionTool) presentOutput(output toolcontract.Output, fail
 
 func (o *observedInteractionTool) runAfterToolUseHook(
 	ctx context.Context,
-	callID runs.InvocationID,
+	callID string,
 	arguments tool.Arguments,
 	output toolcontract.Output,
 	failureKind toolcontract.FailureKind,
@@ -328,7 +323,7 @@ func (o *observedInteractionTool) runAfterToolUseHook(
 	}
 	if err != nil {
 		slog.ErrorContext(hookCtx, "execution: post-tool hook failed",
-			telemetry.SessionID(o.session.start.SessionID), telemetry.ToolName(name), telemetry.ToolCallID(callID.String()), telemetry.Error(err),
+			telemetry.SessionID(o.session.start.SessionID), telemetry.ToolName(name), telemetry.ToolCallID(callID), telemetry.Error(err),
 		)
 	}
 }

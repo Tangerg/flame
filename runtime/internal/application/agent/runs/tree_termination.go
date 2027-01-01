@@ -9,6 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -16,9 +17,8 @@ import (
 )
 
 type terminationSource interface {
-	ToolResultPublications
 	OpenItems(context.Context, identity.SessionID) ([]transcript.Item, error)
-	ConversationHead(context.Context, identity.SessionID) (chat.Message, int, error)
+	ConversationClosure(context.Context, identity.SessionID, identity.RunID, conversation.UnansweredReply) (int, []chat.Message, error)
 }
 
 type terminationStore interface {
@@ -56,19 +56,15 @@ func (t activeTree) terminate(
 	if err != nil {
 		return TreeTermination{}, err
 	}
-	sessionID := t.root.SessionID()
-	newest, count, err := source.ConversationHead(ctx, sessionID)
+	count, messages, err := source.ConversationClosure(ctx, t.root.SessionID(), t.root.ID(), terminalToolReply(ending, unanswered))
 	if err != nil {
-		return TreeTermination{}, fmt.Errorf("runs: read conversation for root %q: %w", t.root.ID(), err)
+		return TreeTermination{}, fmt.Errorf("runs: close conversation for root %q: %w", t.root.ID(), err)
 	}
-	change := TreeTermination{items: items, previousCount: count, runs: make([]run.Replacement, 0, len(t.runsByID))}
-	if count > 0 {
-		change.messages, err = TerminalConversation(ctx, source, sessionID, t.root.ID(), newest, ending, unanswered)
-		if err != nil {
-			return TreeTermination{}, fmt.Errorf("runs: close conversation for root %q: %w", t.root.ID(), err)
-		}
+	change := TreeTermination{
+		items: items, runs: make([]run.Replacement, 0, len(t.runsByID)),
+		previousCount: count, messages: messages,
 	}
-	mark := count + len(change.messages)
+	mark := count + len(messages)
 	for _, id := range t.topology.Postorder() {
 		member := t.runsByID[id]
 		replacement, err := member.Replace().Terminate(run.Termination{

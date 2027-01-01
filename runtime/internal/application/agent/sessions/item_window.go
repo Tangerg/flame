@@ -65,12 +65,11 @@ func (c *QueryCoordinator) ResultOrigins(ctx context.Context, ids []string, incl
 
 type ItemRecord struct {
 	transcript.Item
-	HistoryID     string
-	Position      ItemPosition
-	Revision      int64
-	Delivery      *InputRecord
-	Children      []identity.RunID
-	ThroughItemID identity.ItemID
+	HistoryID string
+	Position  ItemPosition
+	Revision  int64
+	Delivery  *InputRecord
+	Children  []identity.RunID
 }
 
 // Final reports that nothing changes the record any more.
@@ -100,7 +99,7 @@ func (c *QueryCoordinator) Item(ctx context.Context, id identity.SessionID, hist
 		if history == "" {
 			return ErrHistoryChanged
 		}
-		if err := c.checkHistory(ctx, id, history); err != nil {
+		if err := c.sessions.CheckHistory(ctx, id, history); err != nil {
 			return err
 		}
 		filter := ItemFilter{

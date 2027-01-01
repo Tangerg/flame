@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.cc96151572bb9f3fb2d6a077eed21b113b12326fadfab827e691d2b5f8a16b88",
+  "protocolVersion": "flame.rpc.d542f98269ba537db959526e3c03bab31728a0d080de9adb48249ca59f141d2d",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -653,7 +653,7 @@
         "modelOnlySha": {
           "type": "string"
         },
-        "result": {},
+        "output": {},
         "tool": {
           "$ref": "#/$defs/ToolID"
         }
@@ -662,7 +662,6 @@
       "required": [
         "invocation",
         "itemId",
-        "result",
         "tool"
       ]
     },
@@ -5855,9 +5854,6 @@
         "target": {
           "type": "string"
         },
-        "throughItemId": {
-          "type": "string"
-        },
         "title": {
           "type": "string"
         },
@@ -5887,7 +5883,6 @@
             "structured": false,
             "summary": false,
             "target": false,
-            "throughItemId": false,
             "title": false,
             "tool": false,
             "type": {
@@ -5909,7 +5904,6 @@
             "phase": false,
             "plan": false,
             "summary": false,
-            "throughItemId": false,
             "type": {
               "const": "tool"
             }
@@ -5939,7 +5933,6 @@
             "structured": false,
             "summary": false,
             "target": false,
-            "throughItemId": false,
             "title": false,
             "tool": false,
             "type": {
@@ -5969,7 +5962,6 @@
             "structured": false,
             "summary": false,
             "target": false,
-            "throughItemId": false,
             "title": false,
             "tool": false,
             "type": {
@@ -6008,7 +6000,6 @@
           },
           "required": [
             "summary",
-            "throughItemId",
             "type"
           ]
         },
@@ -6031,7 +6022,6 @@
             "structured": false,
             "summary": false,
             "target": false,
-            "throughItemId": false,
             "title": false,
             "tool": false,
             "type": {
@@ -6063,7 +6053,6 @@
             "structured": false,
             "summary": false,
             "target": false,
-            "throughItemId": false,
             "title": false,
             "tool": false,
             "type": {
@@ -12358,7 +12347,7 @@
                 "plan": false
               },
               "required": [
-                "editablePaths",
+                "editableFields",
                 "proposal",
                 "remember"
               ]
@@ -12385,7 +12374,7 @@
             },
             "options": {
               "properties": {
-                "editablePaths": false,
+                "editableFields": false,
                 "plan": false,
                 "proposal": false,
                 "remember": false
@@ -12417,7 +12406,7 @@
             "options": {
               "properties": {
                 "asker": false,
-                "editablePaths": false,
+                "editableFields": false,
                 "fields": false,
                 "proposal": false,
                 "remember": false
@@ -12478,7 +12467,7 @@
         "asker": {
           "$ref": "#/$defs/Asker"
         },
-        "editablePaths": {
+        "editableFields": {
           "type": "array",
           "items": {
             "type": "string"

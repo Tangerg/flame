@@ -65,7 +65,6 @@ const COMPACTION: Item = {
   kind: "compaction",
   body: {
     type: "compaction",
-    throughItemId: "item_shells_command",
     summary: "The session suite fails in TestRollbackOnFlushFailure: a failed flush still commits.",
   },
 };

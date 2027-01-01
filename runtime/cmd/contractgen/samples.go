@@ -75,7 +75,7 @@ func syncSampleVersion(path, member string, version jsontext.Value) (jsontext.Va
 }
 
 func refreshSampleVersion(encoded []byte, member string, version jsontext.Value) ([]byte, error) {
-	reader := jsontext.NewDecoder(bytes.NewReader(encoded))
+	reader := jsontext.NewDecoder(bytes.NewBuffer(encoded))
 	root, err := reader.ReadToken()
 	if err != nil {
 		return nil, err

@@ -47,7 +47,7 @@ func (h *handler) PreviewApproval(ctx context.Context, in protocol.PreviewReques
 		}
 		edit = &parsed
 	}
-	arguments, err := prompt.EffectiveArguments(edit)
+	target, err := prompt.EffectiveTarget(edit)
 	if errors.Is(err, runs.ErrEditForbidden) {
 		return nil, protocol.ErrEditForbidden
 	}
@@ -57,18 +57,23 @@ func (h *handler) PreviewApproval(ctx context.Context, in protocol.PreviewReques
 	if err != nil {
 		return nil, err
 	}
-	reply := &protocol.ApprovalPreview{Proposal: proposal(row, arguments), Decision: in.Decision, Conflicts: []string{}}
+	reply := &protocol.ApprovalPreview{Proposal: proposal(row, target), Decision: in.Decision, Conflicts: []string{}}
 	value := runs.ApprovalPreview{ItemID: row.Request.Item.ID(), RootRunID: row.Set.Root.ID(), SetVersion: row.Set.Root.RequestVersion, Decision: decision, ProposalDigest: reply.Proposal.Digest}
-	if len(in.Arguments) > 0 {
-		if initial.Equal(arguments) && in.RememberID == "" {
-			return nil, protocol.ErrEditForbidden
-		}
-		if !initial.Equal(arguments) {
-			value.EditedArguments = edit
-		}
+	if edit != nil && !initial.Equal(target.Arguments()) {
+		value.EditedArguments = edit
+	} else if in.RememberID == "" {
+		return nil, protocol.ErrEditForbidden
 	}
 	if in.RememberID != "" {
-		options, err := rememberChoices(h.Approvals, row, initial, proposal(row, initial).Digest)
+		original, digest := target, reply.Proposal.Digest
+		if value.EditedArguments != nil {
+			original, err = prompt.Tool.Ref.ApprovalTarget(initial)
+			if err != nil {
+				return nil, err
+			}
+			digest = proposal(row, original).Digest
+		}
+		options, err := rememberChoices(h.Approvals, row, original, digest)
 		if err != nil {
 			return nil, err
 		}
@@ -81,7 +86,7 @@ func (h *handler) PreviewApproval(ctx context.Context, in protocol.PreviewReques
 		if value.Scope == "" {
 			return nil, protocol.ErrRememberForbidden
 		}
-		review, err := h.Approvals.PrepareRule(ctx, prompt.Remember(row.Set.Root.SessionID(), row.Set.WorkspaceID, arguments, value.Scope, decision))
+		review, err := h.Approvals.PrepareRule(ctx, prompt.Remember(row.Set.Root.SessionID(), row.Set.WorkspaceID, target, value.Scope, decision))
 		if errors.Is(err, approval.ErrSourceAuthorityChanged) {
 			return nil, protocol.ErrProposalChanged
 		}
@@ -153,8 +158,8 @@ func (h *handler) confirmedApproval(ctx context.Context, row sessions.RequestRow
 		!samePreview(h.actions.approvalPreview(ctx, condition, captured), *preview) {
 		return runs.ApprovalPreview{}, protocol.ErrPreviewChanged
 	}
-	arguments, err := row.Request.Approval.EffectiveArguments(captured.EditedArguments)
-	if err != nil || proposal(row, arguments).Digest != captured.ProposalDigest {
+	target, err := row.Request.Approval.EffectiveTarget(captured.EditedArguments)
+	if err != nil || proposal(row, target).Digest != captured.ProposalDigest {
 		return runs.ApprovalPreview{}, protocol.ErrProposalChanged
 	}
 	return captured, nil

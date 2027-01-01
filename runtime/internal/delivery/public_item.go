@@ -146,7 +146,7 @@ func (p itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord)
 		}
 	case transcript.CompactionBody:
 		out.Kind = protocol.ItemCompaction
-		body.Type, body.ThroughItemID, body.Summary = protocol.BodyCompaction, row.ThroughItemID.String(), stored.Summary
+		body.Type, body.Summary = protocol.BodyCompaction, stored.Summary
 	default:
 		return out, fmt.Errorf("delivery: item %q is not public", out.ID)
 	}
@@ -203,7 +203,7 @@ func itemEvidenceDigest(item protocol.Item) (string, error) {
 	case protocol.BodyPlanReview:
 		body.Plan, body.Resolution = b.Plan, b.Resolution
 	case protocol.BodyCompaction:
-		body.ThroughItemID, body.Summary = b.ThroughItemID, b.Summary
+		body.Summary = b.Summary
 	default:
 		return "", nil
 	}
@@ -228,29 +228,25 @@ func callTarget(call transcript.ToolCallBody) string {
 	if call.Approval != nil {
 		effective = call.Approval.EffectiveArguments(effective)
 	}
-	return toolTarget(inv.Tool.Ref, inv.Name, effective)
+	target, err := inv.Tool.Ref.ApprovalTarget(effective)
+	if err != nil {
+		// A rejected proposal may not have a valid target.
+		return inv.Name
+	}
+	return toolTarget(inv.Tool.Ref, inv.Name, target)
 }
 
-func toolTarget(ref tool.Ref, name string, args tool.Arguments) string {
-	if ref.MatchField() != tool.MatchArguments {
-		if target, err := ref.ApprovalSubject(args); err == nil {
-			return target
-		}
+func toolTarget(ref tool.Ref, name string, target tool.ApprovalTarget) string {
+	if ref.MatchField() == tool.MatchArguments {
+		return name
 	}
-	return name
+	return target.Subject()
 }
 
 const (
 	inlineResultBytes = 32 << 10
 	textMediaType     = "text/plain; charset=utf-8"
 )
-
-func toolResultBytes(result tool.Result) ([]byte, string) {
-	if result.IsText() {
-		return []byte(result.Any().(string)), textMediaType
-	}
-	return []byte(result.Canonical()), "application/json"
-}
 
 // resultPartBytes is empty for media that a Tool only points to.
 func resultPartBytes(part content.Block) ([]byte, string) {
@@ -269,7 +265,8 @@ func excerpt(data []byte, limit int) string {
 }
 
 func (p itemProjection) resultContent(ctx context.Context, key protocol.SessionKey, id string, result tool.Result) ([]protocol.Block, jsontext.Value, *protocol.Content, error) {
-	if parts := result.Content(); parts != nil {
+	output := result.Output()
+	if parts := output.Content; len(parts) != 0 {
 		blocks := make([]protocol.Block, len(parts))
 		for index, part := range parts {
 			var err error
@@ -279,15 +276,11 @@ func (p itemProjection) resultContent(ctx context.Context, key protocol.SessionK
 		}
 		return blocks, nil, nil, nil
 	}
-	data, mediaType := toolResultBytes(result)
-	if result.IsText() {
-		block, err := p.resultText(ctx, key, id, toolResultPart, data)
-		return []protocol.Block{block}, nil, nil, err
-	}
+	data := output.Details
 	if len(data) <= inlineResultBytes {
 		return []protocol.Block{}, jsontext.Value(data), nil, nil
 	}
-	ref, err := p.reference(ctx, key, id, toolResultPart, protocol.Content{Purpose: protocol.ContentResult, MediaType: mediaType}, data)
+	ref, err := p.reference(ctx, key, id, structuredResultPart, protocol.Content{Purpose: protocol.ContentResult, MediaType: "application/json"}, data)
 	return []protocol.Block{}, nil, ref, err
 }
 

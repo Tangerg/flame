@@ -8,6 +8,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
 type treeContinuation struct {
@@ -63,9 +64,9 @@ func treeContinuationForAnswers(
 	return continuation, nil
 }
 
-func (t *treeContinuation) continuationMembers() (map[string]identity.RunID, []run.TreeMember, error) {
+func (t *treeContinuation) continuationMembers() (map[scoperun.ProcessID]identity.RunID, []run.TreeMember, error) {
 	runIDs := make(map[identity.RunID]struct{}, len(t.continuations))
-	memberOwners := make(map[string]identity.RunID, len(t.continuations))
+	memberOwners := make(map[scoperun.ProcessID]identity.RunID, len(t.continuations))
 	members := make([]run.TreeMember, 0, len(t.continuations))
 	for index, member := range t.continuations {
 		if err := member.Validate(); err != nil {

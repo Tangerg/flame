@@ -33,19 +33,16 @@ func (i *interactionSession) retainedToolReceipt(request scoperun.EffectRequest)
 	if err != nil || !found {
 		return toolCallCapture{}, nil, err
 	}
-	identity, err := toolInvocationID(invocation)
-	if err != nil {
-		return toolCallCapture{}, nil, err
-	}
+	identity := toolInvocationID(invocation)
 	i.state.mu.Lock()
-	metadata, retained := i.state.toolMetadata[identity.String()]
+	metadata, retained := i.state.toolMetadata[identity]
 	deployments := i.state.deployments
 	i.state.mu.Unlock()
 	if !retained || metadata.Receipt == nil {
 		return toolCallCapture{}, nil, nil
 	}
-	owner := deployments.layers[request.ProgramRef()].observed[metadata.Start.Tool]
-	if owner == nil || request.ID() != *metadata.Receipt {
+	owner := deployments.layers[request.ProgramRef()].capturedTool(metadata.Start)
+	if owner == nil || !metadata.matchesReceipt(invocation) {
 		return toolCallCapture{}, nil, errors.New("execution: tool receipt source differs from the captured tool")
 	}
 	return metadata.toolCallCapture, owner, nil

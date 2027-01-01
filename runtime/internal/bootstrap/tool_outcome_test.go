@@ -437,6 +437,43 @@ func TestEndedToolCallKeepsItsSession(t *testing.T) {
 	}
 }
 
+func TestApprovalEditsKeepNestedToolArgumentsInPlace(t *testing.T) {
+	type input struct {
+		SourceValues map[string]any `json:"sourceValues"`
+	}
+	f := openCallingRuntime(t, approval.ModeSafe)
+	f.installTool(testsupport.Must(pluginsdk.NewQueryTool(fixtureTool, func(_ context.Context, in input) (string, error) {
+		return fmt.Sprint(in.SourceValues["a/b~"]), nil
+	})), nil)
+	f.calls[0].Arguments = `{"source_values":{"a/b~":["original",9007199254740993],"empty":{}}}`
+	run := f.start()
+	awaitBoundary(t, run.events, "approval of nested input")
+	prompt := f.pendingRequest(run.id, protocol.RequestApproval)
+	if fields := prompt.Options.EditableFields; len(fields) != 1 || fields[0] != "source_values" {
+		t.Fatalf("editable fields = %v", fields)
+	}
+	preview := func(values map[string]any) protocol.PreviewRequest {
+		return previewApprovalRequest(t, prompt, protocol.DecisionAllow, map[string]any{"source_values": values}, false)
+	}
+	pair := []any{"edited", int64(9007199254740993)}
+	for _, changed := range []map[string]any{
+		{"a/b~": pair[:1], "empty": map[string]any{}},
+		{"a/b~": pair, "empty": []any{}},
+		{"a": map[string]any{"b~": pair}, "empty": map[string]any{}},
+	} {
+		f.mustFail(delivery.RequestsPreview, preview(changed), "", protocol.ErrEditForbidden)
+	}
+	edited := preview(map[string]any{"a/b~": pair, "empty": map[string]any{}})
+	approved := f.must(delivery.RequestsPreview, edited, "").(*protocol.ApprovalPreview)
+	response := decision(prompt, protocol.DecisionAllow)
+	response.Answers[0].Preview = &approved.Preview
+	f.poMCPRuntime.respond(response, fixtureCommandKey("apply-reviewed-input"))
+	item := run.lastCall()
+	if item.State != protocol.ItemSettled || len(item.Body.Result) != 1 || item.Body.Result[0].Text != "[edited 9007199254740993]" {
+		t.Fatalf("nested tool result = %s", generatedJSON(t, item.Body))
+	}
+}
+
 func TestInstalledToolReadsTheExactRecordID(t *testing.T) {
 	type input struct {
 		SourceValues map[string]any `json:"sourceValues"`

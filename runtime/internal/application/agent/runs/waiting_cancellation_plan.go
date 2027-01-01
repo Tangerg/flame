@@ -8,6 +8,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
 // The Session claim holds this partition fixed from executor preparation through the durable commit.
@@ -16,7 +17,7 @@ type waitingCancellationTree struct {
 	parkedRuns             []run.Run
 	pending                Pending
 	targetSubtree          []run.Run
-	canceledMembers        map[string]identity.RunID
+	canceledMembers        map[scoperun.ProcessID]identity.RunID
 	survivingRuns          map[identity.RunID]run.Run
 	survivingContinuations []Continuation
 	survivingInterrupts    []OpenInterrupt
@@ -70,7 +71,7 @@ func partitionWaitingCancellation(targetID identity.RunID, values []run.Run, pen
 	target := tree.runsByID[targetID]
 	partition := waitingCancellationTree{
 		root: tree.root, target: target, parkedRuns: slices.Clone(values), pending: pending,
-		survivingRuns: tree.runsByID, canceledMembers: make(map[string]identity.RunID, len(subtree)),
+		survivingRuns: tree.runsByID, canceledMembers: make(map[scoperun.ProcessID]identity.RunID, len(subtree)),
 	}
 	for _, id := range subtree {
 		partition.targetSubtree = append(partition.targetSubtree, partition.survivingRuns[id])

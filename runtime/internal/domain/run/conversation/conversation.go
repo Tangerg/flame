@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/scope/core/chat"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 var errInvalid = errors.New("conversation: invalid")
@@ -18,9 +19,12 @@ func ValidateMessages(messages []chat.Message) error {
 	return nil
 }
 
+// UnansweredReply gives the model a reason for a missing result when its Run ends.
+type UnansweredReply func(callID string) string
+
 // CloseToolRound answers one model response in its original call order.
 // Until the Run ends, an unpublished result keeps the entire round open.
-func CloseToolRound(calls []chat.ToolCall, results []chat.ToolResult, missing func(chat.ToolCall) chat.ToolResult) ([]chat.Message, error) {
+func CloseToolRound(calls []chat.ToolCall, results []chat.ToolResult, missing UnansweredReply) ([]chat.Message, error) {
 	byCall := make(map[string]chat.ToolResult, len(results))
 	for _, result := range results {
 		if _, repeated := byCall[result.ID]; repeated {
@@ -35,7 +39,9 @@ func CloseToolRound(calls []chat.ToolCall, results []chat.ToolResult, missing fu
 			if missing == nil {
 				return nil, nil
 			}
-			result = missing(call)
+			result = chat.ToolResult{
+				ID: call.ID, Name: call.Name, Output: toolcontract.NewTextOutput(missing(call.ID)), IsError: true,
+			}
 		}
 		if result.Name != call.Name {
 			return nil, fmt.Errorf("%w: tool result %q names %q, want %q", errInvalid, result.ID, result.Name, call.Name)

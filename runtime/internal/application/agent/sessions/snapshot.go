@@ -121,7 +121,7 @@ func (s HistorySnapshot) validateItems(runs map[identity.RunID]*HistoryRun) (map
 		default:
 			return nil, fmt.Errorf("snapshot item %q has unknown status %q", item.ID(), item.Status())
 		}
-		if call, _ := item.ToolCall(); call.Failure != nil && item.Status() != transcript.ItemIncomplete {
+		if _, failed := item.ToolFailure(); failed && item.Status() != transcript.ItemIncomplete {
 			return nil, fmt.Errorf("snapshot item %q has an invalid tool failure", item.ID())
 		}
 	}

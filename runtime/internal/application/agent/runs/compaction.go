@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
 var ErrNothingToCompact = errors.New("runs: the session has no conversation to compact")
@@ -108,7 +109,7 @@ func (o *Openings) compaction(input ContextCompaction) func(context.Context) ite
 			// After a stop the Segment already knows how its Run ends.
 			if err != nil && ctx.Err() == nil {
 				yield(ExecutorEvent{MemberID: member, Payload: ExecutorFailed{
-					Cause: err, ModelFailures: map[string]run.Failure{member: ModelFailure(err)},
+					Cause: err, ModelFailures: map[scoperun.ProcessID]run.Failure{member: ModelFailure(err)},
 				}})
 			}
 		}
@@ -117,7 +118,7 @@ func (o *Openings) compaction(input ContextCompaction) func(context.Context) ite
 
 // The Segment reads these events on the goroutine that commits them, so the
 // fact has its receipt when yield returns.
-func yieldFact(ctx context.Context, yield func(ExecutorEvent) bool, member string, fact ExecutionFact) error {
+func yieldFact(ctx context.Context, yield func(ExecutorEvent) bool, member scoperun.ProcessID, fact ExecutionFact) error {
 	event, receipt, err := NewExecutionFactEvent(member, fact)
 	if err != nil {
 		return err

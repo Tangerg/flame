@@ -3,7 +3,6 @@ package execution
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 
 	scoperun "github.com/Tangerg/scope/agent/run"
@@ -22,15 +21,10 @@ type processProgress struct {
 	PreparedEffects uint64          `json:"preparedEffects"`
 }
 
-type interactionInputTarget struct {
-	memberID scoperun.ProcessID
-	wait     scoperun.WaitID
-}
-
 type interactionHandoff struct {
 	rootID   scoperun.ProcessID
 	progress handoffProgress
-	inputs   map[string]interactionInputTarget
+	inputs   []scoperun.WaitID
 }
 
 func (p handoffProgress) member(process scoperun.ProcessID) (scoperun.ProcessID, bool) {
@@ -39,24 +33,12 @@ func (p handoffProgress) member(process scoperun.ProcessID) (scoperun.ProcessID,
 	return owner, found && entry.Member == process.IsRoot() && p[owner].Member
 }
 
-func (i *interactionSession) handoff(inspection scoperun.TreeInspection, progress handoffProgress) *interactionHandoffWire {
-	wire := &interactionHandoffWire{Processes: progress}
-	for _, input := range i.pendingInputs(inspection) {
-		wait := input.WaitID()
-		if progress[wait.Process].Status != scoperun.StatusPaused {
-			continue
-		}
-		member, id := i.state.member(wait.Process)
-		if id.IsZero() || progress[member].Status != scoperun.StatusPaused {
-			continue
-		}
-		wire.Inputs = append(wire.Inputs, wait)
+func compareWaits(a, b scoperun.WaitID) int {
+	if order := strings.Compare(a.Process.String(), b.Process.String()); order != 0 {
+		return order
 	}
-	slices.SortFunc(wire.Inputs, compareWaits)
-	return wire
+	return strings.Compare(a.Key.String(), b.Key.String())
 }
-
-func compareWaits(a, b scoperun.WaitID) int { return strings.Compare(a.String(), b.String()) }
 
 func (p handoffProgress) root() (scoperun.ProcessID, error) {
 	var root scoperun.ProcessID
@@ -89,7 +71,7 @@ func decodeInteractionHandoff(wire *interactionHandoffWire) (interactionHandoff,
 	if err != nil {
 		return interactionHandoff{}, err
 	}
-	handoff := interactionHandoff{rootID: root, progress: wire.Processes, inputs: make(map[string]interactionInputTarget, len(wire.Inputs))}
+	handoff := interactionHandoff{rootID: root, progress: wire.Processes, inputs: wire.Inputs}
 	for index, wait := range wire.Inputs {
 		if !wait.Valid() || index > 0 && compareWaits(wire.Inputs[index-1], wait) >= 0 {
 			return interactionHandoff{}, errors.New("handoff inputs are not canonical")
@@ -98,7 +80,6 @@ func decodeInteractionHandoff(wire *interactionHandoffWire) (interactionHandoff,
 		if !found || handoff.progress[member].Status != scoperun.StatusPaused || handoff.progress[wait.Process].Status != scoperun.StatusPaused {
 			return interactionHandoff{}, errors.New("handoff input target is outside the paused members")
 		}
-		handoff.inputs[inputRequestID(wait)] = interactionInputTarget{memberID: member, wait: wait}
 	}
 	return handoff, nil
 }

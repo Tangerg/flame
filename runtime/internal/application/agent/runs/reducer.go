@@ -29,18 +29,16 @@ type reducer struct {
 	origin               time.Time
 	startedAt            time.Time
 	resume               resumeBinding
-	modelCall            *modelCall
-	toolCallIDs          map[string]struct{}
-	toolPositions        map[toolPosition]string
+	modelCall            modelCall
 	restoredToolAttempts map[string]OwnedToolAttempt
 	tools                map[string]*openTool
 }
 
 func newReducer(cfg reducerConfig) *reducer {
 	return &reducer{
-		cfg:         cfg,
-		origin:      cfg.Opened.UpdatedAt(),
-		toolCallIDs: make(map[string]struct{}), toolPositions: make(map[toolPosition]string), tools: make(map[string]*openTool),
+		cfg:    cfg,
+		origin: cfg.Opened.UpdatedAt(),
+		tools:  make(map[string]*openTool),
 	}
 }
 
@@ -51,14 +49,8 @@ func (r *reducer) clone() *reducer {
 		return nil
 	}
 	cloned := *r
-	cloned.modelCall = r.modelCall.clone()
-	cloned.toolCallIDs = maps.Clone(r.toolCallIDs)
-	cloned.toolPositions = maps.Clone(r.toolPositions)
 	cloned.restoredToolAttempts = maps.Clone(r.restoredToolAttempts)
-	cloned.tools = make(map[string]*openTool, len(r.tools))
-	for callID, ref := range r.tools {
-		cloned.tools[callID] = new(*ref)
-	}
+	cloned.tools = maps.Clone(r.tools)
 	cloned.resume.callItems = maps.Clone(r.resume.callItems)
 	return &cloned
 }
@@ -121,21 +113,6 @@ func (r *reducer) reduce(ev ExecutionFact) (reduction, error) {
 
 func (r *reducer) reduceFact(ev ExecutionFact) (reduction, error) {
 	switch e := ev.(type) {
-	case MessageDelta:
-		if r.modelCall == nil || e.Text == "" {
-			return reduction{}, nil
-		}
-		if err := r.appendStreamedText(&r.modelCall.text, e.Text); err != nil {
-			return reduction{}, err
-		}
-		return reduction{preview: &previewText{item: r.modelCall.text.itemID(), channel: PreviewText, text: e.Text}}, nil
-	case ReasoningDelta:
-		if r.modelCall == nil || e.Text == "" {
-			return reduction{}, nil
-		}
-		return reduction{}, r.appendStreamedText(&r.modelCall.reasoning, e.Text)
-	case ToolOutputDelta:
-		return r.streamToolOutput(e)
 	case ModelCallStarted:
 		return r.startModelCall(e)
 	case ModelCallCompleted:

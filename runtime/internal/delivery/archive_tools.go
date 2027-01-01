@@ -1,7 +1,6 @@
 package delivery
 
 import (
-	"bytes"
 	json "encoding/json/v2"
 	"errors"
 	"time"
@@ -36,12 +35,12 @@ func (b blobReader) restoreTool(snap *transcript.ItemSnapshot, item protocol.Arc
 		}
 		inv.Input = transcript.AdmittedInput(arguments)
 	}
-	if !bytes.Equal(bytes.TrimSpace(record.Result), []byte("null")) || len(item.Body.Structured) != 0 || item.Body.ResultRef != nil || item.Body.Result != nil {
-		value, err := tool.ParseResult(record.Result)
-		if err != nil {
+	if len(record.Output) != 0 {
+		var result tool.Result
+		if err := json.Unmarshal(record.Output, &result); err != nil {
 			return err
 		}
-		inv.Result = &value
+		inv.Result = &result
 	}
 	if data.OffloadID != "" {
 		id, err := transcript.ParseToolResultID(data.OffloadID)

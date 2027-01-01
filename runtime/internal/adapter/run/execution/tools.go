@@ -2,13 +2,11 @@ package execution
 
 import (
 	"context"
-	"errors"
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	"github.com/Tangerg/flame/sdk/go/identity"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
@@ -19,49 +17,9 @@ type interactionToolResolver interface {
 	Manifest(ctx context.Context, group tool.Group, retained *toolset.Retained, restrictions *tool.Restrictions) (toolset.Manifest, error)
 }
 
-type ToolAuthorizationRequest struct {
-	SessionID identity.SessionID
-	CallID    string
-	Tool      tool.Identity
-	// Name is the one under which the model called the Tool.
-	Name                   string
-	Title                  string
-	InputSchema            string
-	Arguments              tool.Arguments
-	FileMutation           tool.FileMutationScope
-	RequireApproval        bool
-	ScriptRequiresApproval bool
-}
-
-type ToolAuthorizationDecision struct {
-	reason   string
-	approval *runs.ApprovalPrompt
-}
-
-func allowTool() ToolAuthorizationDecision { return ToolAuthorizationDecision{} }
-
-func denyTool(reason string) ToolAuthorizationDecision {
-	return ToolAuthorizationDecision{reason: refusalReason(reason, policyRefusal)}
-}
-
-func validateToolApprovalPrompt(request ToolAuthorizationRequest, prompt runs.ApprovalPrompt) error {
-	if err := validateToolAuthorizationRequest(request); err != nil {
-		return err
-	}
-	if err := prompt.Validate(); err != nil {
-		return err
-	}
-	if prompt.CallID != request.CallID || prompt.Tool != request.Tool || prompt.Name != request.Name ||
-		prompt.InputSchema != request.InputSchema || prompt.Arguments != request.Arguments {
-		return errors.New("execution: tool approval prompt differs from its invocation")
-	}
-	return nil
-}
-
 const (
-	policyRefusal = "denied by tool policy"
-	userRefusal   = "tool call denied by user"
-	hookRefusal   = "denied by a PreToolUse hook"
+	userRefusal = "tool call denied by user"
+	hookRefusal = "denied by a PreToolUse hook"
 )
 
 func refusalReason(reason, fallback string) string {
@@ -69,13 +27,6 @@ func refusalReason(reason, fallback string) string {
 		return trimmed
 	}
 	return fallback
-}
-
-// Implementations must be safe for concurrent calls from one Tool batch. Errors
-// are host failures and cannot supply a Tool result.
-type interactionToolAuthorizer interface {
-	AuthorizeTool(ctx context.Context, request ToolAuthorizationRequest) (ToolAuthorizationDecision, error)
-	AsksForTool(ctx context.Context, sessionID identity.SessionID, offered tool.Identity) (bool, error)
 }
 
 // An isolated copy was never granted the project's hook trust, so hooks resolve

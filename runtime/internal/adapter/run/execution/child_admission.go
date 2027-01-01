@@ -46,12 +46,12 @@ func (i *interactionSession) admitDelegateChild(ctx context.Context, admission s
 	if runID.IsZero() {
 		return errors.New("execution: delegate admission has no owning member")
 	}
-	admitted, err := i.commitToolStart(ctx, owner.String(), call.start)
+	admitted, err := i.commitToolStart(ctx, owner, call.start)
 	if err != nil {
 		return fmt.Errorf("execution: commit delegate call start: %w", err)
 	}
 	i.state.mu.Lock()
-	call.launch.binding = admitted.Child(child.String())
+	call.launch.binding = admitted.Child(child)
 	i.state.mu.Unlock()
 	return nil
 }

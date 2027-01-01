@@ -15,10 +15,7 @@ func (i *InteractionExecutor) PrepareWaitingSubtreeCancellation(
 	ctx context.Context,
 	request runs.WaitingSubtreeCancellationRequest,
 ) (runs.PreparedWaitingSubtreeCancellation, error) {
-	control, err := waitingStop(request)
-	if err != nil {
-		return runs.PreparedWaitingSubtreeCancellation{}, err
-	}
+	control := stopCancellation(request.MemberID(), request.Reason())
 	continuation := request.Continuation()
 	ref := request.ExecutorRef()
 	session, err := i.session(ref)
@@ -76,14 +73,14 @@ func (c *subtreeClaim) prepare(ctx context.Context) (runs.PreparedWaitingSubtree
 	if err != nil {
 		return runs.PreparedWaitingSubtreeCancellation{}, err
 	}
+	checkpoint, err := session.executorCheckpoint(inspection, interruptions)
+	if err != nil {
+		return runs.PreparedWaitingSubtreeCancellation{}, err
+	}
 	interruptions = slices.DeleteFunc(interruptions, func(request runs.MemberInterruption) bool {
 		_, removed := canceled[request.MemberID]
 		return removed
 	})
-	checkpoint, err := session.executorCheckpoint(inspection)
-	if err != nil {
-		return runs.PreparedWaitingSubtreeCancellation{}, err
-	}
 
 	session.state.mu.Lock()
 	if session.state.phase == interactionFinished || session.lifetime.releasing.Err() != nil {
@@ -99,11 +96,11 @@ func (c *subtreeClaim) prepare(ctx context.Context) (runs.PreparedWaitingSubtree
 	}, nil
 }
 
-func (i *interactionSession) subtreeMembers(inspection scoperun.TreeInspection, target scoperun.ProcessID) (map[string]identity.RunID, error) {
+func (i *interactionSession) subtreeMembers(inspection scoperun.TreeInspection, target scoperun.ProcessID) (map[scoperun.ProcessID]identity.RunID, error) {
 	deployments := i.state.deployments
 	i.state.mu.Lock()
 	defer i.state.mu.Unlock()
-	members := make(map[string]identity.RunID)
+	members := make(map[scoperun.ProcessID]identity.RunID)
 	for _, process := range inspection.Processes {
 		if process.Status.Terminal() || !target.Contains(process.ID) || deployments.interactionChild(process.Program) {
 			continue
@@ -112,7 +109,7 @@ func (i *interactionSession) subtreeMembers(inspection scoperun.TreeInspection, 
 		if id.IsZero() {
 			return nil, fmt.Errorf("execution: canceled interaction member %s has no delegate binding", process.ID)
 		}
-		members[process.ID.String()] = id
+		members[process.ID] = id
 	}
 	return members, nil
 }

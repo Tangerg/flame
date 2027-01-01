@@ -19,7 +19,7 @@ func (i *interactionSession) publishProjectionFailure(cause error) {
 			failure.ModelFailures = i.modelFailures.byMember()
 		}
 	}
-	i.lifetime.send(runs.ExecutorEvent{MemberID: i.rootID.String(), Payload: failure})
+	i.lifetime.send(runs.ExecutorEvent{MemberID: i.rootID, Payload: failure})
 }
 
 func (i *interactionSession) unknownCallsAfterWriterFailure() (map[string]string, error) {

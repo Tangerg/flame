@@ -108,10 +108,10 @@ oldest whose program has ended.
 | `workspace_console_close_terminal` | Ends the program and closes the terminal.                           |
 
 The first three return plain text, the cursor position and the exit code of a
-program that has ended. Scrollback includes link labels. A wait for text looks
-in recent output since the agent last typed, with a 64 KiB window. It can
-match a word across color changes. Window titles and link destinations do not
-count. Without a search string, opening or typing waits for the screen to
+program that has ended. Scrollback includes link labels. A wait searches the last
+64 KiB of plain text written since the agent last typed. It can match a word
+across color changes. Window titles and link destinations never enter this
+window. Without a search string, opening or typing waits for the screen to
 settle. A read returns immediately unless asked to wait.
 
 Every call follows the approval mode and the Tool rules of the Session, so a

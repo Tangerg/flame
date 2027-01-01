@@ -56,6 +56,8 @@ func (p Policy) Snapshot() Snapshot {
 	return Snapshot{Revision: p.revision, Phrases: slices.Clone(p.phrases)}
 }
 
+func (p Policy) Empty() bool { return len(p.phrases) == 0 }
+
 func (p Policy) Summary() Summary {
 	return Summary{Revision: p.revision, ProtectedPhraseCount: len(p.phrases)}
 }

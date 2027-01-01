@@ -145,7 +145,7 @@ changed schema and a locked database separately.
 ## Scope Delegate answers
 
 `interaction.DecodeToolSettlement` reads the result of a Tool from its settled
-Effect. Scope v0.88.0 has no such reading for a Delegate. It renders that
+Effect. Scope v0.89.0 has no such reading for a Delegate. It renders that
 result inside the Interaction, and only `ProjectHistory` returns it from the
 complete log.
 
@@ -158,7 +158,7 @@ Check a Delegate that completes, fails, is canceled and cannot start.
 
 ## Scope context of a model that thinks
 
-`chat.ValidateContextReplacement` of Scope v0.88.0 refuses a replacement that
+`chat.ValidateContextReplacement` of Scope v0.89.0 refuses a replacement that
 leaves out a message with provider state, or a result of its tool calls. Signed
 reasoning is such state, and so is the reasoning text of DeepSeek. In a long Run
 of a model that thinks, this covers nearly every message. No summary can shorten
@@ -182,7 +182,7 @@ Remove this entry when Scope accepts the replacement. Change
 
 ## Scope media in Tool results
 
-The Chat Completions and Mistral clients of Scope v0.88.0 refuse a request with
+The Chat Completions and Mistral clients of Scope v0.89.0 refuse a request with
 media in the result of a Tool, also for a model that reads pictures. The Gemini
 client sends them to every model, but models before Gemini 3 answer with an error.
 The result stays in the history, so each later request fails in the same way.

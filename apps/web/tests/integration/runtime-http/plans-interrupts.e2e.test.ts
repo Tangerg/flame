@@ -341,6 +341,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
       nextSingleSessionChange(runtimeEvents, "requests", started.sessionId),
     ).resolves.toMatchObject({ ref: { type: "Run", id: runId } });
     expect(approval.runId).toBe(runId);
+    expect(approval.options.editableFields).toEqual(["command", "description"]);
     expect(approval.options.proposal).toMatchObject({
       risk: { level: "high", reasons: ["workspaceCommand"] },
       tool: { name: "shell" },

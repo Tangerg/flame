@@ -2,6 +2,7 @@ package execution
 
 import (
 	"fmt"
+	"maps"
 	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
@@ -46,12 +47,8 @@ func (i *interactionModelFailures) forget(processID scoperun.ProcessID) {
 	i.mu.Unlock()
 }
 
-func (i *interactionModelFailures) byMember() map[string]run.Failure {
+func (i *interactionModelFailures) byMember() map[scoperun.ProcessID]run.Failure {
 	i.mu.Lock()
 	defer i.mu.Unlock()
-	failures := make(map[string]run.Failure, len(i.byProcess))
-	for owner, failure := range i.byProcess {
-		failures[owner.String()] = failure
-	}
-	return failures
+	return maps.Clone(i.byProcess)
 }

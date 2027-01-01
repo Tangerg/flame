@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
 var ErrExecutorCheckpointNotFound = errors.New("executor checkpoint not found")
@@ -66,7 +67,7 @@ func (e ExecutorCheckpoint) Validate() error {
 	return nil
 }
 
-func (e ExecutorCheckpoint) ValidateOwnership(rootMemberID string, sessionID identity.SessionID) error {
+func (e ExecutorCheckpoint) ValidateOwnership(rootMemberID scoperun.ProcessID, sessionID identity.SessionID) error {
 	if err := e.Validate(); err != nil {
 		return err
 	}

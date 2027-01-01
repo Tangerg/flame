@@ -8,7 +8,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -113,7 +112,7 @@ func (t ToolInvocationCommit) Validate() error {
 }
 
 func (t ToolAttempt) Validate() error {
-	if err := ValidateInvocation(t.CallID); err != nil {
+	if err := validateInvocation(t.CallID); err != nil {
 		return fmt.Errorf("tool invocation: %w", err)
 	}
 	if err := validateToolCallSource(t.SourceCallID, t.Effect); err != nil {
@@ -251,24 +250,6 @@ func (e EventCommit) ResultReceipt() (ResultReceipt, bool) {
 	return ResultReceipt{CallID: call.CallID, Digest: call.Publication.Digest}, true
 }
 
-// UnansweredToolCalls says how each call ended that this commit leaves without
-// a result, under the model's own call ID.
-func (e EventCommit) UnansweredToolCalls() map[string]tool.Failure {
-	unanswered := make(map[string]tool.Failure)
-	for _, invocation := range e.ToolInvocations {
-		if invocation.State != ToolInvocationIncomplete {
-			continue
-		}
-		for _, write := range e.Items {
-			item := write.Item()
-			if call, _ := item.ToolCall(); item.ID() == invocation.ItemID && call.Failure != nil {
-				unanswered[invocation.SourceCallID] = *call.Failure
-			}
-		}
-	}
-	return unanswered
-}
-
 func (e EventCommit) validateConversationMessages() error {
 	for index, message := range e.ConversationMessages {
 		if err := message.Validate(); err != nil {
@@ -366,7 +347,7 @@ func validateToolInvocationItem(invocation ToolInvocationCommit, item transcript
 		switch item.Status() {
 		case transcript.ItemCompleted:
 		case transcript.ItemIncomplete:
-			if call, _ := item.ToolCall(); call.Failure == nil {
+			if _, failed := item.ToolFailure(); !failed {
 				return fmt.Errorf("runs: completed tool invocation %q has an unclassified incomplete item", invocation.CallID)
 			}
 		default:

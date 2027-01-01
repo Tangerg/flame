@@ -26,12 +26,12 @@ type Answer interface{ answers() }
 
 type Approval struct {
 	ReviewTarget
-	Title         string
-	Reasons       []string
-	Tool          *ToolCall
-	Risk          protocol.RiskLevel
-	EditablePaths []string
-	Remember      []protocol.RememberChoice
+	Title          string
+	Reasons        []string
+	Tool           *ToolCall
+	Risk           protocol.RiskLevel
+	EditableFields []string
+	Remember       []protocol.RememberChoice
 }
 
 type ApprovalAnswer struct {
@@ -124,7 +124,7 @@ func (a Approval) Accept(answer Answer) error {
 	if !ok {
 		return errors.New("approval requires an approval answer")
 	}
-	if given.ArgumentOverride != nil && len(a.EditablePaths) == 0 {
+	if given.ArgumentOverride != nil && len(a.EditableFields) == 0 {
 		return errors.New("this request does not permit changes")
 	}
 	if given.Remember != "" && !slices.ContainsFunc(a.Remember, func(choice protocol.RememberChoice) bool { return choice.Scope == given.Remember }) {
@@ -136,7 +136,7 @@ func (a Approval) Accept(answer Answer) error {
 func (a Approval) Equal(interrupt Interrupt) bool {
 	other, ok := interrupt.(Approval)
 	return ok && a.ReviewTarget == other.ReviewTarget && a.Title == other.Title && a.Risk == other.Risk &&
-		slices.Equal(a.Reasons, other.Reasons) && slices.Equal(a.EditablePaths, other.EditablePaths) &&
+		slices.Equal(a.Reasons, other.Reasons) && slices.Equal(a.EditableFields, other.EditableFields) &&
 		slices.EqualFunc(a.Remember, other.Remember, func(l, r protocol.RememberChoice) bool {
 			return l.ID == r.ID && l.RuleScope == r.RuleScope && l.RequiresExplicitConsent == r.RequiresExplicitConsent
 		}) && equalOptionalValue(a.Tool, other.Tool)

@@ -118,7 +118,6 @@ type archiveItems struct {
 	results    map[string]protocol.ArchiveResult
 	children   map[string][]identity.RunID
 	ordinal    int64
-	latest     map[identity.RunID]identity.ItemID // by strand
 	referenced *archiveBlobs
 	projection itemProjection
 }
@@ -134,7 +133,6 @@ func restoreArchiveItems(out *sessions.Snapshot, art protocol.Archive, runs map[
 		inputs:   make(map[string]*sessions.InputRecord, len(art.Inputs)),
 		results:  make(map[string]protocol.ArchiveResult, len(art.ToolResults)),
 		children: make(map[string][]identity.RunID),
-		latest:   make(map[identity.RunID]identity.ItemID),
 
 		referenced: referenced,
 		projection: itemProjection{reference: referenced.reference, children: true},
@@ -226,14 +224,6 @@ func (a *archiveItems) restore(value protocol.ArchiveItem) error {
 	if err != nil {
 		return err
 	}
-	// Roots continue one conversation. A child has its own.
-	var strand identity.RunID
-	if owner.Lineage().IsChild() {
-		strand = owner.ID()
-	}
-	if value.Kind == protocol.ItemCompaction {
-		row.ThroughItemID = a.latest[strand]
-	}
 	snapshot := transcript.ItemSnapshot{
 		Identity: transcript.ItemIdentity{SessionID: a.out.Session.ID(), RunID: owner.ID(), ItemID: itemID, OccurredAt: value.CreatedAt},
 		Status:   transcript.ItemCompleted,
@@ -265,7 +255,6 @@ func (a *archiveItems) restore(value protocol.ArchiveItem) error {
 	if !equivalentJSON(check.Body, value.Body) || check.State != value.State || check.Kind != value.Kind || !check.FinishedAt.Equal(value.FinishedAt) {
 		return errors.New("does not match the recorded evidence")
 	}
-	a.latest[strand] = itemID
 	a.out.Items = append(a.out.Items, row.Item)
 	return nil
 }

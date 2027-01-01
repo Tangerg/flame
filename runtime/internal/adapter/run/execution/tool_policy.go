@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
@@ -37,124 +36,51 @@ func NewToolAuthorizer(policy interactionApprovalPolicy, reviewer *modeladapter.
 	return &ToolAuthorizer{policy: policy, reviewer: reviewer}, nil
 }
 
-func (t *ToolAuthorizer) AuthorizeTool(
-	ctx context.Context,
-	request ToolAuthorizationRequest,
-) (ToolAuthorizationDecision, error) {
-	if err := validateToolAuthorizationRequest(request); err != nil {
-		return ToolAuthorizationDecision{}, err
+func (t *ToolAuthorizer) authorize(ctx context.Context, sessionID identity.SessionID, input approval.ToolCallInput, invocation toolcontract.Invocation) (approval.ToolCallPlan, error) {
+	plan, err := t.plan(ctx, sessionID, input)
+	if err != nil || plan.Action() != approval.GateReview {
+		return plan, err
 	}
-	plan, err := t.plan(ctx, request)
+	allowed := t.review(ctx, invocation)
+	if err := context.Cause(ctx); err != nil {
+		return approval.ToolCallPlan{}, err
+	}
+	// The mode and saved rules can change during inference.
+	plan, err = t.plan(ctx, sessionID, input)
 	if err != nil {
-		return ToolAuthorizationDecision{}, err
+		return approval.ToolCallPlan{}, err
 	}
-	if plan.Action() == approval.GateReview {
-		allowed := t.review(ctx, request)
-		if err := context.Cause(ctx); err != nil {
-			return ToolAuthorizationDecision{}, err
-		}
-		// A policy change or saved denial during inference must still take effect.
-		plan, err = t.plan(ctx, request)
-		if err != nil {
-			return ToolAuthorizationDecision{}, err
-		}
-		if plan.Action() == approval.GateReview && allowed {
-			return allowTool(), nil
-		}
-	}
-	switch plan.Action() {
-	case approval.GatePass:
-		return allowTool(), nil
-	case approval.GateDeny:
-		return denyTool(approvalDenialMessage(plan.Denial(), request.Name)), nil
-	case approval.GatePrompt, approval.GateReview:
-		prompt := runs.ApprovalPrompt{
-			CallID:      request.CallID,
-			Tool:        request.Tool,
-			Name:        request.Name,
-			Title:       request.Title,
-			InputSchema: request.InputSchema,
-			Arguments:   request.Arguments,
-			Cause:       plan.PromptCause(),
-		}
-		return ToolAuthorizationDecision{approval: &prompt}, nil
-	default:
-		return ToolAuthorizationDecision{}, errors.New("execution: tool approval policy returned an unknown action")
-	}
+	return plan.AfterReview(allowed), nil
 }
 
-func (t *ToolAuthorizer) plan(ctx context.Context, request ToolAuthorizationRequest) (approval.ToolCallPlan, error) {
-	mode, err := t.policy.Mode(ctx, request.SessionID)
+func (t *ToolAuthorizer) plan(ctx context.Context, sessionID identity.SessionID, input approval.ToolCallInput) (approval.ToolCallPlan, error) {
+	if err := input.Tool.Validate(); err != nil {
+		return approval.ToolCallPlan{}, err
+	}
+	if err := sessionID.Validate(); err != nil {
+		return approval.ToolCallPlan{}, err
+	}
+	if !input.FileMutation.Valid() {
+		return approval.ToolCallPlan{}, fmt.Errorf("execution: tool authorization has invalid file mutation scope %q", input.FileMutation)
+	}
+	mode, err := t.policy.Mode(ctx, sessionID)
 	if err != nil {
 		return approval.ToolCallPlan{}, fmt.Errorf("execution: read tool approval mode: %w", err)
 	}
-	plan := (approval.ToolCallInput{
-		Mode:                   mode,
-		Tool:                   request.Tool.Ref,
-		RequireApproval:        request.RequireApproval,
-		FileMutation:           request.FileMutation,
-		Arguments:              request.Arguments,
-		ScriptRequiresApproval: request.ScriptRequiresApproval,
-	}).Plan()
-	if plan.Action() == approval.GateDeny {
+	plan := input.Plan(mode)
+	// A script declaration has no arguments. It asks only whether this
+	// Tool needs a prompt. Each actual call still checks its own rules.
+	if plan.Action() == approval.GateDeny || (input.Subject == "" && plan.Action() != approval.GatePrompt) {
 		return plan, nil
 	}
-	subject, err := request.Tool.Ref.ApprovalSubject(request.Arguments)
-	if err != nil {
-		return approval.ToolCallPlan{}, fmt.Errorf("execution: derive tool approval subject: %w", err)
-	}
-	return t.remembered(ctx, plan, approval.Query{SessionID: request.SessionID, Tool: request.Tool, Subject: subject})
-}
-
-// AsksForTool reports whether every call of a Tool would ask the user under the
-// Session's mode and remembered rules. A Tool whose remembered rules key on its
-// arguments is assumed to ask, because a script declares Tools before it knows
-// their arguments.
-func (t *ToolAuthorizer) AsksForTool(ctx context.Context, sessionID identity.SessionID, offered tool.Identity) (bool, error) {
-	mode, err := t.policy.Mode(ctx, sessionID)
-	if err != nil {
-		return false, fmt.Errorf("execution: read tool approval mode: %w", err)
-	}
-	plan := (approval.ToolCallInput{Mode: mode, Tool: offered.Ref, FileMutation: tool.FileMutationNone}).Plan()
-	if plan.Action() != approval.GatePrompt {
-		return false, nil
-	}
-	plan, err = t.remembered(ctx, plan, approval.Query{SessionID: sessionID, Tool: offered})
-	if err != nil {
-		return false, err
-	}
-	return plan.Action() == approval.GatePrompt, nil
-}
-
-func (t *ToolAuthorizer) remembered(ctx context.Context, plan approval.ToolCallPlan, query approval.Query) (approval.ToolCallPlan, error) {
-	decision, matched, err := t.policy.Decide(ctx, query)
+	decision, matched, err := t.policy.Decide(ctx, approval.Query{SessionID: sessionID, Tool: input.Tool, Subject: input.Subject})
 	if err != nil {
 		return approval.ToolCallPlan{}, fmt.Errorf("execution: evaluate remembered tool approval: %w", err)
 	}
 	if !matched {
 		return plan, nil
 	}
-	plan, err = plan.ApplyRule(decision)
-	if err != nil {
-		return approval.ToolCallPlan{}, fmt.Errorf("execution: evaluate remembered tool approval: %w", err)
-	}
-	return plan, nil
-}
-
-func validateToolAuthorizationRequest(request ToolAuthorizationRequest) error {
-	if err := request.Tool.Validate(); err != nil {
-		return err
-	}
-	if err := request.SessionID.Validate(); err != nil {
-		return err
-	}
-	if request.CallID == "" || request.CallID != strings.TrimSpace(request.CallID) {
-		return errors.New("execution: tool authorization call id is required without surrounding whitespace")
-	}
-	if !request.FileMutation.Valid() {
-		return fmt.Errorf("execution: tool authorization has invalid file mutation scope %q", request.FileMutation)
-	}
-	return nil
+	return plan.ApplyRule(decision)
 }
 
 func fileMutationScope(
@@ -198,5 +124,3 @@ func approvalDenialMessage(denial approval.DenialCause, toolName string) string 
 		return "Denied by the approval policy."
 	}
 }
-
-var _ interactionToolAuthorizer = (*ToolAuthorizer)(nil)

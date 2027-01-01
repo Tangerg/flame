@@ -1680,7 +1680,6 @@ const NARRATIVE_COMPACTION: Item = {
   finishedAt: "2026-07-31T08:02:00.000Z",
   body: {
     type: "compaction",
-    throughItemId: "item_n_question",
     summary: "Earlier tool output folded into a summary.",
   },
 };
@@ -1705,9 +1704,9 @@ function approval(value: Item): Request {
     ...request(value.id, value.runId, value.createdAt),
     kind: "approval",
     options: {
-      editablePaths: Object.keys(args as object)
-        .filter((name) => builtin !== "edit" || name !== "path")
-        .map((name) => `/${name}`),
+      editableFields: Object.keys(args as object).filter(
+        (name) => builtin !== "edit" || name !== "path",
+      ),
       remember: [],
       proposal: {
         tool,

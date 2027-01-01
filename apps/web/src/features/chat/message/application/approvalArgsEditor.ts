@@ -30,34 +30,39 @@ function parseArgs(text: string) {
 }
 
 /** Null while what was typed cannot be sent, undefined when it changes nothing. */
-function editedArgs(args: Record<string, unknown>, draft: Draft, fixedPath: string | undefined) {
+function editedArgs(
+  args: Record<string, unknown>,
+  draft: Draft,
+  editableFields: readonly string[],
+) {
   if ((draft.kind === "command" || draft.kind === "patch") && !draft.text.trim()) return null;
-  const changed =
-    draft.kind === "json" ? parseArgs(draft.text) : { ...args, [draft.kind]: draft.text };
-  if (changed && fixedPath !== undefined && !("path" in changed)) changed.path = fixedPath;
+  let changed;
+  if (draft.kind === "json") {
+    const edited = parseArgs(draft.text);
+    if (!edited) return null;
+    const fixed = { ...args };
+    for (const field of editableFields) {
+      delete fixed[field];
+    }
+    changed = { ...fixed, ...edited };
+  } else {
+    changed = { ...args, [draft.kind]: draft.text };
+  }
   return equalJSON(args, changed) ? undefined : changed;
 }
 
 export function useApprovalArgsEditor(
-  { proposal, editablePaths }: ApprovalRequest["options"],
+  { proposal, editableFields }: ApprovalRequest["options"],
   clearFailure?: () => void,
 ) {
   const [draft, setDraft] = useState<Draft>();
   const [invalid, setInvalid] = useState(false);
   const args = proposal.arguments;
-  const editable = editablePaths.length > 0 && isJSONObject(args);
+  const editable = editableFields.length > 0 && isJSONObject(args);
   const field = primaryField(proposal);
   const direct: Draft | undefined =
-    field && editable && editablePaths.includes(`/${field}`) && typeof args[field] === "string"
+    field && editable && editableFields.includes(field) && typeof args[field] === "string"
       ? { kind: field, text: args[field] }
-      : undefined;
-  const fixedPath =
-    editable &&
-    proposal.tool.origin === "builtin" &&
-    (proposal.tool.name === "edit" || proposal.tool.name === "read") &&
-    typeof args.path === "string" &&
-    !editablePaths.includes("/path")
-      ? args.path
       : undefined;
 
   function change(next?: Draft) {
@@ -68,9 +73,8 @@ export function useApprovalArgsEditor(
 
   function editAll() {
     if (!editable) return;
-    const fields = { ...args };
+    const fields = Object.fromEntries(editableFields.map((name) => [name, args[name]]));
     if (draft && draft.kind !== "json") fields[draft.kind] = draft.text;
-    if (fixedPath !== undefined) delete fields.path;
     change({ kind: "json", text: prettyJSON(fields) });
   }
 
@@ -84,7 +88,7 @@ export function useApprovalArgsEditor(
 
   function commit() {
     if (!draft || !editable) return undefined;
-    const value = editedArgs(args, draft, fixedPath);
+    const value = editedArgs(args, draft, editableFields);
     if (value === null) setInvalid(true);
     return value;
   }
@@ -96,7 +100,7 @@ export function useApprovalArgsEditor(
     replaced: draft?.kind === "new_string" && editable ? { ...args, new_string: "" } : undefined,
     invalid,
     edit,
-    editAll: draft && draft.kind !== "json" && editablePaths.length > 1 ? editAll : undefined,
+    editAll: draft && draft.kind !== "json" && editableFields.length > 1 ? editAll : undefined,
     cancel: () => change(),
     setText: (text: string) => {
       if (draft) change({ ...draft, text });

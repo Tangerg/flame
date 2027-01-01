@@ -12,8 +12,8 @@ require (
 	github.com/Tangerg/oolong/extensions/markdown v0.36.3
 	github.com/Tangerg/oolong/extensions/mermaid v0.30.4
 	github.com/Tangerg/oolong/ui v0.48.1-0.20261230030906-3bcd4c035b35
-	github.com/Tangerg/scope/httpguard v0.88.0
-	github.com/Tangerg/scope/tools v0.88.0
+	github.com/Tangerg/scope/httpguard v0.89.0
+	github.com/Tangerg/scope/tools v0.89.0
 	github.com/bluekeyes/go-gitdiff v0.9.0
 	github.com/dustin/go-humanize v1.1.0
 	github.com/go-viper/mapstructure/v2 v2.5.0
@@ -32,8 +32,8 @@ require (
 require (
 	codeberg.org/go-latex/latex v0.3.0 // indirect
 	github.com/Tangerg/go-sdk v1.9.1-scope.17 // indirect
-	github.com/Tangerg/scope/core v0.88.0 // indirect
-	github.com/Tangerg/scope/jsonschema v0.88.0 // indirect
+	github.com/Tangerg/scope/core v0.89.0 // indirect
+	github.com/Tangerg/scope/jsonschema v0.89.0 // indirect
 	github.com/Tangerg/sse v0.5.0 // indirect
 	github.com/alecthomas/chroma/v2 v2.27.0 // indirect
 	github.com/alecthomas/repr v0.5.4 // indirect

@@ -13,6 +13,8 @@ type OpeningCommitter interface {
 	CommitOpening(ctx context.Context, opening OpeningCommit) error
 }
 
+// EventCommitter admits at most one attempt per call and Segment, including
+// refusals. A conflict rejects the entire commit before dispatch is acknowledged.
 type EventCommitter interface {
 	CommitExecutionTree(ctx context.Context, commit ExecutionTreeCommit) error
 	CommitTreeEnd(ctx context.Context, events TreeBoundary) error

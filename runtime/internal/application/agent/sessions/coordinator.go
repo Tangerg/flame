@@ -28,6 +28,7 @@ type Store interface {
 	SetDefaults(context.Context, identity.SessionID, session.Defaults) (session.Defaults, error)
 	SetFavorite(context.Context, identity.SessionID, Preferences) (Preferences, error)
 	CheckBinding(context.Context, identity.SessionID) error
+	CheckHistory(context.Context, identity.SessionID, string) error
 	SaveCatalogEntry(ctx context.Context, replacement session.Replacement, historyID string) (CatalogEntry, error)
 }
 
@@ -109,6 +110,7 @@ type goalMutationGuard interface {
 }
 
 type workspaceMutations interface {
+	SessionPending(context.Context, identity.SessionID) (bool, error)
 	SaveOperation(context.Context, Maintenance) error
 	Operation(context.Context, identity.SessionID, string) (Maintenance, error)
 	Record(ctx context.Context, m WorkspaceMutation) error

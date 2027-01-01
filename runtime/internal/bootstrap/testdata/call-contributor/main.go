@@ -132,9 +132,9 @@ func implement(selected mode, trace string, setup backend.Setup) ([]frame.Implem
 		if err != nil {
 			return nil, nil, err
 		}
-		implementation, err := method.ImplementQuery(func(ctx context.Context, input pluginsdk.ModelInputRequest) (chat.Request, error) {
+		implementation, err := method.ImplementQuery(func(ctx context.Context, input pluginsdk.ModelInputRequest) (pluginsdk.ModelInputResult, error) {
 			if _, ok := framecall.InvocationFrom(ctx); !ok {
-				return chat.Request{}, errors.New("contributor: missing model invocation")
+				return pluginsdk.ModelInputResult{}, errors.New("contributor: missing model invocation")
 			}
 			for _, message := range input.Request.Messages {
 				if message.Role == chat.RoleUser {
@@ -144,7 +144,7 @@ func implement(selected mode, trace string, setup backend.Setup) ([]frame.Implem
 					}
 				}
 			}
-			return input.Request, nil
+			return pluginsdk.ModelInputResult{Messages: input.Request.Messages}, nil
 		})
 		return []frame.Implementation{implementation}, nil, err
 	default:

@@ -53,9 +53,11 @@ type Request struct {
 }
 
 type RequestOptions struct {
-	Proposal      *Proposal        `json:"proposal,omitzero"`
-	EditablePaths []string         `json:"editablePaths,omitzero"`
-	Remember      []RememberChoice `json:"remember,omitzero"`
+	Proposal *Proposal `json:"proposal,omitzero"`
+	// EditableFields lists top-level argument names. Under these fields only
+	// existing scalar values may change. The replacement is the full object.
+	EditableFields []string         `json:"editableFields,omitzero"`
+	Remember       []RememberChoice `json:"remember,omitzero"`
 	// Asker is set when an MCP server asks and not the model. Such a question can
 	// have no Fields: it then only asks for consent.
 	Asker  *question.Asker  `json:"asker,omitzero"`

@@ -20,7 +20,6 @@ import (
 type toolCallCapture struct {
 	// Receipt is the Effect whose outcome the source of the Tool keeps.
 	Receipt   *scoperun.EffectID
-	MemberID  string
 	ProcessID scoperun.ProcessID
 	Start     runs.ToolCallStarted
 }
@@ -53,9 +52,9 @@ func (t toolCallCapture) recoverable() (recoverableToolCallWire, bool) {
 	}, true
 }
 
-func (w recoverableToolCallWire) capture(member scoperun.ProcessID) toolCallCapture {
+func (w recoverableToolCallWire) capture() toolCallCapture {
 	return toolCallCapture{
-		Receipt: &w.Receipt, MemberID: member.String(), ProcessID: w.Receipt.Process,
+		Receipt: &w.Receipt, ProcessID: w.Receipt.Process,
 		Start: runs.ToolCallStarted{
 			CallID: w.CallID, ModelCallSequence: w.ModelCallSequence, ToolCallIndex: w.ToolCallIndex,
 			SourceCallID: w.SourceCallID, Tool: w.Tool, ToolName: w.ToolName, Title: w.Title,
@@ -69,10 +68,14 @@ type toolCallMetadata struct {
 	presentation *runs.ToolPresentation
 }
 
+func (t toolCallCapture) matchesReceipt(invocation interaction.ToolInvocation) bool {
+	call := invocation.ToolCall()
+	return *t.Receipt == invocation.Effect.ID() && t.ProcessID == invocation.Reference().Process &&
+		t.Start.ModelCallSequence == invocation.ModelCallSequence() && t.Start.ToolCallIndex == invocation.ToolCallIndex() &&
+		t.Start.SourceCallID == call.ID && t.Start.ToolName == call.Name
+}
+
 func (t toolCallCapture) validate() error {
-	if err := runs.ValidateMember(t.MemberID); err != nil {
-		return err
-	}
 	if err := t.Start.Tool.Validate(); err != nil {
 		return fmt.Errorf("execution: captured tool: %w", err)
 	}
@@ -82,8 +85,8 @@ func (t toolCallCapture) validate() error {
 	if !t.ProcessID.Valid() || t.Start.ModelCallSequence == 0 || t.Start.SourceCallID == "" {
 		return errors.New("execution: invalid tool metadata attribution")
 	}
-	identity, err := logicalToolCallID(t.ProcessID, t.Start.ModelCallSequence, t.Start.ToolCallIndex, t.Start.SourceCallID, t.Start.ToolName)
-	if err != nil || identity.String() != t.Start.CallID {
+	identity := logicalToolCallID(t.ProcessID, t.Start.ModelCallSequence, t.Start.ToolCallIndex)
+	if identity != t.Start.CallID {
 		return errors.New("execution: tool metadata logical identity changed")
 	}
 	if t.Receipt != nil {
@@ -136,22 +139,22 @@ func (i *interactionSession) suspendToolCall(callID string) {
 // toolResult projects a settled call to the fact that publishes it. A call that
 // never ran or that Scope settled itself has no presentation: its committed
 // output is all there is to show.
-func (i *interactionSession) toolResult(call settledCall) (string, runs.ToolResultCommitted, error) {
+func (i *interactionSession) toolResult(call settledCall) (scoperun.ProcessID, runs.ToolResultCommitted, error) {
 	entry := call.entry
 	member, id := i.state.member(call.process)
 	if id.IsZero() {
-		return "", runs.ToolResultCommitted{}, fmt.Errorf("execution: tool result has no owner for %s", call.process)
+		return scoperun.ProcessID{}, runs.ToolResultCommitted{}, fmt.Errorf("execution: tool result has no owner for %s", call.process)
 	}
-	start, presentation, err := i.settledStart(call, member)
+	start, presentation, err := i.settledStart(call)
 	if err != nil {
-		return "", runs.ToolResultCommitted{}, err
+		return scoperun.ProcessID{}, runs.ToolResultCommitted{}, err
 	}
 	if presentation == nil {
 		result, err := toolset.Present(start.Tool.Ref, entry.Result.Output)
 		if err != nil {
-			return "", runs.ToolResultCommitted{}, err
+			return scoperun.ProcessID{}, runs.ToolResultCommitted{}, err
 		}
-		presentation = &runs.ToolPresentation{Result: result}
+		presentation = &runs.ToolPresentation{Result: &result}
 	}
 	published := *presentation
 	if failure := call.failure(); failure != nil {
@@ -159,31 +162,28 @@ func (i *interactionSession) toolResult(call settledCall) (string, runs.ToolResu
 	}
 	encoded, err := json.Marshal(entry, json.Deterministic(true))
 	if err != nil {
-		return "", runs.ToolResultCommitted{}, fmt.Errorf("execution: encode tool result: %w", err)
+		return scoperun.ProcessID{}, runs.ToolResultCommitted{}, fmt.Errorf("execution: encode tool result: %w", err)
 	}
-	return member.String(), runs.ToolResultCommitted{
+	return member, runs.ToolResultCommitted{
 		Start:        start,
 		Presentation: published,
-		Publication:  runs.ResultPublication{Digest: scoperun.ComputeDigest(encoded), ModelResult: entry.Result.Clone()},
+		Publication:  runs.ResultPublication{Digest: scoperun.ComputeDigest(encoded), ModelResult: entry.Result},
 	}, nil
 }
 
 // settledStart finds how a settled call entered the product: as it started or,
 // for a proposal nothing started, as the captured offer names it.
-func (i *interactionSession) settledStart(call settledCall, member scoperun.ProcessID) (runs.ToolCallStarted, *runs.ToolPresentation, error) {
+func (i *interactionSession) settledStart(call settledCall) (runs.ToolCallStarted, *runs.ToolPresentation, error) {
 	if call.delegate != nil {
 		return call.delegate.start, nil, nil
 	}
-	identity, err := call.identity()
-	if err != nil {
-		return runs.ToolCallStarted{}, nil, err
-	}
+	identity := call.identity()
 	i.state.mu.Lock()
-	metadata, started := i.state.toolMetadata[identity.String()]
+	metadata, started := i.state.toolMetadata[identity]
 	i.state.mu.Unlock()
 	if started {
-		if metadata.MemberID != member.String() || metadata.ProcessID != call.process {
-			return runs.ToolCallStarted{}, nil, errors.New("execution: result metadata belongs to another member")
+		if metadata.ProcessID != call.process {
+			return runs.ToolCallStarted{}, nil, errors.New("execution: result metadata belongs to another process")
 		}
 		return metadata.Start, metadata.presentation, nil
 	}
@@ -192,7 +192,7 @@ func (i *interactionSession) settledStart(call settledCall, member scoperun.Proc
 		return runs.ToolCallStarted{}, nil, fmt.Errorf("execution: successful tool call %q never started", proposed.ID)
 	}
 	start := runs.ToolCallStarted{
-		CallID: identity.String(), SourceCallID: proposed.ID, ModelCallSequence: call.sequence,
+		CallID: identity, SourceCallID: proposed.ID, ModelCallSequence: call.sequence,
 		ToolCallIndex: call.entry.ToolCallIndex, ToolName: proposed.Name, Input: transcript.RejectedInput(proposed.Arguments),
 	}
 	layer, found := i.state.deployments.layers[call.program]
@@ -203,11 +203,8 @@ func (i *interactionSession) settledStart(call settledCall, member scoperun.Proc
 		start.Tool, start.Title, start.Effect = delegateTool, builtin.DelegateTask.Title(), toolcontract.EffectSafe
 		return start, nil, nil
 	}
-	for identity, observed := range layer.observed {
-		if observed.contract.Name() == proposed.Name {
-			start.Tool, start.Title, start.Effect = identity, observed.Definition().Title, observed.contract.Effect()
-			break
-		}
+	if observed := layer.observed[proposed.Name]; observed != nil {
+		start.Tool, start.Title, start.Effect = observed.offer.Identity, observed.Definition().Title, observed.contract.Effect()
 	}
 	return start, nil, nil
 }
@@ -238,12 +235,12 @@ func (s *interactionState) retireToolCalls(change treeChange, published []runs.E
 	}
 }
 
-func (i *interactionSession) retireToolReceiptPrefix(memberID string) bool {
+func (i *interactionSession) retireToolReceiptPrefix(process scoperun.ProcessID) bool {
 	i.state.mu.Lock()
 	defer i.state.mu.Unlock()
 	retired := false
 	for id, metadata := range i.state.toolMetadata {
-		if metadata.MemberID == memberID && metadata.Receipt != nil {
+		if metadata.ProcessID == process && metadata.Receipt != nil {
 			delete(i.state.toolMetadata, id)
 			retired = true
 		}
@@ -255,11 +252,11 @@ func decodeRecoverableToolCalls(values []recoverableToolCallWire, processes hand
 	recoverable := make(map[string]toolCallCapture, len(values))
 	previous := ""
 	for _, encoded := range values {
-		member, found := processes.member(encoded.Receipt.Process)
+		_, found := processes.member(encoded.Receipt.Process)
 		if !found || encoded.CallID <= previous {
 			return nil, errors.New("execution: noncanonical or foreign tool call")
 		}
-		capture := encoded.capture(member)
+		capture := encoded.capture()
 		if err := capture.validate(); err != nil {
 			return nil, err
 		}

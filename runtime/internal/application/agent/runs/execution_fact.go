@@ -1,6 +1,7 @@
 package runs
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"iter"
@@ -16,20 +17,14 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
+	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 type ExecutorEvent struct {
-	MemberID string
+	MemberID scoperun.ProcessID
 	Payload  executorPayload
-}
-
-func (e ExecutorEvent) Validate() error {
-	if e.Payload == nil {
-		return errors.New("executor event payload is required")
-	}
-	return ValidateMember(e.MemberID)
 }
 
 type executorPayload interface {
@@ -50,17 +45,17 @@ type executionFactBase struct{ executorPayloadBase }
 func (executionFactBase) executionFact() {}
 
 type MessageDelta struct {
-	executionFactBase
+	executorPayloadBase
 	Text string
 }
 
 type ReasoningDelta struct {
-	executionFactBase
+	executorPayloadBase
 	Text string
 }
 
 type ToolOutputDelta struct {
-	executionFactBase
+	executorPayloadBase
 	CallID string
 	Text   string
 }
@@ -87,16 +82,16 @@ type ModelObservation struct {
 }
 
 func ObserveModelOutput(parts iter.Seq[chat.Part]) ModelObservation {
-	var text, reasoning strings.Builder
+	var text, reasoning []string
 	for part := range parts {
 		switch part.Kind {
 		case chat.PartText, chat.PartRefusal:
-			text.WriteString(part.Text)
+			text = append(text, part.Text)
 		case chat.PartReasoning:
-			reasoning.WriteString(part.Text)
+			reasoning = append(reasoning, part.Text)
 		}
 	}
-	return ModelObservation{Text: text.String(), Reasoning: reasoning.String()}
+	return ModelObservation{Text: strings.Join(text, ""), Reasoning: strings.Join(reasoning, "")}
 }
 
 // If this fact cannot be durably committed, the dispatcher must leave the call
@@ -107,6 +102,8 @@ type ModelCallFailed struct {
 	Observation ModelObservation
 }
 
+// CallID identifies one position in the issuing process's model responses.
+// A continuation keeps that ID. SourceCallID belongs to the provider and can recur.
 type ToolCallStarted struct {
 	executionFactBase
 	CallID            string
@@ -120,6 +117,14 @@ type ToolCallStarted struct {
 	Title  string
 	Input  transcript.ToolInput
 	Effect toolcontract.Effect
+}
+
+// ComparePosition orders calls of the same member as proposed by the model.
+func (t ToolCallStarted) ComparePosition(other ToolCallStarted) int {
+	if order := cmp.Compare(t.ModelCallSequence, other.ModelCallSequence); order != 0 {
+		return order
+	}
+	return cmp.Compare(t.ToolCallIndex, other.ToolCallIndex)
 }
 
 func (t ToolCallStarted) invocation() transcript.ToolInvocation {
@@ -163,8 +168,8 @@ type CompactionCompleted struct {
 }
 
 type MemberInterruption struct {
-	MemberID  string
-	RequestID string
+	MemberID  scoperun.ProcessID
+	WaitID    scoperun.WaitID
 	Interrupt Interrupt
 }
 
@@ -208,22 +213,18 @@ func (t TreeInterrupted) validate() error {
 	if len(t.interruptions) == 0 {
 		return errors.New("runs: executor emitted an empty tree interrupt")
 	}
-	seen := make(map[inputRequestKey]struct{}, len(t.interruptions))
+	seen := make(map[scoperun.WaitID]struct{}, len(t.interruptions))
 	for index, request := range t.interruptions {
-		if err := ValidateMember(request.MemberID); err != nil {
-			return fmt.Errorf("runs: tree interrupt request[%d] member: %w", index, err)
-		}
-		if err := validateRequest(request.RequestID); err != nil {
-			return fmt.Errorf("runs: tree interrupt request[%d]: %w", index, err)
+		if !request.MemberID.Valid() || !request.WaitID.Valid() {
+			return fmt.Errorf("runs: tree interrupt request[%d] needs a member and a wait", index)
 		}
 		if err := validateInterrupt(request.Interrupt); err != nil {
 			return fmt.Errorf("runs: tree interrupt request[%d]: %w", index, err)
 		}
-		key := inputRequestIdentity(request.MemberID, request.RequestID)
-		if _, duplicate := seen[key]; duplicate {
-			return fmt.Errorf("runs: member %q repeated request %q", request.MemberID, request.RequestID)
+		if _, duplicate := seen[request.WaitID]; duplicate {
+			return fmt.Errorf("runs: repeated wait %q", request.WaitID)
 		}
-		seen[key] = struct{}{}
+		seen[request.WaitID] = struct{}{}
 	}
 	return nil
 }
@@ -233,7 +234,7 @@ func (t TreeInterrupted) validate() error {
 type ExecutorFailed struct {
 	executorPayloadBase
 	Cause         error
-	ModelFailures map[string]run.Failure
+	ModelFailures map[scoperun.ProcessID]run.Failure
 	UnknownCalls  map[string]string
 }
 

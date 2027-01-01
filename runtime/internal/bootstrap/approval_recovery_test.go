@@ -335,6 +335,13 @@ func TestEditedWorkspaceApprovalAppliesOnlyToTheReviewedFile(t *testing.T) {
 	}
 	awaitBoundary(t, events, "review first edit")
 	first, choice := pendingFile("notes.txt")
+	if fields := first.Options.EditableFields; !slices.Equal(fields, []string{"new_string", "old_string"}) {
+		t.Fatalf("editable fields for notes.txt = %v", fields)
+	}
+	other := previewApprovalRequest(t, first, protocol.DecisionAllow, map[string]any{"path": "other.txt", "old_string": "before", "new_string": "suggested"}, false)
+	if _, err := api.query[*protocol.ApprovalPreview](ctx, "requests.preview", other); !errors.Is(err, protocol.ErrEditForbidden) {
+		t.Fatalf("preview changed the reviewed file: %v", err)
+	}
 	review := previewApprovalRequest(t, first, protocol.DecisionAllow, map[string]any{"path": "notes.txt", "old_string": "before", "new_string": "owner-only-text"}, false)
 	review.RememberID = choice
 	preview, err := api.query[*protocol.ApprovalPreview](ctx, "requests.preview", review)

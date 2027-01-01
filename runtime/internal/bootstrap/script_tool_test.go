@@ -14,7 +14,9 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/builtin"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/codemode"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -116,11 +118,51 @@ func recordedScriptResult(t *testing.T, ctx context.Context, api *protocolFixtur
 	if index < 0 {
 		t.Fatalf("run %s has no run_script item", runID)
 	}
+	body := items.Data[index].Body
+	data := body.Structured
+	if body.ResultRef != nil {
+		content, err := api.host.Endpoint().ReadContent(ctx, body.ResultRef.Ref)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data = content.Data
+	}
 	var result builtin.ScriptResult
-	if err := json.Unmarshal(generatedJSON(t, items.Data[index].Body.Structured).Bytes(), &result); err != nil {
+	if err := json.Unmarshal(data, &result); err != nil {
 		t.Fatal(err)
 	}
 	return result
+}
+
+func TestRunScriptPreservesExactNumbersFromAnInstalledTool(t *testing.T) {
+	r := openCallingRuntime(t, approval.ModeYolo)
+	activateWorkflow(r.poMCPRuntime, filepath.Join(firstPartyPackages, "code-mode"), "script-engine", codemode.Reference, "code-mode")
+	const exact = `{"amounts":[0.10,0.10000000000000001,25e-1,1e-400],"ids":[9007199254740992,9007199254740993]}`
+	r.installTool(testsupport.Must(pluginsdk.NewQueryTool(fixtureTool, func(_ context.Context, input valueInput) (toolcontract.Output, error) {
+		if input.Value == "missing" {
+			return toolcontract.NewJSONOutput([]byte("null"))
+		}
+		return toolcontract.NewJSONOutput([]byte(exact))
+	})), nil)
+	name := r.calls[0].Name
+	r.calls[0] = chat.ToolCall{Name: string(builtin.RunScript), Arguments: generatedJSON(t, builtin.ScriptArguments{
+		Summary: "Read IDs and amounts",
+		Tools:   []string{name},
+		Script: fmt.Sprintf(`
+const row = await tools[%[1]q]({value: "events"});
+if (await tools[%[1]q]({value: "missing"}) !== null) throw new Error("expected null");
+return [row.ids, row.amounts];`, name),
+	}).String()}
+	run := r.start()
+	run.end()
+	result := recordedScriptResult(t, t.Context(), r.api, run.id)
+	const want = `[[9007199254740992,"9007199254740993"],[0.1,"0.10000000000000001",2.5,"1e-400"]]`
+	if result.Status != builtin.ScriptCompleted || result.Output != want {
+		t.Fatalf("script result = %+v, want %s", result, want)
+	}
+	if len(result.Calls) != 2 || string(result.Calls[0].Result) != exact || string(result.Calls[1].Result) != "null" {
+		t.Fatalf("recorded results lost the original values: %s", generatedJSON(t, result.Calls))
+	}
 }
 
 // An installed package's read-only Tools reach a script through the installed
@@ -181,6 +223,11 @@ return { declared: Object.keys(tools), issue, required: describeTool(%[1]s).inpu
 		!slices.Contains(prompt.Options.Proposal.Risk.Reasons, "scriptTools") || prompt.Options.Proposal.Risk.Level != protocol.RiskHigh {
 		t.Fatalf("approval prompt = %+v", prompt.Options.Proposal)
 	}
+	if fields := prompt.Options.EditableFields; !slices.Equal(fields, []string{"script", "summary"}) {
+		t.Fatalf("editable script fields = %v", fields)
+	}
+	changed := map[string]any{"summary": "Inspect issue", "script": "return 1;", "tools": []string{"read"}}
+	r.mustFail(delivery.RequestsPreview, previewApprovalRequest(t, prompt, protocol.DecisionAllow, changed, false), "", protocol.ErrEditForbidden)
 	r.respond(decision(prompt, protocol.DecisionAllow), fixtureCommandKey("script-approve"))
 
 	write, _ := observed.Load("write")

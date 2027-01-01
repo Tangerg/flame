@@ -71,6 +71,9 @@ call has one.
   sent and never answered.
 
 `items.results` pages successful Tool calls by finish time and Item ID.
+A Tool that returned no content has a result with an empty list of blocks.
+Structured JSON, including null and strings, stays in `structured` or in
+the referenced JSON document.
 A fork copies the visible Item. Only the Session with the completed invocation
 contributes a result, so a copy never counts as a second execution.
 `items.resultOrigins` uses that same rule to locate successful calls by
@@ -157,7 +160,12 @@ interval. After a clock correction the next transition follows the committed
 times in its own tree, including the start of any Tool being recovered.
 A restart begins measuring active work again only when execution resumes.
 
-An execution fact produces a transient preview or at most one durable write.
+The Segment pump routes each delta to an admitted, active member. Deltas
+alone append to the live streams. Only assistant text and Tool output can
+reach preview readers. Each execution fact stages at most one durable write.
+It can read the streams without copying them. If that write fails, the original
+streams and Item identities remain available to close the Run.
+
 Once the executor hands a write to its Segment observer, only the observer
 can settle it. The executor waits for the receipt while the observer is
 attached, even when the caller stops. A committed start still needs an end.
@@ -231,7 +239,10 @@ the same open request and Item.
   final input after plugin transforms even without an output reservation.
   [Compaction](../internal/adapter/run/compaction) checks the durable prefix
   before proposing a summary. Dispatch commits one compaction Item with
-  the number of original messages covered and any mandatory replay. The
+  the number of original messages covered and any mandatory replay.
+  The public Item shows the summary. A recent exchange can precede that
+  Item and still fall outside the summary. Archives retain the message
+  count and replay for restoration. The
   [model view](../internal/adapter/persistence/conversation_store.go) uses
   the latest retained root summary and the messages after its prefix.
   Original messages and terminal Run positions remain intact. A fork or
@@ -253,11 +264,13 @@ the same open request and Item.
   Items and approvals. One pause at the root holds the whole tree, and ending it
   releases every member. A continuation retains the surviving Runs' original
   lineage in tree postorder. Its last member owns the checkpoint.
-  Resume and subtree cancellation address the captured
-  requests. The [handoff](../internal/adapter/run/execution/handoff.go) stores
-  progress by Scope process ID. Each path defines its ancestors. The nearest
-  member on that path owns a wait, and the process and wait key identify its
-  request. Subtree cancellation closes the calls made inside that path.
+  The [handoff](../internal/adapter/run/execution/handoff.go) records progress
+  by Scope process ID. The checkpoint and pending interrupt set record the
+  same Scope wait IDs. Each names a process and its wait key. The nearest
+  member on that process path owns the request. Clients answer a request ID
+  derived from the Item. On recovery the original wait ID lets Scope check
+  the receipt even if it has already accepted the answer.
+  Subtree cancellation closes the calls made inside that path.
   The surviving parent still receives its own delegate result.
   The [build identity](../internal/bootstrap/build_identity.go)
   depends on executable bytes. Keep the original distribution until waiting
@@ -269,12 +282,19 @@ the same open request and Item.
   call that the stopped process left open ends as unknown. A call that was
   answered keeps its answer and its usage, also when its Run is lost.
 
+The execution adapter identifies a Tool call by its Scope process, model call
+sequence and position in that response. A provider may reuse an ID. Recovery
+checks the original proposal and Effect against the captured call. The
+reducer holds only open calls. The commit admits one attempt per call and
+Segment, including proposals answered without dispatch.
+
 A completed Tool attempt owns one exact model result and its publication
 digest. The invocation and its Item settle together. Only one attempt per
-logical call can publish, even across resumed Segments. The last result
-of a complete round adds the ordered feedback to the conversation. Until
-then, terminal recovery uses results attached to the current source
-message. A summary can omit that message without losing the receipt.
+logical call can publish, even across resumed Segments. Each message records
+its call count at insertion. The conversation store reads the response
+and its exact results together once the round is complete. Only the root's
+end can close a partial round, supplying a reason for each missing result.
+A summary can omit that message without losing the receipt.
 
 ### Session history ownership
 

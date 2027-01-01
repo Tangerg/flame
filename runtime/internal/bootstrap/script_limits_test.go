@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -28,6 +29,23 @@ func TestRunScriptRecordsEngineBoundaries(t *testing.T) {
 			output: `[["read"],[]]`,
 		},
 		{
+			name:   "logs_and_return_preserve_blank_lines",
+			script: `console.log(""); console.log("\nfirst"); return "last\n";`,
+			status: builtin.ScriptCompleted,
+			output: "\n\nfirst\nlast\n",
+		},
+		{
+			name: "a_settled_script_cannot_log_or_call_again",
+			script: fmt.Sprintf(`
+Promise.resolve().then(() => {}).then(() => {
+  console.log("too late");
+  return tools.read({path: "late.txt"});
+});
+return "x".repeat(%d);`, codemode.OutputBytes),
+			status: builtin.ScriptCompleted,
+			output: strings.Repeat("x", codemode.OutputBytes),
+		},
+		{
 			name:   "output_written_before_the_limit_survives",
 			script: fmt.Sprintf(`console.log("first page"); return "x".repeat(%d);`, codemode.OutputBytes),
 			status: builtin.ScriptOutputLimitExceeded,
@@ -35,7 +53,7 @@ func TestRunScriptRecordsEngineBoundaries(t *testing.T) {
 		},
 		{
 			name:   "a_batch_stops_at_the_first_excess_call",
-			script: fmt.Sprintf(`return await Promise.all(Array.from({length: %d}, () => tools.read({path: "page.txt"})));`, codemode.Calls+2),
+			script: fmt.Sprintf(`return await Promise.all(Array.from({length: %d}, (_, i) => tools.read({path: "page-" + i + ".txt"})));`, codemode.Calls+2),
 			status: builtin.ScriptCallLimitExceeded,
 			calls:  codemode.Calls + 1,
 		},
@@ -67,8 +85,12 @@ func TestRunScriptRecordsEngineBoundaries(t *testing.T) {
 			if result.Status != test.status || result.Output != test.output || len(result.Calls) != test.calls {
 				t.Fatalf("script status=%q output=%.100q calls=%d error=%q", result.Status, result.Output, len(result.Calls), result.Error)
 			}
-			if test.status == builtin.ScriptCallLimitExceeded && result.Calls[codemode.Calls].Status != builtin.ScriptCallNotDispatched {
-				t.Fatalf("first call over the limit = %+v", result.Calls[codemode.Calls])
+			if test.status == builtin.ScriptCallLimitExceeded {
+				last := result.Calls[codemode.Calls]
+				if last.Status != builtin.ScriptCallNotDispatched || last.Tool != string(builtin.Read) ||
+					string(last.Arguments["path"]) != fmt.Sprintf(`"page-%d.txt"`, codemode.Calls) {
+					t.Fatalf("first call over the limit = %+v", last)
+				}
 			}
 		})
 	}

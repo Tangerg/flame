@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
 type uncertainRevivalSource interface {
@@ -38,7 +39,7 @@ type RecoveryDeferred struct{}
 
 type StagedRecovery struct {
 	Ref      ExecutorRef
-	MemberID string
+	MemberID scoperun.ProcessID
 	Tools    []RecoveredTool
 }
 

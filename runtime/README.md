@@ -786,9 +786,14 @@ a receipt alone never keeps removed content readable.
 
 ## Workspace and installed Tools
 
-Tool producers declare structured output explicitly. Text in a transcript
-remains text even if it is valid JSON. A command records its output page
-separately from the text sent to the model. For `glob` and `grep`, the
+Tool producers declare structured output explicitly. A JSON string, a JSON
+null and an object that describes a media block all stay structured. Text
+stays text even when it contains JSON. In an archive, `toolResults[].output`
+holds either `details` (the JSON value) or `content` (Scope content blocks).
+An empty output (`{}`) records a call that returned no content. Omission
+means there was no recorded result.
+
+A command records its output page separately from the text sent to the model. For `glob` and `grep`, the
 recorded `SearchResult.complete` says whether the search finished.
 `total` counts the matches found, including those beyond the display limit.
 It is a lower bound when the search skipped files or stopped early.
@@ -831,7 +836,11 @@ the default and effective mode on the `policy` topic of `runtime.watch`.
 
 An approval Request points at its tool Item. Inspect `options.proposal` for
 the tool, arguments, digest, risk and effects. Respect `allowed` and
-`editablePaths`. To change arguments or remember a decision, call
+`editableFields`. Each entry is a literal top-level field name. Only existing
+scalar values under those fields can change. Preserve all keys, array
+positions and other fields, including the path for `read` or `edit` and the
+declared tools for `run_script`. Submit the complete replacement object.
+To change arguments or remember a decision, call
 `requests.preview` with the Request condition, decision and any edited
 `arguments` or selected `rememberId`. Review the returned proposal and rule
 before including the exact `preview` in the answer. A denial can include

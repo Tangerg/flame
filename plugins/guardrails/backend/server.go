@@ -13,7 +13,6 @@ import (
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
-	"github.com/Tangerg/scope/core/chat"
 )
 
 const (
@@ -58,9 +57,8 @@ func newUnit(data string) (backend.Unit, error) {
 			if err != nil {
 				return backend.Prepared{}, err
 			}
-			input, err := inputMethod.ImplementQuery(func(ctx context.Context, request pluginsdk.ModelInputRequest) (chat.Request, error) {
-				projected, err := guard(ctx, db, request)
-				return projected, pluginsdk.Refuse(err, classify)
+			input, err := inputMethod.ImplementQuery(func(ctx context.Context, request pluginsdk.ModelInputRequest) (pluginsdk.ModelInputResult, error) {
+				return pluginsdk.ModelInputResult{}, pluginsdk.Refuse(guard(ctx, db, request), classify)
 			})
 			if err != nil {
 				return backend.Prepared{}, err
@@ -73,16 +71,16 @@ func newUnit(data string) (backend.Unit, error) {
 	}, nil
 }
 
-func guard(ctx context.Context, db framesqlite.Database, request pluginsdk.ModelInputRequest) (chat.Request, error) {
+func guard(ctx context.Context, db framesqlite.Database, request pluginsdk.ModelInputRequest) error {
 	if err := request.Validate(); err != nil {
-		return chat.Request{}, err
+		return err
 	}
 	policy, err := policies.Read(ctx, db)
 	if err != nil {
-		return chat.Request{}, err
+		return err
 	}
-	if err := inspectRequest(ctx, policy, &request.Request); err != nil {
-		return chat.Request{}, err
+	if policy.Empty() {
+		return ctx.Err()
 	}
-	return *request.Request.Clone(), nil
+	return inspectRequest(ctx, policy, &request.Request)
 }

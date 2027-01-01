@@ -32,7 +32,40 @@ func (c *Commands) Contribution(service frame.Service) (frame.Service, error) {
 	if c.store == nil {
 		return service, nil
 	}
-	return decorate(service, c.settled, c.inTurn)
+	call := func(ctx context.Context, invocation frame.Invocation, send frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
+		command := invocation.Kind() == frame.Command
+		if command {
+			end, err := c.turn(ctx, invocation.CommandID())
+			if err != nil {
+				return framevalue.JSON{}, err
+			}
+			defer end()
+		}
+		var value framevalue.JSON
+		var err error
+		if send == nil {
+			value, err = service.Invoke(ctx, invocation)
+		} else {
+			value, err = service.Stream(ctx, invocation, send)
+		}
+		if err == nil || !command {
+			return value, err
+		}
+		reply, admitted, readErr := c.end(ctx, invocation, err)
+		_, refused := frame.RefusalOf(err)
+		switch {
+		case readErr != nil:
+			return value, errors.Join(err, readErr)
+		case len(reply) != 0:
+			return DecodeReply[framevalue.JSON](reply)
+		case admitted || refused:
+			return value, err
+		default:
+			// Frame marks every failure of a handler as an unknown outcome.
+			return value, Failed(errors.New(strings.TrimPrefix(err.Error(), frame.ErrOutcomeUnknown.Error()+": ")))
+		}
+	}
+	return frame.Transport{Call: call}.Bind(service.Capability())
 }
 
 // Receipts states how a command ended, after waiting for one that still runs.
@@ -85,58 +118,6 @@ func (c *Commands) end(ctx context.Context, command frame.Invocation, failure er
 	return c.store.Read(ctx, receiptOf(command))
 }
 
-type decorator func(frame.StreamHandler) frame.StreamHandler
-
-// decorate wraps every call of a service. The last decorator is the outermost.
-func decorate(service frame.Service, decorators ...decorator) (frame.Service, error) {
-	call := frame.StreamHandler(func(ctx context.Context, invocation frame.Invocation, send frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
-		if send == nil {
-			return service.Invoke(ctx, invocation)
-		}
-		return service.Stream(ctx, invocation, send)
-	})
-	for _, wrap := range decorators {
-		call = wrap(call)
-	}
-	return frame.Transport{Call: call}.Bind(service.Capability())
-}
-
-func (c *Commands) inTurn(call frame.StreamHandler) frame.StreamHandler {
-	return func(ctx context.Context, invocation frame.Invocation, send frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
-		if invocation.Kind() != frame.Command {
-			return call(ctx, invocation, send)
-		}
-		end, err := c.turn(ctx, invocation.CommandID())
-		if err != nil {
-			return framevalue.JSON{}, err
-		}
-		defer end()
-		return call(ctx, invocation, send)
-	}
-}
-
-func (c *Commands) settled(call frame.StreamHandler) frame.StreamHandler {
-	return func(ctx context.Context, invocation frame.Invocation, send frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
-		value, err := call(ctx, invocation, send)
-		if err == nil || invocation.Kind() != frame.Command {
-			return value, err
-		}
-		reply, admitted, readErr := c.end(ctx, invocation, err)
-		_, refused := frame.RefusalOf(err)
-		switch {
-		case readErr != nil:
-			return value, errors.Join(err, readErr)
-		case len(reply) != 0:
-			return DecodeReply[framevalue.JSON](reply)
-		case admitted || refused:
-			return value, err
-		default:
-			// Frame marks every failure of a handler as an unknown outcome.
-			return value, Failed(errors.New(strings.TrimPrefix(err.Error(), frame.ErrOutcomeUnknown.Error()+": ")))
-		}
-	}
-}
-
 // turn waits until nothing else uses the command id. Frame answers a canceled
 // caller before the command has ended.
 func (c *Commands) turn(ctx context.Context, id string) (end func(), err error) {
@@ -144,6 +125,11 @@ func (c *Commands) turn(ctx context.Context, id string) (end func(), err error) 
 		c.mu.Lock()
 		ended, taken := c.turns[id]
 		if !taken {
+			// A receipt may already have reported that a canceled waiter never ran.
+			if err := frame.ContextError(ctx); err != nil {
+				c.mu.Unlock()
+				return nil, err
+			}
 			ended = make(chan struct{})
 			c.turns[id] = ended
 			c.mu.Unlock()

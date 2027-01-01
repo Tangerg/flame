@@ -90,10 +90,13 @@ type ModelMessage struct {
 }
 
 type ArchiveResult struct {
-	ItemID       string         `json:"itemId"`
-	Invocation   jsontext.Value `json:"invocation"`
-	Tool         ToolID         `json:"tool"`
-	Result       jsontext.Value `json:"result"`
+	ItemID     string         `json:"itemId"`
+	Invocation jsontext.Value `json:"invocation"`
+	Tool       ToolID         `json:"tool"`
+	// Output is the recorded Scope Tool output. Its details can be any
+	// JSON value, including null. An empty object is an empty result.
+	// Omission means no result was recorded.
+	Output       jsontext.Value `json:"output,omitzero"`
 	BodySHA      string         `json:"bodySha,omitempty"`
 	ModelOnlySHA string         `json:"modelOnlySha,omitempty"`
 }

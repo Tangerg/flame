@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -53,18 +54,16 @@ func (s *RecoveryStore) OpenItems(ctx context.Context, sessionID identity.Sessio
 	return s.transcript.listMatching(ctx, `h.run_id IN `+activeRunIDs+` AND `+runningItem, sessionID)
 }
 
-func (s *RecoveryStore) UnpublishedToolResults(ctx context.Context, sessionID identity.SessionID, runID identity.RunID) ([]chat.ToolResult, error) {
-	return s.runs.UnpublishedToolResults(ctx, sessionID, runID)
-}
-
-func (s *RecoveryStore) ConversationHead(ctx context.Context, sessionID identity.SessionID) (chat.Message, int, error) {
-	return scopedPair(ctx, s.messages.db.read, func(ctx context.Context) (chat.Message, int, error) {
+func (s *RecoveryStore) ConversationClosure(
+	ctx context.Context, sessionID identity.SessionID, runID identity.RunID, missing conversation.UnansweredReply,
+) (int, []chat.Message, error) {
+	return scopedPair(ctx, s.messages.db.read, func(ctx context.Context) (int, []chat.Message, error) {
 		count, err := s.messages.Count(ctx, sessionID)
 		if err != nil || count == 0 {
-			return chat.Message{}, 0, err
+			return 0, nil, err
 		}
-		newest, _, err := s.messages.Last(ctx, sessionID)
-		return newest, count, err
+		feedback, err := s.messages.ToolFeedback(ctx, sessionID, runID, missing)
+		return count, feedback, err
 	})
 }
 

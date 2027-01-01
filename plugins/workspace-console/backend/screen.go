@@ -7,10 +7,12 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"charm.land/cvt"
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/charmbracelet/x/ansi/parser"
 )
 
 const (
@@ -37,8 +39,7 @@ type screen struct {
 	// under is the main screen while the alternate one covers it.
 	under covered
 
-	// Only a wait needs plain output since the model last typed.
-	pending bytes.Buffer
+	// The parser follows the terminal stream even when the search window moves.
 	written *plainText
 
 	// known is the version of the screen the model last read or typed on.
@@ -49,7 +50,10 @@ type screen struct {
 }
 
 func newScreen(columns, rows int) *screen {
-	s := &screen{emulator: cvt.NewEmulator(columns, rows), modes: make(map[ansi.Mode]bool), changed: make(chan struct{})}
+	s := &screen{
+		emulator: cvt.NewEmulator(columns, rows), modes: make(map[ansi.Mode]bool),
+		written: newPlainText(), changed: make(chan struct{}),
+	}
 	s.emulator.Scrollback().SetSink(func(line uv.Line) {
 		if len(s.history) == 2*screenHistory {
 			s.history = append(s.history[:0], s.history[screenHistory:]...)
@@ -117,10 +121,9 @@ func (s *screen) write(output []byte) []byte {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	_, _ = s.emulator.Write(output)
-	s.pending.Write(output)
-	if over := s.pending.Len() - writtenLimit; over > 0 {
-		s.pending.Next(over)
-		s.written = nil
+	s.written.append(output)
+	if over := s.written.buf.Len() - writtenLimit; over > 0 {
+		s.written.buf.Next(over)
 	}
 	s.notify()
 	return s.sent()
@@ -165,8 +168,8 @@ func (s *screen) encode(text string, keys []string) ([][]byte, error) {
 		}
 		input = append(input, sent)
 	}
-	s.pending.Reset()
-	s.written, s.known = nil, s.version
+	s.written.buf.Reset()
+	s.known = s.version
 	return input, nil
 }
 
@@ -227,22 +230,17 @@ func newPlainText() *plainText {
 }
 
 func (t *plainText) append(output []byte) {
-	for _, b := range output {
+	// Outside a sequence only ESC changes how the parser handles ASCII.
+	start := 0
+	for i, b := range output {
+		if b < utf8.RuneSelf && b != ansi.ESC && t.parser.State() == parser.GroundState {
+			continue
+		}
+		t.buf.Write(output[start:i])
 		t.parser.Advance(b)
+		start = i + 1
 	}
-}
-
-func (s *screen) contains(prompt string) bool {
-	if s.written == nil {
-		s.written = newPlainText()
-	}
-	s.written.append(s.pending.Bytes())
-	s.pending.Reset()
-	text := &s.written.buf
-	if over := text.Len() - writtenLimit; over > 0 {
-		text.Next(over)
-	}
-	return bytes.Contains(text.Bytes(), []byte(prompt))
+	t.buf.Write(output[start:])
 }
 
 // pause is how long the model waits for a program.
@@ -267,7 +265,7 @@ func (s *screen) wait(ctx context.Context, ended <-chan struct{}, p pause) {
 		if s.modes[ansi.ModeSynchronizedOutput] {
 			rest = s.changedAt.Add(cvt.SyncTimeout)
 		}
-		if p.until != "" && !found && s.contains(p.until) {
+		if p.until != "" && !found && bytes.Contains(s.written.buf.Bytes(), []byte(p.until)) {
 			found = true
 			// A program that keeps writing never comes to rest.
 			limit = earlier(limit, time.Now().Add(time.Second))

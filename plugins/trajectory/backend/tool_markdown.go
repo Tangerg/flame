@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 const minimumMarkdownFenceLength = 3
@@ -16,7 +17,6 @@ func renderToolMarkdown(b *strings.Builder, item protocol.ArchiveItem, record pr
 	if item.Body.Tool == nil {
 		return errors.New("tool invocation is absent")
 	}
-	hasResult := item.Body.Result != nil || len(item.Body.Structured) != 0 || item.Body.ResultRef != nil
 	item.Body.Result, item.Body.Structured, item.Body.ResultRef = nil, nil, nil
 	call, err := json.Marshal(item, json.Deterministic(true), jsontext.WithIndent("  "))
 	if err != nil {
@@ -36,10 +36,7 @@ func renderToolMarkdown(b *strings.Builder, item protocol.ArchiveItem, record pr
 	if record.BodySHA != "" {
 		return writeEvidence("### Result (text)\n\n", record.BodySHA)
 	}
-	if !hasResult {
-		record.Result = nil
-	}
-	if err := renderRecordedResult(b, record.Result); err != nil {
+	if err := renderRecordedResult(b, record.Output); err != nil {
 		return err
 	}
 	if record.ModelOnlySHA != "" {
@@ -53,16 +50,23 @@ func renderRecordedResult(b *strings.Builder, result jsontext.Value) error {
 		b.WriteString("### Result\n\nNo result was recorded.\n\n")
 		return nil
 	}
-	if result.Kind() == '"' {
-		var text string
-		if err := json.Unmarshal(result, &text); err != nil {
-			return fmt.Errorf("decode text result: %w", err)
-		}
-		b.WriteString("### Result (text)\n\n")
-		writeMarkdownCode(b, fenceText, text)
-		return nil
+	var output toolcontract.Output
+	if err := json.Unmarshal(result, &output); err != nil {
+		return fmt.Errorf("decode tool result: %w", err)
 	}
-	encoded := result.Clone()
+	encoded := jsontext.Value(output.Details)
+	if len(encoded) == 0 {
+		if len(output.Content) == 0 {
+			b.WriteString("### Result\n\nThe Tool returned no content.\n\n")
+			return nil
+		}
+		if text, ok := output.Text(); ok {
+			b.WriteString("### Result (text)\n\n")
+			writeMarkdownCode(b, fenceText, text)
+			return nil
+		}
+		encoded = result.Clone()
+	}
 	if err := encoded.Format(jsontext.ReorderRawObjects(true), jsontext.WithIndent("  ")); err != nil {
 		return fmt.Errorf("encode result: %w", err)
 	}

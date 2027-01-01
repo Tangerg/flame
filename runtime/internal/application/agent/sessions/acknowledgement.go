@@ -2,7 +2,6 @@ package sessions
 
 import (
 	"context"
-	"errors"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
@@ -11,10 +10,8 @@ import (
 	"github.com/samber/lo"
 )
 
-var ErrOutcomeKnown = errors.New("sessions: item has no unknown outcome")
-
 type transcriptItems interface {
-	Item(ctx context.Context, id identity.ItemID) (transcript.Item, bool, error)
+	ItemsByID(context.Context, []identity.ItemID) (map[identity.ItemID]transcript.Item, error)
 	ReplaceItem(ctx context.Context, change transcript.Replacement) error
 }
 
@@ -23,38 +20,39 @@ type transcriptItems interface {
 func (c *Coordinator) AcknowledgeOutcomes(ctx context.Context, id identity.SessionID, history string, calls []identity.ItemID, complete operation.Reply[[]transcript.Item]) error {
 	var runIDs []identity.RunID
 	if err := complete(ctx, func(ctx context.Context) ([]transcript.Item, error) {
-		info, err := c.Info(ctx, id)
+		if err := c.sessions.CheckHistory(ctx, id, history); err != nil {
+			return nil, err
+		}
+		pending, err := c.mutations.SessionPending(ctx, id)
 		if err != nil {
 			return nil, err
 		}
-		if info.HistoryID != history {
-			return nil, ErrHistoryChanged
-		}
-		if info.Maintenance != nil {
+		if pending {
 			return nil, ErrMaintenancePending
+		}
+
+		items, err := c.transcript.ItemsByID(ctx, calls)
+		if err != nil {
+			return nil, err
 		}
 		acknowledged := make([]transcript.Item, len(calls))
 		for i, callID := range calls {
-			item, found, err := c.transcript.Item(ctx, callID)
+			item, found := items[callID]
+			if !found || item.SessionID() != id {
+				return nil, transcript.ErrNoUnknownOutcome
+			}
+			change, err := item.AcknowledgeOutcome(c.now())
 			if err != nil {
 				return nil, err
 			}
-			call, _ := item.ToolCall()
-			if !found || item.SessionID() != id || !call.OutcomeUnknown() {
-				return nil, ErrOutcomeKnown
-			}
-			if call.AcknowledgedAt.IsZero() {
-				change, err := item.AcknowledgeOutcome(c.now())
-				if err != nil {
-					return nil, err
-				}
-				if err := c.transcript.ReplaceItem(ctx, change); err != nil {
+			if change != nil {
+				if err := c.transcript.ReplaceItem(ctx, *change); err != nil {
 					return nil, err
 				}
 				item = change.State()
+				runIDs = append(runIDs, item.RunID())
 			}
 			acknowledged[i] = item
-			runIDs = append(runIDs, item.RunID())
 		}
 		return acknowledged, nil
 	}); err != nil {

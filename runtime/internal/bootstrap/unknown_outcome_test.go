@@ -1,8 +1,10 @@
 package bootstrap
 
 import (
+	"context"
 	"crypto/rand"
 	"errors"
+	"iter"
 	"net/http"
 	"os"
 	"reflect"
@@ -107,13 +109,34 @@ func TestUnknownOutcomeHoldsItsSessionUntilAcknowledged(t *testing.T) {
 			if again := f.heldBy(f.session.ID); !reflect.DeepEqual(again, action) {
 				t.Fatalf("restart changed the unknown action: %s, want %s", generatedJSON(t, again), generatedJSON(t, action))
 			}
+			if _, err := f.api.command[*protocol.AcknowledgedEffects](t.Context(), delivery.SessionsAcknowledgeEffects, protocol.AcknowledgeEffectsRequest{
+				SessionKey: f.session.Key(), EffectIDs: []string{action.ID, f.heldBy(fork.ID).ID},
+			}); !errors.Is(err, protocol.ErrNotFound) {
+				t.Fatalf("acknowledging actions from two sessions: %v", err)
+			}
+			f.heldBy(f.session.ID)
 			acknowledged := f.acknowledge(f.session, action)
+
+			ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
+			defer cancel()
+			_, changes, err := f.api.subscribe[*protocol.CatalogStart, protocol.CatalogEvent](ctx, "runtime.watch", protocol.WatchRuntimeRequest{
+				Topics: []protocol.Topic{{Name: protocol.TopicSessions}},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
 			if again := f.acknowledge(f.session, action); !reflect.DeepEqual(again, acknowledged) {
 				t.Fatalf("a repeated acknowledgement = %s, want %s", generatedJSON(t, again), generatedJSON(t, acknowledged))
 			}
 			f.free(f.session.ID)
 			f.acknowledge(f.sessionInfo(fork.ID), f.heldBy(fork.ID))
 			f.free(fork.ID)
+			next, stop := iter.Pull2(changes)
+			event, err, ok := next()
+			stop()
+			if !ok || err != nil || event.SessionID() != fork.ID {
+				t.Fatalf("only the fork changed, got %s: %v", generatedJSON(t, event), errors.Join(err, context.Cause(ctx)))
+			}
 
 			seen, err := f.api.exportArchive(t.Context(), f.session.ID)
 			if err != nil {

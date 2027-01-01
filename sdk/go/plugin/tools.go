@@ -112,11 +112,7 @@ func (c *Commands) Tools(summary string, tools []Tool) (frame.Service, error) {
 	if err := errors.Join(listErr, callErr, receiptErr); err != nil {
 		return frame.Service{}, err
 	}
-	service, err := frame.Implement(methods.capability, list, call, receipt)
-	if err != nil {
-		return frame.Service{}, err
-	}
-	return decorate(service, c.inTurn)
+	return frame.Implement(methods.capability, list, call, receipt)
 }
 
 type toolServer struct {
@@ -129,39 +125,49 @@ func (s toolServer) call(ctx context.Context, id string, call ToolCall) (ToolRes
 	if !found {
 		return ToolResult{}, &frame.Refusal{Code: unknownToolCode, Message: "plugin: unknown tool"}
 	}
-	ctx, invocation, err := served.prepare(ctx, id, call)
+	ctx, err := WithExecution(ctx, call.Execution)
 	if err != nil {
 		return servedResult(toolcontract.Result{}, endedFailure(err))
 	}
+	var admission toolcontract.Admission
 	if served.command() {
-		return s.callCommand(ctx, served, invocation)
+		end, err := s.commands.turn(ctx, id)
+		if err != nil {
+			return ToolResult{}, err
+		}
+		defer end()
+		admission.IdempotencyKey = toolcontract.IdempotencyKey(id)
+	}
+	request := toolcontract.Request{Name: call.Name, Arguments: string(call.Arguments)}
+	invocation, err := served.binding.Contract().Prepare(request, admission)
+	if err != nil {
+		return servedResult(toolcontract.Result{}, inputFailure(err))
 	}
 	result, err := served.binding.Call(ctx, invocation)
-	return servedResult(result, ToolFailure(toolcontract.EffectSafe, err))
-}
-
-func (s toolServer) callCommand(ctx context.Context, served Tool, invocation toolcontract.Invocation) (ToolResult, error) {
-	input, err := framevalue.ParseJSON([]byte(invocation.Arguments()))
-	if err != nil {
-		return servedResult(toolcontract.Result{}, endedFailure(err))
+	if !served.command() {
+		return servedResult(result, ToolFailure(toolcontract.EffectSafe, err))
 	}
-	command, err := frame.NewCommandInvocation(string(invocation.IdempotencyKey()), served.receipt.method, input)
-	if err != nil {
-		return servedResult(toolcontract.Result{}, endedFailure(err))
+	outcome, err := servedResult(result, err)
+	if err == nil {
+		return outcome, nil
 	}
-	result, err := served.binding.Call(ctx, invocation)
-	if _, failed := toolcontract.ClassifyFailure(err); err == nil || failed {
-		return servedResult(result, err)
-	}
-	reply, admitted, readErr := s.commands.end(ctx, command, err)
-	if readErr != nil {
-		return ToolResult{}, errors.Join(frame.ErrOutcomeUnknown, err, readErr)
-	}
-	ended, readErr := served.ended(reply, admitted, err)
+	ended, readErr := s.commandEnd(ctx, served, invocation, err)
 	if readErr != nil || ended == nil {
 		return ToolResult{}, errors.Join(frame.ErrOutcomeUnknown, err, readErr)
 	}
 	return *ended, nil
+}
+
+func (s toolServer) commandEnd(ctx context.Context, served Tool, invocation toolcontract.Invocation, cause error) (*ToolResult, error) {
+	command, err := commandInvocation(invocation, served.receipt.method)
+	if err != nil {
+		return nil, err
+	}
+	reply, admitted, err := s.commands.end(ctx, command, cause)
+	if err != nil {
+		return nil, err
+	}
+	return served.ended(reply, admitted, cause)
 }
 
 func (s toolServer) receipt(ctx context.Context, request ReceiptRequest) (ToolReceipt, error) {
@@ -186,12 +192,14 @@ func (t Tool) ended(reply jsontext.Value, admitted bool, cause error) (*ToolResu
 		return nil, nil
 	}
 	var result toolcontract.Result
-	err := endedFailure(cause)
+	var err error
 	if admitted {
 		result, err = t.receipt.decode(reply)
 		if err == nil {
 			err = t.binding.Contract().ValidateResult(result)
 		}
+	} else {
+		err = endedFailure(cause)
 	}
 	outcome, err := servedResult(result, ToolFailure(toolcontract.EffectUnsafe, err))
 	if err != nil {
@@ -200,16 +208,12 @@ func (t Tool) ended(reply jsontext.Value, admitted bool, cause error) (*ToolResu
 	return &outcome, nil
 }
 
-func (t Tool) prepare(ctx context.Context, id string, call ToolCall) (context.Context, toolcontract.Invocation, error) {
-	ctx, err := WithExecution(ctx, call.Execution)
+func commandInvocation(invocation toolcontract.Invocation, method string) (frame.Invocation, error) {
+	input, err := framevalue.ParseJSON([]byte(invocation.Arguments()))
 	if err != nil {
-		return ctx, toolcontract.Invocation{}, err
+		return frame.Invocation{}, err
 	}
-	invocation, err := t.binding.Contract().Prepare(toolcontract.Request{Name: call.Name, Arguments: string(call.Arguments)}, toolcontract.Admission{IdempotencyKey: toolcontract.IdempotencyKey(id)})
-	if rejection, public := toolcontract.ClassifyInputRejection(err); public {
-		err = toolFailure(toolcontract.FailureKindRejected, rejection.Message(), err)
-	}
-	return ctx, invocation, err
+	return frame.NewCommandInvocation(string(invocation.IdempotencyKey()), method, input)
 }
 
 func servedResult(result toolcontract.Result, err error) (ToolResult, error) {

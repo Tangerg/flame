@@ -13,7 +13,7 @@ func (c Continuation) Equal(other Continuation) bool {
 }
 
 func (o OpenInterrupt) Equal(other OpenInterrupt) bool {
-	if o.ItemID != other.ItemID || o.MemberID != other.MemberID || o.RequestID != other.RequestID || (o.Approval == nil) != (other.Approval == nil) {
+	if o.ItemID != other.ItemID || o.MemberID != other.MemberID || o.WaitID != other.WaitID || (o.Approval == nil) != (other.Approval == nil) {
 		return false
 	}
 	return o.Approval == nil || *o.Approval == *other.Approval

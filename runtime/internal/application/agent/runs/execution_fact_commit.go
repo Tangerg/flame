@@ -8,6 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/completion"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/samber/lo"
 )
 
@@ -33,7 +34,7 @@ type CallAdmission struct {
 func (a CallAdmission) ToolItem() identity.ItemID { return a.toolItem }
 
 // A child can only be bound to the Tool Item the parent actually committed.
-func (a CallAdmission) Child(memberID string) MemberBinding {
+func (a CallAdmission) Child(memberID scoperun.ProcessID) MemberBinding {
 	return MemberBinding{
 		RunID: NewRunID(), MemberID: memberID, ParentRunID: a.runID, SpawnedByItemID: a.toolItem,
 	}
@@ -52,7 +53,9 @@ func (a CallAdmission) AwaitDispatch(ctx context.Context) error {
 	return ErrStopping
 }
 
-func NewExecutionFactEvent(memberID string, fact ExecutionFact) (ExecutorEvent, *ExecutionFactReceipt, error) {
+// NewExecutionFactEvent snapshots model and tool output for the observer.
+// The producer may reuse its buffers before the receipt arrives.
+func NewExecutionFactEvent(memberID scoperun.ProcessID, fact ExecutionFact) (ExecutorEvent, *ExecutionFactReceipt, error) {
 	if lo.IsNil(fact) {
 		return ExecutorEvent{}, nil, errors.New("runs: execution fact commit requires a fact")
 	}
@@ -67,7 +70,7 @@ func NewExecutionFactEvent(memberID string, fact ExecutionFact) (ExecutorEvent, 
 
 func cloneExecutionFact(fact ExecutionFact) (ExecutionFact, bool) {
 	switch value := fact.(type) {
-	case MessageDelta, ReasoningDelta, ToolOutputDelta, ModelCallFailed, ToolCallStarted:
+	case ModelCallFailed, ToolCallStarted:
 		return fact, true
 	case ModelCallStarted:
 		if value.Context != nil {

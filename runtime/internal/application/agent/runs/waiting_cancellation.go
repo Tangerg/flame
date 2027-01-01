@@ -7,6 +7,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
 func (p waitingCancellationPlan) cancellation(
@@ -43,17 +44,16 @@ func (p waitingCancellationPlan) matchSubtree(prepared PreparedWaitingSubtreeCan
 	if !maps.Equal(prepared.CanceledMembers, p.canceledMembers) {
 		return fmt.Errorf("runs: executor's canceled members differ from the subtree of run %q", p.target.ID())
 	}
-	expected := make(map[inputRequestKey]OpenInterrupt, len(p.survivingInterrupts))
+	expected := make(map[scoperun.WaitID]OpenInterrupt, len(p.survivingInterrupts))
 	for _, request := range p.survivingInterrupts {
-		expected[inputRequestIdentity(request.MemberID, request.RequestID)] = request
+		expected[request.WaitID] = request
 	}
 	for _, boundary := range prepared.PendingInterruptions {
-		key := inputRequestIdentity(boundary.MemberID, boundary.RequestID)
-		request, found := expected[key]
-		if !found || boundary.Interrupt == nil || request.Type() != boundary.Interrupt.Type() {
-			return fmt.Errorf("runs: executor changed surviving interruption %q/%q", boundary.MemberID, boundary.RequestID)
+		request, found := expected[boundary.WaitID]
+		if !found || request.MemberID != boundary.MemberID || boundary.Interrupt == nil || request.Type() != boundary.Interrupt.Type() {
+			return fmt.Errorf("runs: executor changed surviving wait %q", boundary.WaitID)
 		}
-		delete(expected, key)
+		delete(expected, boundary.WaitID)
 	}
 	if len(expected) != 0 {
 		return fmt.Errorf("runs: executor omitted %d surviving input requests", len(expected))

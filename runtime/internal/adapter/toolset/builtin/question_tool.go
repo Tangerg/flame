@@ -49,7 +49,7 @@ func (t *questionTool[Args]) Call(ctx context.Context, invocation toolcontract.I
 	if continued, ok := invocation.Continuation(); ok {
 		return t.settle(ctx, continued)
 	}
-	args, err := t.signature.Decode(invocation)
+	args, err := t.signature.Decode([]byte(invocation.Arguments()))
 	if err != nil {
 		return toolcontract.Result{}, err
 	}

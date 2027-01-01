@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
@@ -38,8 +37,8 @@ func (s settledCall) failure() *tool.Failure {
 	}
 }
 
-func (s settledCall) identity() (runs.InvocationID, error) {
-	return logicalToolCallID(s.process, s.sequence, s.entry.ToolCallIndex, s.entry.Call.ID, s.entry.Call.Name)
+func (s settledCall) identity() string {
+	return logicalToolCallID(s.process, s.sequence, s.entry.ToolCallIndex)
 }
 
 // settledCalls reads the results a change brings to members that are still

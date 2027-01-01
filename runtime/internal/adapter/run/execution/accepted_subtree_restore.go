@@ -26,11 +26,10 @@ func (s subtreeCancellationRestore) bindMembers(continuation runs.ExecutionConti
 		return runs.ExecutionContinuation{}, err
 	}
 	continuation.Members = slices.DeleteFunc(slices.Clone(continuation.Members), func(member runs.ExecutionMember) bool {
-		id, err := scoperun.ParseProcessID(member.MemberID)
-		if err != nil || !retired.contains(id) {
+		if !retired.contains(member.MemberID) {
 			return false
 		}
-		process, held := inspection.Process(id)
+		process, held := inspection.Process(member.MemberID)
 		return !held || process.Status.Terminal()
 	})
 	return runs.NewExecutionContinuation(continuation)
@@ -53,10 +52,7 @@ func (i *InteractionExecutor) StageAcceptedSubtreeCancellation(
 	if err := i.admitRecovery(ctx, continuation.Checkpoint.Plugins, continuation.Root().ModelSelection); err != nil {
 		return nil, err
 	}
-	control, err := waitingStop(request)
-	if err != nil {
-		return nil, err
-	}
+	control := stopCancellation(request.MemberID(), request.Reason())
 	ref := request.ExecutorRef()
 	boundary := interactionBoundaryWaiting
 	if disposition == runs.WaitingSubtreeResumesRunning {

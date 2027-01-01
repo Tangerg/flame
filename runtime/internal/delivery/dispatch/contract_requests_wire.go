@@ -14,7 +14,7 @@ func registerRequestUnions(s *Shapes) {
 	question := variant(protocol.RequestQuestion, "options.fields")
 	question.Optional = []string{"options.asker"}
 	s.union(UnionSpec{Discriminator: "kind", GoType: typeOf[protocol.Request](), Variants: []VariantSpec{
-		variant(protocol.RequestApproval, "options.proposal", "options.editablePaths", "options.remember"),
+		variant(protocol.RequestApproval, "options.proposal", "options.editableFields", "options.remember"),
 		question,
 		variant(protocol.RequestPlanReview, "options.plan"),
 		variant(protocol.RequestUnavailable),

@@ -223,8 +223,12 @@ that the backend's data may have changed. A query sends no such notification.
 Give the Tool a stable `Name`, a short action `Title` for people and a
 `Description` whose first line explains when to use it. The model
 sees arguments and results in snake_case. Published wire types keep their
-camelCase keys. The projection preserves map keys. As in Scope, numbers
-decoded into `any` are `json.Number` values with their original spelling.
+camelCase keys. Registration derives the model schema and the field names
+for each object together. Two fields of the same object cannot share a
+model name. Map keys and opaque JSON keep their spelling. Scope decodes
+the projected input and calls its `Validate` method, if present, before the
+handler runs.
+Numbers decoded into `any` keep their original spelling as `json.Number`.
 A result of Scope's type `tool.Output` reaches the model as the text and files
 it holds. `Prepared.Tools` and `ToolSummary` become the `tools` export.
 
@@ -303,9 +307,12 @@ keeps both the response and the error.
 - `RunContextContract` contributes text to the Run a message starts.
   `RunContext.Standing` joins the instructions, `RunContext.Relevant` goes beside
   the message as reference data under the plugin's name.
-- `ModelInputContract` transforms the complete request in order. Output keeps the
-  model, reasoning, Tool definitions and output reservation; `ValidateModelInput`
-  checks it.
+- Each `ModelInputContract` contributor sees the complete request in order.
+  Return `ModelInputResult{}` to accept it unchanged, or supply replacement
+  messages, options, or both. `ModelInputResult.Apply` keeps the Tool catalog,
+  discovery and choice with Runtime. It checks replay records, the selected
+  model and reasoning effort, and the existing output allowance. A contributor
+  may reduce an existing allowance.
 - `ModelObserverContract` observes a model call without changing it.
 - `ToolProposalContract` may change a Tool call's arguments before approval and
   keeps its ID and name.

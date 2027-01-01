@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
+	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 )
@@ -23,28 +24,29 @@ type modelDispatch struct {
 	stream   chat.Streamer
 	source   modelCallSource
 	callID   string
-	memberID string
+	memberID scoperun.ProcessID
 
 	// A preview has one append-only text channel. Other blocks can
 	// interleave and are delivered with the complete message.
 	firstBlock *int
 }
 
-func (d *modelDispatch) preview(part chat.PartDelta) runs.ExecutionFact {
+func (d *modelDispatch) preview(part chat.PartDelta) runs.ExecutorEvent {
+	event := runs.ExecutorEvent{MemberID: d.memberID}
 	switch part.Kind {
 	case chat.PartDeltaText, chat.PartDeltaRefusal, chat.PartDeltaMedia:
 		if d.firstBlock == nil {
 			d.firstBlock = new(part.Index)
 		}
 		if part.Index == *d.firstBlock && part.Kind != chat.PartDeltaMedia && part.Text != "" {
-			return runs.MessageDelta{Text: part.Text}
+			event.Payload = runs.MessageDelta{Text: part.Text}
 		}
 	case chat.PartDeltaReasoning:
 		if part.Text != "" {
-			return runs.ReasoningDelta{Text: part.Text}
+			event.Payload = runs.ReasoningDelta{Text: part.Text}
 		}
 	}
-	return nil
+	return event
 }
 
 // modelCallContext carries the identity of a model call and the Run it belongs to.
@@ -109,11 +111,11 @@ func (i *interactionModel) Stream(
 			// queue as completion. The optional Delta listener can skip chunks,
 			// which would make later bytes appear at the wrong preview offset.
 			for _, part := range chunk.Parts {
-				payload := dispatch.preview(part)
-				if payload == nil {
+				event := dispatch.preview(part)
+				if event.Payload == nil {
 					continue
 				}
-				failure = i.session.lifetime.publish(callCtx, runs.ExecutorEvent{MemberID: dispatch.memberID, Payload: payload})
+				failure = i.session.lifetime.publish(callCtx, event)
 				if failure != nil {
 					break stream
 				}
@@ -195,15 +197,10 @@ func (i *interactionModel) begin(
 	if selected.Source() != prepared.Source {
 		return modelDispatch{}, modeladapter.SelectionFailure(selected.Selection(), models.ErrProviderChanged)
 	}
-	callID, err := modelInvocationID(invocation)
-	if err != nil {
-		return modelDispatch{}, err
-	}
-	owner, runID := i.session.state.member(process)
+	memberID, runID := i.session.state.member(process)
 	if runID.IsZero() {
 		return modelDispatch{}, fmt.Errorf("execution: model process %s has no product owner", process)
 	}
-	memberID := owner.String()
 	// Scope can supersede preparation when new steering arrives. Only the
 	// dispatched model call adopts the compaction prepared for its input.
 	if prepared.Compaction != nil {
@@ -212,7 +209,7 @@ func (i *interactionModel) begin(
 			return modelDispatch{}, fmt.Errorf("execution: commit prepared context compaction: %w", err)
 		}
 	}
-	started := runs.ModelCallStarted{CallID: callID.String()}
+	started := runs.ModelCallStarted{CallID: modelInvocationID(invocation)}
 	if process == i.session.rootID {
 		started.Opening = invocation.sequence == 1
 		started.Inputs, err = i.session.dispatchInputs(ctx, dispatched.Steers())
@@ -222,7 +219,7 @@ func (i *interactionModel) begin(
 	}
 	// The next model takes over the tool results. Recovery must no longer
 	// attribute a later interruption to a receipt from the preceding round.
-	if i.session.retireToolReceiptPrefix(memberID) {
+	if i.session.retireToolReceiptPrefix(process) {
 		checkpoint, err := i.session.dispatchCheckpoint(ctx)
 		if err != nil {
 			return modelDispatch{}, err

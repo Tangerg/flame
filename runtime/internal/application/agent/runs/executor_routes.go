@@ -8,11 +8,12 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
 )
 
 type executorRoute struct {
-	memberID  string
+	memberID  scoperun.ProcessID
 	runID     identity.RunID
 	segmentID identity.SegmentID
 	lineage   run.Lineage
@@ -36,7 +37,7 @@ func (e *executorRoute) settle(boundary *run.Run) {
 type executorRoutes struct {
 	mu       sync.Mutex
 	root     *executorRoute
-	byMember map[string]*executorRoute
+	byMember map[scoperun.ProcessID]*executorRoute
 	byRunID  map[identity.RunID]*executorRoute
 }
 
@@ -69,7 +70,7 @@ func (spec segmentSpec) rootExecutorRoutes(opening rootOpening) (*executorRoutes
 	return routes, nil
 }
 
-func (spec segmentSpec) newRoute(memberID string, opened run.Run) *executorRoute {
+func (spec segmentSpec) newRoute(memberID scoperun.ProcessID, opened run.Run) *executorRoute {
 	return &executorRoute{
 		memberID:  memberID,
 		runID:     opened.ID(),
@@ -84,7 +85,7 @@ func (spec segmentSpec) newRoute(memberID string, opened run.Run) *executorRoute
 
 func newExecutorRoutes(size int) *executorRoutes {
 	return &executorRoutes{
-		byMember: make(map[string]*executorRoute, size),
+		byMember: make(map[scoperun.ProcessID]*executorRoute, size),
 		byRunID:  make(map[identity.RunID]*executorRoute, size),
 	}
 }
@@ -134,7 +135,7 @@ func (e *executorRoutes) unfinishedCount() int {
 	return count
 }
 
-func (e *executorRoutes) resolve(memberID string) (*executorRoute, error) {
+func (e *executorRoutes) resolve(memberID scoperun.ProcessID) (*executorRoute, error) {
 	route := e.byMember[memberID]
 	if route == nil {
 		return nil, fmt.Errorf("runs: executor member %q has no admitted run", memberID)

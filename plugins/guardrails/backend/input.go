@@ -17,7 +17,7 @@ func inspectRequest(ctx context.Context, policy guardrail.Policy, request *chat.
 	if err != nil {
 		return err
 	}
-	decoder := jsontext.NewDecoder(bytes.NewReader(encoded))
+	decoder := jsontext.NewDecoder(bytes.NewBuffer(encoded))
 	for {
 		if err := ctx.Err(); err != nil {
 			return err

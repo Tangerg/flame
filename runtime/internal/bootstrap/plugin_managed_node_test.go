@@ -1,11 +1,9 @@
 package bootstrap
 
 import (
-	"context"
 	json "encoding/json/v2"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -17,7 +15,6 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
-	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 func TestManagedNodeInstalledOperationAndOrdinaryToolUseTheirCallingHost(t *testing.T) {
@@ -59,32 +56,15 @@ func TestManagedNodeInstalledOperationAndOrdinaryToolUseTheirCallingHost(t *test
 	authorPluginPackage(t, source)
 	cfg := testRuntimeConfig(t)
 	cfg.approvalMode = approval.ModeYolo
-	var toolName string
-	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
-		if len(request.Tools) == 0 {
-			return completedTextResponse("auxiliary"), nil
-		}
-		for _, message := range request.Messages {
-			for _, part := range message.Parts {
-				if part.ToolResult != nil && part.ToolResult.Name == toolName {
-					return completedTextResponse("observed"), nil
-				}
-			}
-		}
-		call := loadToolsCall("managed-probe-call", toolName)
-		if slices.ContainsFunc(request.Tools, func(tool toolcontract.Definition) bool { return tool.Name == toolName }) {
-			call.Name, call.Arguments = toolName, `{}`
-		}
-		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
-		return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
-	})
-	cfg.modelProviders = scriptedProviders{model: model}
-	r := poMCPOpen(t, cfg)
+	caller := connectCallingModel(t, cfg)
+	r := caller.poMCPRuntime
 	installed := poMCPActivate(r, source)
 	if installed.Details.Backend == nil {
 		t.Fatalf("managed declaration did not admit: %+v", installed)
 	}
-	toolName = r.awaitTools(installed.ID, toolCount(1))[0].Name
+	for _, tool := range r.awaitTools(installed.ID, toolCount(2)) {
+		caller.calls = append(caller.calls, chat.ToolCall{Name: tool.Name, Arguments: `{}`})
+	}
 	request := installationCall(installed, "probe", method.Method().Name(), `{"from":"2025-01-01T00:00:00Z"}`)
 	summary := pluginOutput[protocol.UsageReport](r, request, "")
 	if summary.ObservedAt.IsZero() || summary.From == nil {
@@ -112,6 +92,9 @@ func TestManagedNodeInstalledOperationAndOrdinaryToolUseTheirCallingHost(t *test
 	host := r.must(delivery.RuntimeDescribe, struct{}{}, "").(*protocol.DiscoverResponse)
 	if err != nil || !strings.Contains(string(data), "captured-tool-owner:"+host.ServerInfo.InstanceID+":") {
 		t.Fatalf("ordinary managed Tool did not retain its call-scoped grant: %s: %v", data, err)
+	}
+	if !strings.Contains(string(data), "query-without-command") {
+		t.Fatalf("managed query did not get a read-only call context: %s", data)
 	}
 	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable"))
 	r.close()

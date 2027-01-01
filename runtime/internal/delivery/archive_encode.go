@@ -211,9 +211,13 @@ func archiveTool(item protocol.Item, body transcript.ToolCallBody, blobs *archiv
 		data.Edited = body.Approval.EditedArguments()
 	}
 	data.Rejected, _ = inv.Input.Rejected()
-	out := protocol.ArchiveResult{ItemID: item.ID, Tool: *item.Body.Tool, Result: jsontext.Value("null")}
+	out := protocol.ArchiveResult{ItemID: item.ID, Tool: *item.Body.Tool}
+	var err error
 	if inv.Result != nil {
-		out.Result = jsontext.Value(inv.Result.Canonical())
+		out.Output, err = json.Marshal(inv.Result)
+		if err != nil {
+			return out, err
+		}
 	}
 	if ref := inv.Offload; ref != nil {
 		blob, ok := offloads[ref.ID]
@@ -230,7 +234,6 @@ func archiveTool(item protocol.Item, body transcript.ToolCallBody, blobs *archiv
 			out.BodySHA = content.SHA256
 		}
 	}
-	var err error
 	out.Invocation, err = json.Marshal(data, json.Deterministic(true))
 	return out, err
 }
