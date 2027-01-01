@@ -8,11 +8,11 @@
     "output": "schema.json#/$defs/ExtractPdfV1Output"
   },
   {
-    "name": "flame.research-artifact/read.v1",
+    "name": "flame.research-artifact/read.v2",
     "kind": "query",
     "target": "installation",
-    "description": "Verify the requested Project document revision and return its content digest and the current revision ID.",
-    "input": "schema.json#/$defs/ReadV1Input",
-    "output": "schema.json#/$defs/ReadV1Output"
+    "description": "Verify exact document revisions in one Project. Return one result per selection in request order, including unavailable revisions.",
+    "input": "schema.json#/$defs/ReadV2Input",
+    "output": "schema.json#/$defs/ReadV2Output"
   }
 ]

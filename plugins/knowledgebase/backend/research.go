@@ -29,22 +29,28 @@ type claimVersion struct {
 }
 
 type claimRecord struct {
-	id       string
-	revision int64
-	value    claimVersion
+	ref        wire.ClaimRef
+	superseded bool
+	value      claimVersion
 }
 
-func (s *store) selectClaim(ctx context.Context, project, id string, revision int64) (claimRecord, bool, error) {
-	c := claimRecord{id: id}
-	var latest bool
-	err := s.db.Executor(ctx).QueryRowContext(ctx,
-		`SELECT r.revision,r.claim,r.revision=(SELECT MAX(revision) FROM research_claims WHERE project=r.project AND id=r.id)
-		 FROM research_claims r WHERE r.project=? AND r.id=? AND (?=0 OR r.revision=?) ORDER BY r.revision DESC LIMIT 1`,
-		project, id, revision, revision).Scan(&c.revision, storedClaim.Into(&c.value), &latest)
+const claimSelection = `SELECT r.id,r.revision,r.claim,EXISTS(
+	SELECT 1 FROM research_claims h WHERE h.project=r.project AND h.id=r.id AND h.revision>r.revision)
+	FROM research_claims r WHERE r.project=?`
+
+func scanClaim(scan func(...any) error) (claimRecord, error) {
+	var c claimRecord
+	err := scan(&c.ref.ID, &c.ref.Revision, storedClaim.Into(&c.value), &c.superseded)
+	return c, err
+}
+
+func (s *store) selectClaim(ctx context.Context, project, id string, revision int64) (claimRecord, error) {
+	c, err := scanClaim(s.db.Executor(ctx).QueryRowContext(ctx, claimSelection+
+		` AND r.id=? AND (?=0 OR r.revision=?) ORDER BY r.revision DESC LIMIT 1`, project, id, revision, revision).Scan)
 	if errors.Is(err, sql.ErrNoRows) {
-		return claimRecord{}, false, knowledge.ErrNotFound
+		return claimRecord{}, knowledge.ErrNotFound
 	}
-	return c, latest, err
+	return c, err
 }
 
 type materialRevision struct {
@@ -113,7 +119,8 @@ func (s *store) reviewClaims(ctx context.Context, project string, claims []claim
 	pending := make(map[materialRevision][]citationCheck)
 	for i, c := range claims {
 		v := &views[i]
-		v.ID, v.Revision, v.AcceptedAt = c.id, c.revision, c.value.AcceptedAt
+		v.ID, v.Revision = c.ref.ID, c.ref.Revision
+		v.AcceptedAt, v.Superseded = c.value.AcceptedAt, c.superseded
 		v.State = wire.ClaimCurrent
 		if details {
 			v.Evidence = make([]wire.ClaimEvidence, len(c.value.Citations))
@@ -176,7 +183,7 @@ func (s *store) acceptClaim(ctx context.Context, input wire.ClaimAcceptInput) (p
 		return empty, knowledge.ErrCapacity
 	}
 	newVersion := claimVersion{Statement: input.Statement, Reason: input.Reason, Citations: input.Citations, AcceptedAt: time.Now().UTC()}
-	candidate := claimRecord{input.ID, head + 1, newVersion}
+	candidate := claimRecord{ref: wire.ClaimRef{ID: input.ID, Revision: head + 1}, value: newVersion}
 	views, err := s.reviewClaims(ctx, input.Project, []claimRecord{candidate}, true)
 	if err != nil {
 		return empty, err
@@ -204,7 +211,7 @@ func (s *store) readClaim(ctx context.Context, input wire.ClaimReadInput) (resul
 		return result, err
 	}
 	err = s.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
-		c, _, err := s.selectClaim(ctx, input.Project, input.ID, input.Revision)
+		c, err := s.selectClaim(ctx, input.Project, input.ID, input.Revision)
 		if err != nil {
 			return err
 		}
@@ -218,40 +225,23 @@ func (s *store) readClaim(ctx context.Context, input wire.ClaimReadInput) (resul
 	return result, err
 }
 
-func (s *store) listClaims(ctx context.Context, input wire.ProjectScope) ([]wire.ClaimSummary, error) {
-	if err := requireProject(input.Project); err != nil {
+// A Project needs the latest decision for each claim and the exact older
+// decisions still cited by its Work. Only those revisions need a review.
+func (s *store) projectClaims(ctx context.Context, project string, cited map[wire.ClaimRef]bool) ([]claimRecord, error) {
+	rows, err := s.db.Executor(ctx).QueryContext(ctx, claimSelection+` ORDER BY r.id`, project)
+	if err != nil {
 		return nil, err
 	}
-	var result []wire.ClaimSummary
-	err := s.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
-		rows, err := s.db.Executor(ctx).QueryContext(ctx,
-			`SELECT r.id, r.revision, r.claim FROM research_claims r JOIN
-			 (SELECT id, MAX(revision) AS revision FROM research_claims WHERE project=? GROUP BY id) h
-			 ON r.id=h.id AND r.revision=h.revision WHERE r.project=? ORDER BY r.id`, input.Project, input.Project)
+	defer rows.Close()
+	var claims []claimRecord
+	for rows.Next() {
+		c, err := scanClaim(rows.Scan)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		defer rows.Close()
-		var claims []claimRecord
-		for rows.Next() {
-			var c claimRecord
-			if err := rows.Scan(&c.id, &c.revision, storedClaim.Into(&c.value)); err != nil {
-				return err
-			}
+		if !c.superseded || cited[c.ref] {
 			claims = append(claims, c)
 		}
-		if err := rows.Err(); err != nil {
-			return err
-		}
-		views, err := s.reviewClaims(ctx, input.Project, claims, false)
-		if err != nil {
-			return err
-		}
-		result = make([]wire.ClaimSummary, len(views))
-		for i := range views {
-			result[i] = views[i].ClaimSummary
-		}
-		return nil
-	})
-	return result, err
+	}
+	return claims, rows.Err()
 }

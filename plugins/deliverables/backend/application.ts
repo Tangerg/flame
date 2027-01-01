@@ -177,10 +177,10 @@ export class Application {
     return { title, format, ...(preview ? { preview } : {}) };
   }
 
-  researchEvidence(input: { project: string; id: string; revision: string }) {
+  researchEvidence(project: string, input: z.infer<typeof schemas.selected>) {
     return ifRetained(() => {
       const { document, revision } = this.#select(input);
-      if (document.project !== input.project) return { available: false };
+      if (document.project !== project) return { available: false };
       return {
         available: true,
         title: document.title,

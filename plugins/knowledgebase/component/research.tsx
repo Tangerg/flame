@@ -46,7 +46,7 @@ import { useReindex } from "./useReindex";
 import { WorkList } from "./workList";
 import { WorkPage } from "./workPage";
 
-const NOTHING: Lists = { materials: [], claims: [], works: [], unread: [] };
+const NOTHING: Lists = { materials: [], claims: [], works: [], unread: 0 };
 
 /**
  * What a project knows: its materials, the conclusions drawn from them, and what
@@ -352,7 +352,6 @@ export function Research({
               project={projectId}
               id={opened.id}
               revision={opened.revision}
-              head={claims.find(({ id }) => id === opened.id)}
               materials={materials}
               isDrafting={draft !== undefined}
               isAccepting={command.busy}
@@ -383,8 +382,7 @@ export function Research({
               project={projectId}
               id={opened.id}
               revision={opened.revision}
-              listed={listed}
-              claims={claims}
+              latest={listed?.revision}
               onNewest={onNewest}
               onOpen={open}
               onTask={begin}
@@ -528,7 +526,6 @@ export function Research({
           works: (
             <WorkList
               works={works}
-              claims={claims}
               unread={unread}
               search={search}
               addButton={addButton}

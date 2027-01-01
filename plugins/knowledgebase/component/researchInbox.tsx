@@ -57,8 +57,8 @@ function researchNotices({ claims, materials, works }: Lists, t: Translate) {
           : t("material.gaps", { count: pages.length }),
     });
   }
-  for (const { id, title, state } of works) {
-    if (state !== "recheck") continue;
+  for (const { id, title, changes } of works) {
+    if (!changes.length) continue;
     notices.push({
       opened: { part: "works", id },
       title: title || t("work.withheld"),
@@ -147,7 +147,7 @@ export function ResearchInbox({
 
 interface Review {
   notices: ReviewItem[];
-  unread: unknown[];
+  unread: number;
 }
 
 function ProjectReviews({
@@ -177,22 +177,23 @@ function ProjectReviews({
   );
   const reviews = research.value;
   const policies = background.value;
-  const reviewErrors: unknown[] = [];
-  const backgroundErrors: unknown[] = [];
+  const reviewErrors = new Set<string>();
+  const backgroundErrors = new Set<string>();
   const rows = projects.map(({ id, name }) => {
     const review = reviews?.values.get(id);
     const paused = policies?.values.get(id);
     const problems: string[] = [];
     if (reviews?.failures.has(id)) {
       problems.push(t("lists.failed"));
-      reviewErrors.push(reviews.failures.get(id));
-    } else if (review?.unread.length) {
-      problems.push(t("works.unread", { count: review.unread.length }));
-      reviewErrors.push(...review.unread);
+      reviewErrors.add(refusalText(reviews.failures.get(id), t));
+    } else if (review?.unread) {
+      const missing = t("works.unread", { count: review.unread });
+      problems.push(missing);
+      reviewErrors.add(missing);
     }
     if (policies?.failures.has(id)) {
       problems.push(t("inboxBackgroundUnread"));
-      backgroundErrors.push(policies.failures.get(id));
+      backgroundErrors.add(refusalText(policies.failures.get(id), t));
     }
     const notices = review?.notices ?? [];
     const count = notices.reduce(
@@ -251,11 +252,7 @@ function ProjectReviews({
       </RecordDisclosure>
     );
   });
-  const failures = new Set(
-    [...reviewErrors, ...backgroundErrors].map((error) =>
-      refusalText(error, t),
-    ),
-  );
+  const failures = reviewErrors.union(backgroundErrors);
   return (
     <>
       <SnapshotStatus
@@ -282,8 +279,8 @@ function ProjectReviews({
           action={{
             label: t("common.retry"),
             onClick: () => {
-              if (reviewErrors.length) research.reload();
-              if (backgroundErrors.length) background.reload();
+              if (reviewErrors.size) research.reload();
+              if (backgroundErrors.size) background.reload();
             },
             isPending: research.loading || background.loading,
           }}

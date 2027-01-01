@@ -20,7 +20,11 @@ func (l *library) importPDF(ctx context.Context, invocation frame.Invocation, in
 		if err := requireProject(input.Project); err != nil {
 			return knowledge.Draft{}, err
 		}
-		result, err := callArtifact(ctx, l, input.Source.InstallationID, l.artifacts.methods.ExtractPDF, researchartifact.PDFRequest{
+		provider := l.artifacts.provider(input.Source.InstallationID)
+		if !provider.Valid() {
+			return knowledge.Draft{}, knowledge.ErrNotFound
+		}
+		result, err := l.artifacts.methods.ExtractPDF.Query(ctx, provider, researchartifact.PDFRequest{
 			Project: input.Project, ID: input.Source.ID, Revision: input.Source.Revision, Render: input.Source.Render,
 		})
 		if err != nil {

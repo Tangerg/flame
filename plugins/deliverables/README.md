@@ -220,6 +220,10 @@ as the [data policy](../../DEVELOPMENT.md#pre-release-data-policy) says.
 
 See [package builds](../README.md#build-a-distribution) and the
 [Research Artifact contract](../../sdk/go/plugin/researchartifact).
+A `flame.research-artifact/read.v2` query checks exact revisions in one
+Project and returns one result per selection in request order. A missing or
+out-of-Project revision occupies its own position with `available` set to
+`false`.
 The [model tools](backend/model.ts) project the [typed methods](contracts/methods.ts).
 Bundled licenses are in [third-party notices](package/THIRD_PARTY_NOTICES.txt).
 

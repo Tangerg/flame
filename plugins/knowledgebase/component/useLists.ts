@@ -46,15 +46,10 @@ export async function readLists(
   locale: string,
   signal: AbortSignal,
 ) {
-  const [materials, claims, receipts] = await Promise.all([
-    operations.ask("materials", { project }, signal),
-    operations.ask("claims", { project }, signal),
-    operations.ask("works", { project }, signal),
-  ]);
-  const works = await Promise.allSettled(
-    receipts.map(({ id, revision }) =>
-      operations.ask("work", { project, id, revision }, signal),
-    ),
+  const { materials, claims, works, unread } = await operations.ask(
+    "review",
+    { project },
+    signal,
   );
   const { compare } = new Intl.Collator(locale, { numeric: true });
   return {
@@ -64,12 +59,7 @@ export async function readLists(
     claims: claims.toSorted(({ statement: a = "" }, { statement: b = "" }) =>
       compare(a, b),
     ),
-    works: works
-      .flatMap((work) => (work.status === "fulfilled" ? work.value : []))
-      .toSorted((a, b) => compare(a.title, b.title)),
-    /** Why the other deliverables could not be read. */
-    unread: works.flatMap((work): unknown[] =>
-      work.status === "rejected" ? [work.reason] : [],
-    ),
+    works: works.toSorted((a, b) => compare(a.title, b.title)),
+    unread,
   };
 }

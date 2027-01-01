@@ -65,9 +65,17 @@ for typed requests. A shared text import can use the following input.
    withdraws affected text and links from that Project.
 4. Accept a deliverable against current claim revisions and the exact native
    document revision. Revalidate after a change to either. A new head needs
-   a new acceptance. Work reads check the visibility of every cited material
-   after the deliverable provider answers. Use the `review-research-evidence`
-   Skill to reuse a reviewed method and inspect competing evidence.
+   a new acceptance. Open the deliverable to inspect its original claims and
+   method. A newer conclusion can supersede a claim whose quoted text is
+   still current. Use the `review-research-evidence` Skill to reuse a reviewed
+   method and inspect competing evidence.
+
+Project research and Work inbox use `review-project.v1` to read the material
+catalog, latest claims and deliverable summaries together. Both the review
+and an individual Work read check access after the deliverable provider
+answers. A provider failure leaves the other results available and reports
+how many deliverables could not be checked. A missing document is a reason
+to review its deliverable.
 
 **Work inbox** shows open requests and the latest failed, timed-out or lost
 root Run of each idle Session. Copying a Session keeps its history without

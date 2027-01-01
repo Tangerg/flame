@@ -37,8 +37,7 @@ func TestKnowledgeBaseQueriesReportInvalidInputs(t *testing.T) {
 	}{
 		{testsupport.KnowledgebaseListV1Method, map[string]string{"project": "two words"}, "invalid_project"},
 		{testsupport.KnowledgebaseReadV2Method, map[string]string{"project": "two words", "id": "sample"}, "invalid_project"},
-		{testsupport.KnowledgebaseListWorkV1Method, map[string]string{"project": "two words"}, "invalid_project"},
-		{testsupport.KnowledgebaseListClaimsV1Method, map[string]string{"project": "two words"}, "invalid_project"},
+		{testsupport.KnowledgebaseReviewProjectV1Method, map[string]string{"project": "two words"}, "invalid_project"},
 		{testsupport.KnowledgebaseSearchV2Method, map[string]any{"query": "  ", "limit": 1}, "invalid_search"},
 	} {
 		t.Run(tc.method, func(t *testing.T) {
@@ -48,11 +47,9 @@ func TestKnowledgeBaseQueriesReportInvalidInputs(t *testing.T) {
 			}
 		})
 	}
-	for _, method := range []string{testsupport.KnowledgebaseListClaimsV1Method, testsupport.KnowledgebaseListWorkV1Method} {
-		result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request(method, struct{}{}), protocol.CommandOptions{})
-		if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
-			t.Errorf("%s admitted a missing Project: %+v", method, result)
-		}
+	result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request(testsupport.KnowledgebaseReviewProjectV1Method, struct{}{}), protocol.CommandOptions{})
+	if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
+		t.Errorf("review admitted a missing Project: %+v", result)
 	}
 	for _, project := range []string{"", "research"} {
 		result := r.mustPluginOutput(request(testsupport.KnowledgebaseListV1Method, map[string]string{"project": project}), "")

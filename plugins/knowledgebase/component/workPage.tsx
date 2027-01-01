@@ -22,7 +22,7 @@ import {
 } from "@flame/ui";
 import type { Opened } from "./address";
 import { ReferenceMenu } from "./referenceMenu";
-import type { Claim, Operations, Work } from "./operations";
+import type { Operations, Work } from "./operations";
 import { claimProblem, newerDocument } from "./problems";
 import { refusalCode, refusalText } from "./refusals";
 import type { Task } from "./tasks";
@@ -35,8 +35,7 @@ export function WorkPage({
   project,
   id,
   revision,
-  listed,
-  claims,
+  latest,
   onNewest,
   onOpen,
   onTask,
@@ -52,8 +51,7 @@ export function WorkPage({
   /** Absent for whichever version is the newest one. */
   revision: number | undefined;
   /** The newest version, as far as the list could read it. */
-  listed: Work | undefined;
-  claims: readonly Claim[];
+  latest: number | undefined;
   onNewest(): void;
   onOpen(opened: Opened): void;
   onTask(task: Task, opener: HTMLElement): void;
@@ -62,21 +60,18 @@ export function WorkPage({
   linkTo(opened: Opened): string | undefined;
   t: Translate;
 }) {
-  const isEarlier = revision !== undefined && revision !== listed?.revision;
+  const isEarlier = revision !== undefined && revision !== latest;
   const reading = useRuntimeSnapshot(
     context,
     [contributionTopic(context)],
-    async (signal) =>
-      isEarlier
-        ? operations.ask("work", { project, id, revision }, signal)
-        : undefined,
-    { subject: String(isEarlier && revision) },
+    (signal) => operations.ask("work", { project, id, revision }, signal),
+    { subject: String(revision) },
   );
-  const work = isEarlier ? reading.value : listed;
-  if (isEarlier ? refusalCode(reading.error) === "not_found" : !listed) {
+  const work = reading.value;
+  if (refusalCode(reading.error) === "not_found") {
     return <EmptyState icon={FileCheck} title={t("work.gone")} />;
   }
-  if (!work) {
+  if (!work || reading.error !== undefined) {
     return (
       <SnapshotStatus
         snapshot={reading}
@@ -169,7 +164,7 @@ export function WorkPage({
       <PanelSection title={t("part.claims")}>
         <RecordGroup variant="list">
           {work.claims.map((claim) => {
-            const problem = claimProblem(claim, claims);
+            const problem = claimProblem(claim);
             return (
               <RecordButton
                 key={claim.id}

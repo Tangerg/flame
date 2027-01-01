@@ -29,7 +29,9 @@ export type Output<M extends keyof Methods> = Plain<MethodOutputs[Methods[M]]>;
 export type Material = Output<"materials">[number];
 export type MaterialPage = Output<"material">;
 export type Match = Output<"search">[number];
-export type Claim = Output<"claims">[number];
+export type Claim = Output<"review">["claims"][number];
+/** The searchable fields and review status of a saved deliverable. */
+export type ListedWork = Output<"review">["works"][number];
 export type ClaimText = Output<"claim">;
 export type Evidence = ClaimText["evidence"][number];
 export type Citation = Input<"acceptClaim">["citations"][number];

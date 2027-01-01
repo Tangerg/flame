@@ -262,11 +262,25 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 
 	checkSummaries := func(wantLimit, wantMetric testsupport.KnowledgebaseClaimSummaryState) {
 		t.Helper()
-		result := study.call(testsupport.KnowledgebaseListClaimsV1Method, map[string]any{"project": study.project}, "")
-		var claims testsupport.KnowledgebaseListClaimsV1Output
-		if err := json.Unmarshal(result.Output, &claims); err != nil {
+		result := study.call(testsupport.KnowledgebaseReviewProjectV1Method, map[string]any{"project": study.project}, "")
+		var project testsupport.KnowledgebaseReviewProjectV1Output
+		if err := json.Unmarshal(result.Output, &project); err != nil {
 			t.Fatal(err)
 		}
+		if project.Unread.String() != "0" || len(project.Works) != 2 || strings.Contains(string(result.Output), method["instructions"]) || strings.Contains(string(result.Output), `"excerpt"`) {
+			t.Fatalf("project review omitted work or included private detail: %s", result.Output)
+		}
+		for _, item := range project.Works {
+			if wantLimit == "unavailable" {
+				if item.Title != "" || item.MethodName != nil || item.DocumentTitle != nil || !slices.Equal(item.Changes, []testsupport.KnowledgebaseListedWorkChangesItem{"withheld"}) {
+					t.Fatalf("withdrawn summary retained derived data: %+v", item)
+				}
+			} else if item.Title != workTitle || item.MethodName == nil || *item.MethodName != method["name"] || item.DocumentTitle == nil ||
+				!slices.Equal(item.Changes, []testsupport.KnowledgebaseListedWorkChangesItem{"document", "claims"}) {
+				t.Fatalf("deliverable and citation changes not reported together: %+v", item)
+			}
+		}
+		claims := project.Claims
 		if len(claims) != 2 || claims[0].Id != "limit" || claims[0].State != wantLimit ||
 			claims[1].Id != "metric" || claims[1].State != wantMetric {
 			t.Fatalf("unexpected claim states: %s", result.Output)
@@ -288,7 +302,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	study.call(testsupport.KnowledgebaseMoveV1Method, map[string]any{
 		"id": "limit", "project": study.project, "targetProject": study.otherProject, "expectedRevision": 2,
 	}, fixtureCommandKey("research-revoke"))
-	listed := study.call(testsupport.KnowledgebaseListClaimsV1Method, map[string]any{"project": study.project}, "")
+	listed := study.call(testsupport.KnowledgebaseReviewProjectV1Method, map[string]any{"project": study.project}, "")
 	if strings.Contains(string(listed.Output), "Limit is 30") || strings.Contains(string(listed.Output), "Independent metric is 12") {
 		t.Fatalf("claim list exposed stale source text: %+v", listed)
 	}

@@ -73,58 +73,85 @@
       "target": "installation"
     },
     {
-      "description": "Verify the requested Project document revision and return its content digest and the current revision ID.",
+      "description": "Verify exact document revisions in one Project. Return one result per selection in request order, including unavailable revisions.",
       "input": {
+        "$defs": {
+          "Revision": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "revision": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "revision"
+            ],
+            "type": "object"
+          }
+        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
-          "id": {
-            "pattern": "^[a-f0-9]{64}$",
-            "type": "string"
-          },
           "project": {
             "maxLength": 256,
             "minLength": 1,
             "type": "string"
           },
-          "revision": {
-            "pattern": "^[a-f0-9]{64}$",
-            "type": "string"
+          "revisions": {
+            "items": {
+              "$ref": "#/$defs/Revision"
+            },
+            "maxItems": 256,
+            "minItems": 1,
+            "type": "array"
           }
         },
         "required": [
           "project",
-          "id",
-          "revision"
+          "revisions"
         ],
         "type": "object"
       },
       "kind": "query",
-      "name": "flame.research-artifact/read.v1",
+      "name": "flame.research-artifact/read.v2",
       "output": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "acceptedSha256": {
-            "type": "string"
-          },
-          "available": {
-            "type": "boolean"
-          },
-          "format": {
-            "type": "string"
-          },
-          "head": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
+        "$defs": {
+          "Evidence": {
+            "additionalProperties": false,
+            "properties": {
+              "acceptedSha256": {
+                "type": "string"
+              },
+              "available": {
+                "type": "boolean"
+              },
+              "format": {
+                "type": "string"
+              },
+              "head": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "available"
+            ],
+            "type": "object"
           }
         },
-        "required": [
-          "available"
-        ],
-        "type": "object"
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "items": {
+          "$ref": "#/$defs/Evidence"
+        },
+        "type": "array"
       },
       "target": "installation"
     }

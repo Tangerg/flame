@@ -1,6 +1,30 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+    "Evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "acceptedSha256": {
+          "type": "string"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "format": {
+          "type": "string"
+        },
+        "head": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "available"
+      ],
+      "type": "object"
+    },
     "ExtractPdfV1Input": {
       "additionalProperties": false,
       "properties": {
@@ -64,16 +88,40 @@
       ],
       "type": "object"
     },
-    "ReadV1Input": {
+    "ReadV2Input": {
+      "additionalProperties": false,
+      "properties": {
+        "project": {
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "revisions": {
+          "items": {
+            "$ref": "#/$defs/Revision"
+          },
+          "maxItems": 256,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "project",
+        "revisions"
+      ],
+      "type": "object"
+    },
+    "ReadV2Output": {
+      "items": {
+        "$ref": "#/$defs/Evidence"
+      },
+      "type": "array"
+    },
+    "Revision": {
       "additionalProperties": false,
       "properties": {
         "id": {
           "pattern": "^[a-f0-9]{64}$",
-          "type": "string"
-        },
-        "project": {
-          "maxLength": 256,
-          "minLength": 1,
           "type": "string"
         },
         "revision": {
@@ -82,33 +130,8 @@
         }
       },
       "required": [
-        "project",
         "id",
         "revision"
-      ],
-      "type": "object"
-    },
-    "ReadV1Output": {
-      "additionalProperties": false,
-      "properties": {
-        "acceptedSha256": {
-          "type": "string"
-        },
-        "available": {
-          "type": "boolean"
-        },
-        "format": {
-          "type": "string"
-        },
-        "head": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "available"
       ],
       "type": "object"
     }
