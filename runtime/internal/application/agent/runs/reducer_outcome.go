@@ -48,5 +48,5 @@ func (r *reducer) unresolvedWork() (run.LossReason, bool) {
 			return run.LossUnresolvedEffects, true
 		}
 	}
-	return run.LossUnresolvedModelCall, r.modelCall != nil
+	return run.LossUnresolvedModelCall, r.modelCall.id != ""
 }

@@ -29,7 +29,7 @@ type reducer struct {
 	origin               time.Time
 	startedAt            time.Time
 	resume               resumeBinding
-	modelCall            *modelCall
+	modelCall            modelCall
 	toolCallIDs          map[string]struct{}
 	toolPositions        map[toolPosition]string
 	restoredToolAttempts map[string]OwnedToolAttempt
@@ -51,7 +51,6 @@ func (r *reducer) clone() *reducer {
 		return nil
 	}
 	cloned := *r
-	cloned.modelCall = r.modelCall.clone()
 	cloned.toolCallIDs = maps.Clone(r.toolCallIDs)
 	cloned.toolPositions = maps.Clone(r.toolPositions)
 	cloned.restoredToolAttempts = maps.Clone(r.restoredToolAttempts)
@@ -121,21 +120,6 @@ func (r *reducer) reduce(ev ExecutionFact) (reduction, error) {
 
 func (r *reducer) reduceFact(ev ExecutionFact) (reduction, error) {
 	switch e := ev.(type) {
-	case MessageDelta:
-		if r.modelCall == nil || e.Text == "" {
-			return reduction{}, nil
-		}
-		if err := r.appendStreamedText(&r.modelCall.text, e.Text); err != nil {
-			return reduction{}, err
-		}
-		return reduction{preview: &previewText{item: r.modelCall.text.itemID(), channel: PreviewText, text: e.Text}}, nil
-	case ReasoningDelta:
-		if r.modelCall == nil || e.Text == "" {
-			return reduction{}, nil
-		}
-		return reduction{}, r.appendStreamedText(&r.modelCall.reasoning, e.Text)
-	case ToolOutputDelta:
-		return r.streamToolOutput(e)
 	case ModelCallStarted:
 		return r.startModelCall(e)
 	case ModelCallCompleted:

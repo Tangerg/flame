@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
+	"github.com/Tangerg/scope/core/chat"
 )
 
 func TestUnsettledModelPreviewStaysIncomplete(t *testing.T) {
@@ -105,5 +106,43 @@ func TestUnsettledModelPreviewStaysIncomplete(t *testing.T) {
 	}
 	if observations != 1 {
 		t.Fatalf("unsettled text observations = %d, want 1", observations)
+	}
+}
+
+// Refusing the completed message must leave its streamed text available
+// to the transaction that closes the lost Run.
+func TestRejectedAnswerKeepsTheOriginalStream(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("FLAME_HOME", home)
+	_, api, _ := openProtocolRuntime(t, citedMediaStream{chat.NewTextDelta("first "), chat.NewTextDelta("second")})
+	execRuntimeSQL(t, home, `CREATE TRIGGER reject_answer BEFORE INSERT ON history_items
+		WHEN NEW.kind = 'agentMessage' AND NEW.status = 'completed'
+		BEGIN SELECT RAISE(ABORT, 'refused completed answer'); END`)
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
+		WorkspaceID: testWorkspaceID(t, api, home),
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "answer"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := awaitBoundary(t, events, "the refused answer")
+	if root := view.Info.LastRoot; root == nil || root.Outcome.Kind != runoutcome.Lost {
+		t.Fatalf("run after refusing the answer = %+v", root)
+	}
+	var answer string
+	for _, item := range view.Items.Data {
+		if item.Kind == protocol.ItemAssistant {
+			if item.State != protocol.ItemFailed || len(item.Body.Blocks) != 1 || answer != "" {
+				t.Fatalf("unexpected assistant item: %+v", item)
+			}
+			answer = item.Body.Blocks[0].Text
+		}
+	}
+	if answer != "first second" {
+		t.Fatalf("incomplete answer = %q", answer)
 	}
 }

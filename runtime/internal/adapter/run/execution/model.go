@@ -30,21 +30,22 @@ type modelDispatch struct {
 	firstBlock *int
 }
 
-func (d *modelDispatch) preview(part chat.PartDelta) runs.ExecutionFact {
+func (d *modelDispatch) preview(part chat.PartDelta) runs.ExecutorEvent {
+	event := runs.ExecutorEvent{MemberID: d.memberID}
 	switch part.Kind {
 	case chat.PartDeltaText, chat.PartDeltaRefusal, chat.PartDeltaMedia:
 		if d.firstBlock == nil {
 			d.firstBlock = new(part.Index)
 		}
 		if part.Index == *d.firstBlock && part.Kind != chat.PartDeltaMedia && part.Text != "" {
-			return runs.MessageDelta{Text: part.Text}
+			event.Payload = runs.MessageDelta{Text: part.Text}
 		}
 	case chat.PartDeltaReasoning:
 		if part.Text != "" {
-			return runs.ReasoningDelta{Text: part.Text}
+			event.Payload = runs.ReasoningDelta{Text: part.Text}
 		}
 	}
-	return nil
+	return event
 }
 
 // modelCallContext carries the identity of a model call and the Run it belongs to.
@@ -109,11 +110,11 @@ func (i *interactionModel) Stream(
 			// queue as completion. The optional Delta listener can skip chunks,
 			// which would make later bytes appear at the wrong preview offset.
 			for _, part := range chunk.Parts {
-				payload := dispatch.preview(part)
-				if payload == nil {
+				event := dispatch.preview(part)
+				if event.Payload == nil {
 					continue
 				}
-				failure = i.session.lifetime.publish(callCtx, runs.ExecutorEvent{MemberID: dispatch.memberID, Payload: payload})
+				failure = i.session.lifetime.publish(callCtx, event)
 				if failure != nil {
 					break stream
 				}

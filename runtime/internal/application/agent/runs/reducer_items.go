@@ -14,31 +14,12 @@ import (
 	"github.com/Tangerg/scope/core/media"
 )
 
+// Only the pump's ordered deltas append to these buffers. Staging a
+// completion can read or drop a stream without changing the live answer.
 type openText struct {
 	identity transcript.ItemIdentity
 	content  strings.Builder
 }
-
-func newOpenText(item transcript.ItemIdentity) *openText {
-	return &openText{identity: item}
-}
-
-func (o *openText) clone() *openText {
-	if o == nil {
-		return nil
-	}
-	cloned := newOpenText(o.identity)
-	cloned.append(o.text())
-	return cloned
-}
-
-func (o *openText) append(text string) { o.content.WriteString(text) }
-
-func (o *openText) itemIdentity() transcript.ItemIdentity { return o.identity }
-
-func (o *openText) itemID() identity.ItemID { return o.identity.ItemID }
-
-func (o *openText) text() string { return o.content.String() }
 
 func (r *reducer) itemIdentity(id identity.ItemID) transcript.ItemIdentity {
 	return transcript.ItemIdentity{
@@ -49,26 +30,53 @@ func (r *reducer) itemIdentity(id identity.ItemID) transcript.ItemIdentity {
 	}
 }
 
-func (r *reducer) openTextStream(current *openText) (*openText, error) {
-	if current != nil {
-		return current, nil
+func (r *reducer) textIdentity(stream *openText) transcript.ItemIdentity {
+	if stream != nil {
+		return stream.identity
 	}
-	item := r.itemIdentity(NewItemID())
-	if err := item.Validate(); err != nil {
-		return nil, err
-	}
-	return newOpenText(item), nil
+	return r.itemIdentity(NewItemID())
 }
 
-// Reasoning and text can interleave within one response. Both contribute
-// to recovery, but only assistant text can become a live public preview.
-func (r *reducer) appendStreamedText(slot **openText, text string) error {
-	stream, err := r.openTextStream(*slot)
-	if err != nil {
-		return fmt.Errorf("%w: append model output: %w", errReducerInvariant, err)
+// Text and reasoning may interleave. Both survive an interrupted answer,
+// but only assistant text is public during a model call.
+func (r *reducer) stream(payload executorPayload) (previewText, error) {
+	switch e := payload.(type) {
+	case MessageDelta:
+		if r.modelCall.id == "" || e.Text == "" {
+			return previewText{}, nil
+		}
+		if err := r.appendStreamedText(&r.modelCall.text, e.Text); err != nil {
+			return previewText{}, err
+		}
+		return previewText{item: r.modelCall.text.identity.ItemID, channel: PreviewText, text: e.Text}, nil
+	case ReasoningDelta:
+		if r.modelCall.id == "" || e.Text == "" {
+			return previewText{}, nil
+		}
+		return previewText{}, r.appendStreamedText(&r.modelCall.reasoning, e.Text)
+	case ToolOutputDelta:
+		ref, ok := r.tools[e.CallID]
+		if !ok {
+			return previewText{}, fmt.Errorf("%w: output for unopened tool call %q", errExecutorContract, e.CallID)
+		}
+		if e.Text == "" {
+			return previewText{}, fmt.Errorf("%w: empty tool output delta", errExecutorContract)
+		}
+		return previewText{item: ref.item.ID(), channel: PreviewOutput, text: e.Text}, nil
+	default:
+		return previewText{}, fmt.Errorf("runs: %T requires a commit receipt", payload)
 	}
-	*slot = stream
-	stream.append(text)
+}
+
+func (r *reducer) appendStreamedText(slot **openText, text string) error {
+	if *slot == nil {
+		item := r.itemIdentity(NewItemID())
+		if err := item.Validate(); err != nil {
+			return fmt.Errorf("%w: append model output: %w", errReducerInvariant, err)
+		}
+		*slot = &openText{identity: item}
+	}
+	(*slot).content.WriteString(text)
 	return nil
 }
 
@@ -80,7 +88,7 @@ func (r *reducer) completeModelMessage(out *reduction, message chat.Message) err
 		return err
 	}
 
-	var reasoning strings.Builder
+	var reasoning []string
 	phase := transcript.MessageFinalAnswer
 	content := make([]transcript.ContentBlock, 0, len(message.Parts))
 	for index, part := range message.Parts {
@@ -88,7 +96,7 @@ func (r *reducer) completeModelMessage(out *reduction, message chat.Message) err
 		case chat.PartText, chat.PartRefusal:
 			content = append(content, transcript.ContentBlock{Kind: transcript.TextContent, Text: part.Text, Citations: part.Citations})
 		case chat.PartReasoning:
-			reasoning.WriteString(part.Text)
+			reasoning = append(reasoning, part.Text)
 		case chat.PartMedia:
 			content = append(content, assistantMediaBlock(part.Media))
 		case chat.PartToolCall:
@@ -98,12 +106,8 @@ func (r *reducer) completeModelMessage(out *reduction, message chat.Message) err
 		}
 	}
 
-	if reasoning.Len() > 0 {
-		stream, err := r.openTextStream(r.modelCall.reasoning)
-		if err != nil {
-			return err
-		}
-		item, err := transcript.NewReasoning(stream.itemIdentity(), reasoning.String(), false)
+	if text := strings.Join(reasoning, ""); text != "" {
+		item, err := transcript.NewReasoning(r.textIdentity(r.modelCall.reasoning), text, false)
 		if err != nil {
 			return err
 		}
@@ -111,11 +115,7 @@ func (r *reducer) completeModelMessage(out *reduction, message chat.Message) err
 		out.completeItem(ItemWrite{item: item})
 	}
 	if len(content) > 0 {
-		stream, err := r.openTextStream(r.modelCall.text)
-		if err != nil {
-			return err
-		}
-		item, err := transcript.NewAgentMessage(stream.itemIdentity(), phase, content)
+		item, err := transcript.NewAgentMessage(r.textIdentity(r.modelCall.text), phase, content)
 		if err != nil {
 			return err
 		}
@@ -195,17 +195,6 @@ func (r *reducer) openToolItemID(callID string) (identity.ItemID, bool) {
 		return identity.ItemID{}, false
 	}
 	return ref.item.ID(), true
-}
-
-func (r *reducer) streamToolOutput(e ToolOutputDelta) (reduction, error) {
-	ref, ok := r.tools[e.CallID]
-	if !ok {
-		return reduction{}, fmt.Errorf("%w: output for unopened tool call %q", errExecutorContract, e.CallID)
-	}
-	if e.Text == "" {
-		return reduction{}, fmt.Errorf("%w: empty tool output delta", errExecutorContract)
-	}
-	return reduction{preview: &previewText{item: ref.item.ID(), channel: PreviewOutput, text: e.Text}}, nil
 }
 
 func (r *reducer) completeTool(out *reduction, ref *openTool, e ToolPresentation, finishedAt time.Time) error {

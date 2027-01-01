@@ -67,7 +67,7 @@ func NewExecutionFactEvent(memberID string, fact ExecutionFact) (ExecutorEvent, 
 
 func cloneExecutionFact(fact ExecutionFact) (ExecutionFact, bool) {
 	switch value := fact.(type) {
-	case MessageDelta, ReasoningDelta, ToolOutputDelta, ModelCallFailed, ToolCallStarted:
+	case ModelCallFailed, ToolCallStarted:
 		return fact, true
 	case ModelCallStarted:
 		if value.Context != nil {

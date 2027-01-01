@@ -7,10 +7,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 )
 
-// One execution fact may emit several events. All of them describe a
-// single write, or none at all for transient output.
+// The Items and other effects of a fact belong to a single write.
 type reduction struct {
-	preview    *previewText
 	commit     *EventCommit
 	fileChange *workspace.FileChangeNotice
 }

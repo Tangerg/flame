@@ -29,8 +29,8 @@ func (s *segmentPump) project(route *executorRoute, next *reducer, fact Executio
 	return routedProjection{route: route, next: next, reduction: batch}, nil
 }
 
-func (s *segmentPump) publishFact(route *executorRoute, next *reducer, fact ExecutionFact) error {
-	p, err := s.project(route, next, fact)
+func (s *segmentPump) publishFact(route *executorRoute, fact ExecutionFact) error {
+	p, err := s.project(route, route.reducer.clone(), fact)
 	if err != nil {
 		return err
 	}
@@ -66,9 +66,6 @@ func (s *segmentPump) publishCommitted(p routedProjection) {
 			p.route.settle(commit.Run)
 			pub.previews.discard(commit.SessionID, commit.RunID)
 		}
-	}
-	if p.preview != nil {
-		pub.previews.publish(s.spec.SessionID, s.spec.RunID, p.route.runID, *p.preview)
 	}
 	if p.fileChange != nil {
 		pub.fileChanges(*p.fileChange)

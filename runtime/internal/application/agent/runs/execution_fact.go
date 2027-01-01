@@ -25,13 +25,6 @@ type ExecutorEvent struct {
 	Payload  executorPayload
 }
 
-func (e ExecutorEvent) Validate() error {
-	if e.Payload == nil {
-		return errors.New("executor event payload is required")
-	}
-	return ValidateMember(e.MemberID)
-}
-
 type executorPayload interface {
 	executorPayload()
 }
@@ -50,17 +43,17 @@ type executionFactBase struct{ executorPayloadBase }
 func (executionFactBase) executionFact() {}
 
 type MessageDelta struct {
-	executionFactBase
+	executorPayloadBase
 	Text string
 }
 
 type ReasoningDelta struct {
-	executionFactBase
+	executorPayloadBase
 	Text string
 }
 
 type ToolOutputDelta struct {
-	executionFactBase
+	executorPayloadBase
 	CallID string
 	Text   string
 }
@@ -87,16 +80,16 @@ type ModelObservation struct {
 }
 
 func ObserveModelOutput(parts iter.Seq[chat.Part]) ModelObservation {
-	var text, reasoning strings.Builder
+	var text, reasoning []string
 	for part := range parts {
 		switch part.Kind {
 		case chat.PartText, chat.PartRefusal:
-			text.WriteString(part.Text)
+			text = append(text, part.Text)
 		case chat.PartReasoning:
-			reasoning.WriteString(part.Text)
+			reasoning = append(reasoning, part.Text)
 		}
 	}
-	return ModelObservation{Text: text.String(), Reasoning: reasoning.String()}
+	return ModelObservation{Text: strings.Join(text, ""), Reasoning: strings.Join(reasoning, "")}
 }
 
 // If this fact cannot be durably committed, the dispatcher must leave the call

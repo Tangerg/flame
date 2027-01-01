@@ -160,7 +160,12 @@ interval. After a clock correction the next transition follows the committed
 times in its own tree, including the start of any Tool being recovered.
 A restart begins measuring active work again only when execution resumes.
 
-An execution fact produces a transient preview or at most one durable write.
+The Segment pump routes each delta to an admitted, active member. Deltas
+alone append to the live streams. Only assistant text and Tool output can
+reach preview readers. Each execution fact stages at most one durable write.
+It can read the streams without copying them. If that write fails, the original
+streams and Item identities remain available to close the Run.
+
 Once the executor hands a write to its Segment observer, only the observer
 can settle it. The executor waits for the receipt while the observer is
 attached, even when the caller stops. A committed start still needs an end.
