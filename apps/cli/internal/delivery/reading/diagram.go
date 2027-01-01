@@ -3,6 +3,7 @@ package reading
 import (
 	"context"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/Tangerg/oolong/extensions/mermaid"
@@ -36,6 +37,12 @@ func (d *drawing) Draw(view grid.View) {
 type diagram struct {
 	drawing
 	source string
+}
+
+// fitsPicture reports whether the font of a picture has all letters. It shows
+// boxes for the others, which the terminal can draw.
+func (d *diagram) fitsPicture() bool {
+	return !strings.ContainsFunc(d.source, func(r rune) bool { return r > unicode.MaxLatin1 })
 }
 
 // diagram returns nil for a source that is no diagram.

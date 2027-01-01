@@ -403,3 +403,15 @@ misses a phrase that continues on the next row of a cell, and a selection takes
 the cells beside it, unless the cell is the last one on its row. Give each cell
 its own range when a row can have several. Check a search for `大的分潮` in a cell
 that wraps after `大`.
+
+## Oolong pictures of diagrams
+
+`WritePNG` of `mermaid` v0.30.4 uses an Arimo of Sketch that was cut down to 317
+characters. Chinese, Cyrillic, Polish or emoji labels become boxes, without an
+error and without a way to ask for the characters that the font has.
+
+Flame shows a picture only for a
+[source in Latin-1](../../apps/cli/internal/delivery/reading/diagram.go) and keeps
+the drawing with characters for all others. Remove the check when a font can be
+given to the picture or a missing character is an error. Check a flowchart with
+`A[读取常数]`.

@@ -98,19 +98,19 @@ func (m *Markdown) withFailure(blocks kit.Stack) kit.Stack {
 func (m *Markdown) Diagrams() []string {
 	var sources []string
 	for _, part := range m.doc.Embedded() {
-		if source, ok := part.(*diagram); ok {
-			sources = append(sources, source.source)
+		if drawn, ok := part.(*diagram); ok && drawn.fitsPicture() {
+			sources = append(sources, drawn.source)
 		}
 	}
 	return sources
 }
 
-// ShowDiagrams draws pictures in place of the sources that Diagrams listed. A
-// source without one stays.
+// ShowDiagrams puts pictures in the place of the drawings of the sources that
+// Diagrams listed. A drawing without a picture stays.
 func (m *Markdown) ShowDiagrams(pictures []grid.Drawable) error {
 	parts, next := m.doc.Embedded(), 0
 	for i, part := range parts {
-		if _, ok := part.(*diagram); !ok {
+		if drawn, ok := part.(*diagram); !ok || !drawn.fitsPicture() {
 			continue
 		}
 		if pictures[next] != nil {

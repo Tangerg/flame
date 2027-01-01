@@ -45,8 +45,8 @@ func (m *transcriptMedia) release(images *program.ImageSet) {
 	}
 }
 
-// diagrams replaces the source of diagrams with pictures where the terminal can
-// show any.
+// diagrams shows pictures of diagrams where the terminal can. The drawing of one
+// that fails stays and says the same.
 func (m *transcriptMedia) diagrams(block *markdownBlock, changed func()) (*program.ImageSet, error) {
 	sources := block.Diagrams()
 	cell, available := m.runtime.Images().LiveCell()
@@ -58,11 +58,9 @@ func (m *transcriptMedia) diagrams(block *markdownBlock, changed func()) (*progr
 		Ready: func(images []program.PreparedImage, err error) {
 			pictures := make([]grid.Drawable, len(images))
 			for i, result := range images {
-				if result.Err != nil {
-					block.Report(fmt.Errorf("mermaid: %w", result.Err))
-					continue
+				if result.Err == nil {
+					pictures[i] = kit.Image{Of: result.Resource, Placement: result.Placement, Cell: cell, Alt: "Mermaid diagram", Theme: block.theme}
 				}
-				pictures[i] = kit.Image{Of: result.Resource, Placement: result.Placement, Cell: cell, Alt: "Mermaid diagram", Theme: block.theme}
 			}
 			if err == nil {
 				err = block.ShowDiagrams(pictures)

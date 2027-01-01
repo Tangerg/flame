@@ -952,8 +952,8 @@ session. An answer that never left opens again in its form for you to submit.
   saved reply with text. Installed views appear under their admitted commands.
 
 Oolong renders Markdown, formulas, and completed Mermaid diagrams. A diagram is
-drawn with characters, or as an image in a terminal with Kitty graphics and
-known cell geometry. Formulas can be written as `$…$`, `\(…\)`, `$$…$$`, and
+drawn with characters. In a terminal with Kitty graphics and known cell
+geometry, one that uses only Latin-1 letters is an image. Formulas can be written as `$…$`, `\(…\)`, `$$…$$`, and
 `\[…\]`. A diagram or formula that cannot be drawn, or is wider than the window,
 shows its source, and `r` in the reader shows the source of the whole reply. A
 live reply waits with a mark such as `**`, a formula, or a table row until it is
