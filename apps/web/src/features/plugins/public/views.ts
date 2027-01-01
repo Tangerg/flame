@@ -1,7 +1,6 @@
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import {
   installedWorkspaceViewTitle,
-  installationTarget,
   installationOf,
   packageId,
   packageScopedId,
@@ -9,7 +8,8 @@ import {
 } from "@/features/plugins/adapters/packages";
 import { useInstalledPlugins } from "@/features/plugins/context";
 import type { WorkspaceViewTitle } from "@/features/workspace/public/views";
-import { useAsyncFeedback } from "@/lib/useAsyncFeedback";
+import { setPluginEnabled } from "@/features/plugins/adapters/pluginTasks";
+import { failureText } from "@/lib/rpcErrors";
 import { useT } from "@/lib/i18n/index";
 
 export type InstalledViewIssue = { title?: WorkspaceViewTitle; settingsTarget?: string } & (
@@ -55,6 +55,8 @@ export function useInstalledViewIssues(): (id: string) => InstalledViewIssue | u
   };
 }
 
+const inactive = () => () => {};
+
 export function useEnableViewPlugin(installationId: string | undefined) {
   const packages = useInstalledPlugins();
   const operations = packages.useOperations();
@@ -62,20 +64,27 @@ export function useEnableViewPlugin(installationId: string | undefined) {
     .useSettlement()
     ?.installations?.find((item) => item.id === installationId);
   const t = useT();
-  const { feedback, run } = useAsyncFeedback(operations?.signal);
-  const pending = feedback.state === "busy" || feedback.state === "ok";
-  const error = feedback.state === "error" ? feedback.reason : undefined;
-  const enable =
-    installation && operations && !operations.signal.aborted
-      ? () => {
-          if (pending || operations.signal.aborted) return;
-          void run(async () => {
-            await operations.track(() =>
-              operations.plugins.setEnabled({ ...installationTarget(installation), enabled: true }),
-            );
-            return { ok: true };
-          }, t("workspace.view.enableFailed"));
-        }
-      : undefined;
-  return { enable, pending, error };
+  const commands = operations?.commands;
+  const state = useSyncExternalStore(
+    commands?.subscribe ?? inactive,
+    () => installation && commands?.snapshot().get(installation.id),
+  );
+  if (!installation || !operations) return;
+  if (state?.phase === "unanswered") {
+    return {
+      label: t("common.checkResult"),
+      run: state.check,
+      pending: state.isChecking,
+      error: t("common.commandUnknown"),
+    };
+  }
+  return {
+    label: t("workspace.view.enablePlugin"),
+    run: () => void setPluginEnabled(operations, installation, true),
+    pending: state?.phase === "running",
+    error:
+      state?.phase === "refused"
+        ? failureText(t, state.error, t("workspace.view.enableFailed"))
+        : undefined,
+  };
 }

@@ -208,6 +208,9 @@ expose `maximumPageSize` so full catalog reads can use the largest advertised
 page while still following the cursor through empty pages.
 
 `plugins.setManagement` updates the installation's startup policy.
+Plugin installation changes, `backends.restart` and `bindings.choose` accept
+an optional `AbortSignal` after the request. Closing the owner cancels its
+wait. A command already committed keeps its original receipt.
 `bindings.roles` and `bindings.compositions` expose the saved `choice` and
 currently `resolved` source. Send exact candidates and the observed version
 to `bindings.choose` or `bindings.compose`. Use `resolved` for new work.

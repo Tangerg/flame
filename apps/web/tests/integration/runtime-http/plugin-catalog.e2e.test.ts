@@ -18,12 +18,13 @@ import { createInstalledPluginLoader } from "@/features/plugins";
 import { createInstalledPlugins } from "@/features/plugins/adapters/installedPlugins";
 import {
   PACKAGES_KEY,
+  type PackageOperations,
   PROVIDERS_KEY,
   installationTarget,
   packageScopedId,
 } from "@/features/plugins/adapters/packages";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
-import { TrackedCommands } from "@/features/plugins/adapters/trackedCommands";
+import { setPluginEnabled } from "@/features/plugins/adapters/pluginTasks";
 import { createAppearanceStore } from "@/features/theme/adapters/appearanceStore";
 import { createWorkspaceEventsPlugin } from "@/features/workspace/events";
 import { createWorkspace } from "@/features/workspace/adapters/workspace";
@@ -94,6 +95,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
     ]);
     return {
       web,
+      installed,
       async closeCatalog() {
         await stopKernel(host);
         queryClient.removeQueries({ queryKey: [PACKAGES_KEY] });
@@ -296,76 +298,149 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
     30_000,
   );
 
-  it("checks the original of an unanswered command before it goes on with the task", async () => {
-    const [provider] = await fixture.client.bindings
-      .roles({ role: "flame.compaction.v1" })
-      .autoPagingToArray();
-    if (!provider?.resolved) {
-      throw new Error("Runtime did not select its bundled compaction provider");
-    }
-    const request = { role: provider.role, version: provider.version, selected: provider.resolved };
-    const checking = Promise.withResolvers<void>();
-    const releaseCheck = Promise.withResolvers<void>();
-    const commandKeys: (string | null)[] = [];
-    const lookupKeys: string[] = [];
-    let loseOriginal = true;
-    let continued = 0;
-    const client = fixture.createRuntimeClient(async (url, init) => {
-      const headers = new Headers(init?.headers);
-      const lookup = lookupKey(init);
-      if (lookup) {
-        if (loseOriginal) throw new TypeError("selection lookup unavailable");
-        lookupKeys.push(lookup);
-        checking.resolve();
-        await releaseCheck.promise;
-        return fetch(url, init);
-      }
-      if (headers.get(HTTP_HEADERS.method) !== "bindings.choose") return fetch(url, init);
-      commandKeys.push(rpcCommandKey(init?.body));
-      const response = await fetch(url, init);
-      await response.arrayBuffer();
-      throw new TypeError("the original provider selection response was lost");
-    });
-    const owner = new AbortController();
-    const commands = new TrackedCommands({
-      signal: owner.signal,
-      track: (operation) => operation(owner.signal),
-    });
-    const unanswered = Promise.withResolvers<() => void>();
-    commands.subscribe(() => {
-      const state = commands.snapshot().get(provider.role);
-      if (state?.phase === "unanswered" && !state.isChecking) unanswered.resolve(state.check);
-    });
-    const choose = () =>
-      commands.run(provider.role, async (send) => {
-        await send((signal) => client.bindings.choose(request, signal));
-        continued++;
-      });
+  async function packageOperations(installed: ReturnType<typeof createInstalledPlugins>) {
+    const ready = Promise.withResolvers<PackageOperations>();
+    const check = () => {
+      const operations = installed.access.captureOperations();
+      if (operations) ready.resolve(operations);
+    };
+    const stop = contributionsTo(DATA_PROVIDER).subscribe(check);
     try {
-      const task = choose();
-      const check = await within(unanswered.promise, "the lost answer being noticed");
-      expect(continued).toBe(0);
-      loseOriginal = false;
       check();
-      await within(checking.promise, "the original selection check");
-      check();
-      await expect(choose()).resolves.toBe(false);
-      expect(continued).toBe(0);
-      releaseCheck.resolve();
-      await expect(within(task, "the accepted provider selection")).resolves.toBe(true);
-      expect(commandKeys).toEqual([expect.any(String)]);
-      expect(lookupKeys).toEqual(commandKeys);
-      expect(commands.snapshot().has(provider.role)).toBe(false);
-      expect(continued).toBe(1);
-      await expect(fixture.client.bindings.roles({ role: request.role })).resolves.toMatchObject({
-        items: [expect.objectContaining({ role: request.role, resolved: request.selected })],
+      return await within(ready.promise, "the package commands to be installed");
+    } finally {
+      stop();
+    }
+  }
+
+  it("retires the plugin task before the answer to a committed command arrives", async () => {
+    const plugin = await fixture.packageNamed("flame.trajectory");
+    if (!plugin.enabled) throw new Error("the bundled trajectory package is disabled");
+    const pending = Promise.withResolvers<AbortSignal | null | undefined>();
+    const release = Promise.withResolvers<void>();
+    const keys: (string | null)[] = [];
+    const client = fixture.createRuntimeClient(async (url, init) => {
+      const response = await fetch(url, init);
+      if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "plugins.setEnabled") {
+        keys.push(rpcCommandKey(init?.body));
+        pending.resolve(init?.signal);
+        await release.promise;
+      }
+      return response;
+    });
+    const { installed, closeCatalog } = await startCatalog(client);
+    try {
+      const operations = await packageOperations(installed);
+      const task = setPluginEnabled(operations, plugin, false);
+      const request = await within(pending.promise, "the plugin change to commit");
+      await within(installed.dispose(), "the package commands to retire");
+      await expect(within(task, "the plugin task to retire")).resolves.toBe(false);
+      expect(request?.aborted).toBe(true);
+      expect(keys).toEqual([expect.any(String)]);
+      await expect(fixture.client.commands.get({ key: keys[0]! })).resolves.toMatchObject({
+        state: "accepted",
       });
     } finally {
-      releaseCheck.resolve();
-      owner.abort();
+      release.resolve();
+      await closeCatalog();
       await client.close();
+      const changed = await fixture.getInstallation(plugin.id);
+      await fixture.client.plugins.setEnabled({ ...installationTarget(changed), enabled: true });
     }
   }, 30_000);
+
+  it.each(["check", "retire"] as const)(
+    "settles the task waiting for an unanswered provider selection (%s)",
+    async (action) => {
+      const [provider] = await fixture.client.bindings
+        .roles({ role: "flame.compaction.v1" })
+        .autoPagingToArray();
+      if (!provider?.resolved) {
+        throw new Error("Runtime did not select its bundled compaction provider");
+      }
+      const request = {
+        role: provider.role,
+        version: provider.version,
+        selected: provider.resolved,
+      };
+      const checking = Promise.withResolvers<void>();
+      const releaseCheck = Promise.withResolvers<void>();
+      const commandKeys: (string | null)[] = [];
+      const lookupKeys: string[] = [];
+      let loseOriginal = true;
+      let continued = 0;
+      const client = fixture.createRuntimeClient(async (url, init) => {
+        const headers = new Headers(init?.headers);
+        const lookup = lookupKey(init);
+        if (lookup) {
+          if (loseOriginal) throw new TypeError("selection lookup unavailable");
+          lookupKeys.push(lookup);
+          checking.resolve();
+          await releaseCheck.promise;
+          return fetch(url, init);
+        }
+        if (headers.get(HTTP_HEADERS.method) !== "bindings.choose") return fetch(url, init);
+        commandKeys.push(rpcCommandKey(init?.body));
+        const response = await fetch(url, init);
+        await response.arrayBuffer();
+        throw new TypeError("the original provider selection response was lost");
+      });
+      const { installed, closeCatalog } = await startCatalog(client);
+      try {
+        const { commands } = await packageOperations(installed);
+        const unanswered = Promise.withResolvers<() => void>();
+        const unsubscribe = commands.subscribe(() => {
+          const state = commands.snapshot().get(provider.role);
+          if (state?.phase === "unanswered" && !state.isChecking) unanswered.resolve(state.check);
+        });
+        const choose = () =>
+          commands.run(provider.role, async (send) => {
+            await send(client.bindings.choose, request);
+            continued++;
+          });
+        const task = choose();
+        const check = await within(unanswered.promise, "the lost answer being noticed");
+        unsubscribe();
+        expect(continued).toBe(0);
+        loseOriginal = false;
+        if (action === "retire") {
+          await installed.dispose();
+          await expect(within(task, "the waiting task to retire with its owner")).resolves.toBe(
+            false,
+          );
+          check();
+          expect(continued).toBe(0);
+          expect(commandKeys).toEqual([expect.any(String)]);
+          expect(lookupKeys).toEqual([]);
+          await expect(
+            fixture.client.commands.get({ key: commandKeys[0]! }),
+          ).resolves.toMatchObject({
+            state: "accepted",
+          });
+          return;
+        }
+        check();
+        await within(checking.promise, "the original selection check");
+        check();
+        await expect(choose()).resolves.toBe(false);
+        expect(continued).toBe(0);
+        releaseCheck.resolve();
+        await expect(within(task, "the accepted provider selection")).resolves.toBe(true);
+        expect(commandKeys).toEqual([expect.any(String)]);
+        expect(lookupKeys).toEqual(commandKeys);
+        expect(commands.snapshot().has(provider.role)).toBe(false);
+        expect(continued).toBe(1);
+        await expect(fixture.client.bindings.roles({ role: request.role })).resolves.toMatchObject({
+          items: [expect.objectContaining({ role: request.role, resolved: request.selected })],
+        });
+      } finally {
+        releaseCheck.resolve();
+        await closeCatalog();
+        await client.close();
+      }
+    },
+    30_000,
+  );
 
   it("keeps healthy views live when one release and the role catalog fail independently", async () => {
     const failed = await fixture.packageNamed("flame.project-background");

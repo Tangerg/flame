@@ -1,3 +1,4 @@
+import { settleBeforeAbort } from "@/lib/asyncOwnership";
 import { mutationSettlementIsUnknown, type MutationPromise } from "@flame/runtime-client";
 
 /** What became of the last task about one subject. Nothing is kept of a task that worked. */
@@ -16,7 +17,10 @@ export type CommandState =
 export const isHeld = (state: CommandState | undefined) =>
   state !== undefined && state.phase !== "refused";
 
-export type Send = <T>(command: (signal: AbortSignal) => MutationPromise<T>) => Promise<T>;
+export type Send = <Request, Result>(
+  command: (request: Request, signal: AbortSignal) => MutationPromise<Result>,
+  request: Request,
+) => Promise<Result>;
 
 interface CommandOwner {
   readonly signal: AbortSignal;
@@ -42,7 +46,10 @@ export class TrackedCommands {
     if (this.owner.signal.aborted || isHeld(this.#states.get(subject))) return false;
     this.#publish(subject, { phase: "running" });
     try {
-      await task((command) => this.#settle(subject, command));
+      await task((command, request) => {
+        const original = this.owner.track((signal) => command(request, signal));
+        return this.#settle(subject, original);
+      });
     } catch (error) {
       this.#publish(subject, { phase: "refused", error });
       return false;
@@ -56,11 +63,7 @@ export class TrackedCommands {
     if (this.#states.get(subject)?.phase === "refused") this.#publish(subject, undefined);
   }
 
-  async #settle<T>(
-    subject: string,
-    command: (signal: AbortSignal) => MutationPromise<T>,
-  ): Promise<T> {
-    const original = this.owner.track(command);
+  async #settle<T>(subject: string, original: MutationPromise<T>): Promise<T> {
     let attempt: Promise<T> = original;
     for (;;) {
       try {
@@ -69,11 +72,12 @@ export class TrackedCommands {
         return value;
       } catch (error) {
         if (this.owner.signal.aborted || !mutationSettlementIsUnknown(error)) throw error;
-        const unanswered = { phase: "unanswered", error } as const;
-        await new Promise<void>((check) =>
-          this.#publish(subject, { ...unanswered, isChecking: false, check }),
-        );
-        this.#publish(subject, { ...unanswered, isChecking: true, check: () => {} });
+        const resume = Promise.withResolvers<void>();
+        const unanswered = { phase: "unanswered", error, check: resume.resolve } as const;
+        this.#publish(subject, { ...unanswered, isChecking: false });
+        await settleBeforeAbort(resume.promise, this.owner.signal);
+        this.owner.signal.throwIfAborted();
+        this.#publish(subject, { ...unanswered, isChecking: true });
         attempt = this.owner.track((signal) => original.retry({ signal }));
       }
     }

@@ -79,10 +79,9 @@ function WorkspaceViewRecovery({
   const t = useT();
   const workspace = useWorkspace();
   const failure = issue?.kind === "failed" ? issue.failure : undefined;
-  const { enable, pending, error } = useEnableViewPlugin(
-    issue?.kind === "disabled" ? issue.installationId : undefined,
-  );
-  const action = enable ?? failure?.retry;
+  const enable = useEnableViewPlugin(issue?.kind === "disabled" ? issue.installationId : undefined);
+  const action = enable?.run ?? failure?.retry;
+  const error = enable?.error;
   const message =
     issue && issue.kind !== "checking"
       ? RECOVERY_MESSAGES[issue.kind]
@@ -111,9 +110,9 @@ function WorkspaceViewRecovery({
                   }}
                   variant="tertiary"
                   size="sm"
-                  isPending={enable !== undefined && pending}
+                  isPending={enable?.pending}
                 >
-                  {t(enable ? "workspace.view.enablePlugin" : "common.retry")}
+                  {enable?.label ?? t("common.retry")}
                 </Button>
               ) : issue ? (
                 <Button
