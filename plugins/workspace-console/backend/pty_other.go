@@ -8,10 +8,10 @@ import (
 	"os/exec"
 )
 
-func startPTY(*exec.Cmd, uint16, uint16) (*os.File, error) {
-	return nil, errors.New("interactive terminals require a macOS or Linux Runtime")
+func startPTY(*exec.Cmd, int, int) (*os.File, func() error, error) {
+	return nil, nil, errors.New("interactive terminals require a macOS or Linux Runtime")
 }
 
-func resizePTY(*os.File, uint16, uint16) error {
+func resizePTY(*os.File, int, int) error {
 	return errors.New("interactive terminals require a macOS or Linux Runtime")
 }

@@ -1,7 +1,6 @@
 import { ChevronDown } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import {
-  createContext,
   use,
   useId,
   useLayoutEffect,
@@ -10,13 +9,13 @@ import {
   type ReactElement,
   type KeyboardEvent,
   type ReactNode,
-  type RefObject,
 } from "react";
 import { actionVisibility } from "../action-visibility";
 import { controlStyles } from "../control.styles";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { availableFocusTarget, handoffFocus } from "../focus";
 import { Icon, type IconGlyph } from "../basic/font-scale";
+import { GlanceContext } from "../glance-place";
 import { useHeadingTag } from "../heading-level";
 import { rowByKey } from "../keyboard";
 import { Popover } from "../basic/popover";
@@ -123,18 +122,6 @@ const styles = stylex.create({
     marginInlineEnd: `calc(-1 * ${space.s1})`,
   },
 });
-
-interface GlancePlace {
-  opener: RefObject<HTMLElement | null>;
-  leave(): void;
-}
-
-const GlanceContext = createContext<GlancePlace | null>(null);
-
-/** Whether this shows among the rows of a glance, where one row says it all. */
-export function useInGlance(): boolean {
-  return use(GlanceContext) !== null;
-}
 
 const PRESS = "data-glance-press";
 

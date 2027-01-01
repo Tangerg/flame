@@ -11,13 +11,13 @@
     "de": "Terminal und Browser"
   },
   "localizedDescriptions": {
-    "zh": "在对话旁打开终端和浏览器。",
-    "zh-TW": "在對話旁開啟終端機與瀏覽器。",
-    "ja": "会話の横にターミナルとブラウザーを開きます。",
-    "ko": "대화 옆에 터미널과 브라우저를 엽니다.",
-    "es": "Abre un terminal y un navegador junto a la conversación.",
-    "fr": "Ouvre un terminal et un navigateur à côté de la conversation.",
-    "de": "Öffnet ein Terminal und einen Browser neben der Unterhaltung."
+    "zh": "在对话旁打开终端和浏览器，智能体也能在终端里操作程序。",
+    "zh-TW": "在對話旁開啟終端機與瀏覽器，代理也能在終端機裡操作程式。",
+    "ja": "会話の横にターミナルとブラウザーを開きます。エージェントもターミナルでプログラムを操作できます。",
+    "ko": "대화 옆에 터미널과 브라우저를 엽니다. 에이전트도 터미널에서 프로그램을 다룰 수 있습니다.",
+    "es": "Abre un terminal y un navegador junto a la conversación. El agente también puede manejar programas en un terminal.",
+    "fr": "Ouvre un terminal et un navigateur à côté de la conversation. L’agent peut aussi piloter des programmes dans un terminal.",
+    "de": "Öffnet ein Terminal und einen Browser neben der Unterhaltung. Auch der Agent kann Programme in einem Terminal bedienen."
   },
   "backend": {
     "runtime": "native",
@@ -45,6 +45,7 @@
   "contributions": [
     {
       "id": "console",
+      "background": true,
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ],
@@ -86,6 +87,143 @@
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "BrowserView",
       "contribution": "console"
+    },
+    {
+      "id": "terminal-open",
+      "title": "Terminal result",
+      "localizedTitles": {
+        "zh": "终端结果",
+        "zh-TW": "終端機結果",
+        "ja": "ターミナルの結果",
+        "ko": "터미널 결과",
+        "es": "Resultado del terminal",
+        "fr": "Résultat du terminal",
+        "de": "Terminal-Ergebnis"
+      },
+      "scope": "toolResult",
+      "placement": "toolResultRenderer",
+      "contribution": "console",
+      "inlineResult": true,
+      "selector": {
+        "kind": "pluginTool",
+        "name": "workspace_console_open_terminal"
+      },
+      "entry": "io.github.tangerg.flame/components/component.js",
+      "export": "TerminalResult"
+    },
+    {
+      "id": "terminal-write",
+      "title": "Terminal result",
+      "localizedTitles": {
+        "zh": "终端结果",
+        "zh-TW": "終端機結果",
+        "ja": "ターミナルの結果",
+        "ko": "터미널 결과",
+        "es": "Resultado del terminal",
+        "fr": "Résultat du terminal",
+        "de": "Terminal-Ergebnis"
+      },
+      "scope": "toolResult",
+      "placement": "toolResultRenderer",
+      "contribution": "console",
+      "selector": {
+        "kind": "pluginTool",
+        "name": "workspace_console_write_terminal"
+      },
+      "entry": "io.github.tangerg.flame/components/component.js",
+      "export": "TerminalResult"
+    },
+    {
+      "id": "terminal-read",
+      "title": "Terminal result",
+      "localizedTitles": {
+        "zh": "终端结果",
+        "zh-TW": "終端機結果",
+        "ja": "ターミナルの結果",
+        "ko": "터미널 결과",
+        "es": "Resultado del terminal",
+        "fr": "Résultat du terminal",
+        "de": "Terminal-Ergebnis"
+      },
+      "scope": "toolResult",
+      "placement": "toolResultRenderer",
+      "contribution": "console",
+      "selector": {
+        "kind": "pluginTool",
+        "name": "workspace_console_read_terminal"
+      },
+      "entry": "io.github.tangerg.flame/components/component.js",
+      "export": "TerminalResult"
+    },
+    {
+      "id": "terminal-close",
+      "title": "Terminal result",
+      "localizedTitles": {
+        "zh": "终端结果",
+        "zh-TW": "終端機結果",
+        "ja": "ターミナルの結果",
+        "ko": "터미널 결과",
+        "es": "Resultado del terminal",
+        "fr": "Résultat du terminal",
+        "de": "Terminal-Ergebnis"
+      },
+      "scope": "toolResult",
+      "placement": "toolResultRenderer",
+      "contribution": "console",
+      "selector": {
+        "kind": "pluginTool",
+        "name": "workspace_console_close_terminal"
+      },
+      "entry": "io.github.tangerg.flame/components/component.js",
+      "export": "TerminalResult"
+    }
+  ],
+  "terminalViews": [
+    {
+      "id": "agent-terminals",
+      "title": "Agent terminals",
+      "contribution": "console",
+      "list": {
+        "method": "flame.workspace-console/terminals.v1",
+        "rows": "/terminals",
+        "key": "/id",
+        "columns": [
+          {
+            "title": "Program",
+            "field": "/command"
+          },
+          {
+            "title": "Status",
+            "field": "/status"
+          },
+          {
+            "title": "Exit code",
+            "field": "/exitCode"
+          },
+          {
+            "title": "Opened",
+            "field": "/openedAt"
+          },
+          {
+            "title": "Workspace",
+            "field": "/directory"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "id": "close",
+          "title": "Close",
+          "method": "flame.workspace-console/close.v1",
+          "target": "row",
+          "confirm": true,
+          "input": {
+            "/terminal": {
+              "row": "/id"
+            }
+          }
+        }
+      ]
     }
   ]
 }

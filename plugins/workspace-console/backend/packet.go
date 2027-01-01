@@ -45,6 +45,7 @@ const (
 	eventShared   eventType = "shared"
 	eventSnapshot eventType = "snapshot"
 	eventFrame    eventType = "frame"
+	eventScreen   eventType = "screen"
 )
 
 type channelCode string
@@ -99,6 +100,7 @@ type event struct {
 	Type        eventType   `json:"type"`
 	Data        string      `json:"data,omitempty"`
 	Message     string      `json:"message,omitempty"`
+	ExitCode    *int        `json:"exitCode,omitempty"`
 	Reference   string      `json:"reference,omitempty"`
 	URL         string      `json:"url,omitempty"`
 	Title       string      `json:"title,omitempty"`

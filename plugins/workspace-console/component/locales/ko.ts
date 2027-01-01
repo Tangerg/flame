@@ -48,7 +48,7 @@ export const ko: Record<keyof typeof en, string> = {
   screen: "표시된 출력",
   command: "마지막 명령",
   status: "종료 코드",
-  raw: "출력 실시간 공유",
+  output: "출력 실시간 공유",
   detach: "연결 끊기",
   reconnect: "다시 연결",
   detached: "1분 이내에 다시 연결하면 같은 프로세스를 유지할 수 있습니다.",
@@ -60,6 +60,8 @@ export const ko: Record<keyof typeof en, string> = {
   terminalControls: "터미널 작업",
   directory: "작업 디렉터리",
   terminal: "터미널",
+  closed: "터미널 닫힘",
+  open: "열기",
   browser: "브라우저",
   choose: "작업 공간이 있는 세션을 여세요.",
   openTerminal: "터미널 열기",
@@ -67,6 +69,7 @@ export const ko: Record<keyof typeof en, string> = {
   close: "중지",
   share: "AI와 공유",
   unshare: "공유 중지",
+  shared: "AI와 공유 중",
   unavailable: "로컬 작업 공간 콘솔에 연결할 수 없습니다.",
   stalled: "연결이 더 이상 입력을 받지 않습니다. 이 창에서 새 세션을 여세요.",
   composerUnavailable: "이 세션의 메시지 입력창을 사용할 수 없습니다.",
@@ -84,8 +87,8 @@ export const ko: Record<keyof typeof en, string> = {
   stopTab: "출력 기록이 사라지고 연결된 프로세스가 종료됩니다.",
   stopBrowser: "임시 세션을 닫고 탐색 데이터를 삭제합니다.",
   invalidAddress: "로그인 정보가 없는 HTTP 또는 HTTPS 주소를 입력하세요.",
-  rawDetail:
-    "초안에 실시간 참조를 추가합니다. AI는 덮어쓴 텍스트를 포함한 최근 출력을 읽을 수 있습니다.",
+  outputDetail:
+    "초안에 실시간 참조를 추가합니다. AI는 터미널 화면과 그 위의 최대 1,000줄을 읽을 수 있습니다.",
   bodyDetail:
     "초안에 실시간 참조를 추가합니다. 이동하거나 새로고침할 때까지 AI는 화면 밖의 내용도 포함해 페이지 전체를 읽을 수 있습니다.",
   pageChanged:

@@ -838,12 +838,12 @@ Commit the reviewed set through `runs.respond`. A Resolution identifies
 the decision and who settled it. Use that evidence for attribution. A
 failed tool invocation alone does not establish a user denial.
 
-For built-in `edit` and `apply_patch` Items, `body.arguments` keeps the original
-proposal. When the owner approved a revision, `body.editedArguments` supplies
-the complete replacement. An archive retains the edit in the invocation.
-If the Item repeats it, both copies must agree. Use the reviewed version
-to show the lines and the settled result to identify which files changed.
-A failed or denied call contributes no changes to the turn.
+The `body.arguments` of a tool Item keep the original proposal. When the owner
+approved a revision, `body.editedArguments` supplies the complete replacement,
+which is what ran. An archive retains the edit in the invocation. If the Item
+repeats it, both copies must agree. For a built-in `edit` or `apply_patch`, use
+the reviewed version to show the lines and the settled result to identify which
+files changed. A failed or denied call contributes no changes to the turn.
 
 Before changing an existing file, use `read` directly in the same session.
 Shell output, search results and script reads grant no editing authority.

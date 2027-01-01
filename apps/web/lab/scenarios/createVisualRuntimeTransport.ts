@@ -601,7 +601,8 @@ export function createVisualRuntimeTransport(
     [
       VISUAL_CONSOLE_BINDING.installationId,
       {
-        call() {
+        call({ operation }) {
+          if (operation === "flame.workspace-console/terminals.v1") return { terminals: [] };
           throw new VisualRefusal(
             "plugin_unavailable",
             configuration.consoleUnavailable ?? "Lab cannot start local processes.",

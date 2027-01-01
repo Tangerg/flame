@@ -156,18 +156,21 @@ type ShellOutput struct {
 }
 
 type ToolCall struct {
-	Origin        protocol.ToolOrigin
-	Name          string
-	Summary       string
-	Status        ToolStatus
-	StartedAt     time.Time
-	FinishedAt    time.Time
-	Command       string
-	Path          string
-	Query         string
-	Output        string
-	FirstLine     int
+	Origin     protocol.ToolOrigin
+	Name       string
+	Summary    string
+	Status     ToolStatus
+	StartedAt  time.Time
+	FinishedAt time.Time
+	Command    string
+	Path       string
+	Query      string
+	Output     string
+	FirstLine  int
+	// ArgumentsJSON is what the call runs with. ProposedJSON is what the agent
+	// had asked for, if a person revised that at approval.
 	ArgumentsJSON []byte
+	ProposedJSON  []byte
 	ArgumentsText string
 	ResultJSON    []byte
 	Problem       *protocol.FailureData
@@ -200,6 +203,7 @@ func (t ToolCall) Reply() string {
 
 func (t ToolCall) Clone() ToolCall {
 	t.ArgumentsJSON = bytes.Clone(t.ArgumentsJSON)
+	t.ProposedJSON = bytes.Clone(t.ProposedJSON)
 	t.ResultJSON = bytes.Clone(t.ResultJSON)
 	t.Problem = t.Problem.Clone()
 	if t.ExitCode != nil {
@@ -225,7 +229,8 @@ func (t ToolCall) Equal(other ToolCall) bool {
 func (t ToolCall) sameInvocation(other ToolCall) bool {
 	return t.Origin == other.Origin && t.Name == other.Name && t.Summary == other.Summary &&
 		t.Command == other.Command && t.Path == other.Path && t.Query == other.Query &&
-		t.ArgumentsText == other.ArgumentsText && bytes.Equal(t.ArgumentsJSON, other.ArgumentsJSON)
+		t.ArgumentsText == other.ArgumentsText && bytes.Equal(t.ArgumentsJSON, other.ArgumentsJSON) &&
+		bytes.Equal(t.ProposedJSON, other.ProposedJSON)
 }
 
 func (t ToolCall) Validate() error {
@@ -274,9 +279,12 @@ func (t ToolCall) validateTiming() error {
 
 func (t ToolCall) validatePayloads() error {
 	var problems []error
-	if len(t.ArgumentsJSON) > 0 {
+	for _, encoded := range [][]byte{t.ArgumentsJSON, t.ProposedJSON} {
+		if len(encoded) == 0 {
+			continue
+		}
 		var arguments map[string]jsontext.Value
-		if !jsontext.Value(t.ArgumentsJSON).IsValid() || json.Unmarshal(t.ArgumentsJSON, &arguments) != nil || arguments == nil {
+		if !jsontext.Value(encoded).IsValid() || json.Unmarshal(encoded, &arguments) != nil || arguments == nil {
 			problems = append(problems, errors.New("arguments JSON is not an object"))
 		}
 	}

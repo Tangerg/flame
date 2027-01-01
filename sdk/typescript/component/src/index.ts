@@ -218,9 +218,9 @@ export interface CapturedToolResult {
   readonly name: string;
   readonly fn: string;
   readonly fnKind?: "path" | "prose";
-  /** The submitted arguments, including when the owner revised a file edit. */
+  /** The submitted arguments, also when the owner revised them. */
   readonly args: Readonly<Record<string, unknown>>;
-  /** The complete replacement approved for a built-in edit or apply_patch. */
+  /** The complete arguments the owner approved instead. */
   readonly editedArgs?: Readonly<Record<string, unknown>>;
   /** `unknown` may have taken effect. */
   readonly status: "running" | "ok" | "err" | "unknown" | "canceled" | "denied";

@@ -49,7 +49,7 @@ export const ja: Record<keyof typeof en, string> = {
   screen: "表示中の出力",
   command: "直前のコマンド",
   status: "終了コード",
-  raw: "出力をライブ共有",
+  output: "出力をライブ共有",
   detach: "切断",
   reconnect: "再接続",
   detached: "1 分以内に再接続すると、同じプロセスを続行できます。",
@@ -61,6 +61,8 @@ export const ja: Record<keyof typeof en, string> = {
   terminalControls: "ターミナルの操作",
   directory: "作業ディレクトリ",
   terminal: "ターミナル",
+  closed: "ターミナルは閉じています",
+  open: "開く",
   browser: "ブラウザー",
   choose: "ワークスペースがあるセッションを開いてください。",
   openTerminal: "ターミナルを開く",
@@ -68,6 +70,7 @@ export const ja: Record<keyof typeof en, string> = {
   close: "停止",
   share: "AI と共有",
   unshare: "共有を停止",
+  shared: "AI と共有中",
   unavailable: "ローカルのワークスペースコンソールに接続できません。",
   stalled: "接続先が入力を受け付けていません。このペインで開き直してください。",
   composerUnavailable: "このセッションの入力欄を利用できません。",
@@ -86,8 +89,8 @@ export const ja: Record<keyof typeof en, string> = {
   stopBrowser: "一時セッションが終了し、閲覧データが消去されます。",
   invalidAddress:
     "ログイン情報を含まない HTTP または HTTPS アドレスを入力してください。",
-  rawDetail:
-    "下書きにライブ参照を追加します。AI は上書きされた文字を含む最近の出力を読み取れます。",
+  outputDetail:
+    "下書きにライブ参照を追加します。AI はターミナルの画面と、その上の最大 1000 行を読み取れます。",
   bodyDetail:
     "下書きにライブ参照を追加します。移動または再読み込みまで、AI は画面外を含むページ全文を読み取れます。",
   pageChanged:

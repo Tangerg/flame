@@ -44,7 +44,7 @@ export function subagentName(t: Translate, call: ToolCall | undefined): string {
 
 /** Return the instructions sent to the delegated run. */
 export function subagentTask(call: ToolCall): string | undefined {
-  const text = call.args.instructions;
+  const text = (call.editedArgs ?? call.args).instructions;
   return typeof text === "string" && text.trim() ? text : undefined;
 }
 

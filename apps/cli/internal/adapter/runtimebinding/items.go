@@ -291,6 +291,9 @@ func (c *Connection) projectTool(ctx context.Context, item protocol.Item) (conve
 		Name: body.Tool.Name, Origin: body.Tool.Origin, Summary: body.Title, StartedAt: item.CreatedAt, FinishedAt: item.FinishedAt,
 		ArgumentsJSON: bytes.Clone(body.Arguments),
 	}
+	if len(body.EditedArguments) > 0 {
+		tool.ArgumentsJSON, tool.ProposedJSON = bytes.Clone(body.EditedArguments), tool.ArgumentsJSON
+	}
 	if tool.Origin == protocol.ToolMCP {
 		tool.Summary = conversation.ToolLabel(*body.Tool)
 	}

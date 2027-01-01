@@ -5,11 +5,13 @@ import (
 	"crypto/rand"
 	"errors"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -19,6 +21,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
@@ -27,6 +30,7 @@ const (
 	channelPath = "/workspace/"
 	maxViews    = 8
 	maxTickets  = 32
+	maxPrograms = 4
 	ticketTTL   = 30 * time.Second
 )
 
@@ -34,7 +38,13 @@ type target struct {
 	session, project, directory string
 	kind                        contract.Surface
 	folder                      os.FileInfo
+	// program is the terminal of the agent that a person watches.
+	program *program
 }
+
+// resumable tells that the surface belongs to its view alone, so a client that
+// was cut off has to find the same one again.
+func (t target) resumable() bool { return t.kind == contract.Terminal && t.program == nil }
 
 type ticket struct {
 	target
@@ -45,7 +55,6 @@ type ticket struct {
 type surface interface {
 	stream(context.Context, func(event) error)
 	input(context.Context, packet) (event, error)
-	observe(context.Context) (observation, error)
 	close() error
 }
 
@@ -64,6 +73,9 @@ type console struct {
 	ctx    context.Context
 	data   string
 	chrome string
+	db     framesqlite.Database
+	// announce tells the clients that the terminals of the agent changed.
+	announce func()
 
 	mu          sync.Mutex
 	server      *http.Server
@@ -73,23 +85,18 @@ type console struct {
 	tickets     map[string]ticket
 	views       map[string]*view
 	shares      map[string]*view
+	programs    map[string]*program
 	connections sync.WaitGroup
-}
-
-type observation struct {
-	URL   string `json:"url,omitempty"`
-	Title string `json:"title,omitempty"`
-	Text  string `json:"text"`
 }
 
 func refused(message string) error {
 	return &frame.Refusal{Code: "workspace_console_unavailable", Message: message}
 }
 
-func newConsole(ctx context.Context, data, chrome string) *console {
+func newConsole(ctx context.Context, data, chrome string, db framesqlite.Database, announce func()) *console {
 	return &console{
-		ctx: ctx, data: data, chrome: chrome,
-		tickets: make(map[string]ticket), views: make(map[string]*view), shares: make(map[string]*view),
+		ctx: ctx, data: data, chrome: chrome, db: db, announce: announce,
+		tickets: make(map[string]ticket), views: make(map[string]*view), shares: make(map[string]*view), programs: make(map[string]*program),
 	}
 }
 
@@ -146,6 +153,12 @@ func (c *console) prepare(ctx context.Context, runtime *runtimeclient.Client, in
 	if c.ctx.Err() != nil {
 		return empty, refused("the workspace console is shutting down")
 	}
+	if in.Terminal != "" {
+		scope.program = c.programs[in.Terminal]
+		if scope.program == nil || scope.program.session != session.ID || in.Surface != contract.Terminal {
+			return empty, refused("this terminal is closed")
+		}
+	}
 	now := time.Now()
 	for key, pending := range c.tickets {
 		if !pending.expires.After(now) {
@@ -187,9 +200,14 @@ func (c *console) close() error {
 	// The activation has canceled c.ctx. Join any claim that got past
 	// cancellation before waiting for its WebSocket to release the surface.
 	c.mu.Lock()
-	server := c.server
+	server, programs := c.server, slices.Collect(maps.Values(c.programs))
+	clear(c.programs)
 	c.mu.Unlock()
+	for _, p := range programs {
+		c.connections.Go(func() { _ = p.close() })
+	}
 	if server == nil {
+		c.connections.Wait()
 		return nil
 	}
 	err := server.Close()
@@ -233,7 +251,7 @@ func (c *console) admit(v *view, first packet) error {
 	}
 	if first.Resume != "" {
 		previous := c.views[first.Resume]
-		if previous == nil || previous.detached == nil || v.kind != contract.Terminal || previous.session != v.session ||
+		if previous == nil || previous.detached == nil || !v.resumable() || previous.session != v.session ||
 			previous.project != v.project || previous.origin != v.origin || !os.SameFile(previous.folder, v.folder) {
 			return reject(resumeDenied, "the terminal cannot be reconnected in this workspace")
 		}
@@ -294,6 +312,9 @@ func (v *view) currentDocument() uint64 {
 }
 
 func (c *console) share(v *view, request packet) event {
+	if v.program != nil {
+		return problem(errInvalidPacket)
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	document := v.currentDocument()
@@ -312,19 +333,22 @@ func (c *console) share(v *view, request packet) event {
 	return event{Type: eventShared, Reference: v.share, Document: document}
 }
 
-func (c *console) inspect(ctx context.Context, kind contract.Surface, reference string) (observation, error) {
-	unavailable := refused("the live share is unavailable for this workspace")
+// shared reads what a person shares with the model, unless sharing ends
+// meanwhile.
+func shared[R any](ctx context.Context, c *console, kind contract.Surface, reference string, read func(surface) (R, error)) (R, error) {
+	var none R
+	unavailable := refused("there is nothing open or shared by this name in the workspace")
 	invocation, found := framecall.InvocationFrom(ctx)
 	if !found || invocation.Origin != extension.Model {
-		return observation{}, unavailable
+		return none, unavailable
 	}
 	execution, err := pluginsdk.ExecutionFrom(ctx)
 	if err != nil {
-		return observation{}, unavailable
+		return none, unavailable
 	}
 	folder, err := os.Stat(execution.CWD)
 	if err != nil {
-		return observation{}, unavailable
+		return none, unavailable
 	}
 	c.mu.Lock()
 	v := c.shares[reference]
@@ -333,14 +357,105 @@ func (c *console) inspect(ctx context.Context, kind contract.Surface, reference 
 	}
 	c.mu.Unlock()
 	if v == nil || v.lifetime.Err() != nil || v.kind != kind || v.session != execution.SessionID || v.project != execution.Project || !os.SameFile(v.folder, folder) {
-		return observation{}, unavailable
+		return none, unavailable
 	}
-	result, err := v.surface.observe(ctx)
+	result, err := read(v.surface)
 	c.mu.Lock()
 	current := c.shares[reference] == v && v.lifetime.Err() == nil && v.sharedDocument == v.currentDocument()
 	c.mu.Unlock()
 	if !current {
-		return observation{}, unavailable
+		return none, unavailable
 	}
 	return result, err
+}
+
+// start opens a terminal for the session that calls. A finished one makes room
+// for it, the oldest first.
+func (c *console) start(ctx context.Context, command string) (*program, error) {
+	execution, err := pluginsdk.ExecutionFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if execution.CWD != execution.Workspace {
+		return nil, refused("terminals are not available in an isolated copy of the workspace; use shell")
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.ctx.Err() != nil {
+		return nil, refused("the workspace console is shutting down")
+	}
+	var replaced string
+	if open := c.openedLocked(execution.SessionID); len(open) >= maxPrograms {
+		finished := slices.IndexFunc(open, func(p *program) bool { return !p.running() })
+		if finished < 0 {
+			names := make([]string, len(open))
+			for i, p := range open {
+				names[i] = p.id + " (" + p.command + ")"
+			}
+			return nil, refused("close one of the open terminals first: " + strings.Join(names, ", "))
+		}
+		replaced = open[finished].id
+	}
+	p, err := startProgram(execution.SessionID, execution.CWD, command)
+	if err != nil {
+		return nil, err
+	}
+	delete(c.programs, replaced)
+	c.programs[p.id] = p
+	c.connections.Go(func() {
+		// The call that opened it may still wait for the program.
+		c.announce()
+		<-p.ended
+		if c.ctx.Err() == nil {
+			c.announce()
+		}
+	})
+	return p, nil
+}
+
+// openedLocked returns the terminals of one session, or of all without one.
+func (c *console) openedLocked(session string) []*program {
+	var open []*program
+	for _, p := range c.programs {
+		if session == "" || p.session == session {
+			open = append(open, p)
+		}
+	}
+	slices.SortFunc(open, func(a, b *program) int { return a.opened.Compare(b.opened) })
+	return open
+}
+
+func (c *console) find(id string) *program {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.programs[id]
+}
+
+// opened finds a terminal of the session that calls.
+func (c *console) opened(ctx context.Context, id string) (*program, error) {
+	execution, err := pluginsdk.ExecutionFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if p := c.find(id); p != nil && p.session == execution.SessionID {
+		return p, nil
+	}
+	return nil, refused("this session has no terminal " + id)
+}
+
+func (c *console) list(session string) contract.TerminalList {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	list := contract.TerminalList{Terminals: []contract.AgentTerminal{}}
+	for _, p := range c.openedLocked(session) {
+		list.Terminals = append(list.Terminals, p.describe())
+	}
+	return list
+}
+
+func (c *console) end(p *program) error {
+	c.mu.Lock()
+	delete(c.programs, p.id)
+	c.mu.Unlock()
+	return p.close()
 }

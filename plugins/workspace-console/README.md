@@ -1,9 +1,11 @@
 # Workspace Console
 
 This first-party package adds **Terminal** and **Browser** to the Dock of the
-active Flame Session. Its backend runs on the same machine as the graphical
-client. Enable the included installation under Plugins, open a Session with a
-workspace, and choose either view from the Dock's add menu.
+active Flame Session, and lets the agent work with programs in
+[terminals of its own](#terminals-of-the-agent). Its backend runs on the same
+machine as the graphical client. Enable the included installation under
+Plugins, open a Session with a workspace, and choose either view from the
+Dock's add menu.
 
 The terminal starts the Runtime account's interactive shell on a real
 pseudoterminal in the captured workspace or worktree.
@@ -39,7 +41,8 @@ path to select a different Chrome or Chromium install.
 
 A WebSocket handshake claims the ticket. The first message must be `ready` or
 an error. The component's opening deadline covers starting the process and
-preparing the surface. Only a ready terminal supplies a resume token.
+preparing the surface. Only a ready terminal of your own supplies a resume
+token.
 
 The Dock retains hidden views. **Open terminal** starts the first shell.
 Each new terminal has its own PTY. Use the menu next to the tabs to rename
@@ -58,9 +61,9 @@ restore a closed window. A detached terminal loses its live share immediately.
 Explicit stop and normal closure release connected processes. After an
 explicit stop or detach, the backend releases the surface or publishes the
 detached PTY before completing a normal WebSocket close. A terminal that
-exits on its own sends `exit` before the closing handshake. A detached
-process left without a client expires. Eight active or detached surfaces fit
-in one backend.
+exits on its own sends `exit` with the exit code of its program before the
+closing handshake. A detached process left without a client expires. Eight
+active or detached surfaces fit in one backend.
 
 xterm acknowledges numbered chunks after parsing. The PTY pauses at a full
 delivery window. On reconnect the same screen ignores already queued output.
@@ -81,15 +84,58 @@ Run starts.
 Choose **Share live output** in Terminal or **Share live page text** in Chrome.
 Confirm what the Agent can read to add a live reference to the current draft.
 Send the draft with the task. The
-Agent tool `workspace_console_read_terminal` reads a bounded output tail;
+Agent tool `workspace_console_read_terminal` reads the screen of that terminal
+and, when asked to, lines that scrolled off it;
 `workspace_console_read_browser_page` reads the current page's URL, title and
 rendered body text, including offscreen text. Main-frame navigation revokes
 the grant, including reloads, fragment changes and History API navigation
 inside the same document. Each tool checks the share, captured Session, Project and
 physical workspace.
 Choose **Stop sharing** or close the view to revoke the original reference. Any content
-already returned to a Run remains subject to its ordinary history policy. These
-tools have read-only access. Agent commands still run through Flame's Shell tool.
+already returned to a Run remains subject to its ordinary history policy.
+Sharing lets the agent read. It can never type in your terminal.
+
+## Terminals of the agent
+
+The agent opens a terminal for a program that it works with step by step, such
+as a REPL, a debugger, an installer that asks questions or a development
+server. The program keeps running after the Run has ended, until the agent or
+a person closes the terminal, the Session is deleted or the Runtime stops. A
+Session has up to four terminals. When all are taken, a new one replaces the
+oldest whose program has ended.
+
+| Tool                               | Effect                                                              |
+| ---------------------------------- | ------------------------------------------------------------------- |
+| `workspace_console_open_terminal`  | Starts a shell command in the workspace.                            |
+| `workspace_console_read_terminal`  | Reads the screen and up to 1,000 of the lines that scrolled off it. |
+| `workspace_console_write_terminal` | Types text, then presses keys such as `enter`, `up` or `ctrl+c`.    |
+| `workspace_console_close_terminal` | Ends the program and closes the terminal.                           |
+
+The first three return the screen as plain text, with the position of the
+cursor and the exit code of a program that has ended. They return once the
+program has written the text that the agent waits for or, without one, once the
+screen stops changing. Every call follows the approval mode and the Tool rules
+of the Session, so a person can change what the agent types before it reaches
+the program.
+
+The Dock shows the terminals of the agent as tabs beside your own. You see the
+screen that the agent works with and can type at any time, for instance a
+password that the agent should not learn. What a program does not show, the
+agent cannot read. Once you have typed, the agent has to read the screen before
+it can type again. The program takes the size of the window in which somebody
+last clicked or typed. Closing a tab ends the program. Closing the window does
+not.
+
+The terminal client lists these terminals with `/agent-terminals` and closes
+them with `/agent-terminals close <id>`. Watching them and typing in them needs
+a graphical client.
+
+A program runs with the ordinary permissions of the Runtime account, as in your
+own terminal. The sandbox of Flame's Shell tool does not apply to it. A task
+that works in an isolated copy of the workspace cannot open a terminal, because
+the program would outlive the copy.
+
+## Channel
 
 An authenticated human capability call prepares a one-time, expiring channel
 address for the graphical origin on this machine. Issuance resolves the Session
@@ -97,9 +143,9 @@ and its current Project and physical workspace through Runtime. Tickets expire
 after 30 seconds. The channel is bound to
 loopback and validates that origin before accepting a connection. It requires
 a JSON text `open` within ten seconds. A rejected packet reports a local
-`code` and `message`. The client never replays input. Interactive
-input and frames travel over that channel without becoming Runtime commands or
-plugin receipts. The Chrome control pipe is inherited only by the child;
+`code` and `message`. The client never replays input. What a person
+types and the frames travel over that channel without becoming Runtime commands
+or plugin receipts. The Chrome control pipe is inherited only by the child;
 rendered websites run in that disposable browser profile. Browser downloads
 are refused. Terminal subprocesses use the Runtime account's ordinary OS
 permissions. The plugin is disabled in a fresh default installation.

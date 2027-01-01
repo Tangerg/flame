@@ -48,7 +48,7 @@ export const zh: Record<keyof typeof en, string> = {
   screen: "可见输出",
   command: "上一条命令",
   status: "退出码",
-  raw: "共享实时输出",
+  output: "共享实时输出",
   detach: "暂时断开",
   reconnect: "重新连接",
   detached: "一分钟内可重新连接到原进程。",
@@ -60,6 +60,8 @@ export const zh: Record<keyof typeof en, string> = {
   terminalControls: "终端操作",
   directory: "工作目录",
   terminal: "终端",
+  closed: "终端已关闭",
+  open: "打开",
   browser: "浏览器",
   choose: "打开有工作区的会话后使用此视图。",
   openTerminal: "打开终端",
@@ -67,6 +69,7 @@ export const zh: Record<keyof typeof en, string> = {
   close: "停止",
   share: "与 AI 共享",
   unshare: "停止共享",
+  shared: "已与 AI 共享",
   unavailable: "无法连接本机的工作区控制台。",
   stalled: "连接已停止接收输入。请重新打开此面板的会话。",
   composerUnavailable: "当前会话的输入框不可用。",
@@ -84,8 +87,8 @@ export const zh: Record<keyof typeof en, string> = {
   stopTab: "输出记录将丢失，已连接的进程也会结束。",
   stopBrowser: "临时会话将关闭，浏览数据也会清除。",
   invalidAddress: "请输入不含登录信息的 HTTP 或 HTTPS 地址。",
-  rawDetail:
-    "将在草稿中加入实时引用。AI 可读取最近的终端输出，包括被覆盖的文字。",
+  outputDetail:
+    "将在草稿中加入实时引用。AI 可读取终端画面及其上方最多 1000 行。",
   bodyDetail:
     "将在草稿中加入实时引用。AI 可读取整页正文，包括屏幕外的内容，直到跳转或刷新。",
   pageChanged: "页面或尺寸已变化，请在当前画面重试。",

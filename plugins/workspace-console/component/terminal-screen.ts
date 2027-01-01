@@ -2,6 +2,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
 import { type ILink, type IMarker, Terminal } from "@xterm/xterm";
 import type { WorkbenchContext } from "@flame/component-sdk";
+import type { Size } from "./channel";
 
 export function screenText(
   term: Terminal,
@@ -226,23 +227,28 @@ function integrate(
   };
 }
 
-function themeOf(element: HTMLElement) {
+function appearanceOf(element: HTMLElement) {
   const style = getComputedStyle(element);
   return {
-    background: style.backgroundColor,
-    foreground: style.color,
-    cursor: style.color,
-    selectionBackground: style.getPropertyValue("--accent"),
-    selectionForeground: style.getPropertyValue("--accent-foreground"),
+    fontFamily: style.fontFamily,
+    theme: {
+      background: style.backgroundColor,
+      foreground: style.color,
+      cursor: style.color,
+      cursorAccent: style.backgroundColor,
+      selectionBackground: style.getPropertyValue("--accent"),
+      selectionForeground: style.getPropertyValue("--accent-foreground"),
+    },
   };
 }
 
 export type TerminalScreen = {
   terminal: Terminal;
   search: SearchAddon;
+  fit: FitAddon;
   setInput(label: string, isAccepted: boolean): void;
-  /** Takes the room that there is, and tells how many columns and rows it holds. */
-  fill(fontSize: number): { width: number; height: number } | undefined;
+  /** How many columns and rows there is room for. */
+  measure(fontSize: number): Size | undefined;
   dispose(): void;
 };
 
@@ -258,7 +264,9 @@ export function openScreen(
     lineHeight: 1.15,
     macOptionIsMeta: true,
     screenReaderMode: true,
-    theme: themeOf(element),
+    // Programs choose their colors for a dark background.
+    minimumContrastRatio: 4.5,
+    ...appearanceOf(element),
   });
   const fit = new FitAddon();
   terminal.loadAddon(fit);
@@ -286,7 +294,7 @@ export function openScreen(
     return true;
   });
   const appearance = new MutationObserver(() => {
-    terminal.options.theme = themeOf(element);
+    Object.assign(terminal.options, appearanceOf(element));
   });
   appearance.observe(element.ownerDocument.documentElement, {
     attributes: true,
@@ -295,20 +303,20 @@ export function openScreen(
   return {
     terminal,
     search,
+    fit,
     setInput(label, isAccepted) {
       terminal.options.disableStdin = !isAccepted;
       terminal.textarea?.setAttribute("aria-label", label);
     },
-    fill(fontSize) {
+    measure(fontSize) {
+      if (terminal.options.fontSize !== fontSize) {
+        terminal.options.fontSize = fontSize;
+      }
       const size = fit.proposeDimensions();
       // The Dock can briefly lay out a retained pane at its collapsed width.
       // Resizing to the addon's minimum would reflow the live terminal buffer.
       if (!size || size.cols <= 2 || size.rows <= 1) return;
-      if (terminal.options.fontSize !== fontSize) {
-        terminal.options.fontSize = fontSize;
-      }
-      fit.fit();
-      return { width: terminal.cols, height: terminal.rows };
+      return { width: size.cols, height: size.rows };
     },
     dispose() {
       isDisposed = true;

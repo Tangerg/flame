@@ -113,8 +113,7 @@ func (p itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord)
 		body.Title, body.Target = inv.Title, new(callTarget(stored))
 		if _, rejected := inv.Input.Rejected(); !rejected {
 			body.Arguments = jsontext.Value(inv.Input.Arguments().Canonical())
-			// The receipt names files and counts changes but cannot reconstruct the reviewed lines.
-			if stored.Approval != nil && inv.Tool.Ref.IsFileEdit() {
+			if stored.Approval != nil {
 				if edited := stored.Approval.EditedArguments(); edited != nil {
 					body.EditedArguments = jsontext.Value(edited.Canonical())
 				}

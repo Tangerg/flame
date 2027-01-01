@@ -1,6 +1,48 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+    "AgentTerminal": {
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "directory": {
+          "type": "string"
+        },
+        "exitCode": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "openedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "running",
+            "exited"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "sessionId",
+        "directory",
+        "command",
+        "status",
+        "openedAt"
+      ],
+      "type": "object"
+    },
     "ChannelV1Input": {
       "additionalProperties": false,
       "properties": {
@@ -22,6 +64,9 @@
             "browser"
           ],
           "type": "string"
+        },
+        "terminal": {
+          "type": "string"
         }
       },
       "required": [
@@ -42,6 +87,54 @@
       },
       "required": [
         "url"
+      ],
+      "type": "object"
+    },
+    "CloseV1Input": {
+      "additionalProperties": false,
+      "properties": {
+        "terminal": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "terminal"
+      ],
+      "type": "object"
+    },
+    "CloseV1Output": {
+      "additionalProperties": false,
+      "properties": {
+        "terminal": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "terminal"
+      ],
+      "type": "object"
+    },
+    "TerminalsV1Input": {
+      "additionalProperties": false,
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "TerminalsV1Output": {
+      "additionalProperties": false,
+      "properties": {
+        "terminals": {
+          "items": {
+            "$ref": "#/$defs/AgentTerminal"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "terminals"
       ],
       "type": "object"
     }

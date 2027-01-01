@@ -65,7 +65,7 @@ func (c *channel) run() {
 		streaming.Wait()
 	}()
 	ready := event{Type: eventReady}
-	if c.view.kind == contract.Terminal {
+	if c.view.resumable() {
 		ready.Resume = c.view.id
 	}
 	if c.emit(ready) != nil {
@@ -105,6 +105,8 @@ func (c *channel) attach(first packet) (err error) {
 	switch {
 	case v.kind == contract.Browser:
 		v.surface, err = openBrowser(c.ctx, c.console.data, c.console.chrome, first)
+	case v.program != nil:
+		v.surface, err = watch(v.program, first.Width, first.Height)
 	case first.Resume == "":
 		v.surface, err = openTerminal(v.directory, first)
 	default:
@@ -125,12 +127,12 @@ func (c *channel) receive() bool {
 	if err != nil {
 		status := websocket.CloseStatus(err)
 		c.orderly = status == websocket.StatusNormalClosure || status == websocket.StatusNoStatusRcvd
-		c.keep = c.view.kind == contract.Terminal && !c.orderly && c.ctx.Err() == nil
+		c.keep = c.view.resumable() && !c.orderly && c.ctx.Err() == nil
 		return false
 	}
 	if message.Type == packetStop || message.Type == packetDetach && c.view.kind == contract.Terminal {
 		c.orderly = true
-		c.keep = message.Type == packetDetach
+		c.keep = message.Type == packetDetach && c.view.resumable()
 		return false
 	}
 	if message.Type == packetShare {
@@ -164,7 +166,7 @@ func (c *channel) emit(e event) error {
 
 // release closes the surface unless its client was cut off and may come back.
 func (c *channel) release() {
-	if c.view.kind == contract.Terminal && c.console.ctx.Err() == nil && !c.orderly && c.writeFailed.Load() {
+	if c.view.resumable() && c.console.ctx.Err() == nil && !c.orderly && c.writeFailed.Load() {
 		c.keep = true
 	}
 	if c.keep {

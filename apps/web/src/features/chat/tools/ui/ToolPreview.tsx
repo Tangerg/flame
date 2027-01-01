@@ -98,6 +98,7 @@ export function InlineToolResult({
 /** How Flame shows the results it can tell more about than their text. */
 function ownResult(tool: ToolCall, t: Translate, root?: string): ReactNode {
   const name = builtinToolName(tool);
+  const args = tool.editedArgs ?? tool.args;
   const changes = toolFileChanges(tool);
   if (changes.length > 0 && (name === "apply_patch" || changes.some((file) => file.patch))) {
     return (
@@ -114,7 +115,7 @@ function ownResult(tool: ToolCall, t: Translate, root?: string): ReactNode {
     );
   }
   if (name === "delegate_task") {
-    const text = tool.status === "ok" ? tool.result : tool.args.instructions;
+    const text = tool.status === "ok" ? tool.result : args.instructions;
     return typeof text === "string" && text ? <ToolReply text={text} /> : undefined;
   }
   if (tool.status !== "ok") return undefined;
@@ -128,7 +129,7 @@ function ownResult(tool: ToolCall, t: Translate, root?: string): ReactNode {
     return <ToolReadLines path={tool.fn} source={tool.result} start={tool.range?.start ?? 1} />;
   }
   if (tool.search?.hits.length) {
-    return <ToolMatches label={tool.fn} pattern={tool.args.pattern} result={tool.search} />;
+    return <ToolMatches label={tool.fn} pattern={args.pattern} result={tool.search} />;
   }
   return undefined;
 }

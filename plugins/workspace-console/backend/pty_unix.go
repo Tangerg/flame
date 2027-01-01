@@ -9,14 +9,17 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Tangerg/flame/sdk/go/procgroup"
 	"github.com/creack/pty"
 	"golang.org/x/sys/unix"
 )
 
-func startPTY(cmd *exec.Cmd, columns, rows uint16) (*os.File, error) {
+// startPTY also returns what ends the program together with everything that it
+// started, to be called once its exit was collected, if not before.
+func startPTY(cmd *exec.Cmd, columns, rows int) (*os.File, func() error, error) {
 	master, slave, err := pty.Open()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer slave.Close()
 
@@ -28,34 +31,35 @@ func startPTY(cmd *exec.Cmd, columns, rows uint16) (*os.File, error) {
 		if fd >= 0 {
 			_ = unix.Close(fd)
 		}
-		return nil, err
+		return nil, nil, err
 	}
 	if err := unix.SetNonblock(fd, true); err != nil {
-		return nil, errors.Join(err, unix.Close(fd))
+		return nil, nil, errors.Join(err, unix.Close(fd))
 	}
 	device := os.NewFile(uintptr(fd), "workspace terminal")
 	if err := resizePTY(device, columns, rows); err != nil {
-		return nil, errors.Join(err, device.Close())
+		return nil, nil, errors.Join(err, device.Close())
 	}
 	if err := device.SetWriteDeadline(time.Time{}); err != nil {
-		return nil, errors.Join(err, device.Close())
+		return nil, nil, errors.Join(err, device.Close())
 	}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = slave, slave, slave
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
+	stop := procgroup.Prepare(cmd)
 	if err := cmd.Start(); err != nil {
-		return nil, errors.Join(err, device.Close())
+		return nil, nil, errors.Join(err, device.Close())
 	}
-	return device, nil
+	return device, stop, nil
 }
 
-func resizePTY(device *os.File, columns, rows uint16) error {
+func resizePTY(device *os.File, columns, rows int) error {
 	conn, err := device.SyscallConn()
 	if err != nil {
 		return err
 	}
 	var resizeErr error
 	controlErr := conn.Control(func(fd uintptr) {
-		resizeErr = unix.IoctlSetWinsize(int(fd), unix.TIOCSWINSZ, &unix.Winsize{Col: columns, Row: rows})
+		resizeErr = unix.IoctlSetWinsize(int(fd), unix.TIOCSWINSZ, &unix.Winsize{Col: uint16(columns), Row: uint16(rows)})
 	})
 	return errors.Join(controlErr, resizeErr)
 }

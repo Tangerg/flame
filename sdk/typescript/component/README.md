@@ -136,9 +136,9 @@ operations. `PluginComponentProps` defaults to the workbench context for
 client and installation components. A component never receives the host's
 transport or permission to manage its installation.
 
-For a captured built-in file edit, read `toolResult.editedArgs` when present
-to display the approved version. `toolResult.args` preserves the proposal.
-Read the result and status to find out what was applied.
+Read `toolResult.editedArgs` when present to display what the owner approved
+in place of the proposal in `toolResult.args`. The result and the status tell
+what was applied.
 
 Workspace declarations list distinct `resources`. Use
 `WorkspaceComponentProps<"changes">` for a diff viewer. Compose independent
@@ -372,7 +372,8 @@ refusal can invalidate the confirmation before the updated list arrives.
 - Render captured results with `@flame/component-sdk/recorded-result`.
   `CommandOutput` is the card in which Flame shows a command. Give it the
   lines of `terminalLines(text)`, or those a `TerminalText` has read so far
-  while the command still writes.
+  while the command still writes. `prompt` takes the place of `$` for input
+  to another program than a shell.
   `interaction.submit` sends Agent input referring to the original Run and
   Item. An `accepted` submission identifies the new input. For `unknown`,
   keep the key and call `recover()` on the original submission. Subscribe

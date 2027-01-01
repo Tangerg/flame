@@ -187,10 +187,9 @@ by user Item ID through `inputs.get`. The `requests` of the view are the
 current answer batch and carry its condition. Preview argument edits and
 remembered rules with `requests.preview` before responding.
 
-On a built-in `edit` or `apply_patch` Item, `body.editedArguments` holds the
-complete replacement approved by the owner, when present. Keep
-`body.arguments` for the original proposal. Only a successful result
-confirms a file change.
+On a tool Item, `body.editedArguments` holds the complete replacement approved
+by the owner, when present. It is what ran. Keep `body.arguments` for the
+original proposal. Only a successful result confirms a file change.
 
 ## Installed providers
 

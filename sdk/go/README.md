@@ -155,9 +155,9 @@ reads report `protocol.ErrContentGone` for an unavailable reference.
   the values as Runtime does. `DecisionDecline` answers none of it.
   An `Asker` names the MCP server that asks. Without fields it asks for consent,
   which `DecisionAnswer` gives with no values.
-- For a built-in `edit` or `apply_patch`, use `ItemBody.EditedArguments` when
-  present in place of the submitted `Arguments`. Check the outcome and the
-  Tool result before presenting an edit as applied.
+- Use `ItemBody.EditedArguments` when present in place of the submitted
+  `Arguments`: the owner revised the call at approval, and this is what ran.
+  Check the outcome and the Tool result before presenting an edit as applied.
 
 ## Confined commands
 

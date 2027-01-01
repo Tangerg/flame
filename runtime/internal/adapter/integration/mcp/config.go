@@ -180,6 +180,9 @@ type headerRoundTripper struct {
 }
 
 func (h *headerRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	if call := cancelledCall(req); call != nil {
+		defer call.notify()
+	}
 	request, err := h.bindRequest(req)
 	if err != nil {
 		if req.Body != nil {
@@ -187,7 +190,6 @@ func (h *headerRoundTripper) RoundTrip(req *http.Request) (*http.Response, error
 		}
 		return nil, err
 	}
-	observeCancelNotice(request)
 	response, err := h.base.RoundTrip(request)
 	if response != nil {
 		recordCallStatus(request, response)
