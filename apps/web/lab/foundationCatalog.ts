@@ -666,7 +666,7 @@ const components: readonly Omit<ComponentStory, "kind">[] = [
       "zh-CN": "说明发生了什么，并给出下一步。",
     },
     group: groups.feedback,
-    source: "packages/ui/src/advanced/notice.tsx",
+    source: "packages/ui/src/basic/notice.tsx",
     fit: "column",
     variants: [views.info, views.warning, views.retry, views.success],
     load: () => import("./foundationAsync").then((module) => ({ default: module.NoticeExample })),

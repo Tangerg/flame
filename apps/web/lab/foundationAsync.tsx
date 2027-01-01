@@ -85,12 +85,25 @@ export function SkeletonTextExample({ locale }: LabExampleProps) {
 export function NoticeExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
   const [state, setState] = useState(variant);
+  const [isClosed, setClosed] = useState(false);
   const saved = state === views.success.id;
   const failed = state === views.retry.id;
   const warning = state === views.warning.id;
+  if (isClosed) return null;
   return (
     <Notice
       status={saved ? "success" : failed ? "danger" : warning ? "warning" : "default"}
+      dismiss={
+        warning
+          ? {
+              label: copy.close,
+              onClick: () => {
+                setClosed(true);
+                observe("close");
+              },
+            }
+          : undefined
+      }
       action={{
         label: saved ? copy.undoSave : failed ? copy.retryRead : copy.save,
         onClick: () => {

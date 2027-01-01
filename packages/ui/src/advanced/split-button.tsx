@@ -6,6 +6,7 @@ import { Dropdown } from "../basic/dropdown";
 import { Icon } from "../basic/font-scale";
 import type { Placement } from "../basic/overlay-placement";
 import { useSharedRef } from "../shared-ref";
+import { ownsPopupFocus } from "./choice-focus";
 
 export type SplitButtonProps = Omit<
   ButtonProps,
@@ -83,15 +84,7 @@ export function SplitButton({
             ref={popup}
             placement={menuPlacement}
             aria-label={menuLabel}
-            finalFocus={() => {
-              const button = trigger.current;
-              if (!button) return false;
-              const doc = button.ownerDocument;
-              return doc.activeElement === doc.body ||
-                popup.current?.contains(doc.activeElement)
-                ? button
-                : false;
-            }}
+            finalFocus={() => ownsPopupFocus(trigger.current, popup.current)}
           >
             <Dropdown.Menu>{menu}</Dropdown.Menu>
           </Dropdown.Popover>

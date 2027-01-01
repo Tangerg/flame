@@ -4,6 +4,7 @@ import {
   CircleCheck,
   CircleInfo,
   ExternalLink,
+  X,
 } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
@@ -33,6 +34,7 @@ const line = "1.5rem";
 // no room beside the text goes under it, not under the icon.
 const styles = stylex.create({
   root: {
+    "--ghost-hang-end": 1,
     display: "flex",
     alignItems: "flex-start",
     gap: space.s2,
@@ -76,7 +78,7 @@ const styles = stylex.create({
   title: { margin: 0, fontWeight: weight.medium, lineHeight: line },
   message: { paddingBlock: space.s0_5 },
   explanation: { color: color.muted },
-  action: { marginBlock: `calc((${line} - var(--control-height-sm)) / 2)` },
+  control: { marginBlock: `calc((${line} - var(--control-height-sm)) / 2)` },
 });
 
 const GLYPHS = {
@@ -94,13 +96,18 @@ export interface NoticeCommand {
   disabled?: boolean;
 }
 
-export type NoticeAction = {
+interface NoticeControlProps {
   finalFocus?: NoticeReturn;
-} & (
-  | (NoticeCommand & { href?: undefined })
-  /** Goes on in the browser. */
-  | { label: string; href: string }
-);
+}
+
+export type NoticeAction = NoticeControlProps &
+  (
+    | (NoticeCommand & { href?: undefined })
+    /** Goes on in the browser. */
+    | { label: string; href: string }
+  );
+
+export type NoticeDismissal = NoticeControlProps & NoticeCommand;
 
 export interface NoticeProps extends Omit<
   ComponentPropsWithRef<"div">,
@@ -111,6 +118,8 @@ export interface NoticeProps extends Omit<
   title?: ReactNode;
   /** The way forward. */
   action?: NoticeAction;
+  /** Closes the notice, whatever becomes of its cause. */
+  dismiss?: NoticeDismissal;
 }
 
 /**
@@ -121,6 +130,7 @@ export function Notice({
   status = "default",
   title,
   action,
+  dismiss,
   className,
   children,
   ...props
@@ -155,13 +165,31 @@ export function Notice({
         </div>
         {action && <NoticeControl {...action} />}
       </div>
+      {dismiss && <Dismissal {...dismiss} />}
     </div>
+  );
+}
+
+function Dismissal({ label, finalFocus, ...command }: NoticeDismissal) {
+  const ref = useNoticeActionFocus(finalFocus);
+  return (
+    <Button
+      ref={ref}
+      variant="ghost"
+      size="sm"
+      isIconOnly
+      aria-label={label}
+      {...command}
+      {...stylex.props(styles.control)}
+    >
+      <Icon glyph={X} size="sm" />
+    </Button>
   );
 }
 
 export function NoticeControl({ label, finalFocus, ...action }: NoticeAction) {
   const ref = useNoticeActionFocus(finalFocus);
-  const placement = stylex.props(styles.action);
+  const placement = stylex.props(styles.control);
   if (action.href === undefined) {
     return (
       <Button ref={ref} variant="tertiary" size="sm" {...action} {...placement}>

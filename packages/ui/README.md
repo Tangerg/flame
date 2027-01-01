@@ -477,11 +477,12 @@ top of the dialog, after the row in its record list, or above the list in a
 body so the notice cannot cover the focused row. It has a plane of its own on
 a page only. The `status` of a notice decides how it is announced. Give it a title only when the
 text explains it further, and the way forward as its `action`: a command, or an
-`href` that opens in the browser. Keep what was entered. A success the view
-already shows needs no notice. Read it out with an `Announcement`.
-Set the action's `finalFocus` to return to an editor when the notice goes
+`href` that opens in the browser. Give it a `dismiss` if it can be closed with
+its cause still there. Keep what was entered. A success the view already shows
+needs no notice. Read it out with an `Announcement`.
+Set the `finalFocus` of either to return to an editor when the notice goes
 away. Use a function if the target can change, as when filtering out the
-row that held it. This only moves focus if it is still on the action.
+row that held it. This only moves focus if it is still on that control.
 
 Put a `NoticeTray` above an editor for updates that can wait while the user
 types. Keep each `Item` to one message and at most one action. Give it a
@@ -600,10 +601,11 @@ check in `feedback` even if its record has disappeared.
 
 Render either one only while it is open, inside a `DialogPresence`. It keeps
 what the dialog showed last while the dialog leaves. Focus then returns to the
-control that opened it. When a menu item opened it, or the command takes the
-record away, `useFocusReturn` names the control and falls back to the next
-record, then to the body of the panel. A record that moved out of sight
-meanwhile is scrolled back into it.
+control that opened it, unless something else has taken it meanwhile, such as
+the draft that the command added to. When a menu item opened the dialog, or the
+command takes the record away, `useFocusReturn` names the control and falls
+back to the next record, then to the body of the panel. A record that moved out
+of sight meanwhile is scrolled back into it.
 A dialog that gives way to the next one reports its close too, so `onClose`
 drops only the task it was opened for.
 
@@ -825,10 +827,12 @@ action across the row, any open dialog and the top of the list.
 Say a record's state in words after its name, in `RecordMeta`. A `tone` marks
 the state that needs a look; the usual state needs no word. A record without a
 name goes by the beginning of its text, cut by `shortName`. The whole row
-opens or leads somewhere. Its other commands sit in a `MoreMenu` at the end.
+opens or leads somewhere. Its other commands sit in a `MoreMenu` at the end,
+behind three dots. An `icon` names commands that have one purpose in common.
 Give each `MoreMenu.Item` a label, an icon if it helps, and `onAfterClose` when
 opening a dialog. It receives the trigger, where focus returns when the
-dialog closes. Put a risky command last,
+dialog closes. A menu about what people type names that field in `origin`, and
+a pointer visit from the field then ends there. Put a risky command last,
 mark it as `danger` and confirm deletion in a `ConfirmDialog` that names the
 record.
 
@@ -891,16 +895,18 @@ and it returns with its drafts and where it was scrolled to. Set `slide` to the
 motion of what takes its place, so that it stays in sight until then. Name in
 `fallbackFocus` what takes the focus of a dialog that closes along with it.
 
-Use `SplitView` when one of the open views can stay beside another.
-Keep `active` and the optional `beside` in a single `SplitSelection`.
-Give each item a stable string `value` and a label. Both selected values
-must be present in the list. Changing focus in a pair changes which view
-receives the actions. The order follows the list. A narrow container
-puts the second pane below the first.
+Use `SplitView` for a set of closable views, one of which can stay beside
+another. Its items are `ViewTab`s, and the caller decides what follows a
+close, as with `ViewTabs`. Keep `active` and the optional `beside` in a single
+`SplitSelection`. Both must be present in the list, which also gives the
+order. Too little room puts the second pane below the first. Switching keeps
+every pane mounted.
 
-Splitting opens the next item or, at the end, the one before it. With
-only one view, `add.create` adds a new item and returns its value.
-Switching keeps every pane mounted.
+Put the commands of a view in a `SplitView.Actions` anywhere inside it. They
+stand at the end of the bar while it is the active one, which follows the
+focus. Splitting shows the next item or, at the end, the one before it. With
+only one view it calls `add.onAdd`, as the button for a new view does, with
+the view that stays in sight. Select the new one once it is in the list.
 
 `useContentVisible` tells a component whether what holds it is shown. Use it to
 pause work and to release any open overlays. An animation without an end rests
@@ -918,6 +924,10 @@ header and use `Tabs.Panel` for each view. The list shows a `ViewMenu`
 when space runs out. Keep the complete name in `title` and give files a
 `path`. Use a short directory in `display.detail` for same-name files.
 Pass a `pin` command to pin an unpinned file.
+
+The arrow keys select the tabs they pass and stay on the strip. `onOpen` tells
+that the reader pressed a tab, with the pointer or with Enter, or chose it in
+the menu. Put the caret into the view then if work in it begins in a field.
 
 The caller decides which views stay open and which one follows a close.
 Delete, Backspace, a middle click and the close action use `onClose`.
@@ -1096,7 +1106,8 @@ the navigation controls.
 
 A `FindBar` shows the current match and the total. For an engine that can only
 say whether it found anything, pass that message in `status` instead. Leave out
-`labels.previous` when the engine can only search forward.
+`labels.previous` when the engine can only search forward. Where the newest
+text stands at the end, such as in a terminal, set `enterLeads="up"`.
 While the reader loads, pass only `pending` in place of results and `onMove`.
 Use `useFindBar` when the page opens the search itself. Call `show()` from
 the trigger or shortcut, then spread `bar` on the mounted `FindBar`.
@@ -1254,8 +1265,8 @@ alternative text, read failures and download policy with the caller.
 
 Use `ImportField` for one local file in a form. It includes its `FormField`,
 a `FileField` and a `FileDrop`. The same `accept` hints guide the native
-picker and filter drops by extension or media type. Dropping several files
-or a type outside that list leaves the selection and its error alone.
+picker and check what it returns or what is dropped, by extension or media
+type. Several files or a type outside that list leave the selection alone.
 A successful pick or drop calls `onValueChange` with a file, clearing calls
 it with `undefined`. Check the content in the caller before using it.
 Choose `FileField` alone when a larger surface already owns drops.

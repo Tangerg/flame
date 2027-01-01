@@ -32,9 +32,10 @@ export interface ViewMenuProps {
   groups: readonly ViewGroup[];
   currentId?: string | null;
   onOpen(id: string, opener: HTMLButtonElement): void;
+  /** Asked with the view that was opened, if any. */
   finalFocus?(
     opener: HTMLButtonElement,
-    opened: boolean,
+    opened: string | undefined,
   ): HTMLElement | boolean;
   trigger?: ReactElement;
 }
@@ -49,14 +50,14 @@ export function ViewMenu({
 }: ViewMenuProps) {
   const opener = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
-  const opened = useRef(false);
+  const opened = useRef<string>(undefined);
   const switching = currentId !== undefined;
   const available = groups.filter((items) => items.length);
   if (!available.length) return null;
   return (
     <Dropdown
       onOpenChange={(open) => {
-        if (open) opened.current = false;
+        if (open) opened.current = undefined;
       }}
     >
       {trigger ? (
@@ -103,7 +104,7 @@ export function ViewMenu({
                 aria-label={display ? title : undefined}
                 onClick={() => {
                   if (!opener.current) return;
-                  opened.current = true;
+                  opened.current = id;
                   onOpen(id, opener.current);
                 }}
               >

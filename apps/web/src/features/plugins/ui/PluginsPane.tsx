@@ -352,7 +352,10 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
                 <CommandNotice
                   command={installing}
                   title={t("plugins.install.failed")}
-                  remedy={{ label: t("common.close"), onClick: () => commands.forget(INSTALLING) }}
+                  dismiss={{
+                    label: t("common.close"),
+                    onClick: () => commands.forget(INSTALLING),
+                  }}
                 />
               ))}
           </>

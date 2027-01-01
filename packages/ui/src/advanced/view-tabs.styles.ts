@@ -73,6 +73,7 @@ export const tabStyles = stylex.create({
   fileTab: { "--tab-measure": "8" },
   qualifiedTab: { "--tab-measure": "10" },
   pinnedTab: { "--tab-pin": `calc(var(--icon-xs) + ${space.s1})` },
+  besideTab: { color: color.foreground },
   tabIcon: {
     opacity: "var(--tab-icon)",
     transitionProperty: "opacity",

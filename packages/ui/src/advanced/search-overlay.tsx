@@ -28,6 +28,7 @@ import {
   type,
   weight,
 } from "../tokens.stylex";
+import { ownsPopupFocus } from "./choice-focus";
 
 const styles = stylex.create({
   place: { paddingBlockStart: space.s24 },
@@ -203,15 +204,7 @@ export function SearchOverlay({
           pending.current = {
             completion: opening.completion,
             deliver: () => {
-              const doc = origin.ownerDocument;
-              const active = doc.activeElement;
-              if (
-                (active === doc.body ||
-                  active === origin ||
-                  popup?.contains(active)) &&
-                origin.isConnected &&
-                !isConcealed(origin)
-              ) {
+              if (ownsPopupFocus(origin, popup) && !isConcealed(origin)) {
                 restore();
               }
             },
@@ -238,14 +231,6 @@ export function SearchOverlay({
           finalFocus={() => {
             if (pending.current || opening?.restore) return false;
             const opener = opening?.origin;
-            const active = document.activeElement;
-            if (
-              active !== document.body &&
-              active !== opener &&
-              !popupRef.current?.contains(active)
-            ) {
-              return false;
-            }
             return availableFocusTarget(opener) ? opener : fallbackFocus();
           }}
           {...stylex.props(styles.place)}
@@ -273,11 +258,8 @@ export function SearchOverlay({
                   pending.current = {
                     completion: opening.completion,
                     deliver: () => {
-                      const doc = popup?.ownerDocument ?? document;
-                      const active = doc.activeElement;
                       if (
-                        (active === doc.body || popup?.contains(active)) &&
-                        opener?.isConnected &&
+                        ownsPopupFocus(opener, popup) &&
                         !isConcealed(opener)
                       ) {
                         if (restore) {

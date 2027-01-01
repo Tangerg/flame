@@ -2,18 +2,22 @@ import { Ellipsis } from "@flame/icons/react";
 import {
   createContext,
   use,
-  useRef,
   type ReactNode,
   type Ref,
   type RefObject,
 } from "react";
 import { Dropdown, type DropdownItemProps } from "../basic/dropdown";
+import { useChoiceFocus, type ChoiceOrigin } from "./choice-focus";
 import { Icon, type IconGlyph } from "../basic/font-scale";
 import { useSharedRef } from "../shared-ref";
 import { Tooltip } from "../basic/tooltip";
 
 export interface MoreMenuProps {
   label: string;
+  /** Tells what the commands are about, instead of three dots for the rest. */
+  icon?: IconGlyph;
+  /** What gets the caret back if the pointer took it from there. */
+  origin?: ChoiceOrigin;
   ref?: Ref<HTMLButtonElement>;
   disabled?: boolean;
   isPending?: boolean;
@@ -26,27 +30,36 @@ const TriggerContext = createContext<RefObject<HTMLButtonElement | null>>({
 
 function MoreMenuRoot({
   label,
+  icon = Ellipsis,
+  origin,
   ref,
   disabled,
   isPending,
   children,
 }: MoreMenuProps) {
-  const trigger = useRef<HTMLButtonElement>(null);
+  const { trigger, popupRef, onOpenChange, finalFocus } =
+    useChoiceFocus(origin);
+  const { ref: triggerRef, ...presses } = trigger;
   return (
-    <Dropdown disabled={disabled || isPending}>
+    <Dropdown disabled={disabled || isPending} onOpenChange={onOpenChange}>
       <Tooltip.Button
-        ref={useSharedRef(trigger, ref)}
+        {...presses}
+        ref={useSharedRef(triggerRef, ref)}
         aria-label={label}
         isPending={isPending}
         variant="ghost"
         size="sm"
         isIconOnly
       >
-        <Icon glyph={Ellipsis} />
+        <Icon glyph={icon} />
       </Tooltip.Button>
-      <Dropdown.Popover placement="bottom end">
+      <Dropdown.Popover
+        ref={popupRef}
+        placement="bottom end"
+        finalFocus={finalFocus}
+      >
         <Dropdown.Menu aria-label={label}>
-          <TriggerContext value={trigger}>{children}</TriggerContext>
+          <TriggerContext value={triggerRef}>{children}</TriggerContext>
         </Dropdown.Menu>
       </Dropdown.Popover>
     </Dropdown>

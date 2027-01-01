@@ -2,6 +2,7 @@ import { Drawer as BaseDrawer } from "@base-ui/react/drawer";
 import * as stylex from "@stylexjs/stylex";
 import { useRef, type ReactElement, type ReactNode } from "react";
 import { ContentVisibility } from "../content-visibility";
+import { ownsFocus } from "../focus";
 import { isImeKey } from "../keyboard";
 import { OVERLAY_SURFACE } from "../control-surface";
 import { OverlayContent } from "../surface-context";
@@ -96,13 +97,8 @@ export function Drawer({
             aria-label={label}
             initialFocus={close}
             finalFocus={() => {
-              const control = opener.current;
-              if (!control) return false;
-              const doc = control.ownerDocument;
-              const active = doc.activeElement;
-              return active === doc.body || popup.current?.contains(active)
-                ? control
-                : false;
+              const isOwn = popup.current && ownsFocus(popup.current);
+              return (isOwn && opener.current) ?? false;
             }}
           >
             <BaseDrawer.Close ref={close} render={closeButton} />

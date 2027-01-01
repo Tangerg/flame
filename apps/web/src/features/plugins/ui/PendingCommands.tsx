@@ -138,7 +138,7 @@ function ComponentCommandRow({
         }
       />
       {evidence && (
-        <Notice action={acknowledge && { label: t("common.close"), onClick: dismiss }}>
+        <Notice dismiss={acknowledge && { label: t("common.close"), onClick: dismiss }}>
           {evidenceText(evidence, t)}
           {evidence.body?.state === "redacted" && ` ${t("plugins.commands.restricted")}`}
         </Notice>
@@ -217,7 +217,7 @@ function PluginCommandRow({
                 : `plugins.commands.${outcome.type}`,
             )
           }
-          action={{ label: t("common.close"), onClick: pendingCommands.dismiss }}
+          dismiss={{ label: t("common.close"), onClick: pendingCommands.dismiss }}
         >
           {error ?? t(`plugins.commands.${outcome.type}`)}
         </Notice>

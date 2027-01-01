@@ -92,6 +92,8 @@ export type FindBarProps = {
   labels: { find: string; previous?: string; next: string; close: string };
   query: string;
   onQueryChange(query: string): void;
+  /** Up where the latest match is the last one, and the first to be found. */
+  enterLeads?: "up" | "down";
   onClose(): void;
 } & (
   | {
@@ -112,6 +114,7 @@ export function FindBar({
   labels,
   query,
   onQueryChange,
+  enterLeads = "down",
   current,
   total,
   status,
@@ -120,6 +123,7 @@ export function FindBar({
   onClose,
 }: FindBarProps) {
   const move = !query || total === 0 ? undefined : onMove;
+  const leadsUp = enterLeads === "up";
   return (
     <div
       ref={ref}
@@ -155,7 +159,8 @@ export function FindBar({
             return;
           }
           event.preventDefault();
-          move?.(event.shiftKey && labels.previous ? "previous" : "next");
+          const isUp = event.shiftKey ? !leadsUp : leadsUp;
+          move?.(isUp && labels.previous ? "previous" : "next");
         }}
       />
       <span
@@ -172,7 +177,7 @@ export function FindBar({
       {labels.previous && (
         <Tooltip.Button
           aria-label={labels.previous}
-          shortcut="⇧⏎"
+          shortcut={leadsUp ? "⏎" : "⇧⏎"}
           variant="ghost"
           size="sm"
           isIconOnly
@@ -185,7 +190,7 @@ export function FindBar({
       )}
       <Tooltip.Button
         aria-label={labels.next}
-        shortcut="⏎"
+        shortcut={leadsUp ? "⇧⏎" : "⏎"}
         variant="ghost"
         size="sm"
         isIconOnly

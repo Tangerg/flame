@@ -1,21 +1,25 @@
 import { useRef, type RefObject } from "react";
+import { handoffFocus, ownsFocus } from "../focus";
 
+/** Whether the focus is for a popup to hand back to what opened it. */
 export function ownsPopupFocus(
-  trigger: HTMLElement | null,
+  trigger: HTMLElement | null | undefined,
   popup: HTMLElement | null,
 ): trigger is HTMLElement {
-  if (!trigger?.isConnected) return false;
-  const { activeElement, body } = trigger.ownerDocument;
   return (
-    activeElement === trigger ||
-    activeElement === body ||
-    !!popup?.contains(activeElement)
+    !!trigger?.isConnected &&
+    (ownsFocus(trigger) || (!!popup && ownsFocus(popup)))
   );
 }
 
 export interface ChoiceOrigin {
   field: RefObject<HTMLElement | null>;
-  capture(field: HTMLElement): (() => boolean) | null;
+  /** Puts the caret back where that takes more than the focus. */
+  capture?(field: HTMLElement): (() => boolean) | null;
+}
+
+function captureFocus(field: HTMLElement) {
+  return () => handoffFocus(field.ownerDocument.documentElement, field);
 }
 
 export function useChoiceFocus(origin?: ChoiceOrigin) {
@@ -59,7 +63,7 @@ export function useChoiceFocus(origin?: ChoiceOrigin) {
     onOpenChange(open: boolean) {
       if (!open) return;
       const field = origin?.field.current;
-      const restore = field && origin?.capture(field);
+      const restore = field && (origin.capture ?? captureFocus)(field);
       visit.current = restore ? { restore, resume: fromField.current } : null;
       fromField.current = false;
     },

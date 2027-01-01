@@ -25,7 +25,7 @@ export { caretToEnd, handoffFocus, isConcealed } from "./focus";
 export { useInGlance } from "./glance-place";
 export { HeadingLevel } from "./heading-level";
 export type { ImageSource, ImageViewportLabels } from "./image-view";
-export { isFindKey, isImeKey } from "./keyboard";
+export { findKeyLabel, isFindKey, isImeKey } from "./keyboard";
 export { MarkdownLabelsProvider, type MarkdownLabels } from "./markdown-labels";
 export {
   remarkCallouts,
@@ -142,6 +142,7 @@ export {
   Notice,
   type NoticeAction,
   type NoticeCommand,
+  type NoticeDismissal,
   type NoticeProps,
 } from "./basic/notice";
 export { NumberField, type NumberFieldProps } from "./basic/number-field";

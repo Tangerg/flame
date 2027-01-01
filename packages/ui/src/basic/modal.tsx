@@ -7,13 +7,13 @@ import {
   isValidElement,
   use,
   useLayoutEffect,
+  useRef,
   useState,
   type ComponentProps,
   type ComponentPropsWithRef,
   type CSSProperties,
   type ReactElement,
   type ReactNode,
-  type RefObject,
   type SyntheticEvent,
 } from "react";
 import { clsx } from "clsx";
@@ -23,8 +23,9 @@ import {
   useContentVisible,
   useFallbackFocus,
   VisibleContext,
-  type FallbackFocus,
 } from "../content-visibility";
+import { availableFocusTarget, ownsFocus } from "../focus";
+import { useSharedRef } from "../shared-ref";
 import { reveal } from "./record-focus";
 import { isImeKey } from "../keyboard";
 import { DialogPresenceContext } from "../dialog-presence";
@@ -43,9 +44,11 @@ const LayoutContext = createContext<ModalLayout>({
   isHeld: false,
 });
 
-type FinalFocus = ComponentProps<typeof BaseDialog.Popup>["finalFocus"];
 type CloseType = Parameters<
-  Extract<FinalFocus, (...args: never[]) => unknown>
+  Extract<
+    ComponentProps<typeof BaseDialog.Popup>["finalFocus"],
+    (...args: never[]) => unknown
+  >
 >[0];
 
 export interface ModalBackdropProps extends ComponentPropsWithRef<
@@ -171,6 +174,7 @@ function dialogComponent(
   }
 
   function Container({
+    ref,
     children,
     className,
     placement = "auto",
@@ -180,6 +184,8 @@ function dialogComponent(
   }: ModalContainerProps) {
     const isOwnerVisible = useContentVisible();
     const fallbackFocus = useFallbackFocus();
+    const popupRef = useRef<HTMLDivElement>(null);
+    const sharedRef = useSharedRef(popupRef, ref);
     // A dialog opens in the middle. From the first press or key on its top edge stays
     // where it is, so that content which comes and goes moves nothing above it.
     const [room, setRoom] = useState<number>();
@@ -195,16 +201,34 @@ function dialogComponent(
       // One that rests on the bottom edge grows upwards.
       if (above - parseFloat(marginBottom) < 1) setRoom(above);
     }
+    function returnFocus(closeType: CloseType) {
+      // What opened from the dialog stands in the same portal.
+      const portal = popupRef.current?.closest<HTMLElement>(
+        "[data-base-ui-portal]",
+      );
+      // What took the focus while the dialog left keeps it.
+      if (portal && !ownsFocus(portal)) return false;
+      const target =
+        typeof finalFocus === "function"
+          ? finalFocus(closeType)
+          : typeof finalFocus === "object"
+            ? finalFocus.current
+            : (finalFocus ?? true);
+      if (target === false || target === undefined) return false;
+      const place = target instanceof HTMLElement ? target : undefined;
+      if (isOwnerVisible) {
+        // It can have moved out of sight, and Base UI does not scroll to it.
+        if (place) reveal(place);
+        return target;
+      }
+      return availableFocusTarget(place) ? place : (fallbackFocus() ?? false);
+    }
     return (
       <BaseDialog.Popup
+        ref={sharedRef}
         data-slot={`${block}-container`}
         {...props}
-        finalFocus={
-          isOwnerVisible
-            ? shownFinalFocus(finalFocus)
-            : (closeType) =>
-                hiddenOwnerFinalFocus(finalFocus, closeType, fallbackFocus)
-        }
+        finalFocus={returnFocus}
         className={composeClassName(
           (state) => modalClasses.container(state, layout),
           className,
@@ -282,50 +306,6 @@ function dialogComponent(
     Body: part("body", modalClasses.body),
     Footer: part("footer", modalClasses.footer),
   });
-}
-
-// What a dialog was opened for can move out of sight before it closes, and
-// Base UI returns the focus without scrolling.
-function shownFinalFocus(finalFocus: FinalFocus): FinalFocus {
-  if (!finalFocus || finalFocus === true) return finalFocus;
-  return (closeType) => {
-    const target =
-      typeof finalFocus === "function"
-        ? finalFocus(closeType)
-        : finalFocus.current;
-    if (target instanceof HTMLElement) reveal(target);
-    return target;
-  };
-}
-
-// Base UI returns focus to the opener, which lives in a hidden owner; focusing it would land in
-// content the user cannot see.
-function hiddenOwnerFinalFocus(
-  finalFocus: FinalFocus,
-  closeType: CloseType,
-  fallbackFocus: FallbackFocus,
-): HTMLElement | false | undefined {
-  if (finalFocus === false) return false;
-  let target: HTMLElement | null = null;
-  if (typeof finalFocus === "function") {
-    const resolved = finalFocus(closeType);
-    if (resolved === undefined) return undefined;
-    if (resolved === false) return false;
-    if (resolved instanceof HTMLElement) target = resolved;
-  } else if (finalFocus && finalFocus !== true) {
-    target = finalFocus.current;
-  }
-  if (target && isShown(target)) return target;
-  return fallbackFocus() ?? false;
-}
-
-function isShown(element: HTMLElement): boolean {
-  if (!element.isConnected || element.getClientRects().length === 0) {
-    return false;
-  }
-  // CSS-hidden boxes keep their layout rectangles but cannot hold focus.
-  const { visibility } = getComputedStyle(element);
-  return visibility !== "hidden" && visibility !== "collapse";
 }
 
 export type ModalProps = Omit<BaseDialog.Root.Props, "handle">;

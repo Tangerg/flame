@@ -27,7 +27,9 @@ export function ButtonPrimitive({
   // A control disabled under the user's focus (its own command running, its
   // work done) keeps that focus until the user moves on, instead of dropping it
   // to the document. `focusableWhenDisabled` keeps a control tabbable as well.
-  const focusable = isPending || focusableWhenDisabled || (disabled && focused);
+  const tabbable = isPending || focusableWhenDisabled || (disabled && focused);
+  // A popup gives the focus back to a button that its own choice disabled.
+  const focusable = tabbable || (disabled && !!props["aria-haspopup"]);
   return (
     <BaseButton
       data-control="button"
@@ -43,6 +45,7 @@ export function ButtonPrimitive({
       ref={ref}
       disabled={disabled || isPending}
       focusableWhenDisabled={focusable}
+      tabIndex={focusable && !tabbable ? -1 : props.tabIndex}
       render={(elementProps, state) => (
         <ButtonElement
           {...elementProps}

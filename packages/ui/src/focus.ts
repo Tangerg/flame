@@ -21,6 +21,14 @@ export function availableFocusTarget(
   return target.checkVisibility({ visibilityProperty: true });
 }
 
+/** Whether the focus is in a part or nowhere, and so for that part to place. */
+export function ownsFocus(part: HTMLElement): boolean {
+  const { activeElement, body } = part.ownerDocument;
+  return (
+    !activeElement || activeElement === body || part.contains(activeElement)
+  );
+}
+
 export function handoffFocus(
   source: HTMLElement,
   target: HTMLElement | null | undefined,

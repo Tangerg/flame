@@ -55,7 +55,10 @@ import { vocab } from "../vocabulary";
 export interface ViewTab extends ViewOption {
   file?: { path: string; pinned?: boolean };
   badge?: ReactNode;
+  /** What the title and the icon leave open. The tooltip tells it. */
   description?: string;
+  /** The view is in sight too, beside the selected one. */
+  isBeside?: boolean;
 }
 
 type Selection = {
@@ -77,6 +80,11 @@ export interface ViewTabListProps {
   allLabel: string;
   closeLabel(title: string): string;
   onClose(id: string): void;
+  /**
+   * The reader presses a tab or chooses it in the menu, rather than passing it
+   * with the arrow keys, and so wants to work in its view.
+   */
+  onOpen?(id: string): void;
   closeOthers?: { label: string; onClick(id: string): void };
   closeAll?: { label: string; onClick(): void };
   pin?: { label: string; onClick(id: string): void };
@@ -155,6 +163,7 @@ function SortableTabRow({
   dragging,
   reorderLabel,
   reorderInstructions,
+  onOpen,
   onClose,
 }: {
   tab: ViewTab;
@@ -165,6 +174,7 @@ function SortableTabRow({
   dragging: boolean;
   reorderLabel: string;
   reorderInstructions?: string;
+  onOpen?(id: string): void;
   onClose(source: HTMLElement): void;
 }) {
   const { ref, handleRef, isDragging, isDragSource } = useSortable({
@@ -195,12 +205,14 @@ function SortableTabRow({
         tab.file && styles.fileTab,
         Boolean(tab.display) && styles.qualifiedTab,
         tab.file?.pinned && styles.pinnedTab,
+        tab.isBeside && styles.besideTab,
       )}
     >
       <TabLabel
         tab={tab}
         selected={selected}
         dragging={dragging}
+        onOpen={onOpen}
         onClose={onClose}
       />
       {showHandle && (
@@ -244,11 +256,13 @@ function SortableTabRow({
 function TabLabel({
   tab,
   selected,
+  onOpen,
   onClose,
   dragging,
 }: {
   tab: ViewTab;
   selected: boolean;
+  onOpen?(id: string): void;
   onClose(source: HTMLElement): void;
   dragging: boolean;
 }) {
@@ -261,7 +275,10 @@ function TabLabel({
       delay={500}
       canOpen={() => {
         const node = label.current;
-        return !!file || (node !== null && node.scrollWidth > node.clientWidth);
+        return (
+          !!(file || tab.description) ||
+          (node !== null && node.scrollWidth > node.clientWidth)
+        );
       }}
     >
       <ContextMenu.Trigger
@@ -278,6 +295,7 @@ function TabLabel({
             }}
             onClick={({ currentTarget }) => {
               if (selected) revealActiveTab(currentTarget);
+              onOpen?.(tab.id);
             }}
             onKeyDown={(event) => {
               if (event.key !== "Delete" && event.key !== "Backspace") return;
@@ -322,6 +340,9 @@ function TabLabel({
       />
       <Tooltip.Content placement="bottom">
         {file ? <FilePath path={file.path} variant="wrap" /> : tab.title}
+        {tab.description && (
+          <div {...stylex.props(vocab.muted)}>{tab.description}</div>
+        )}
       </Tooltip.Content>
     </Tooltip>
   );
@@ -414,6 +435,7 @@ function ViewTabList({
   onMouseDown,
   closeLabel,
   onClose,
+  onOpen,
   closeOthers,
   closeAll,
   pin,
@@ -493,7 +515,11 @@ function ViewTabList({
           currentId={value}
           finalFocus={(button, opened) => {
             if (restoreFocus?.()) return false;
-            return (opened && activeViewTab(button)) || true;
+            const tab = opened !== undefined && activeViewTab(button);
+            if (!tab) return true;
+            handoffFocus(tab.ownerDocument.documentElement, tab);
+            onOpen?.(opened);
+            return false;
           }}
           onOpen={(id, button) => {
             if (id === value) {
@@ -568,6 +594,7 @@ function ViewTabList({
                   dragging={dragging}
                   reorderLabel={reorder?.handleLabel(tab.title) ?? tab.title}
                   reorderInstructions={reorder?.instructions}
+                  onOpen={onOpen}
                   onClose={(source) => close(tab, source)}
                 />
                 <ContextMenu.Popover
