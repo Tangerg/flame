@@ -144,7 +144,8 @@ export function createComposer(
         if (focusPresentation === presentation) focusPresentation = null;
       };
     },
-    useText: () => useComposerStore((state) => state.composer.draft.value),
+    useHasWords: () => useComposerStore((state) => state.composer.draft.value.trim() !== ""),
+    useSlashCommand: () => useComposerStore((state) => state.composer.draft.slashCommand?.command),
     usePlainText: () => useComposerStore((state) => state.composer.draft.plainText),
     captureInsertion: (insertion) => {
       const target = editor;

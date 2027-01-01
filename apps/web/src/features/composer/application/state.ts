@@ -101,7 +101,10 @@ export interface ComposerStatePort {
   currentDraft(): ComposerDraft;
   registerEditor(editor: ComposerEditor): () => void;
   checkpoint(content: DraftContent, blocks?: DraftTextBlocks): void;
-  useText(): string;
+  /** Whether anything is typed, apart from what is attached. */
+  useHasWords(): boolean;
+  /** The name of the command the draft runs when sent. */
+  useSlashCommand(): string | undefined;
   /** What the draft says, unless it holds more than text. */
   usePlainText(): string | undefined;
   captureInsertion(

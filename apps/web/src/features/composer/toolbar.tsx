@@ -21,7 +21,6 @@ import { contributeLayout } from "@/extensions/contributeHelpers";
 import { useT } from "@/lib/i18n/index";
 import { useStartupHold } from "@/lib/startup";
 import { definePlugin } from "@/extensions/definePlugin";
-import { useComposerText } from "@/features/composer/public/draft";
 import { ModelPicker } from "@/features/composer/ui/ModelPicker";
 import { useComposerChoiceOrigin } from "@/features/composer/ui/choiceOrigin";
 import { useRuntime } from "@/features/connection/public/runtime";
@@ -37,7 +36,7 @@ function AddToMessageMenu() {
   const t = useT();
   const { acceptsImages, offerStarters } = use(ComposerCapabilities);
   const hasInput = composer.useHasInput();
-  const value = useComposerText();
+  const hasWords = composer.useHasWords();
   return (
     <InsertMenu
       label={t("composer.add")}
@@ -64,7 +63,7 @@ function AddToMessageMenu() {
         label={t("composer.add.command")}
         icon={iconGlyph("command")}
         shortcut="/"
-        unavailable={value.trim() ? t("composer.add.command.startsMessage") : undefined}
+        unavailable={hasWords ? t("composer.add.command.startsMessage") : undefined}
         capture={() => composer.captureInsertion({ kind: "command" })}
       />
       {offerStarters && !hasInput && <StarterItems />}
