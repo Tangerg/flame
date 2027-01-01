@@ -384,8 +384,8 @@ func (c *console) start(ctx context.Context, command string) (*program, error) {
 	if c.ctx.Err() != nil {
 		return nil, refused("the workspace console is shutting down")
 	}
-	open := c.openedLocked(execution.SessionID)
-	if len(open) >= maxPrograms {
+	var replaced string
+	if open := c.openedLocked(execution.SessionID); len(open) >= maxPrograms {
 		finished := slices.IndexFunc(open, func(p *program) bool { return !p.running() })
 		if finished < 0 {
 			names := make([]string, len(open))
@@ -394,12 +394,13 @@ func (c *console) start(ctx context.Context, command string) (*program, error) {
 			}
 			return nil, refused("close one of the open terminals first: " + strings.Join(names, ", "))
 		}
-		delete(c.programs, open[finished].id)
+		replaced = open[finished].id
 	}
 	p, err := startProgram(execution.SessionID, execution.CWD, command)
 	if err != nil {
 		return nil, err
 	}
+	delete(c.programs, replaced)
 	c.programs[p.id] = p
 	c.connections.Go(func() {
 		// The call that opened it may still wait for the program.
