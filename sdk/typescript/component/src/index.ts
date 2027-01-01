@@ -28,7 +28,12 @@ import {
   type WorkspaceRuntime,
   type CatalogEvent,
 } from "@flame/runtime-client";
-import { type IconGlyph, type QuoteSource, useContentVisible } from "@flame/ui";
+import {
+  type IconGlyph,
+  type QuoteSource,
+  type TextSpan,
+  useContentVisible,
+} from "@flame/ui";
 import type {
   AppliedChange,
   CommandOutputPage,
@@ -66,7 +71,9 @@ export {
   ResultCheck,
   confirmationIssue,
   isVersionConflict,
+  type Remedy,
 } from "./commandStatus";
+export { settingsAction } from "./settingsAction";
 export { CursorPager } from "./cursorPager";
 export { useKeptState, useKeptRecords, type KeptStateIssue } from "./keptState";
 export { KeptStateNotice } from "./keptStateNotice";
@@ -211,9 +218,9 @@ export interface CapturedToolResult {
   readonly name: string;
   readonly fn: string;
   readonly fnKind?: "path" | "prose";
-  /** The submitted arguments, including when the owner revised a file edit. */
+  /** The submitted arguments, also when the owner revised them. */
   readonly args: Readonly<Record<string, unknown>>;
-  /** The complete replacement approved for a built-in edit or apply_patch. */
+  /** The complete arguments the owner approved instead. */
   readonly editedArgs?: Readonly<Record<string, unknown>>;
   /** `unknown` may have taken effect. */
   readonly status: "running" | "ok" | "err" | "unknown" | "canceled" | "denied";
@@ -374,11 +381,37 @@ export interface ClientCommand {
   ): void | string | Promise<void | string>;
 }
 
-export interface ComposerSlashHint {
+export interface ComposerSlashInvocation {
+  /** The text after the command. */
+  readonly args: string;
+  readonly hasAttachments: boolean;
+  /** Empties the Composer, which keeps the draft until then. */
+  accept(): void;
+}
+
+export interface ComposerSlashCommand {
   readonly command: string;
   readonly description: string;
   // Usable with no prior conversation; an empty Session may offer it as a start.
   readonly starter?: boolean;
+  /** Carries the command out. Without it, the text goes to the model. */
+  run?(invocation: ComposerSlashInvocation): void | Promise<void>;
+}
+
+/** A message that contains the words of a search. */
+export interface FoundMessage {
+  readonly sessionId: string;
+  readonly itemId: string;
+  readonly sentAt: string;
+  /** The passage with the words, on one line. */
+  readonly excerpt: string;
+  readonly found: readonly TextSpan[];
+}
+
+export interface FoundMessages {
+  readonly messages: readonly FoundMessage[];
+  /** Some Sessions could not be searched yet. */
+  readonly incomplete?: boolean;
 }
 
 export interface TextSelectionInvocation {
@@ -428,13 +461,6 @@ export interface TranscriptSearchInput {
   readonly scrollport: HTMLElement;
   readonly messageSelector: string;
   readonly closeLabel: string;
-  readonly literalSource: {
-    linesAt(element: Element): readonly Element[] | undefined;
-    subscribe(changed: () => void): () => void;
-    styleHighlights(
-      rules: Readonly<Record<string, string>>,
-    ): (ranges: readonly Range[]) => void;
-  };
   presentationOf(element: Element): "assistive" | "action" | undefined;
   isDiagramText(element: Element): element is SVGTextElement;
   requestComplete(hasSearchAnchor?: () => boolean): () => void;
@@ -548,7 +574,12 @@ export type WorkbenchContext = Presentation & {
   // the installed component. Dispatch captures the current
   // Session or draft folder before asynchronous work; withdrawal refuses new dispatches.
   registerCommand(command: ClientCommand): () => void;
-  registerComposerSlashHint(hint: ComposerSlashHint): () => void;
+  registerComposerSlashCommand(command: ComposerSlashCommand): () => void;
+  // One client effect finds the messages of the workbench search. The Host names
+  // their Sessions and opens them.
+  registerMessageSearch(
+    search: (query: string, signal: AbortSignal) => Promise<FoundMessages>,
+  ): () => void;
   registerTextSelectionAction(action: TextSelectionAction): () => void;
   // Client effects observe the Host's settled root-run facts. The captured
   // lifetime joins callbacks and refuses new observations after withdrawal.
@@ -574,6 +605,8 @@ export type SessionComponentContext = Presentation & {
   readonly interaction?: CapturedInteraction;
   readonly captureFocusReturn?: (origin: HTMLElement) => (() => void) | null;
   registerCommand(command: ClientCommand): () => void;
+  // Composer toolbars register the slash commands of their Session.
+  registerComposerSlashCommand(command: ComposerSlashCommand): () => void;
   saveFile(request: SaveFileRequest): Promise<FileSaveResult>;
   compose(composition: ComponentComposition): ReactNode;
 };
@@ -638,6 +671,11 @@ export interface ComponentViews {
     target?: string,
     origin?: HTMLElement,
   ): Promise<void>;
+  /**
+   * Opens this "plugin" among the others, its own "configuration", or the page with the
+   * named `settingsIntent`, such as "model-providers" or "connection".
+   */
+  openSettings(page: string, origin?: HTMLElement): void;
   // Each target this component's view is shown with, the current one first.
   subscribeTarget(listener: (target: string) => void): () => void;
 }
@@ -770,8 +808,9 @@ export function useContextState<T>(
           previous.signal !== signal ||
           previous.subject !== subject ||
           signal.aborted
-        )
+        ) {
           return previous;
+        }
         return {
           ...previous,
           value:
@@ -809,8 +848,9 @@ export function useSessionOpener(
       startOpening(async () => {
         setFailure(undefined);
         try {
-          if ((await openSession(sessionId, options)) === "missing")
+          if ((await openSession(sessionId, options)) === "missing") {
             setFailure({ sessionId });
+          }
         } catch (error) {
           setFailure({ sessionId, error });
         }
@@ -830,8 +870,9 @@ export function useSessionOpener(
 export function contributionTopic(
   context: Pick<Presentation, "binding">,
 ): Topic {
-  if (!context.binding)
+  if (!context.binding) {
     throw new Error("Contribution observation requires a bound source");
+  }
   return { name: "contribution", source: context.binding };
 }
 
@@ -851,8 +892,9 @@ async function watchOnce(
     while (!signal.aborted) {
       const event = await events.next();
       if (signal.aborted) return;
-      if (event.done)
+      if (event.done) {
         throw new RpcConnectionError("Runtime observation ended unexpectedly");
+      }
       changed(event.value);
     }
   } finally {
@@ -1003,7 +1045,7 @@ export function useRuntimeSnapshot<T>(
       unwatched: undefined,
     }));
     const topics = JSON.parse(watched) as Topic[];
-    if (topics.length)
+    if (topics.length) {
       return observeRuntimeSnapshot(context, { topics }, begin, (error) =>
         setState((current) => ({
           loading: false,
@@ -1011,6 +1053,7 @@ export function useRuntimeSnapshot<T>(
           unwatched: error,
         })),
       );
+    }
     const once = new AbortController();
     begin(AbortSignal.any([context.signal, once.signal]));
     return () => once.abort();

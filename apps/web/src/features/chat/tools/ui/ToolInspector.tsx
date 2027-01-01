@@ -1,15 +1,16 @@
 import { prettyJSON } from "@frame/sdk/json";
 import * as stylex from "@stylexjs/stylex";
-import { Component, createRef, useState, type ReactNode } from "react";
-import { StreamPacer, useStreamReveal } from "@/ui/atoms/stream-reveal";
+import { Component, createRef, type ReactNode } from "react";
 import {
   builtinToolName,
   settledApproval,
   toolFileChanges,
 } from "@/features/agent/public/messagePresentation";
-import { type ToolCall } from "@/features/agent/public/sessionView";
+import type { ToolCall } from "@/features/agent/public/sessionView";
+import { AttachedRows } from "@/features/chat/message/ui/MessageAttachments";
 import { useToolSource } from "@/features/plugins/public/tools";
 import { CodeArtifact, useContentVisible } from "@/ui/index";
+import { CommandResult } from "./CommandResult";
 import { originalFileProposal } from "./FileProposal";
 import { Disclosure, vocab, isConcealed } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
@@ -27,7 +28,13 @@ const ti = stylex.create({
     minWidth: 0,
     paddingTop: space.s0_5,
   },
-  result: { minWidth: 0, borderRadius: radius.lg },
+  result: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.s2,
+    minWidth: 0,
+    borderRadius: radius.lg,
+  },
   empty: { margin: 0 },
   notice: {
     display: "inline-flex",
@@ -40,25 +47,19 @@ const ti = stylex.create({
 });
 
 function ToolSource({
-  body,
-  running,
+  body: { text, isJson },
   label,
   copyable = false,
 }: {
   body: ToolInspectorBody;
-  running: boolean;
   label: string;
   copyable?: boolean;
 }) {
-  const [pacer] = useState(() => new StreamPacer(body.text, running));
-  const view = useStreamReveal(body.text, running, "letter", pacer);
-  const active = running || view.text !== body.text || view.arrivals.length > 0;
   return (
     <CodeArtifact
-      lang={body.isJson ? "json" : "text"}
-      code={view.text}
+      lang={isJson ? "json" : "text"}
+      code={text}
       scrollLabel={label}
-      stream={active ? { view, offset: 0 } : undefined}
       copyable={copyable}
     />
   );
@@ -178,11 +179,12 @@ export function ToolInspector({
   if (preview && !unconfirmed && !edited) return preview;
 
   const model = toolInspectorModel(tool);
-  const hasResult = model.result.text !== "";
+  // It tells what was asked for beside what came of it.
+  const isCommand = tool.resultShape === "command";
+  const hasResult = isCommand || model.result.text !== "";
   const resultLabel = t("toolInspector.result");
-  const running = tool.status === "running";
   const showArguments =
-    (edited || builtinToolName(tool) === undefined || tool.status !== "ok") &&
+    (edited || (!isCommand && (builtinToolName(tool) === undefined || tool.status !== "ok"))) &&
     model.args.text !== "";
   const original =
     tool.editedArgs && preview && originalFileProposal(builtinToolName(tool), tool.args, t);
@@ -196,12 +198,7 @@ export function ToolInspector({
   const args =
     original ||
     (showArguments && (
-      <ToolSource
-        body={model.args}
-        running={running}
-        label={argumentsLabel}
-        copyable={unconfirmed}
-      />
+      <ToolSource body={model.args} label={argumentsLabel} copyable={unconfirmed} />
     ));
   const approvedLabel = t("toolInspector.approvedArguments");
   const approved = tool.editedArgs &&
@@ -209,31 +206,32 @@ export function ToolInspector({
       <Disclosure summary={approvedLabel}>
         <ToolSource
           body={{ text: prettyJSON(tool.editedArgs), isJson: true }}
-          running={false}
           label={approvedLabel}
           copyable
         />
       </Disclosure>
     );
-  const result = (
+  const result = isCommand ? (
+    <CommandResult tool={tool} />
+  ) : (
     <>
-      {hasResult && (
-        <ToolSource body={model.result} running={running} label={resultLabel} copyable />
-      )}
+      {hasResult && <ToolSource body={model.result} label={resultLabel} copyable />}
       {model.emptyResult && (
         <p {...stylex.props(ti.empty, vocab.faint, typeStep.uiSm)}>{t(model.emptyResult)}</p>
       )}
     </>
   );
 
+  const attachments = tool.attachments?.map((block, index) => ({ id: String(index), block }));
   const resultPanel =
     preview ??
-    ((hasResult || model.emptyResult || children !== undefined) && (
+    ((hasResult || model.emptyResult || attachments || children !== undefined) && (
       <ToolResultLayout tool={tool} label={resultLabel} visible={visible}>
         {children ? children(result) : result}
+        {attachments && <AttachedRows items={attachments} />}
       </ToolResultLayout>
     ));
-  if (unconfirmed)
+  if (unconfirmed) {
     return (
       <>
         <UnconfirmedTool tool={tool}>{args}</UnconfirmedTool>
@@ -241,6 +239,7 @@ export function ToolInspector({
         {resultPanel}
       </>
     );
+  }
   if (!resultPanel && !args && !approved) return null;
 
   return (

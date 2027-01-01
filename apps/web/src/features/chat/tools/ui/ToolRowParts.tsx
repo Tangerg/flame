@@ -1,6 +1,7 @@
 import { prettyJSON } from "@frame/sdk/json";
 import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
+import type { Request } from "@flame/runtime-client/wire";
 import type { ToolCall } from "@/features/agent/public/sessionView";
 import { builtinToolName, type ToolDetail } from "@/features/agent/public/messagePresentation";
 import { vocab, Button, CopyButton, Tooltip, Icon } from "@flame/ui";
@@ -21,13 +22,13 @@ const styles = stylex.create({
 
 /** What is out of the ordinary about a call. */
 export function ToolStatusMarks(
-  props: { status: ToolCall["status"]; isWaiting?: false } | { status?: never; isWaiting: true },
+  props: { status: ToolCall["status"]; awaits?: never } | { status?: never; awaits: Request },
 ) {
   const t = useT();
-  if (props.isWaiting) {
+  if (props.awaits) {
     return (
       <span data-slot="tool-status" data-tone="warning" {...stylex.props(styles.warning)}>
-        {t("tool.state.waiting")}
+        {t(props.awaits.kind === "question" ? "tool.state.asking" : "tool.state.waiting")}
       </span>
     );
   }

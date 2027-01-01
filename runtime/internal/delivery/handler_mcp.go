@@ -3,6 +3,7 @@ package delivery
 import (
 	"context"
 	"errors"
+	"strconv"
 
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
@@ -125,7 +126,60 @@ func (h *handler) GetMCPAuthorization(ctx context.Context, in protocol.MCPAuthor
 	return &protocol.MCPAuthDetail{Attempt: out, AuthorizationURL: attempt.URL}, nil
 }
 
+func (h *handler) ListMCPResources(ctx context.Context, in protocol.ListMCPResourcesRequest) (*protocol.MCPResources, error) {
+	server, err := mcpserver.ParseName(in.Server)
+	if err != nil {
+		return nil, protocol.InvalidParameters(err)
+	}
+	page, err := h.MCP.Resources(ctx, server, in.From)
+	if err != nil {
+		return nil, wireMCPError(err)
+	}
+	out := &protocol.MCPResources{Resources: make([]protocol.MCPResource, 0, len(page.Resources)), Next: page.Next}
+	for _, resource := range page.Resources {
+		if resource.URI == "" && resource.URITemplate == "" {
+			continue
+		}
+		offered := protocol.MCPResource{
+			URI: resource.URI, URITemplate: resource.URITemplate, Name: resource.Name, Title: resource.Title,
+			Description: resource.Description, MediaType: resource.MediaType,
+		}
+		if resource.Size > 0 {
+			offered.Bytes = strconv.FormatInt(resource.Size, 10)
+		}
+		out.Resources = append(out.Resources, offered)
+	}
+	return out, nil
+}
+
+func (h *handler) ReadMCPResource(ctx context.Context, in protocol.ReadMCPResourceRequest) (*protocol.MCPResourceContents, error) {
+	server, err := mcpserver.ParseName(in.Server)
+	if err != nil {
+		return nil, protocol.InvalidParameters(err)
+	}
+	contents, err := h.MCP.ReadResource(ctx, server, in.URI)
+	if err != nil {
+		return nil, wireMCPError(err)
+	}
+	out := &protocol.MCPResourceContents{Contents: make([]protocol.MCPResourceContent, 0, len(contents))}
+	for _, content := range contents {
+		part := protocol.MCPResourceContent{URI: content.URI, MediaType: content.MediaType, Data: content.Data}
+		if content.Data == nil {
+			part.Text = &content.Text
+		}
+		out.Contents = append(out.Contents, part)
+	}
+	return out, nil
+}
+
 func wireMCPError(err error) error {
+	if failed, ok := errors.AsType[*mcpserver.RequestError](err); ok {
+		kind := protocol.ErrServerUnavailable
+		if failed.Refused {
+			kind = protocol.ErrServerRefused
+		}
+		return protocol.NewFailure(kind, failed.Server.String()+" "+failed.Reason, err)
+	}
 	if active, ok := errors.AsType[mcpapp.AuthorizationConflict](err); ok {
 		return protocol.ReferencedFailure(protocol.ErrAuthInProgress, protocol.Ref{Type: "Authorization", ID: active.ID.String()}, active.Error(), err)
 	}

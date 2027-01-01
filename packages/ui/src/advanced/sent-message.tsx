@@ -16,6 +16,7 @@ import { SentMessageRow } from "./message-actions";
 import { draftPlace } from "./draft.stylex";
 import { closestReadingViewport } from "./reading-end";
 import { registerReadingFold } from "./reading-fold";
+import { onResize } from "../resize";
 import { themeTiming } from "../theme-motion";
 import { color, leading, motion, radius, space, type } from "../tokens.stylex";
 
@@ -25,18 +26,12 @@ const FADE_LINES = 3;
 const FADE_MASK = `linear-gradient(to bottom, #000 calc(100% - ${FADE_LINES}lh), transparent calc(100% - 1lh))`;
 
 const styles = stylex.create({
-  sent: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "flex-end",
-    containerType: "inline-size",
-    lineHeight: leading.body,
-  },
+  sent: { lineHeight: leading.body },
   bubble: {
     position: "relative",
     zIndex: 1,
     minWidth: 0,
-    maxInlineSize: "min(100cqi, max(75cqi, 24rem))",
+    maxInlineSize: "100%",
     paddingInline: space.s4,
     paddingBlock: space.s2_5,
     borderRadius: radius.xl,
@@ -46,7 +41,6 @@ const styles = stylex.create({
   editing: {
     [draftPlace.inset]: space.s4,
     width: "100%",
-    maxInlineSize: "none",
   },
   words: { whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
   frame: { position: "relative" },
@@ -176,10 +170,11 @@ function MessageBody({
   function toggleMessage() {
     const element = frame.current;
     if (!element) return;
-    if (!expanded)
+    if (!expanded) {
       element
         .closest<HTMLElement>("[tabindex]")
         ?.focus({ preventScroll: true });
+    }
     if (!hasPreview) {
       transition.current = resizeFold(element, expanded, transition.current);
     }
@@ -191,24 +186,24 @@ function MessageBody({
     const body = content.current;
     if (!element || !body || hasPreview) return;
 
-    const observer = new ResizeObserver(([entry]) => {
+    return onResize([body], () => {
       const limit =
         FOLDED_LINES * parseFloat(getComputedStyle(element).lineHeight);
-      const nextOverflows = entry!.contentRect.height > limit + 1;
-      const retiring = toggle.current;
-      if (
-        !nextOverflows &&
-        retiring &&
-        retiring === retiring.ownerDocument.activeElement
-      ) {
-        element
-          .closest<HTMLElement>("[tabindex]")
-          ?.focus({ preventScroll: true });
-      }
-      flushSync(() => setLong(nextOverflows));
+      const nextOverflows = body.offsetHeight > limit + 1;
+      return () => {
+        const retiring = toggle.current;
+        if (
+          !nextOverflows &&
+          retiring &&
+          retiring === retiring.ownerDocument.activeElement
+        ) {
+          element
+            .closest<HTMLElement>("[tabindex]")
+            ?.focus({ preventScroll: true });
+        }
+        setLong(nextOverflows);
+      };
     });
-    observer.observe(body);
-    return () => observer.disconnect();
   }, [hasPreview]);
 
   useLayoutEffect(() => {
@@ -221,8 +216,9 @@ function MessageBody({
       return;
     }
     const focused = element.ownerDocument.activeElement;
-    if (focused && element.contains(focused))
+    if (focused && element.contains(focused)) {
       focused.scrollIntoView({ block: "nearest" });
+    }
   }, [expanded]);
 
   useLayoutEffect(() => {

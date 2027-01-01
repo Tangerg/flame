@@ -89,10 +89,10 @@ func (t *toolBlock) update(index int, call conversation.ToolCall) {
 	row := &t.rows[index]
 	row.call = call.Clone()
 	row.invocation = invocationPreview(call.Builtin(), call.ArgumentsJSON)
-	// Runtime keeps the proposal as evidence. Only its target reflects an approved edit.
-	if call.Builtin() == builtin.Shell && len(row.invocation) > 0 && call.Command != "" && call.Command != row.invocation[0].Text {
+	if call.Builtin() == builtin.Shell && len(row.invocation) > 0 && len(call.ProposedJSON) > 0 {
+		// The description can still be that of the proposed command.
 		row.call.Summary = ""
-		row.invocation = []toolSection{{Title: "Reviewed command", Language: codeLanguageBash, Text: call.Command}}
+		row.invocation[0].Title = "Reviewed command"
 	}
 	row.log = nil
 	if hasCommandOutput(call) {

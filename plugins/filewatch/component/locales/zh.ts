@@ -8,7 +8,7 @@ export const zh = {
   stop: "停止",
   "state.applying": "正在应用…",
   "state.watching": "正在跟进",
-  inactive: "后台没有运行，文件变化不会得到处理。请到设置里检查这个插件。",
+  inactive: "后台没有运行，文件变化不会得到处理。",
   failed: "跟进已中断",
   rearm: "重新跟进",
   waiting: "有变化还没处理，会自动重试",

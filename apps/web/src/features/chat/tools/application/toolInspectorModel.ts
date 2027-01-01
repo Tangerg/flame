@@ -19,18 +19,13 @@ export function hasToolArguments(tool: Pick<ToolCall, "args">): boolean {
   return Object.keys(tool.args).length > 0;
 }
 
-/** Preserve literal output when rendering a live preview or a settled receipt. */
+/** Preserve literal output when rendering a settled receipt. */
 export function toolInspectorModel(
-  tool: Pick<ToolCall, "args" | "result" | "status" | "lines" | "readWithoutLines">,
+  tool: Pick<ToolCall, "args" | "result" | "status" | "lines" | "readWithoutLines" | "attachments">,
 ): ToolInspectorModel {
   const args = hasToolArguments(tool) ? { text: prettyJSON(tool.args), isJson: true } : emptyBody();
-  const result =
-    tool.result === undefined
-      ? emptyBody()
-      : typeof tool.result === "string"
-        ? { text: tool.result, isJson: false }
-        : { text: prettyJSON(tool.result), isJson: true };
-  if (result.text || tool.status !== "ok") return { args, result };
+  const result = resultBody(tool.result);
+  if (result.text || tool.attachments || tool.status !== "ok") return { args, result };
   if (tool.readWithoutLines === "past-end") {
     return { args, result, emptyResult: "toolInspector.readPastEnd" };
   }
@@ -38,6 +33,13 @@ export function toolInspectorModel(
     return { args, result, emptyResult: "toolInspector.blankReadLine" };
   }
   return { args, result, emptyResult: "toolInspector.noResult" };
+}
+
+function resultBody(result: ToolCall["result"]): ToolInspectorBody {
+  if (result === undefined) return emptyBody();
+  return typeof result === "string"
+    ? { text: result, isJson: false }
+    : { text: prettyJSON(result), isJson: true };
 }
 
 function emptyBody(): ToolInspectorBody {

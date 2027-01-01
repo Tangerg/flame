@@ -229,6 +229,10 @@ func (s *interactionState) retireToolCalls(change treeChange, published []runs.E
 		}
 	}
 	for _, exit := range change.records[scoperun.Exited]() {
+		if calls, called := s.callLifetimes[exit.Process]; called {
+			calls.end()
+			delete(s.callLifetimes, exit.Process)
+		}
 		s.bindings.forgetCalls(exit.Process)
 		maps.DeleteFunc(s.toolMetadata, func(_ string, metadata toolCallMetadata) bool { return metadata.ProcessID == exit.Process })
 	}

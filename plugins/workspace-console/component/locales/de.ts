@@ -49,7 +49,7 @@ export const de: Record<keyof typeof en, string> = {
   screen: "Sichtbare Ausgabe",
   command: "Letzter Befehl",
   status: "Exitcode",
-  raw: "Ausgabe live teilen",
+  output: "Ausgabe live teilen",
   detach: "Trennen",
   reconnect: "Neu verbinden",
   detached:
@@ -62,6 +62,8 @@ export const de: Record<keyof typeof en, string> = {
   terminalControls: "Terminalsteuerung",
   directory: "Arbeitsverzeichnis",
   terminal: "Terminal",
+  closed: "Terminal geschlossen",
+  open: "Öffnen",
   browser: "Browser",
   choose: "Öffne eine Sitzung mit Arbeitsbereich.",
   openTerminal: "Terminal öffnen",
@@ -69,6 +71,7 @@ export const de: Record<keyof typeof en, string> = {
   close: "Stoppen",
   share: "Mit KI teilen",
   unshare: "Freigabe beenden",
+  shared: "Mit KI geteilt",
   unavailable: "Keine Verbindung zur lokalen Konsole des Arbeitsbereichs.",
   stalled:
     "Die Verbindung nimmt keine Eingaben mehr an. Öffne eine neue Sitzung in diesem Bereich.",
@@ -88,8 +91,8 @@ export const de: Record<keyof typeof en, string> = {
   stopBrowser:
     "Die private Sitzung wird beendet und ihre Browserdaten werden gelöscht.",
   invalidAddress: "Gib eine HTTP- oder HTTPS-Adresse ohne Anmeldedaten ein.",
-  rawDetail:
-    "Ein Live-Verweis wird zum Entwurf hinzugefügt. Die KI kann die letzte Ausgabe einschließlich überschriebener Texte lesen.",
+  outputDetail:
+    "Ein Live-Verweis wird zum Entwurf hinzugefügt. Die KI kann den Bildschirm und bis zu 1.000 Zeilen darüber lesen.",
   bodyDetail:
     "Ein Live-Verweis wird zum Entwurf hinzugefügt. Bis zur nächsten Navigation oder zum Neuladen kann die KI den gesamten Seitentext einschließlich nicht sichtbarer Bereiche lesen.",
   pageChanged:

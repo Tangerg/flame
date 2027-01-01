@@ -22,6 +22,7 @@ func (AnswerDecision) wireEnumValues() []string {
 		string(DecisionAllow),
 		string(DecisionDeny),
 		string(DecisionAnswer),
+		string(DecisionDecline),
 		string(DecisionApprovePlan),
 		string(DecisionRequestChanges),
 		string(DecisionRejectPlan),
@@ -185,6 +186,19 @@ func (ContentPurpose) wireEnumValues() []string {
 		string(ContentFile),
 		string(ContentResult),
 		string(ContentContract),
+	}
+}
+
+func (ContextKind) wireEnumValues() []string {
+	return []string{
+		string(ContextInstructions),
+		string(ContextTools),
+		string(ContextState),
+		string(ContextSummary),
+		string(ContextReferences),
+		string(ContextMessages),
+		string(ContextReplies),
+		string(ContextToolResults),
 	}
 }
 

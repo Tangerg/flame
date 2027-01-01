@@ -13,6 +13,14 @@ import (
 	"github.com/Tangerg/scope/jsonschema"
 )
 
+// What the model asks at once stays short enough to answer at a glance.
+const (
+	maximumQuestions        = 4
+	minimumOptions          = 2
+	maximumOptions          = 4
+	maximumHeaderCharacters = 12
+)
+
 type askUserArgs struct {
 	Questions []questionArg `json:"questions" jsonschema:"required,minItems=1" jsonschema_description:"The questions to ask, in the order the user should answer them."`
 }
@@ -26,14 +34,14 @@ type questionArg struct {
 
 func (askUserArgs) JSONSchemaConstraints() jsonschema.Constraints {
 	return jsonschema.Constraints{Properties: map[string]jsonschema.Constraints{
-		"questions": {MaxItems: new(uint64(question.MaximumFields))},
+		"questions": {MaxItems: new(uint64(maximumQuestions))},
 	}}
 }
 
 func (questionArg) JSONSchemaConstraints() jsonschema.Constraints {
 	return jsonschema.Constraints{Properties: map[string]jsonschema.Constraints{
-		"header":  {MaxLength: new(uint64(question.MaximumHeaderCharacters))},
-		"options": {MinItems: new(uint64(question.MinimumChoices)), MaxItems: new(uint64(question.MaximumChoices))},
+		"header":  {MaxLength: new(uint64(maximumHeaderCharacters))},
+		"options": {MinItems: new(uint64(minimumOptions)), MaxItems: new(uint64(maximumOptions))},
 	}}
 }
 
@@ -66,7 +74,7 @@ func NewAskUser() (toolcontract.Tool, error) {
 			Description: fmt.Sprintf("Ask the user up to %d questions and wait for the answers.\n\n"+
 				"Use it only when you cannot continue without a decision, a clarification or information only the user has; do not use it for progress updates or to confirm what the user already asked for. "+
 				"For a multiple-choice question give %d to %d options with your recommended option first; the user can still type their own answer. Omit options for a free-text question.",
-				question.MaximumFields, question.MinimumChoices, question.MaximumChoices),
+				maximumQuestions, minimumOptions, maximumOptions),
 		},
 		userQuestioner{},
 	)
@@ -81,6 +89,9 @@ func (userQuestioner) ask(_ context.Context, args askUserArgs) (transcript.Quest
 }
 
 func (userQuestioner) answered(_ context.Context, asked transcript.Question) (string, error) {
+	if asked.Declined {
+		return "The user declined to answer.", nil
+	}
 	if len(asked.Fields) == 1 {
 		words := asked.Answers[0].Words()
 		if len(words) == 0 {

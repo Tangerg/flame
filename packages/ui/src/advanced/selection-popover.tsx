@@ -57,8 +57,9 @@ function anchorPassage<Value>(
     !contextElement?.isConnected ||
     !reader.isConnected ||
     isConcealed(reader)
-  )
+  ) {
     return null;
+  }
   const range = reader.ownerDocument.createRange();
   range.setStart(startContainer, startOffset);
   range.setEnd(endContainer, endOffset);
@@ -72,8 +73,9 @@ function anchorPassage<Value>(
   const left = box.left - column.left;
   const right = column.right - box.right;
   let placement: LayerPlacement = last ? "bottom" : "top";
-  if (viewport && !multiline && Math.min(left, right) <= 4 * box.height)
+  if (viewport && !multiline && Math.min(left, right) <= 4 * box.height) {
     placement = left <= right ? "left" : "right";
+  }
   const reference = {
     contextElement,
     getBoundingClientRect() {
@@ -158,8 +160,9 @@ function PassageActions<Value>({
                 reference.contextElement.isConnected &&
                 passage.reader.isConnected &&
                 !isConcealed(passage.reader)
-              )
+              ) {
                 action.run(passage.value);
+              }
             }}
           >
             <Icon glyph={action.glyph} size="sm" />
@@ -199,21 +202,24 @@ export function SelectionPopover<Value>({
       if (
         event.target instanceof Element &&
         event.target.closest('[data-slot="selection-popover"]')
-      )
+      ) {
         return;
+      }
       reset();
       if (
         !event.isPrimary ||
         event.button !== 0 ||
         event.pointerType === "touch"
-      )
+      ) {
         return;
+      }
       const node = event.composedPath()[0];
       if (
         node instanceof Element &&
         !node.closest("input,textarea,[contenteditable],button")
-      )
+      ) {
         start = node;
+      }
     };
     const finish = (event: PointerEvent) => {
       const trigger = start;

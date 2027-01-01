@@ -21,10 +21,9 @@ export const de = {
     "Die Aktion wurde abgebrochen und die Steuerung ist beendet",
   "ended.shutdown": "Das Plugin wurde gestoppt und die Steuerung ist beendet",
   ends: "Endet {{time}}",
-  setup:
-    "Es ist keine Steuerungs-Engine festgelegt. Konfiguriere dieses Plugin unter Einstellungen › Plugins und wähle eine installierte ChatGPT-App aus.",
+  setup: "Wähle eine installierte ChatGPT-App als Steuerungs-Engine.",
   stuck:
-    "Sie bedient diesen Computer möglicherweise noch. Sieh an dem Computer nach und deaktiviere und aktiviere dieses Plugin dann unter Einstellungen › Plugins.",
+    "Sie bedient diesen Computer möglicherweise noch. Sieh an dem Computer nach und deaktiviere und aktiviere dieses Plugin dann.",
   "open.duration": "Dauer",
   "open.action": "Steuerung erlauben",
   "open.failed": "Die Steuerung konnte nicht gestartet werden",

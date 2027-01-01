@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
 import { parseJSON, projectNumbers } from "@frame/sdk/json";
 import {
@@ -27,10 +27,10 @@ import {
   type CellValue,
   CELL_VALUE_TYPES,
 } from "../contracts/content";
-import { LIMITS } from "../contracts/limits";
 import { METHODS } from "../contracts/methods";
 import type { DocumentRead } from "./types";
 import {
+  admittedJSON,
   type AuthoringState,
   EDITABLE_KINDS,
   type EditMode,
@@ -69,9 +69,8 @@ export function RevisionEditor({
   const [degrees, setDegrees] = useState("90");
   const [operationsJSON, setOperationsJSON] = useState('{"operations":[]}');
   const [error, setError] = useState<string>();
-  const editable = useMemo(
-    () => inspection.items.filter((entry) => EDITABLE_KINDS.has(entry.kind)),
-    [inspection],
+  const editable = inspection.items.filter((entry) =>
+    EDITABLE_KINDS.has(entry.kind),
   );
   const target =
     mode === "item"
@@ -107,38 +106,29 @@ export function RevisionEditor({
     };
   }
 
-  async function apply() {
+  function apply() {
     if (disabled) return;
     setError(undefined);
+    let source: string;
+    try {
+      source = admittedJSON(editSchemas[format], operations(), t);
+    } catch (cause) {
+      setError(failureText(cause, t));
+      return;
+    }
     const captured = {
       id: document.document.id,
       revision: document.revision.id,
     };
-    try {
-      const parsed = editSchemas[format].safeParse(operations());
-      if (!parsed.success) {
-        throw new Error(
-          parsed.error.issues
-            .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
-            .join("\n"),
-        );
-      }
-      const source = JSON.stringify(parsed.data);
-      if (new TextEncoder().encode(source).length > LIMITS.inputBytes) {
-        throw new Error(t("author.tooLarge"));
-      }
-      await state.run(
-        METHODS.edit,
-        {
-          id: captured.id,
-          expectedRevision: captured.revision,
-          operationsJSON: source,
-        },
-        (revision) => state.selectRevision(revision, captured),
-      );
-    } catch (cause) {
-      if (!state.signal.aborted) setError(failureText(cause, t));
-    }
+    void state.run(
+      METHODS.edit,
+      {
+        id: captured.id,
+        expectedRevision: captured.revision,
+        operationsJSON: source,
+      },
+      (revision) => state.selectRevision(revision, captured),
+    );
   }
 
   return (
@@ -148,7 +138,7 @@ export function RevisionEditor({
       <Form
         onSubmit={(event) => {
           event.preventDefault();
-          void apply();
+          apply();
         }}
       >
         <Select

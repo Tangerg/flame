@@ -46,25 +46,11 @@ func (h *handler) admitStart(ctx context.Context, in protocol.StartRunRequest, i
 		}
 		command.NewSession = &draft
 	case protocol.StartExisting:
-		id, err := sessionParameter(target.SessionID)
+		basis, err := h.openingBasis(ctx, protocol.SessionKey{SessionID: target.SessionID, HistoryID: target.HistoryID}, target.Condition)
 		if err != nil {
 			return err
 		}
-		info, err := h.Sessions.Info(ctx, id)
-		if err != nil {
-			return wireSessionError(err)
-		}
-		if info.HistoryID != target.HistoryID {
-			return protocol.ErrHistoryChanged
-		}
-		action, basis, err := h.startAction(ctx, info)
-		if err != nil {
-			return err
-		}
-		if !matchesCondition(action, target.Condition) {
-			return protocol.ErrConditionStale
-		}
-		command.SessionID = id
+		command.SessionID = basis.SessionID
 		command.Basis = &basis
 	default:
 		return protocol.ErrInvalidParams
@@ -101,6 +87,30 @@ func (h *handler) admitStart(ctx context.Context, in protocol.StartRunRequest, i
 		return wireRunStartError(err)
 	}
 	return nil
+}
+
+// openingBasis is the state in which the caller saw that the Session can start
+// a Run.
+func (h *handler) openingBasis(ctx context.Context, session protocol.SessionKey, condition string) (runs.OpeningBasis, error) {
+	id, err := sessionParameter(session.SessionID)
+	if err != nil {
+		return runs.OpeningBasis{}, err
+	}
+	info, err := h.Sessions.Info(ctx, id)
+	if err != nil {
+		return runs.OpeningBasis{}, wireSessionError(err)
+	}
+	if info.HistoryID != session.HistoryID {
+		return runs.OpeningBasis{}, protocol.ErrHistoryChanged
+	}
+	action, basis, err := h.startAction(ctx, info)
+	if err != nil {
+		return runs.OpeningBasis{}, err
+	}
+	if !matchesCondition(action, condition) {
+		return runs.OpeningBasis{}, protocol.ErrConditionStale
+	}
+	return basis, nil
 }
 
 func bindTrigger(command *runs.StartCommand, trigger protocol.Trigger) error {
@@ -205,7 +215,7 @@ func wireRunStartError(err error) error {
 	if invalid, known := hookConfigurationFailure(err); known {
 		return invalid
 	}
-	if refusal, ok := errors.AsType[*runs.PromptRejectedError](err); ok {
+	if refusal, ok := errors.AsType[*runs.HookRefusalError](err); ok {
 		return protocol.NewFailure(protocol.ErrForbidden, run.Diagnostic(refusal), err)
 	}
 	if missing, ok := errors.AsType[*runs.PluginContextError](err); ok {
@@ -217,6 +227,8 @@ func wireRunStartError(err error) error {
 	switch {
 	case errors.Is(err, runs.ErrOpeningChanged):
 		return protocol.ErrConditionStale
+	case errors.Is(err, runs.ErrNothingToCompact):
+		return protocol.ErrNothingToCompact
 	case errors.Is(err, sessions.ErrUnresolvedHistory):
 		return wireSessionError(err)
 	case errors.Is(err, sessions.ErrMaintenancePending):

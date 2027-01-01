@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type RefObject } from "react";
+import { useLayoutEffect, useState } from "react";
 import { z } from "zod";
 import {
   codeLabels,
@@ -107,17 +107,9 @@ function ElementDetails({ raw, t }: { raw: string; t: Translate }) {
 }
 
 type PreviewProps = PluginComponentProps & {
-  trigger: RefObject<HTMLElement | null>;
   dismiss(): void;
-  returnFocus(): HTMLElement | null | undefined;
+  finalFocus(): HTMLElement | false;
 };
-
-function restore({ trigger, returnFocus }: PreviewProps) {
-  const origin = trigger.current;
-  return origin?.isConnected && !origin.matches(":disabled")
-    ? origin
-    : (returnFocus() ?? false);
-}
 
 function reference(value: TextCapture) {
   return {
@@ -129,8 +121,13 @@ function reference(value: TextCapture) {
   };
 }
 
-export function Snapshot(props: PreviewProps & { value?: TextCapture }) {
-  const { value, dismiss, context, locale } = props;
+export function Snapshot({
+  value,
+  dismiss,
+  finalFocus,
+  context,
+  locale,
+}: PreviewProps & { value?: TextCapture }) {
   const t = useTranslator(catalogs, locale);
   const visible = useContentVisible();
   const [refused, setRefused] = useState(false);
@@ -149,7 +146,7 @@ export function Snapshot(props: PreviewProps & { value?: TextCapture }) {
           }
           closeLabel={t("common.close")}
           onClose={dismiss}
-          finalFocus={() => restore(props)}
+          finalFocus={finalFocus}
           action={
             context.composer && {
               label: t("attach"),
@@ -182,8 +179,13 @@ function imageFile(source: string) {
   return new File([bytes], "viewport.jpg", { type: "image/jpeg" });
 }
 
-export function Screenshot(props: PreviewProps & { value?: ScreenCapture }) {
-  const { value, dismiss, context, locale } = props;
+export function Screenshot({
+  value,
+  dismiss,
+  finalFocus,
+  context,
+  locale,
+}: PreviewProps & { value?: ScreenCapture }) {
   const t = useTranslator(catalogs, locale);
   const [refused, setRefused] = useState(false);
   useLayoutEffect(() => setRefused(false), [value]);
@@ -193,7 +195,7 @@ export function Screenshot(props: PreviewProps & { value?: ScreenCapture }) {
       onOpenChange={(open) => {
         if (!open) dismiss();
       }}
-      finalFocus={() => restore(props)}
+      finalFocus={finalFocus}
       label={value?.title || t("screenshot")}
       labels={imageLabels(t)}
       image={

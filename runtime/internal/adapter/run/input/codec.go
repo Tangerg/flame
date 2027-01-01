@@ -50,7 +50,7 @@ func EncodeResolution(resolution run.InterruptResolution) (scoperun.Payload, err
 	switch resolution.Type() {
 	case run.InterruptQuestion:
 		value := resolution.Question()
-		wire.Question = &questionAnswerPayload{Values: value.Values(), Review: value.Review()}
+		wire.Question = &questionAnswerPayload{Values: value.Values(), Review: value.Review(), Declined: value.Declined()}
 	case run.InterruptApproval:
 		wire.Approval = resolution.Approval()
 	default:
@@ -90,6 +90,7 @@ type approvalPromptWire struct {
 type questionPromptWire struct {
 	Review   *plan.Review     `json:"review,omitzero"`
 	ToolName string           `json:"toolName"`
+	Asker    *question.Asker  `json:"asker,omitzero"`
 	Fields   []question.Field `json:"fields,omitzero"`
 }
 
@@ -103,7 +104,7 @@ func promptWireFrom(interrupt runs.Interrupt) interruptWire {
 			InputSchema: prompt.InputSchema, CallID: prompt.CallID, Cause: prompt.Cause,
 		}
 	case runs.QuestionPrompt:
-		result.Question = &questionPromptWire{Review: prompt.Review, ToolName: prompt.ToolName, Fields: prompt.Fields}
+		result.Question = &questionPromptWire{Review: prompt.Review, ToolName: prompt.ToolName, Asker: prompt.Asker, Fields: prompt.Fields}
 	}
 	return result
 }
@@ -120,7 +121,8 @@ func (i interruptWire) interrupt() (runs.Interrupt, error) {
 			InputSchema: a.InputSchema, CallID: a.CallID, Arguments: *i.Arguments, Cause: a.Cause,
 		}, nil
 	case i.Question != nil && i.Approval == nil:
-		return runs.QuestionPrompt{Review: i.Question.Review, ToolName: i.Question.ToolName, Arguments: *i.Arguments, Fields: i.Question.Fields}, nil
+		q := i.Question
+		return runs.QuestionPrompt{Review: q.Review, ToolName: q.ToolName, Arguments: *i.Arguments, Asker: q.Asker, Fields: q.Fields}, nil
 	default:
 		return nil, errors.New("exactly one prompt is required")
 	}
@@ -132,22 +134,27 @@ type resolutionPayload struct {
 }
 
 type questionAnswerPayload struct {
-	Values []question.Value `json:"values,omitempty" jsonschema:"minItems=1,oneof_required=values"`
-	Review *plan.Decision   `json:"review,omitempty" jsonschema:"oneof_required=review"`
+	Values   []question.Value `json:"values,omitzero" jsonschema:"oneof_required=values"`
+	Review   *plan.Decision   `json:"review,omitempty" jsonschema:"oneof_required=review"`
+	Declined bool             `json:"declined,omitzero" jsonschema:"oneof_required=declined"`
 }
 
 func (r resolutionPayload) resolution() (run.InterruptResolution, error) {
 	if (r.Question == nil) == (r.Approval == nil) {
 		return run.InterruptResolution{}, errors.New("run input codec: exactly one answer kind is required")
 	}
-	if r.Question != nil {
-		if r.Question.Review != nil {
-			if r.Question.Values != nil {
-				return run.InterruptResolution{}, errors.New("run input codec: review cannot include question values")
-			}
-			return run.NewPlanReviewAnswer(*r.Question.Review)
-		}
-		return run.NewQuestionAnswer(r.Question.Values)
+	if r.Approval != nil {
+		return run.NewApprovalAnswer(*r.Approval)
 	}
-	return run.NewApprovalAnswer(*r.Approval)
+	answer := r.Question
+	switch {
+	case answer.Review != nil && answer.Values == nil && !answer.Declined:
+		return run.NewPlanReviewAnswer(*answer.Review)
+	case answer.Declined && answer.Values == nil && answer.Review == nil:
+		return run.NewQuestionRefusal(), nil
+	case answer.Review == nil && !answer.Declined:
+		return run.NewQuestionAnswer(answer.Values)
+	default:
+		return run.InterruptResolution{}, errors.New("run input codec: a question has one kind of answer")
+	}
 }

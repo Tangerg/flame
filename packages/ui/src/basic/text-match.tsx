@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useLayoutEffect, useRef } from "react";
+import { Fragment, useLayoutEffect, useRef } from "react";
 import { color, radius, surface } from "../tokens.stylex";
 import { observeTextAppearance } from "./text-clipping";
 
@@ -32,8 +32,9 @@ function Lead({ text, start }: { text: string; start: number }) {
     from = segments.containing(from - 1)!.index;
   }
   const word = words.segment(text).containing(from);
-  if (word && word.index < from && word.index + word.segment.length < start)
+  if (word && word.index < from && word.index + word.segment.length < start) {
     from = word.index + word.segment.length;
+  }
   useLayoutEffect(() => {
     const lead = prefix.current;
     const dots = ellipsis.current;
@@ -100,6 +101,33 @@ export function MarkedPhrase({
       )}
       <mark {...stylex.props(styles.match)}>{text.slice(start, end)}</mark>
       {text.slice(end)}
+    </>
+  );
+}
+
+/** A part of a text in UTF-16 units. */
+export interface TextSpan {
+  readonly start: number;
+  readonly end: number;
+}
+
+/** Marks parts that are already known, in the order of the text. */
+export function MarkedSpans({
+  text,
+  spans,
+}: {
+  text: string;
+  spans: readonly TextSpan[];
+}) {
+  return (
+    <>
+      {spans.map(({ start, end }, index) => (
+        <Fragment key={start}>
+          {text.slice(spans[index - 1]?.end, start)}
+          <mark {...stylex.props(styles.match)}>{text.slice(start, end)}</mark>
+        </Fragment>
+      ))}
+      {text.slice(spans.at(-1)?.end)}
     </>
   );
 }

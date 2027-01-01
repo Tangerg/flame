@@ -91,10 +91,10 @@ export function useDiffRead({
   mode: ComparisonMode;
   visible: boolean;
   /** The last comparison of each workspace, shown until the first read is done. */
-  kept?: Map<string, VisualDiff>;
+  kept: Map<string, VisualDiff>;
 }) {
   const [read, setRead] = useState<Read>(() => {
-    const last = kept?.get(workspaceId);
+    const last = kept.get(workspaceId);
     return {
       loading: true,
       accepted: last?.comparison.mode === mode ? last : undefined,
@@ -118,16 +118,13 @@ export function useDiffRead({
       );
       if (signal.aborted) return false;
       const next = parseVisualDiff(diff, accepted.current);
-      kept?.set(workspaceId, next);
+      kept.set(workspaceId, next);
       setRead({ loading: false, accepted: next });
       return true;
     } catch (cause) {
       if (!signal.aborted) {
-        setRead((previous) => ({
-          ...previous,
-          loading: false,
-          error: { cause, mode },
-        }));
+        const error = { cause, mode };
+        setRead((previous) => ({ ...previous, loading: false, error }));
       }
       return false;
     }

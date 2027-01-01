@@ -4,7 +4,6 @@ import {
   createContext,
   useContext,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type ComponentPropsWithRef,
@@ -21,7 +20,7 @@ import { NoticeFocus } from "../notice-focus";
 import { PanelBodyLayout } from "./panel-body-layout";
 import { useSharedRef } from "../shared-ref";
 import { SurfaceContext } from "../surface-context";
-import { BODY, useViewPlace, ViewsContext } from "../view-places";
+import { BODY, usePlaceIn, ViewsContext } from "../view-places";
 import {
   color,
   edge,
@@ -176,7 +175,6 @@ const styles = stylex.create({
     margin: 0,
     color: color.muted,
     maxWidth: "60ch",
-    textWrap: "pretty",
   },
   title: {
     margin: 0,
@@ -231,6 +229,7 @@ const styles = stylex.create({
     alignItems: "center",
     gap: layout.controlGap,
     minWidth: 0,
+    minHeight: layout.controlHeightSm,
   },
   footer: {
     display: "flex",
@@ -369,15 +368,12 @@ export function Panel({
   const compact = useContext(PanelHostContext) === "compact";
   const visible = useContentVisible();
   const [places] = useState(() => new Map<string, number>());
-  const views = useMemo(() => ({ view, places }), [view, places]);
-  const { scroller: body, onScroll } = useViewPlace<HTMLDivElement>(
-    BODY,
-    views,
-  );
+  const views = { view, places };
+  const { scroller: body, onScroll } = usePlaceIn<HTMLDivElement>(views, BODY);
   const attachBody = useSharedRef(body, bodyViewportRef);
   const outlet = useRef<HTMLDivElement>(null);
   const previous = useRef<HTMLElement>(null);
-  const feedback = useMemo(() => ({ outlet, previous, body }), [body]);
+  const feedback = { outlet, previous, body };
   return (
     <section
       {...props}
@@ -555,6 +551,7 @@ export function PanelSection({
   /** Leave it out while the section stands alone and the panel's title says it all. */
   title?: ReactNode;
   description?: ReactNode;
+  /** `false` keeps their room where they come and go. */
   actions?: ReactNode;
 }) {
   const Tag = useHeadingTag();
@@ -573,7 +570,7 @@ export function PanelSection({
             </Tag>
             {description && <Metadata>{description}</Metadata>}
           </div>
-          {actions && (
+          {actions != null && (
             <div {...stylex.props(styles.sectionActions)}>{actions}</div>
           )}
         </div>

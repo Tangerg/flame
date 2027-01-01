@@ -37,6 +37,7 @@ type Runtime interface {
 	Tools
 	Hooks
 	Usage
+	ModelContext
 	RecordLatestFeedback(context.Context, protocol.SessionKey, protocol.Source, jsontext.Value) (string, error)
 }
 
@@ -104,6 +105,12 @@ type Workspaces interface {
 type TaskWorktrees interface {
 	ListTaskWorktrees(context.Context, string) (workspace.TaskCatalog, error)
 	CreateTaskWorktree(context.Context, protocol.CreateTaskRequest) (workspace.TaskDirectory, error)
+}
+
+// ModelContext is what the next message of a session sends to its model.
+type ModelContext interface {
+	MeasureContext(ctx context.Context, sessionID string) (protocol.SessionContext, error)
+	CompactSession(context.Context, protocol.CompactSessionRequest) error
 }
 
 type Usage interface {

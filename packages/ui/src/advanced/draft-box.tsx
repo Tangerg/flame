@@ -1,21 +1,19 @@
 import * as stylex from "@stylexjs/stylex";
-import { useRef, type ReactNode, type Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import { RAISED_SURFACE } from "../control-surface";
 import { raised } from "../control-surface.stylex";
 import { draftPlace } from "./draft.stylex";
 import { DraftInput } from "./draft-input";
 import { FileDrop, type FileDropCue } from "./file-drop";
-import { useSharedRef } from "../shared-ref";
 import { SkeletonText } from "../basic/skeleton";
-import { SuggestionFrameContext } from "./suggestion-popup";
 import { color, draft, leading, motion, space, type } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 
-const compact = "@container composer (width < 480px)";
 const writing =
   ':has(:is([data-slot="draft-input"], [data-slot="draft-frame"]):focus-within, [aria-expanded="true"])';
 const choosing = ':has([data-slot="composer-controls"] [aria-expanded="true"])';
 const adding = ':has([data-slot="draft-actions"][data-follow-up])';
+
 const styles = stylex.create({
   surface: {
     [raised.edge]: {
@@ -31,8 +29,6 @@ const styles = stylex.create({
     [draftPlace.placeholder]: { default: null, [choosing]: 0 },
     display: "flex",
     flexDirection: "column",
-    containerType: "inline-size",
-    containerName: "composer",
     overflow: "hidden",
     backgroundColor: {
       default:
@@ -81,19 +77,20 @@ const styles = stylex.create({
     display: "flex",
     alignItems: "center",
     flexShrink: 0,
-    flexWrap: { default: "nowrap", [compact]: "wrap", [adding]: "wrap" },
+    flexWrap: "wrap",
     justifyContent: "flex-end",
-    rowGap: space.s2,
-    columnGap: { default: space.s2, [compact]: space.s1 },
+    gap: space.s2,
     paddingInline: draft.edge,
     paddingBlockEnd: draft.edge,
   },
+  // Its labels get shorter down to this much, then the second group goes below.
   group: {
     display: "flex",
+    flex: "1 1 8rem",
     alignItems: "center",
     minWidth: 0,
-    maxWidth: "100%",
-    gap: { default: space.s2, [compact]: space.s1 },
+    maxWidth: "max-content",
+    gap: space.s2,
   },
   controls: { marginInlineEnd: "auto" },
   actions: {
@@ -128,11 +125,10 @@ function Box({
   ref,
   ...props
 }: DraftBoxProps) {
-  const box = useRef<HTMLDivElement>(null);
   return (
     <FileDrop
       {...props}
-      ref={useSharedRef(box, ref)}
+      ref={ref}
       drop={drop}
       data-slot="composer-root"
       data-surface-pending={loadingLabel ? "" : undefined}
@@ -159,13 +155,7 @@ function Box({
         }}
       >
         {before}
-        {loadingLabel ? (
-          <SkeletonText label={loadingLabel} />
-        ) : (
-          <SuggestionFrameContext value={box}>
-            {children}
-          </SuggestionFrameContext>
-        )}
+        {loadingLabel ? <SkeletonText label={loadingLabel} /> : children}
       </div>
       {status && (
         <div
@@ -209,3 +199,7 @@ function Box({
   );
 }
 export const DraftBox = Object.assign(Box, { Input: DraftInput });
+
+export function closestDraftBox(element: Element): HTMLElement | null {
+  return element.closest<HTMLElement>('[data-slot="composer-root"]');
+}

@@ -4,7 +4,6 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type PropsWithChildren,
@@ -63,7 +62,7 @@ export function HistoryLoadingProvider({
     },
     [read],
   );
-  const value = useMemo<HistoryLoading>(() => ({ status, load }), [status, load]);
+  const value: HistoryLoading = { status, load };
   return <HistoryLoadingContext value={value}>{children}</HistoryLoadingContext>;
 }
 

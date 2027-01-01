@@ -8,7 +8,7 @@ export const zhTW = {
   stop: "停止",
   "state.applying": "正在套用…",
   "state.watching": "追蹤中",
-  inactive: "背景程序未執行，檔案變更不會被處理。請到設定中檢查這個外掛。",
+  inactive: "背景程序未執行，檔案變更不會被處理。",
   failed: "追蹤已中斷",
   rearm: "重新追蹤",
   waiting: "有變更尚未處理，會自動重試",

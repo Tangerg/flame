@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
   EditList,
@@ -244,10 +244,8 @@ export function SlideChanges({
   onOpen(target: SlideTarget): void;
   t: Translate;
 }) {
-  const items = useMemo(
-    () =>
-      compareSlides(before, after).flatMap((change) => slideItems(change, t)),
-    [before, after, t],
+  const items = compareSlides(before, after).flatMap((change) =>
+    slideItems(change, t),
   );
   return <ChangeList items={items} onOpen={onOpen} t={t} />;
 }
@@ -273,23 +271,19 @@ export function SheetChanges({
   onOpen(target: CellTarget): void;
   t: Translate;
 }) {
-  const items = useMemo(
-    () =>
-      compareSheets(before, after).flatMap(({ sheet, cells }) => {
-        const shown = after.sheets.some((entry) => entry.id === sheet.id);
-        return cells.map((cell): EditItem<CellTarget> => {
-          const lines = textLine(cellText(cell.before), cellText(cell.after));
-          return {
-            key: `${sheet.id}!${cell.ref}`,
-            title: t("sheets.op.setCell", { sheet: sheet.name, ref: cell.ref }),
-            status: lines.length ? undefined : t("changes.type"),
-            lines,
-            target: shown ? { sheet: sheet.id, ref: cell.ref } : undefined,
-          };
-        });
-      }),
-    [before, after, t],
-  );
+  const items = compareSheets(before, after).flatMap(({ sheet, cells }) => {
+    const shown = after.sheets.some((entry) => entry.id === sheet.id);
+    return cells.map((cell): EditItem<CellTarget> => {
+      const lines = textLine(cellText(cell.before), cellText(cell.after));
+      return {
+        key: `${sheet.id}!${cell.ref}`,
+        title: t("sheets.op.setCell", { sheet: sheet.name, ref: cell.ref }),
+        status: lines.length ? undefined : t("changes.type"),
+        lines,
+        target: shown ? { sheet: sheet.id, ref: cell.ref } : undefined,
+      };
+    });
+  });
   return <ChangeList items={items} onOpen={onOpen} t={t} />;
 }
 
@@ -340,54 +334,52 @@ export function BlockChanges({
   onOpen(block: string): void;
   t: Translate;
 }) {
-  const items = useMemo(() => {
-    const numbers = new Map<BlockView, number>([
-      ...numberedParagraphs(before.blocks),
-      ...numberedParagraphs(after.blocks),
-    ]);
-    return compareBlocks(before, after).map(
-      (change, index): EditItem<string> => {
-        const { block } = change;
-        const key = String(index);
-        const number = numbers.get(block);
-        const title = [
-          number && t("docs.paragraph", { number }),
-          block.kind !== "paragraph" ||
-          styleOf(block.style) !== DEFAULT_PARAGRAPH_STYLE
-            ? blockTitle(block, t)
-            : undefined,
-        ]
-          .filter(Boolean)
-          .join(" · ");
-        if (change.type !== "changed") {
-          return {
-            key,
-            title,
-            status: t(`changes.${change.type}`),
-            lines:
-              change.type === "added"
-                ? textLine("", blockText(block))
-                : textLine(blockText(block), ""),
-            target: change.type === "added" ? block.id : undefined,
-          };
-        }
-        // Unchanged text still shows, so a style change names its paragraph.
-        const text = blockText(block);
-        const was = blockText(change.before);
-        const style = styleLine(change.before, block, t);
+  const numbers = new Map<BlockView, number>([
+    ...numberedParagraphs(before.blocks),
+    ...numberedParagraphs(after.blocks),
+  ]);
+  const items = compareBlocks(before, after).map(
+    (change, index): EditItem<string> => {
+      const { block } = change;
+      const key = String(index);
+      const number = numbers.get(block);
+      const title = [
+        number && t("docs.paragraph", { number }),
+        block.kind !== "paragraph" ||
+        styleOf(block.style) !== DEFAULT_PARAGRAPH_STYLE
+          ? blockTitle(block, t)
+          : undefined,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      if (change.type !== "changed") {
         return {
           key,
           title,
-          status:
-            was === text && !style.length ? t("changes.formatting") : undefined,
-          lines: [
-            ...(was || text ? [{ original: was, revised: text }] : []),
-            ...style,
-          ],
-          target: block.id,
+          status: t(`changes.${change.type}`),
+          lines:
+            change.type === "added"
+              ? textLine("", blockText(block))
+              : textLine(blockText(block), ""),
+          target: change.type === "added" ? block.id : undefined,
         };
-      },
-    );
-  }, [before, after, t]);
+      }
+      // Unchanged text still shows, so a style change names its paragraph.
+      const text = blockText(block);
+      const was = blockText(change.before);
+      const style = styleLine(change.before, block, t);
+      return {
+        key,
+        title,
+        status:
+          was === text && !style.length ? t("changes.formatting") : undefined,
+        lines: [
+          ...(was || text ? [{ original: was, revised: text }] : []),
+          ...style,
+        ],
+        target: block.id,
+      };
+    },
+  );
   return <ChangeList items={items} onOpen={onOpen} t={t} />;
 }

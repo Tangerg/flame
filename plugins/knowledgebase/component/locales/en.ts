@@ -240,8 +240,7 @@ export const en = {
     "The embedding model did not answer. Try again in a moment, or check its provider in Settings.",
   "refused.index":
     "The embedding model changed in the meantime. Index the materials again.",
-  "refused.noModel":
-    "No embedding model is set. Choose one in Settings → Model providers.",
+  "refused.noModel": "No embedding model is set.",
   "refused.missing": "This is no longer in the project.",
   "refused.pdf": "This PDF belongs to another project.",
   "refused.pdfText": "This PDF has no readable text.",

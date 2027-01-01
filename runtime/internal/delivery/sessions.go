@@ -8,6 +8,7 @@ const (
 	SessionsList               Name = "sessions.list"
 	SessionsGet                Name = "sessions.get"
 	sessionsSnapshot           Name = "sessions.snapshot"
+	SessionsContext            Name = "sessions.context"
 	SessionsWatch              Name = "sessions.watch"
 	SessionsCreate             Name = "sessions.create"
 	SessionsSetFavorite        Name = "sessions.setFavorite"
@@ -47,6 +48,11 @@ func registerSessions(registry *Registry) {
 		Materializes:    []Name{ItemsList, RunsList, RequestsList, goalsGet},
 		CapabilityRules: descendantsRequireChildRuns("includeChildren"),
 	}, (*handler).GetSessionSnapshot)
+
+	registry.query(MethodMeta{
+		Name: SessionsContext, GoName: "GetSessionContext",
+		Errors: []protocol.ProblemKind{protocol.ErrNotFound},
+	}, (*handler).GetSessionContext)
 
 	registry.subscription(MethodMeta{
 		Name: SessionsWatch, GoName: "WatchSession",

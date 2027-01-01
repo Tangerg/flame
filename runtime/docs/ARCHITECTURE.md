@@ -237,6 +237,14 @@ the same open request and Item.
   split that portion before generation. Combine the summaries in order.
   A failed or truncated generation leaves the conversation intact. Capture
   the provider, model, options and source that will execute each operation.
+- **On request** the same compactor writes the summary between two messages.
+  [Compact](../internal/application/agent/runs/compaction.go) opens a root Run
+  whose only work is that summary, under the admission of a start. The Item and
+  the end of the Run are one commit, so a stop or a failure leaves the
+  conversation as it was.
+  The [shares of a request](../internal/adapter/run/execution/session_context.go)
+  are read from the last recorded request and the current model view. They inform
+  people and never decide when to compact.
 - **While waiting** retain the tree, its build identity, members, input requests,
   Items and approvals. One pause at the root holds the whole tree, and ending it
   releases every member. A continuation retains the surviving Runs' original

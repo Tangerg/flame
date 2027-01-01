@@ -7,6 +7,7 @@ import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { formatFileRef } from "@/features/agent/public/fileRefs";
 import type { ComposerAccess } from "./composer";
 import { selectedSource } from "@/lib/highlight/sourceSelection";
+import { excerptText, isOfMarkdown, selectedExcerpt } from "@/ui/atoms/excerpt";
 import { transcriptSourceAt, transcriptSourceHref } from "@/ui/agent/transcript-source";
 import {
   capturedFileReference,
@@ -34,13 +35,17 @@ export function captureTextSelection(
 ): CapturedTextSelection | null {
   const selection = document.getSelection();
   if (!selection) return null;
+  const excerpt = selectedExcerpt(selection);
+  const isProse = excerpt && isOfMarkdown(excerpt);
   // WebKit can report a collapsed document selection for selected shadow text.
-  const text = selection.toString();
+  const text = isProse ? excerptText(excerpt) : selection.toString();
   if (!text.trim()) return null;
   const shadows = [...document.querySelectorAll(DIFFS_TAG_NAME)].flatMap((element) =>
     element.shadowRoot ? [element.shadowRoot] : [],
   );
-  const range = selection.getComposedRanges({ shadowRoots: shadows })[0];
+  const range = isProse
+    ? new StaticRange(excerpt)
+    : selection.getComposedRanges({ shadowRoots: shadows })[0];
   if (!range || range.collapsed) return null;
   const reader = quotedReaderOf(range.startContainer);
   if (
@@ -48,8 +53,9 @@ export function captureTextSelection(
     reader.host !== quotedReaderOf(range.endContainer)?.host ||
     (trigger && reader.host !== quotedReaderOf(trigger)?.host) ||
     isConcealed(reader.host)
-  )
+  ) {
     return null;
+  }
   const addReference = captureAddReference();
   const composer = { addReference };
   if (reader.source.kind !== "file") {

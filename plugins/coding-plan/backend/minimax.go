@@ -25,6 +25,7 @@ func minimaxPlan(id, origin string) adapter.Definition {
 			model("DeepSeek-Flash", "DeepSeek V4.1 Flash", "high"),
 		),
 		KeyPrefixes: []string{"sk-cp-"},
+		ToolMedia:   func(string) bool { return true },
 		Chat: func(ctx context.Context, client adapter.Client, opts chat.Options) (chat.Streamer, error) {
 			return anthropic.NewMessages(ctx, anthropic.MessagesConfig{
 				APIKey: client.APIKey, BaseURL: client.BaseURL, HTTPClient: client.HTTPClient,

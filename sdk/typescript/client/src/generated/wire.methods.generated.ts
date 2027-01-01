@@ -23,6 +23,8 @@ import type {
   Checkout,
   ChooseRoleRequest,
   CommandLookup,
+  CompactSessionRequest,
+  CompactionStarted,
   ComposeRequest,
   Composition,
   ConfigurePluginRequest,
@@ -80,6 +82,7 @@ import type {
   ListFilePathsRequest,
   ListFilesRequest,
   ListItemsRequest,
+  ListMCPResourcesRequest,
   ListMCPServersRequest,
   ListManagedSkillsRequest,
   ListModelsRequest,
@@ -103,6 +106,8 @@ import type {
   MCPAuthDetail,
   MCPAuthorization,
   MCPAuthorizationRequest,
+  MCPResourceContents,
+  MCPResources,
   MCPServer,
   MCPServerDraft,
   MCPServerTarget,
@@ -150,6 +155,7 @@ import type {
   Publication,
   PutRuleRequest,
   ReadFileRequest,
+  ReadMCPResourceRequest,
   ReadPluginLocaleRequest,
   RealmClosure,
   RealmOpened,
@@ -183,6 +189,7 @@ import type {
   SearchFilesRequest,
   SelectPluginRequest,
   Session,
+  SessionContext,
   SessionDefaults,
   SessionInfo,
   SessionKey,
@@ -269,6 +276,7 @@ const METHOD_NAMES = [
   "sessions.list",
   "sessions.get",
   "sessions.snapshot",
+  "sessions.context",
   "sessions.watch",
   "sessions.create",
   "sessions.update",
@@ -288,6 +296,7 @@ const METHOD_NAMES = [
   "projects.create",
   "projects.update",
   "runs.start",
+  "sessions.compact",
   "runs.respond",
   "runs.cancel",
   "runs.steer",
@@ -332,6 +341,8 @@ const METHOD_NAMES = [
   "mcp.reconnect",
   "mcp.authorize",
   "mcp.authorization",
+  "mcp.resources",
+  "mcp.readResource",
   "host.openRealm",
   "host.acquire",
   "host.seal",
@@ -423,6 +434,7 @@ const VALUE_METHOD_NAMES = [
   "sessions.list",
   "sessions.get",
   "sessions.snapshot",
+  "sessions.context",
   "sessions.watch",
   "sessions.create",
   "sessions.update",
@@ -442,6 +454,7 @@ const VALUE_METHOD_NAMES = [
   "projects.create",
   "projects.update",
   "runs.start",
+  "sessions.compact",
   "runs.respond",
   "runs.cancel",
   "runs.steer",
@@ -486,6 +499,8 @@ const VALUE_METHOD_NAMES = [
   "mcp.reconnect",
   "mcp.authorize",
   "mcp.authorization",
+  "mcp.resources",
+  "mcp.readResource",
   "host.openRealm",
   "host.acquire",
   "host.seal",
@@ -655,6 +670,13 @@ export const WIRE_METHOD_POLICY = {
     returnsDecision: false,
     pagination: "none",
   },
+  "sessions.context": {
+    operation: "query",
+    response: "unary",
+    idempotency: "none",
+    returnsDecision: false,
+    pagination: "none",
+  },
   "sessions.watch": {
     operation: "subscription",
     response: "stream",
@@ -782,6 +804,13 @@ export const WIRE_METHOD_POLICY = {
     pagination: "none",
   },
   "runs.start": {
+    operation: "command",
+    response: "unary",
+    idempotency: "ownerRun",
+    returnsDecision: true,
+    pagination: "none",
+  },
+  "sessions.compact": {
     operation: "command",
     response: "unary",
     idempotency: "ownerRun",
@@ -1090,6 +1119,20 @@ export const WIRE_METHOD_POLICY = {
     pagination: "none",
   },
   "mcp.authorization": {
+    operation: "query",
+    response: "unary",
+    idempotency: "none",
+    returnsDecision: false,
+    pagination: "none",
+  },
+  "mcp.resources": {
+    operation: "query",
+    response: "unary",
+    idempotency: "none",
+    returnsDecision: false,
+    pagination: "none",
+  },
+  "mcp.readResource": {
     operation: "query",
     response: "unary",
     idempotency: "none",
@@ -1682,6 +1725,12 @@ export const WIRE_CAPABILITY_POLICY: {
   "mcp.authorization": [
     { requires: ["mcp"] },
   ],
+  "mcp.resources": [
+    { requires: ["mcp"] },
+  ],
+  "mcp.readResource": [
+    { requires: ["mcp"] },
+  ],
   "host.openRealm": [
     { requires: ["plugins"] },
   ],
@@ -1807,6 +1856,7 @@ export interface WireShapes {
   "sessions.list": { params: ListSessionsRequest; result: PageOfSessionCard };
   "sessions.get": { params: GetSessionRequest; result: SessionInfo };
   "sessions.snapshot": { params: GetSessionSnapshotRequest; result: SessionView };
+  "sessions.context": { params: GetSessionRequest; result: SessionContext };
   "sessions.watch": { params: WatchSessionRequest; result: SessionView };
   "sessions.create": { params: CreateSessionRequest; result: SessionInfo };
   "sessions.update": { params: UpdateSessionRequest; result: Session };
@@ -1826,6 +1876,7 @@ export interface WireShapes {
   "projects.create": { params: CreateProjectRequest; result: Project };
   "projects.update": { params: UpdateProjectRequest; result: Project };
   "runs.start": { params: StartRunRequest; result: Started };
+  "sessions.compact": { params: CompactSessionRequest; result: CompactionStarted };
   "runs.respond": { params: RespondRunRequest; result: Responded };
   "runs.cancel": { params: CancelRunRequest; result: Cancellation };
   "runs.steer": { params: SteerRunRequest; result: Delivery };
@@ -1870,6 +1921,8 @@ export interface WireShapes {
   "mcp.reconnect": { params: MCPServerTarget; result: MCPServer };
   "mcp.authorize": { params: MCPServerTarget; result: MCPAuthorization };
   "mcp.authorization": { params: MCPAuthorizationRequest; result: MCPAuthDetail };
+  "mcp.resources": { params: ListMCPResourcesRequest; result: MCPResources };
+  "mcp.readResource": { params: ReadMCPResourceRequest; result: MCPResourceContents };
   "host.openRealm": { params: OpenRealmRequest; result: RealmOpened };
   "host.acquire": { params: AcquireComponentRequest; result: Use };
   "host.seal": { params: SealRealmRequest; result: RealmClosure };

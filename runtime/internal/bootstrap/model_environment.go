@@ -17,6 +17,7 @@ type modelProviders interface {
 
 type modelEnvironment struct {
 	coordinator  *models.Coordinator
+	chatModels   modeladapter.ChatModels
 	chats        *modeladapter.JournaledChats
 	embedder     *modeladapter.Embedder
 	utilityRole  models.RoleStore
@@ -44,5 +45,5 @@ func buildModelEnvironment(cfg assemblyConfig, registry models.ProviderRegistry,
 	if err != nil {
 		return modelEnvironment{}, fmt.Errorf("runtime: construct model coordinator: %w", err)
 	}
-	return modelEnvironment{coordinator: coordinator, chats: chats, embedder: embedder, utilityRole: utilityRole}, nil
+	return modelEnvironment{coordinator: coordinator, chatModels: providers, chats: chats, embedder: embedder, utilityRole: utilityRole}, nil
 }

@@ -19,6 +19,7 @@ import { clsx } from "clsx";
 import { useContentVisible } from "../content-visibility";
 import { focusBar } from "../focus-bar";
 import { isImeKey } from "../keyboard";
+import { onResize } from "../resize";
 import {
   changesSize,
   readingViewport,
@@ -32,6 +33,8 @@ import {
   scrollReaderWithLocalArrow,
 } from "../reader-selection";
 import { scrollWithHorizontalArrow } from "../basic/scroll-region";
+import { scrollShadow } from "../basic/scroll-shadow";
+import { layout } from "../tokens.stylex";
 
 export interface ReadingState {
   readonly list: ReadingListHandle;
@@ -88,8 +91,9 @@ export function readingRow(
   ) {
     const key = row.dataset.readingKey!;
     const index = state.indexByKey(key);
-    if (index !== undefined && state.elementAtIndex(index)?.contains(row))
+    if (index !== undefined && state.elementAtIndex(index)?.contains(row)) {
       return { index, key };
+    }
   }
   return undefined;
 }
@@ -122,8 +126,9 @@ function selectedRows(root: HTMLElement, selector: string): HTMLElement[] {
     if (active && readingFocus(active) !== "anchor") return [];
     if (start && !start.contains(active) && !active?.contains(start)) return [];
   }
-  if (start && end && root.contains(start) && root.contains(end))
+  if (start && end && root.contains(start) && root.contains(end)) {
     return [start, end];
+  }
   if (!start && !end) return [];
   const range = selection.getRangeAt(0);
   return [...root.querySelectorAll<HTMLElement>(selector)].filter((row) =>
@@ -168,8 +173,9 @@ function useInitialEndPlacement({
     if (height === 0 || Math.abs(height - scrollLength) > 1) return;
     release();
     // A row can grow after initial scrolling while Legend still intends to follow.
-    if (!isAtEnd || !isFollowingEnd)
+    if (!isAtEnd || !isFollowingEnd) {
       void value.scrollToEnd({ animated: false });
+    }
   }, [currentList, release]);
   const onReady = () => {
     if (!readiness.current) return;
@@ -193,48 +199,39 @@ function useInitialEndPlacement({
   };
 }
 
-function useScrollEdges(list: ReadingListHandle | null, visible: boolean) {
-  useLayoutEffect(() => {
-    if (!list || !visible) return;
-    const viewport = list.getScrollableNode();
-    if (!viewport) return;
-    const publishEdges = () => {
-      const remaining = viewport.scrollHeight - viewport.clientHeight;
-      const top = viewport.scrollTop;
-      // Fractional offsets and rubber-band overscroll aren't hidden content.
-      viewport.toggleAttribute("data-scroll-before", remaining > 1 && top > 1);
-      viewport.toggleAttribute(
-        "data-scroll-after",
-        remaining - Math.max(0, top) > 1,
-      );
-    };
-    const observer = new ResizeObserver(publishEdges);
-    observer.observe(viewport);
+// Tells of what moves the end of a list, once it has settled. A disclosure and the scroll
+// that reveals it can move the end in opposite directions during a single layout.
+function onEndMoves(
+  list: ReadingListHandle,
+  viewport: HTMLElement,
+  tell: () => void,
+): () => void {
+  let frame = 0;
+  const schedule = () => {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      tell();
+    });
+  };
+  const { listen } = list.getState();
+  const stops = [
     // Legend resizes the content inside its row observer. Observing that parent
     // again creates a resize loop for each frame of an expanding message.
-    let frame = 0;
-    const schedule = () => {
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        publishEdges();
-      });
-    };
-    const { listen } = list.getState();
-    const stopSize = listen("totalSize", schedule);
-    const stopSpace = listen("anchoredEndSpaceSize", schedule);
-    publishEdges();
-    viewport.addEventListener("scroll", publishEdges, { passive: true });
-    return () => {
-      stopSize();
-      stopSpace();
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      viewport.removeEventListener("scroll", publishEdges);
-      viewport.removeAttribute("data-scroll-before");
-      viewport.removeAttribute("data-scroll-after");
-    };
-  }, [list, visible]);
+    onResize([viewport], schedule),
+    listen("totalSize", schedule),
+    listen("footerSize", schedule),
+    listen("anchoredEndSpaceSize", schedule),
+    listen("isAtEnd", schedule),
+  ];
+  viewport.addEventListener("scroll", schedule, { passive: true });
+  return () => {
+    for (const stop of stops) {
+      stop();
+    }
+    viewport.removeEventListener("scroll", schedule);
+    cancelAnimationFrame(frame);
+  };
 }
 
 function focusedControlBounds(
@@ -264,8 +261,9 @@ function focusedControlBounds(
     }
   }
   const describedBy = control.getAttribute("aria-describedby");
-  if (!describedBy || control.getAttribute("aria-invalid") !== "true")
+  if (!describedBy || control.getAttribute("aria-invalid") !== "true") {
     return controlBounds;
+  }
 
   let { top, bottom } = controlBounds;
   for (const id of describedBy.trim().split(/\s+/)) {
@@ -275,8 +273,9 @@ function focusedControlBounds(
       !row.contains(feedback) ||
       feedback.getAttribute("role") !== "alert" ||
       !feedback.checkVisibility({ visibilityProperty: true })
-    )
+    ) {
       continue;
+    }
     const bounds = feedback.getBoundingClientRect();
     top = Math.min(top, bounds.top);
     bottom = Math.max(bottom, bounds.bottom);
@@ -317,8 +316,9 @@ function useFocusedControlVisible({
         !(active instanceof HTMLElement) ||
         !row.contains(active) ||
         !viewport.contains(row)
-      )
+      ) {
         return;
+      }
       const { clientHeight, scrollHeight, scrollTop } = viewport;
       if (clientHeight === 0) return;
       // The mounted control can move before Legend measures the new item layout.
@@ -349,8 +349,9 @@ function useFocusedControlVisible({
         (taller || active.matches(PASSAGE)) &&
         bounds.top < end &&
         bounds.bottom > start
-      )
+      ) {
         return;
+      }
       const delta =
         bounds.top < start || taller
           ? bounds.top - start
@@ -360,8 +361,9 @@ function useFocusedControlVisible({
         0,
         Math.min(scrollTop + delta, scrollHeight - clientHeight),
       );
-      if (Math.abs(offset - scrollTop) > 0.5)
+      if (Math.abs(offset - scrollTop) > 0.5) {
         void list.scrollToOffset({ offset, animated: false });
+      }
     };
     let frame: number | undefined;
     const requestReveal = () => {
@@ -436,17 +438,21 @@ function readerKeyDown(
       !isReaderKey(event, viewport) ||
       viewport.scrollHeight <= viewport.clientHeight ||
       viewport.ownerDocument.getSelection()?.isCollapsed === false
-    )
+    ) {
       return;
+    }
     event.preventDefault();
-    if (event.key === "Home")
+    if (event.key === "Home") {
       void list.scrollToOffset({ offset: 0, animated: false });
-    else void list.scrollToEnd({ animated: false });
+    } else {
+      void list.scrollToEnd({ animated: false });
+    }
     return;
   }
   if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-    if (event.cancelable && !isImeKey(event.nativeEvent))
+    if (event.cancelable && !isImeKey(event.nativeEvent)) {
       scrollWithHorizontalArrow(event);
+    }
     scrollReaderWithLocalArrow(event);
   } else {
     scrollReaderWithForeignSelection(event, "vertical");
@@ -486,8 +492,9 @@ function restoreFrames(
     if (row === undefined) continue;
     const item: HTMLElement | null = state.elementAtIndex(row);
     const ports = item?.querySelectorAll<HTMLElement>("[data-reading-scroll]");
-    for (const { index, top, left } of offsets)
+    for (const { index, top, left } of offsets) {
       ports?.[index]?.scrollTo({ top, left, behavior: "instant" });
+    }
   }
 }
 
@@ -497,12 +504,13 @@ function alignWindow(list: ReadingListHandle, key: string, offset: number) {
   const actual = list.anchorVisibleContent({ key, hold: false });
   if (!actual) return;
   const delta = Math.round(offset - actual.offset);
-  if (delta)
+  if (delta) {
     void list.scrollToKey({
       key,
       viewOffset: -actual.offset - delta,
       animated: false,
     });
+  }
 }
 
 // Legend hides a new window until it has measured the rows. Keep the old
@@ -512,8 +520,9 @@ function replaceWindow(
   mount: (transition?: ViewTransition) => void,
 ) {
   const doc = node.ownerDocument;
-  if (!doc.startViewTransition || doc.activeViewTransition || doc.hidden)
+  if (!doc.startViewTransition || doc.activeViewTransition || doc.hidden) {
     return mount();
+  }
   node.style.viewTransitionName = "reading-window";
   const transition = doc.startViewTransition(() => {
     flushSync(() => mount(transition));
@@ -521,8 +530,9 @@ function replaceWindow(
   // A fast layout or a reopened search can release the snapshot before
   // WebKit creates its pseudo-elements. Only ready rejects on that path.
   void transition.ready.catch((error: unknown) => {
-    if (!(error instanceof DOMException && error.name === "AbortError"))
+    if (!(error instanceof DOMException && error.name === "AbortError")) {
       throw error;
+    }
   });
   void transition.finished.finally(() => {
     node.style.removeProperty("view-transition-name");
@@ -551,6 +561,7 @@ export function ReadingList<T>({
   renderItem,
   label,
   footer,
+  endRoom,
   header,
   ref,
   wrapped = true,
@@ -571,6 +582,8 @@ export function ReadingList<T>({
   renderItem(item: T, index: number): ReactNode;
   label: string;
   footer?: ReactNode;
+  // Stays free below all of it. A reader with nothing else left to see is at the end.
+  endRoom?: string;
   header?: ReactNode;
   ref?: Ref<ReadingListHandle>;
   // Rows that do not wrap keep their own width, and the list scrolls sideways too.
@@ -632,7 +645,6 @@ export function ReadingList<T>({
   });
   const waitingForInitialEnd = initialEnd.waiting;
   const releaseInitialEnd = initialEnd.release;
-  useScrollEdges(list, visible);
   useEndHeldThroughLayout(list);
   const foldingRows = useRef<ResizeObserver | null>(null);
   const measureRow = useCallback((row: HTMLElement | null) => {
@@ -655,10 +667,10 @@ export function ReadingList<T>({
     keepsPlace,
   });
   // What the reader does in the list leaves them where they are.
-  const stop = useCallback(() => {
+  const stop = () => {
     stay();
     currentList.current?.cancelScroll();
-  }, [stay]);
+  };
   const following = riding || (allowFollow && followsEnd);
   const [composing, setComposing] = useState<string | null>(null);
   const focusOwner = useRef<{ key: string; target: Element } | null>(null);
@@ -677,13 +689,29 @@ export function ReadingList<T>({
     observer.observe(root.current, { childList: true, subtree: true });
     return () => observer.disconnect();
   }, [focused, releaseFocus]);
+  const wheelTurned = useEffectEvent(() => {
+    releaseInitialEnd();
+    stay();
+    retainFocusVisibility.current = false;
+  });
+  useLayoutEffect(() => {
+    const node = root.current!;
+    // Around each scroll of its own, Legend has a listener that can stop the wheel.
+    // Browsers go through the whole list when the only one comes or goes, so one stays.
+    const options = { capture: true, passive: false };
+    node.addEventListener("wheel", wheelTurned, options);
+    return () => node.removeEventListener("wheel", wheelTurned, options);
+  }, []);
   const publish = useEffectEvent(
     (value: ReadingListHandle, atEnd: boolean | undefined) =>
       onFollowChange?.(value, atEnd),
   );
+  const roomBelow = useRef<HTMLDivElement>(null);
   const isAtEnd = useEffectEvent((value: ReadingListHandle) => {
-    const state = value.getState();
-    return state.isAtEnd || (!!space && state.distanceFromEnd <= blank.current);
+    const { isAtEnd, distanceFromEnd } = value.getState();
+    if (isAtEnd) return true;
+    const room = roomBelow.current?.offsetHeight ?? 0;
+    return distanceFromEnd <= room + (space ? blank.current : 0);
   });
   const bind = useCallback(
     (value: ReadingListHandle | null) => {
@@ -705,31 +733,10 @@ export function ReadingList<T>({
       publish(list, true);
       return;
     }
-    publish(list, isAtEnd(list));
-    // A disclosure and the scroll that reveals it can move the edge in
-    // opposite directions during a single layout. Publish the settled edge.
-    let frame: number | undefined;
-    const settle = () => {
-      if (frame !== undefined) return;
-      frame = requestAnimationFrame(() => {
-        frame = undefined;
-        publish(list, isAtEnd(list));
-      });
-    };
-    const { listen } = list.getState();
-    const viewport = list.getScrollableNode();
-    const stops = [
-      listen("isAtEnd", settle),
-      listen("anchoredEndSpaceSize", settle),
-    ];
-    viewport?.addEventListener("scroll", settle, { passive: true });
-    return () => {
-      for (const stop of stops) {
-        stop();
-      }
-      viewport?.removeEventListener("scroll", settle);
-      if (frame !== undefined) cancelAnimationFrame(frame);
-    };
+    const tell = () => publish(list, isAtEnd(list));
+    tell();
+    const viewport = readingViewport(list);
+    if (viewport) return onEndMoves(list, viewport, tell);
   }, [list, waitingForInitialEnd, following]);
   useLayoutEffect(() => {
     if (!list || !visible) return;
@@ -756,8 +763,9 @@ export function ReadingList<T>({
       !node ||
       !list ||
       currentList.current !== list
-    )
+    ) {
       return;
+    }
     const ownsFocus = () => {
       const active = node.ownerDocument.activeElement;
       return (
@@ -776,12 +784,14 @@ export function ReadingList<T>({
       state.data.length <=
         Math.ceil(state.scrollLength / ESTIMATED_ITEM_SIZE) ||
       (state.startBuffered === 0 && state.endBuffered === state.data.length - 1)
-    )
+    ) {
       return;
+    }
     replaceWindow(node, (transition) => {
       // Focus or a new search may have arrived while the snapshot was taken.
-      if (currentList.current === list && ownsFocus())
+      if (currentList.current === list && ownsFocus()) {
         renderedAll.current = true;
+      }
       if (currentList.current !== list || renderedAll.current) {
         transition?.skipTransition();
         return;
@@ -826,8 +836,9 @@ export function ReadingList<T>({
     if (
       keys.length === selected.length &&
       keys.every((key, index) => key === selected[index])
-    )
+    ) {
       return;
+    }
     releaseInitialEnd();
     stop();
     list.anchorVisibleContent({ key: rows[0]!.dataset.readingKey });
@@ -847,8 +858,11 @@ export function ReadingList<T>({
           compact();
         });
       }
-      if (focusOwner.current?.target === (event?.target ?? owner.activeElement))
+      if (
+        focusOwner.current?.target === (event?.target ?? owner.activeElement)
+      ) {
         return;
+      }
       releaseFocus();
     };
     const focusLost = (event: FocusEvent) => {
@@ -890,15 +904,16 @@ export function ReadingList<T>({
   const alwaysRender =
     renderAll && !restoring ? { top: data.length } : { keys: pinned };
   useLayoutEffect(() => {
-    if (!renderAll || restoring || !list || currentList.current !== list)
+    if (!renderAll || restoring || !list || currentList.current !== list) {
       return;
+    }
     const frames = visibleFrames(list);
     const atEnd = list.getState().isAtEnd;
     if (!atEnd) stop();
     const anchor = atEnd ? undefined : list.anchorVisibleContent();
     // Reordering mounted rows can clear inner offsets and truncate a
     // fractional outer scroll position. Re-align before the next paint.
-    if (frames.size || anchor)
+    if (frames.size || anchor) {
       queueMicrotask(() => {
         if (currentList.current !== list) return;
         if (anchor) {
@@ -914,6 +929,7 @@ export function ReadingList<T>({
         }
         restoreFrames(list, frames);
       });
+    }
   }, [list, renderAll, restoring, windowed.anchor]);
   const ready = () => {
     const reader = currentList.current;
@@ -924,6 +940,10 @@ export function ReadingList<T>({
     restoring.transition?.skipTransition();
     setWindowed(({ generation, anchor }) => ({ generation, anchor }));
   };
+  const fades = scrollShadow({
+    size: layout.readingFade,
+    endSize: `max(${layout.readingFade}, var(--reading-end-overlap))`,
+  });
   return (
     <div
       ref={root}
@@ -932,11 +952,6 @@ export function ReadingList<T>({
       data-unwrapped={wrapped ? undefined : ""}
       {...stylex.props(focusBar.surface)}
       onFocusCapture={waitingForInitialEnd ? releaseInitialEnd : undefined}
-      onWheelCapture={() => {
-        releaseInitialEnd();
-        stay();
-        retainFocusVisibility.current = false;
-      }}
       onInputCapture={() => {
         retainFocusVisibility.current = true;
       }}
@@ -954,8 +969,9 @@ export function ReadingList<T>({
       onPointerDownCapture={(event) => {
         releaseInitialEnd();
         stay();
-        if (event.target === readingViewport(list))
+        if (event.target === readingViewport(list)) {
           retainFocusVisibility.current = false;
+        }
       }}
     >
       <LegendList
@@ -970,6 +986,7 @@ export function ReadingList<T>({
         }}
         className={clsx(
           "reading-viewport",
+          fades.className,
           stylex.props(focusBar.pane).className,
           className,
         )}
@@ -994,13 +1011,27 @@ export function ReadingList<T>({
         initialScrollIndex={windowed.anchor ?? undefined}
         alwaysRender={alwaysRender}
         style={{
+          ...fades.style,
           width: "100%",
           height: "100%",
           minHeight: 0,
           flex: 1,
         }}
         ListHeaderComponent={header ? <>{header}</> : undefined}
-        ListFooterComponent={footer ? <>{footer}</> : undefined}
+        ListFooterComponent={
+          footer || endRoom ? (
+            <>
+              {footer}
+              {endRoom && (
+                <div
+                  ref={roomBelow}
+                  aria-hidden="true"
+                  style={{ height: endRoom }}
+                />
+              )}
+            </>
+          ) : undefined
+        }
         renderItem={({ item, index }) => {
           const key = keyExtractor(item);
           return (

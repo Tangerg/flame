@@ -4,7 +4,6 @@ import {
   useContext,
   useId,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -203,7 +202,7 @@ export function RecordPanel({
   }>(undefined);
   const [bar, setBar] = useState<HTMLElement | null>(null);
   const [footer, setFooter] = useState<HTMLElement | null>(null);
-  const context = useMemo(() => ({ bar, footer, body }), [bar, footer]);
+  const context = { bar, footer, body };
   const { openedFrom, finalFocus } = useFocusReturn();
   // Also in a dialog or a menu opened from here.
   const focused = useRef<EventTarget>(null);

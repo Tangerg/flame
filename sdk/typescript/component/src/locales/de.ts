@@ -36,6 +36,7 @@ export const de: Record<string, string> = {
   "common.resultUnavailable":
     "Das Ergebnis der letzten Aktion konnte noch nicht bestätigt werden.",
   "common.checkResult": "Ergebnis prüfen",
+  "common.openSettings": "Einstellungen öffnen",
   "common.keepMine": "Meine Änderung behalten",
   "common.keepCurrent": "Aktuelle Version behalten",
   "common.confirmChanged":

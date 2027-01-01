@@ -29,6 +29,11 @@ command ID. A fork preserves the original proposal and source Session.
 The page follows the Runtime's `skills` topic, which also reports edits to the
 watched `SKILL.md` files. It needs no refresh.
 
+Typing `/` in the Composer offers the Skills that the agent can load in the
+folder of the message. Choosing one writes its name. The message goes to the
+model, which loads that Skill and follows it with the rest of the text as the
+task. A Skill never takes the name of a command.
+
 The provider keeps every review with its draft and its decision. A review stays
 with its provider when another one is selected, in whichever release that
 provider runs. Its proposals wait while it is disabled and end when it is

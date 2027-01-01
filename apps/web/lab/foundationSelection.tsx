@@ -41,8 +41,9 @@ export function SelectionPopoverExample({ locale, variant, observe }: LabExample
       !value?.trim() ||
       !reader.contains(range.startContainer) ||
       !reader.contains(range.endContainer)
-    )
+    ) {
       return null;
+    }
     return { reader, range, value, viewport: long ? scroll.current : null };
   }
   function read(value: string) {

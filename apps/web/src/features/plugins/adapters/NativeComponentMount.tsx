@@ -110,6 +110,7 @@ function ownedInput(
         interaction: host.interaction,
         captureFocusReturn: host.captureFocusReturn,
         registerCommand: host.registerCommand,
+        registerComposerSlashCommand: host.registerComposerSlashCommand,
         compose: host.compose,
         saveFile,
       } satisfies SessionComponentContext);

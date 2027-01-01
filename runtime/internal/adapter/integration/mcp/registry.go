@@ -184,6 +184,7 @@ func (c *connections) beginSessionCloseLocked(session *sdk.ClientSession) *teard
 		if owned.cancelTools != nil {
 			owned.cancelTools()
 		}
+		c.endQuestionsLocked(session)
 		go c.closeSessionAttempt(session, owned, closing)
 	}
 	return closing
@@ -203,6 +204,7 @@ func (c *connections) closeSessionAttempt(
 	owned *ownedSession,
 	closing *teardown,
 ) {
+	c.awaitCalls(session)
 	err := closeOwnedSession(owned)
 	if err != nil {
 		slog.ErrorContext(c.lifetime, "mcp: session retirement failed", telemetry.Error(err))

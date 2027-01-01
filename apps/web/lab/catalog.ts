@@ -59,8 +59,11 @@ export class StoryCatalog {
     const groups = new Map<string, { title: LabText; stories: LabStory[] }>();
     for (const story of this.list(shelf)) {
       const group = groups.get(story.group.en);
-      if (group) group.stories.push(story);
-      else groups.set(story.group.en, { title: story.group, stories: [story] });
+      if (group) {
+        group.stories.push(story);
+      } else {
+        groups.set(story.group.en, { title: story.group, stories: [story] });
+      }
     }
     return [...groups.values()];
   }

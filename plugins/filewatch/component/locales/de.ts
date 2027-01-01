@@ -10,8 +10,7 @@ export const de = {
   stop: "Beenden",
   "state.applying": "Wird angewendet…",
   "state.watching": "Wird beobachtet",
-  inactive:
-    "Der Hintergrundprozess läuft nicht, Änderungen bleiben unbemerkt. Prüfe das Plugin in den Einstellungen.",
+  inactive: "Der Hintergrundprozess läuft nicht, Änderungen bleiben unbemerkt.",
   failed: "Beobachtung unterbrochen",
   rearm: "Erneut beobachten",
   waiting: "Einige Änderungen warten und werden erneut versucht",

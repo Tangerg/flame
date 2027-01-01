@@ -20,7 +20,7 @@ import { queryClient } from "@/lib/queryClient";
 import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 import { nextSingleSessionChange, observeInvalidation, watchCatalog, within } from "./observation";
 import { observeWebCatalog, openWebSession } from "./webSessionFixture";
-import { AGENT_SESSIONS_KEY } from "@/features/agent/public/session";
+import { AGENT_SESSIONS_KEY, type AgentSessionSummary } from "@/features/agent/public/session";
 import { readRuntimeSessionSummaries } from "@/features/agent/adapters/runtimeSessionSummary";
 import { WORKSPACE_FOLDERS_KEY } from "@/features/workspace/public/queries";
 
@@ -94,11 +94,10 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
     const folderKey = [WORKSPACE_FOLDERS_KEY];
     const path = await mkdtemp(join(fixture.root, "catalog-"));
     const workspaceId = await fixture.resolveWorkspaceId(path);
-    const sessions = () =>
-      queryClient.fetchQuery({
-        queryKey: sessionKey,
-        queryFn: ({ signal }) => readRuntimeSessionSummaries(fixture.client, signal),
-      });
+    const listed = (id: string) => () =>
+      queryClient
+        .getQueryData<AgentSessionSummary[]>(sessionKey)
+        ?.some((session) => session.id === id);
     const folders = () =>
       queryClient.fetchQuery({
         queryKey: folderKey,
@@ -106,16 +105,22 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
       });
     const remote = fixture.createRuntimeClient();
     try {
-      await Promise.all([sessions(), folders()]);
+      await Promise.all([
+        queryClient.fetchQuery({
+          queryKey: sessionKey,
+          queryFn: ({ signal }) => readRuntimeSessionSummaries(fixture.client, signal),
+        }),
+        folders(),
+      ]);
       const { id: local } = await web.agent.dependencies.runtime.createSession({ workspaceId });
       expect(queryClient.getQueryState(sessionKey)?.isInvalidated).toBe(false);
       await advance("sessions", "workspaces");
-      expect((await sessions()).some((row) => row.id === local)).toBe(true);
+      await expect.poll(listed(local)).toBe(true);
       expect((await folders()).find((row) => row.id === workspaceId)?.sessionCount).toBe(1);
 
       const other = await remote.sessions.create({ workspaceId });
       await advance("sessions", "workspaces");
-      expect((await sessions()).some((row) => row.id === other.card.session.id)).toBe(true);
+      await expect.poll(listed(other.card.session.id)).toBe(true);
       expect((await folders()).find((row) => row.id === workspaceId)?.sessionCount).toBe(2);
     } finally {
       queryClient.removeQueries({ queryKey: sessionKey });

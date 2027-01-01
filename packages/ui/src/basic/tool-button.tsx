@@ -7,19 +7,10 @@ import { color, fontSize, motion, space } from "../tokens.stylex";
 import { Tooltip } from "./tooltip";
 import { vocab } from "../vocabulary";
 
-const compact = "@container (width < 480px)";
 const styles = stylex.create({
   // It shares a narrow row with others.
-  button: {
-    minWidth: 0,
-    gap: { default: null, [compact]: space.s1 },
-    paddingInline: { default: space.s2, [compact]: space.s1 },
-  },
-  label: {
-    fontSize: { default: null, "@container (width < 380px)": fontSize.uiSm },
-  },
+  button: { minWidth: 0, paddingInline: space.s2 },
   detail: {
-    display: { default: null, "@container (width < 330px)": "none" },
     color: color.muted,
     fontSize: fontSize.uiSm,
     maxWidth: "12ch",
@@ -83,10 +74,7 @@ export function ToolButton({
       size="md"
     >
       {leading}
-      <bdi
-        data-slot="tool-button-label"
-        {...stylex.props(vocab.truncate, styles.label)}
-      >
+      <bdi data-slot="tool-button-label" {...stylex.props(vocab.truncate)}>
         {label}
       </bdi>
       {detail && (

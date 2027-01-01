@@ -1,6 +1,7 @@
 import type { Navigator } from "@/lib/navigation";
 import type { AgentSessionStore } from "./agentSessionStore";
 import type { AgentSessionStatePort } from "@/features/agent/application/session/sessionAccess";
+import type { Message } from "@/features/agent/public/sessionView";
 
 type SessionDraftPort = Pick<
   AgentSessionStatePort,
@@ -10,6 +11,7 @@ type SessionDraftPort = Pick<
   | "startDraft"
   | "beginDraftOpening"
   | "useDraftOpening"
+  | "useOpeningMessage"
   | "useObservedSessionId"
   | "conversationKey"
   | "subscribeDraftOpened"
@@ -34,15 +36,15 @@ export function createSessionDraft(
       if (place) useStore.getState().setDraftPlace(place);
       goToSession("");
     },
-    beginDraftOpening: () => {
+    beginDraftOpening: (message) => {
       if (useStore.getState().draftOpening) return null;
-      let opening: { sessionId?: string } = {};
+      let opening: { message?: Message; sessionId?: string } = { message };
       useStore.getState().setDraftOpening(opening);
       const owned = () => useStore.getState().draftOpening === opening;
       return {
         prepare(sessionId) {
           if (!owned()) return;
-          opening = { sessionId };
+          opening = { message, sessionId };
           useStore.getState().setDraftOpening(opening);
         },
         show() {
@@ -63,6 +65,10 @@ export function createSessionDraft(
       };
     },
     useDraftOpening: () => useStore((state) => state.draftOpening !== null),
+    useOpeningMessage: () => {
+      const isDraft = navigation.useLocation((location) => !location.session);
+      return useStore((state) => (isDraft ? state.draftOpening?.message : undefined));
+    },
     useObservedSessionId: () => {
       const active = navigation.useLocation((location) => location.session);
       return useStore((state) => state.draftOpening?.sessionId) ?? active;

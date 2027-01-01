@@ -93,7 +93,7 @@ export function createAgentViewSelectors(
   function useSupplementedRunId(): string | null {
     return useActiveAgentView((view) => {
       const run = selectCurrentRootRun(view);
-      return run?.status === "running" && !run.stopping ? run.id : null;
+      return run?.status === "running" && !run.stopping && !run.compaction ? run.id : null;
     });
   }
 
@@ -145,22 +145,18 @@ export function createAgentViewSelectors(
 
   function useMessageHistory() {
     const view = useActiveAgentView((current) => current);
-    return useMemo(() => selectMessageHistory(view), [view]);
+    return selectMessageHistory(view);
   }
 
   function useUnknownOutcomes(): readonly UnknownOutcome[] {
     const view = useActiveAgentView((current) => current);
-    return useMemo(() => selectUnknownOutcomes(view), [view]);
+    return selectUnknownOutcomes(view);
   }
 
   function useSteerInputs(): Message[] {
     const messages = useActiveAgentView((view) => view.messages);
-    return useMemo(
-      () =>
-        messages.filter(
-          (message) => message.steer && message.runId === null && !hasSettledSteerFeedback(message),
-        ),
-      [messages],
+    return messages.filter(
+      (message) => message.steer && message.runId === null && !hasSettledSteerFeedback(message),
     );
   }
 

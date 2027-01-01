@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
@@ -165,7 +165,7 @@ export function WorkbookResults({
   dateTime: Intl.DateTimeFormat;
   t: Translate;
 }) {
-  const previous = useMemo(() => transferOf(document), [document]);
+  const previous = transferOf(document);
   const [open, setOpen] = useState(false);
   const [entries, setEntries] = useState<Header[]>();
   const [selected, setSelected] = useState(previous?.sourceWorkbook.id ?? "");
@@ -251,39 +251,21 @@ export function WorkbookResults({
   const old = previous?.sourceWorkbook;
   const repeat =
     repeatRevision === document.revision.id && selected === old?.id;
-  const sourceCells = useMemo(
-    () => active && workbookCells(active.layout),
-    [active],
-  );
-  const targetCells = useMemo(
-    () => active && workbookCells(layout),
-    [active, layout],
-  );
-  const changes = useMemo(() => {
-    if (!active || !sourceCells || !targetCells) return;
-    const mapping = repeat
-      ? previous?.cells
-      : sheet && rangeMapping(sheet, range, target, start);
-    if (mapping) {
-      return preview(
-        sourceCells,
-        active.revision.operation,
-        targetCells,
-        target.id,
-        mapping,
-      );
-    }
-  }, [
-    active,
-    sheet,
-    range,
-    target,
-    start,
-    repeat,
-    previous,
-    sourceCells,
-    targetCells,
-  ]);
+  const sourceCells = active && workbookCells(active.layout);
+  const targetCells = active && workbookCells(layout);
+  const mapping = repeat
+    ? previous?.cells
+    : sheet && rangeMapping(sheet, range, target, start);
+  const changes =
+    active && sourceCells && targetCells && mapping
+      ? preview(
+          sourceCells,
+          active.revision.operation,
+          targetCells,
+          target.id,
+          mapping,
+        )
+      : undefined;
   return (
     <Disclosure open={open} onOpenChange={setOpen} summary={t("cells.title")}>
       {old && (

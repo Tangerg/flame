@@ -7,7 +7,6 @@ import {
   isValidElement,
   use,
   useLayoutEffect,
-  useMemo,
   useState,
   type ComponentProps,
   type ComponentPropsWithRef,
@@ -185,10 +184,7 @@ function dialogComponent(
     // where it is, so that content which comes and goes moves nothing above it.
     const [room, setRoom] = useState<number>();
     const isHeld = room !== undefined;
-    const layout = useMemo(
-      () => ({ size, placement, isHeld }),
-      [size, placement, isHeld],
-    );
+    const layout = { size, placement, isHeld };
     function hold({ currentTarget }: SyntheticEvent) {
       const dialog = currentTarget.querySelector(
         `[data-slot="${block}-dialog"]`,

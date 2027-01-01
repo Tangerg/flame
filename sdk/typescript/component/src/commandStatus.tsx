@@ -20,6 +20,9 @@ type Labels = {
   finalFocus?: NoticeAction["finalFocus"];
 };
 
+/** What helps against a refusal, where more than another attempt does. */
+export type Remedy = (error: unknown) => NoticeAction | undefined;
+
 type Version = string | JSONNumber;
 
 export function isVersionConflict(error: unknown) {
@@ -107,11 +110,13 @@ export function ResultCheck({
 export function CommandStatus({
   command,
   explain = failureText,
+  remedy,
   t,
   finalFocus,
 }: Labels & {
   command?: Check & { unanswered: boolean };
   explain?(error: unknown, t: Translate): string;
+  remedy?: Remedy;
 }) {
   if (!command) return null;
   const { error, unanswered, checking, check } = command;
@@ -127,5 +132,9 @@ export function CommandStatus({
     );
   }
   if (error === undefined) return null;
-  return <Notice status="danger">{explain(error, t)}</Notice>;
+  return (
+    <Notice status="danger" action={remedy?.(error)}>
+      {explain(error, t)}
+    </Notice>
+  );
 }

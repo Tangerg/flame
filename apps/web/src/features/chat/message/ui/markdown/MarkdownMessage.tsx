@@ -1,11 +1,14 @@
-import { use, useLayoutEffect, useMemo, useState } from "react";
+import { use, useLayoutEffect, useState } from "react";
 import type { ProseProps } from "@flame/ui";
 import { useAppearance } from "@/features/theme/public/appearance";
 import { TranscriptReaders } from "@/features/chat/message/ui/TranscriptReaders";
-import { StreamPacer, useStreamReveal, type StreamUnit } from "@/ui/atoms/stream-reveal";
+import { currentText, type LiveText } from "@/lib/liveText";
+import { StreamPacer, useStreamReveal } from "@/ui/atoms/stream-reveal";
 import type { AssistantTextSource, BlockStatus } from "@/features/agent/public/contentBlock";
-import { renderFences, streamingMarkdown } from "./streamMarkdown";
+import { AssistantFences } from "./markdownComponents";
 import { MarkdownBody } from "./MarkdownPresentation";
+import { letterStops, wordStops } from "./markdownStops";
+import { renderFences, type RenderFences } from "./streamMarkdown";
 
 export function markdownStreamId(itemId: string | undefined, assistant?: AssistantTextSource) {
   return assistant
@@ -19,8 +22,14 @@ export function markdownStreamId(itemId: string | undefined, assistant?: Assista
     : itemId;
 }
 
-function smoothUnit(shown: string): StreamUnit {
-  return streamingMarkdown(shown).literal ? "letter" : "word";
+/**
+ * The fences that plugins draw, the same object until one of them changes. It has to be a hook: of a
+ * plain call the compiler assumes that it returns something new for each text.
+ */
+function useRenderFences(text: string, streamId?: string): RenderFences {
+  const shared = use(TranscriptReaders)?.fences;
+  const [own] = useState(() => new Map<string, RenderFences>());
+  return renderFences(text, shared ?? own, streamId);
 }
 
 export function MarkdownMessage({
@@ -30,52 +39,38 @@ export function MarkdownMessage({
   itemId,
   assistant,
 }: {
-  text: string;
+  text: string | LiveText;
   scale: ProseProps["scale"];
   status: BlockStatus;
   itemId?: string;
   assistant?: AssistantTextSource;
 }) {
-  const readers = use(TranscriptReaders);
-  const streams = readers?.streams;
-  const fences = useMemo(() => readers?.fences ?? new Map<string, object>(), [readers]);
-  const streaming = status === "running";
+  const streams = use(TranscriptReaders)?.streams;
+  const streaming = typeof text !== "string";
   const streamId = markdownStreamId(itemId, assistant);
-  const render = useMemo(
-    () =>
-      assistant && {
-        source: assistant,
-        ...renderFences(text, (start, language) => {
-          const key = JSON.stringify([streamId, start, language]);
-          let identity = fences.get(key);
-          if (!identity) {
-            identity = Object.freeze({});
-            fences.set(key, identity);
-          }
-          return identity;
-        }),
-        status,
-      },
-    [assistant, text, status, streamId, fences],
-  );
   const mode = useAppearance((settings) => settings.streamReveal);
+  const reads = mode === "smooth" ? wordStops : letterStops;
   const [pacer] = useState(() => {
-    const existing = streamId && streams?.get(streamId);
-    if (existing && text.startsWith(existing.view.text)) return existing;
-    return new StreamPacer(streaming && streamId ? "" : text, streaming);
+    const known = streamId ? streams?.get(streamId) : undefined;
+    if (known && !known.isBehind && currentText(text).startsWith(known.view.text)) return known;
+    // Only what begins in front of the reader comes from its first word on.
+    return new StreamPacer(text, streaming && streamId && !known ? undefined : reads);
   });
   useLayoutEffect(() => {
     if (!streamId || !streams) return;
-    if (streaming) streams.set(streamId, pacer);
-    else streams.delete(streamId);
+    if (streaming) {
+      streams.set(streamId, pacer);
+    } else {
+      streams.delete(streamId);
+    }
   }, [streamId, streams, streaming, pacer]);
-  const view = useStreamReveal(
-    text,
-    streaming,
-    mode === "smooth" && streamId ? smoothUnit : "letter",
-    pacer,
-    render?.through,
-  );
+  const view = useStreamReveal(text, reads, pacer);
+  const blocks = useRenderFences(assistant ? view.text : "", streamId);
   const pending = streaming || view.text !== text;
-  return <MarkdownBody {...view} scale={scale} pending={pending} render={render} />;
+  const fences = assistant && { source: assistant, status: pending ? "running" : status, blocks };
+  return (
+    <AssistantFences value={fences}>
+      <MarkdownBody view={view} scale={scale} pending={pending} isAnswer={!!assistant} />
+    </AssistantFences>
+  );
 }

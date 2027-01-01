@@ -154,10 +154,11 @@ structured tool output on demand. For a tool body, use
 `readToolResult(client, body, signal)` to read its structured output after
 checking any application limits on `body.resultRef`. The same helper accepts
 an `items.results` record and reads its `content` when stored out of line.
-It never parses ordinary text blocks as structured output. For a declared
-built-in result, `decodeToolResult("SearchResult", value)` checks the wire
-contract before projecting numbers. A search with `complete: false` can
-only report a lower bound, even when no paths remain in its queue.
+It never parses ordinary text blocks as structured output. Pictures and files
+that a tool returned are blocks of `body.result`. For a declared built-in
+result, `decodeToolResult("SearchResult", value)` checks the wire contract
+before projecting numbers. A search with `complete: false` can only report a
+lower bound, even when no paths remain in its queue.
 
 Use `client.content.stage(upload, signal)` and
 `client.content.read(ref, signal)` after discovery. The SDK reserves an upload key
@@ -186,10 +187,9 @@ by user Item ID through `inputs.get`. The `requests` of the view are the
 current answer batch and carry its condition. Preview argument edits and
 remembered rules with `requests.preview` before responding.
 
-On a built-in `edit` or `apply_patch` Item, `body.editedArguments` holds the
-complete replacement approved by the owner, when present. Keep
-`body.arguments` for the original proposal. Only a successful result
-confirms a file change.
+On a tool Item, `body.editedArguments` holds the complete replacement approved
+by the owner, when present. It is what ran. Keep `body.arguments` for the
+original proposal. Only a successful result confirms a file change.
 
 ## Installed providers
 

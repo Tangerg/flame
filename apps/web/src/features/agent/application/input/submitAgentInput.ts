@@ -8,6 +8,7 @@ export function submitAgentInput(
   agentAccess: AgentDependencies,
   sessionId: string,
   input: DraftPart[],
+  rowKey?: string,
 ): Promise<AgentInputSettlement> | null {
   const session = agentAccess.view.getSession(sessionId);
   if (!session?.actions || input.length === 0) return null;
@@ -17,7 +18,7 @@ export function submitAgentInput(
   if (target.kind === "steer") {
     return steerRunningTurn(agentAccess, { ...target, sessionId, input });
   }
-  return session.actions.send(input);
+  return session.actions.send(input, rowKey);
 }
 
 export async function submitCapturedAgentInput(

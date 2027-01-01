@@ -8,8 +8,7 @@ export const es: Record<string, string> = {
   "section.library": "Biblioteca personal",
   "read.failed": "No se pudieron leer los Skills.",
   "off.title": "Este Runtime no ofrece Skills",
-  "off.sub":
-    "En «Ajustes → Conexión», conéctate a un Runtime que admita Skills.",
+  "off.sub": "Conéctate a un Runtime que admita Skills.",
   "folder.none": "Elige una carpeta para ver sus Skills",
   "empty.available": "No hay Skills disponibles",
   "empty.proposals": "No hay propuestas pendientes",

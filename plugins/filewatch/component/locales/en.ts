@@ -10,8 +10,7 @@ export const en = {
   stop: "Stop",
   "state.applying": "Applying…",
   "state.watching": "Watching",
-  inactive:
-    "The background process isn’t running, so changes go unnoticed. Check the plugin in Settings.",
+  inactive: "The background process isn’t running, so changes go unnoticed.",
   failed: "Watching was interrupted",
   rearm: "Watch again",
   waiting: "Some changes are waiting and will be retried",

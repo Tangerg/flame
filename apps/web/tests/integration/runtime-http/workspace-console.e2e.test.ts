@@ -26,6 +26,7 @@ type Packet = {
   seq?: number;
   resume?: string;
   data?: string;
+  exitCode?: number;
   message?: string;
   code?: string;
   reference?: string;
@@ -33,7 +34,12 @@ type Packet = {
   url?: string;
 };
 
-function connect(url: string, origin: string, surface: Surface) {
+function connect(
+  url: string,
+  origin: string,
+  surface: Surface,
+  isResumable = surface === "terminal",
+) {
   // Node's WebSocket constructor accepts an options object with headers.
   const socket = new WebSocket(url, { headers: { Origin: origin } } as unknown as string[]);
   const opened = Promise.withResolvers<void>();
@@ -44,7 +50,9 @@ function connect(url: string, origin: string, surface: Surface) {
         controller.error(error);
         socket.close();
       };
-      const events = consoleEvents(surface, () => fail(new Error(surface + " startup timed out")));
+      const events = consoleEvents(isResumable, () =>
+        fail(new Error(surface + " startup timed out")),
+      );
       socket.addEventListener("open", () => opened.resolve());
       socket.addEventListener("message", (event) => {
         try {
@@ -119,7 +127,11 @@ describe("Workspace Console through the installed package", () => {
         })
       : installation;
     await fixture.client.plugins.setEnabled({ ...installationTarget(configured), enabled: true });
-    for (const name of ["workspace_console_read_terminal", "workspace_console_read_browser_page"]) {
+    for (const name of [
+      "workspace_console_open_terminal",
+      "workspace_console_read_terminal",
+      "workspace_console_read_browser_page",
+    ]) {
       const { identity } = await fixture.awaitTool({ installationId: installation.id }, name);
       await fixture.client.rules.put({
         spec: { tool: identity, scope: "global", subject: { kind: "all" }, decision: "allow" },
@@ -158,7 +170,7 @@ describe("Workspace Console through the installed package", () => {
       sessionId: asSessionId(session.id),
       origin,
       input,
-      issue: (request: typeof input) =>
+      issue: (request: typeof input & { terminal?: string }) =>
         binding.query("flame.workspace-console/channel.v1", request),
     };
   }
@@ -200,16 +212,11 @@ describe("Workspace Console through the installed package", () => {
     return { channel, sessionId: grant.sessionId, resume: ready.resume };
   }
 
-  async function readWithAgent(
-    sessionId: ReturnType<typeof asSessionId>,
-    surface: string,
-    reference: string,
-  ) {
+  async function askAgent(sessionId: ReturnType<typeof asSessionId>, text: string, name: string) {
     const opened = await fixture.client.runs.start({
       target: await fixture.startTarget(sessionId),
-      input: [{ kind: "text", text: "E2E_DOCK_SHARE " + surface + " " + reference }],
+      input: [{ kind: "text", text }],
     });
-    const name = `workspace_console_read_${surface === "terminal" ? "terminal" : "browser_page"}`;
     await expect(awaitRun(fixture.client, opened)).resolves.toMatchObject({
       outcome: { kind: "completed" },
     });
@@ -223,6 +230,17 @@ describe("Workspace Console through the installed package", () => {
     }
     return receipt.body;
   }
+
+  const readWithAgent = (
+    sessionId: ReturnType<typeof asSessionId>,
+    surface: Surface,
+    reference: string,
+  ) =>
+    askAgent(
+      sessionId,
+      `E2E_DOCK_SHARE ${surface} ${reference}`,
+      `workspace_console_read_${surface === "terminal" ? "terminal" : "browser_page"}`,
+    );
 
   async function until(
     channel: ReturnType<typeof connect>,
@@ -289,8 +307,9 @@ describe("Workspace Console through the installed package", () => {
 
   it("delivers terminal exit before a clean close and retires the reconnect token", async () => {
     const { channel, sessionId, resume } = await open("terminal");
-    channel.send({ type: "input", data: "exit 0\r" });
-    await channel.next((packet) => packet.type === "exit", "terminal process exit");
+    channel.send({ type: "input", data: "exit 3\r" });
+    const exit = await channel.next((packet) => packet.type === "exit", "terminal process exit");
+    expect(exit.exitCode).toBe(3);
     await expect(within(channel.closed, "terminal exit close")).resolves.toMatchObject({
       code: 1000,
       wasClean: true,
@@ -344,10 +363,37 @@ describe("Workspace Console through the installed package", () => {
     );
     const revoked = await readWithAgent(sessionId, "terminal", reference);
     expect(revoked.problem?.code).toBe("tool_rejected");
-    expect(JSON.stringify(revoked)).toContain("live share is unavailable");
+    expect(JSON.stringify(revoked)).toContain("nothing open or shared by this name");
     expect(JSON.stringify(revoked)).not.toContain(expected);
     await expect(channel.stop()).resolves.toMatchObject({ code: 1000, wasClean: true });
   }, 30_000);
+
+  it("shows a terminal of the Agent to a person who answers its program", async () => {
+    const { sessionId, origin, input, issue } = await ticket("terminal");
+    const { problem, structured } = await askAgent(
+      sessionId,
+      "E2E_AGENT_TERMINAL",
+      "workspace_console_open_terminal",
+    );
+    expect(problem).toBeUndefined();
+    const { terminal } = structured as { terminal: string };
+    const { url } = await issue({ ...input, terminal });
+    const channel = connect(url, origin, "terminal", false);
+    await within(channel.opened, "Agent terminal handshake");
+    channel.send({ type: "open", width: 90, height: 30 });
+    await channel.ready();
+    const shows = (text: string) =>
+      channel.next((packet) => {
+        if (packet.type !== "screen") return false;
+        channel.send({ type: "ack", seq: packet.seq });
+        return Boolean(packet.data?.includes(text));
+      }, text);
+    expect(await shows("Which station?")).toMatchObject({ width: 90, height: 30 });
+    channel.send({ type: "input", data: "Ningbo\r" });
+    await shows("Tides for Ningbo");
+    const exit = await channel.next((packet) => packet.type === "exit", "the program's exit");
+    expect(exit.exitCode).toBe(3);
+  });
 
   it.runIf(Boolean(process.env.FLAME_WORKSPACE_CONSOLE_TEST_CHROME))(
     "renders a real local page, forwards pointer input and shares the live document",
@@ -501,7 +547,7 @@ describe("Workspace Console through the installed package", () => {
       });
       const revoked = await readWithAgent(sessionId, "browser", fresh.reference);
       expect(revoked.problem?.code).toBe("tool_rejected");
-      expect(JSON.stringify(revoked)).toContain("live share is unavailable");
+      expect(JSON.stringify(revoked)).toContain("nothing open or shared by this name");
       channel.send({ type: "watch", enabled: false });
       channel.send({ type: "navigate", url: url + "unavailable" });
       await expect(channel.next(() => false, "interrupted navigation")).rejects.toMatchObject({

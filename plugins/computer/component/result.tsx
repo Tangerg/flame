@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   codeLabels,
   imageLabels,
@@ -68,10 +68,7 @@ export function JSONSource({
   label: string;
   t: Translate;
 }) {
-  const text = useMemo(
-    () => formatJSONText(value.replace(MEDIA_TEXT, '"$1…"')),
-    [value],
-  );
+  const text = formatJSONText(value.replace(MEDIA_TEXT, '"$1…"'));
   return <Source {...source} value={text} language="json" />;
 }
 
@@ -125,10 +122,7 @@ function Media({
   value: NonNullable<ReturnType<typeof mediaOf>>;
   t: Translate;
 }) {
-  const size = useMemo(
-    () => (kind === "image" ? imageSizeFromBase64(data) : undefined),
-    [kind, data],
-  );
+  const size = kind === "image" ? imageSizeFromBase64(data) : undefined;
   return kind === "image" ? (
     <EvidenceImage
       src={src}
@@ -289,13 +283,8 @@ function OperationRecordView({
 }) {
   const { locale, t } = view;
   const { inputJSON, invocationJSON, outcomeJSON } = record;
-  const outcome = useMemo(
-    () =>
-      outcomeJSON === undefined
-        ? undefined
-        : (parseJSON(outcomeJSON) as Outcome),
-    [outcomeJSON],
-  );
+  const outcome =
+    outcomeJSON === undefined ? undefined : (parseJSON(outcomeJSON) as Outcome);
   const refused = outcome && "failure" in outcome ? outcome.failure : undefined;
   const engine =
     outcome && "value" in outcome

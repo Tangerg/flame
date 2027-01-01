@@ -40,8 +40,9 @@ export function toolTarget(body: ToolBody) {
     const { changes } = body.structured;
     if (Array.isArray(changes) && changes.length) {
       const paths = changes.map((file) => isJSONObject(file) && file.path);
-      if (paths.every((path) => typeof path === "string" && path))
+      if (paths.every((path) => typeof path === "string" && path)) {
         return paths.join(", ");
+      }
     }
   }
   const input = toolInput(body);

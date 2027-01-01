@@ -21,7 +21,8 @@ export function RecordedToolComponent({
   entry: ComponentType<{ toolResult: CapturedToolResult; fallback: ReactNode }>;
 }) {
   const toolResult = useMemo<CapturedToolResult>(() => {
-    const value = captureJSONInput(tool) as CapturedToolResult;
+    const { attachments: _, ...recorded } = tool;
+    const value = captureJSONInput(recorded) as CapturedToolResult;
     freezeResult(value);
     return value;
   }, [tool]);

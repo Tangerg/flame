@@ -42,7 +42,7 @@ import type {
   Operations,
 } from "./operations";
 import { OriginFields, type Origin } from "./originFields";
-import { refusalCode, refusalText } from "./refusals";
+import { refusalCode, refusalRemedy, refusalText } from "./refusals";
 import { sessionName } from "./sessions";
 import { useCommand } from "./useCommand";
 
@@ -159,6 +159,7 @@ export function FindSession({
     );
   }
 
+  const remedy = refusalRemedy(context, t);
   const refused = refusalCode(open.error);
   const isFolderRefused =
     refusalCode(error) === "workspace_unavailable" ||
@@ -172,12 +173,14 @@ export function FindSession({
     found = (
       <Notice
         status="danger"
-        action={{
-          label: t("common.retry"),
-          onClick: () => void pager.refresh(),
-          isPending: loading,
-          finalFocus: () => first.current ?? folder.current,
-        }}
+        action={
+          remedy(error) ?? {
+            label: t("common.retry"),
+            onClick: () => void pager.refresh(),
+            isPending: loading,
+            finalFocus: () => first.current ?? folder.current,
+          }
+        }
       >
         {refusalText(error, t, agent)}
       </Notice>
@@ -268,6 +271,7 @@ export function FindSession({
             ? t("find.checkOrigin")
             : refusalText(error, t, agent)
         }
+        remedy={remedy}
         t={t}
       />
       <Form

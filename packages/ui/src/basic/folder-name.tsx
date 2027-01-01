@@ -14,11 +14,7 @@ const styles = stylex.create({
   },
   alone: { gridTemplateColumns: "minmax(0, max-content)" },
   directory: { display: "flex", minInlineSize: 0, color: color.muted },
-  distinguishingDirectory: {
-    flexShrink: 0,
-    maxInlineSize: "100%",
-    textAlign: "left",
-  },
+  distinguishingDirectory: { flexShrink: 0, maxInlineSize: "100%" },
 });
 
 export function FolderName({ suffix }: { suffix: string }) {
@@ -41,10 +37,12 @@ export function FolderName({ suffix }: { suffix: string }) {
           {...stylex.props(styles.directory, type.uiXs)}
         >
           <span
-            dir="rtl"
-            {...stylex.props(styles.distinguishingDirectory, vocab.truncate)}
+            {...stylex.props(
+              styles.distinguishingDirectory,
+              vocab.truncateStart,
+            )}
           >
-            <bdi dir="ltr">{distinguishingDirectory}</bdi>
+            {distinguishingDirectory}
           </span>
           {remainder && (
             <span {...stylex.props(vocab.truncate)}>{remainder}</span>

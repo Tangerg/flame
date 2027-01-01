@@ -12,8 +12,9 @@ export const ja: Record<string, string> = {
     "その間に変更されました。最新の内容を確認して、もう一度お試しください。",
   "providers.group.configured": "設定済み",
   "providers.group.available": "追加できるもの",
+  "providers.group.plan": "サブスクリプション",
   "providers.group.unavailable": "利用不可",
-  "providers.group.unavailable.reason":
+  "providers.group.unavailable.note":
     "有効なプラグインでは提供されなくなりました。",
   "providers.incomplete": "設定が未完了",
   "providers.connection.launch": "Flame の設定から",
@@ -22,6 +23,9 @@ export const ja: Record<string, string> = {
   "providers.actions": "{{provider}} のその他の操作",
   "providers.connect": "接続",
   "providers.connect.named": "{{provider}} に接続",
+  "providers.signIn": "ログイン",
+  "providers.signIn.named": "{{provider}} にログイン",
+  "providers.account": "アカウントを管理",
   "providers.edit.title": "{{provider}} の接続を編集",
   "providers.disconnect": "接続を削除",
   "providers.disconnect.named": "{{provider}} の接続を削除",
@@ -31,12 +35,13 @@ export const ja: Record<string, string> = {
   "providers.disconnect.managed":
     "ここでは管理対象のキーを使用しなくなります。キー自体は残ります。",
   "providers.disconnect.address": "保存済みのベース URL が削除されます。",
-  "providers.interactiveOnly":
-    "対話でのみ使用できます。スケジュール済みタスク、目標の自動進行、補助モデルには使用できません。",
+  "providers.group.plan.note":
+    "自分が参加する会話でのみ使えます。スケジュール、自動で進む目標、補助モデルには使えません。",
+  "providers.plan": "自分が参加する会話でのみ使えます。",
   "providers.test.unsupported":
     "読み取り専用の接続テストは利用できません。リクエストは送信されていません。",
   "providers.test.notEntitled":
-    "このキーにはサブスクリプションの利用権限がありません。プランとワークスペースを確認してください。",
+    "サブスクリプションの利用権限がありません。プランとワークスペースを確認してください。",
   "providers.test.quotaExhausted":
     "利用上限に達しました。リセット時刻と超過料金の設定を確認してください。",
   "providers.goBalance":
@@ -45,8 +50,6 @@ export const ja: Record<string, string> = {
     "M Plan のサブスクリプションキー（sk-cp-）を使用してください。利用枠を使い切ると、MiniMax が購入済みクレジットを消費する場合があります。",
   "providers.mimoKeys":
     "MiMo コンソールに表示されるクラスターを選択してください。テストできるのは個人キー（tp-）のみです。チームキー（ttp-）はテストせずに保存して使用できます。",
-  "providers.chatgpt":
-    "「設定 → ChatGPT」でログインまたはログアウトしてください。",
   "providers.nano":
     "Subscription only キーを使用してください。残高払いが有効な場合はリクエストをブロックします。",
   "providers.poe":
@@ -60,6 +63,7 @@ export const ja: Record<string, string> = {
   "providers.test.reachable": "接続は正常です",
   "providers.test.invalidCredentials":
     "プロバイダーが API キーを受け付けませんでした。",
+  "providers.test.signedOut": "ログインの有効期限が切れました。",
   "providers.test.notConfigured":
     "プロバイダーの設定が完了していないか、オフになっています。",
   "providers.test.timedOut": "プロバイダーから時間内に応答がありませんでした。",

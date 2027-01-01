@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   useTranslator,
   type SessionComponentProps,
@@ -112,7 +112,7 @@ function TurnRail({
 }) {
   const { messages, navigation } = transcript;
   const t = useTranslator(catalogs, locale);
-  const turns = useMemo(() => conversationTurns(messages), [messages]);
+  const turns = conversationTurns(messages);
   const current = useCurrentTurn(
     navigation,
     turns.map(({ id }) => id).join("\n"),

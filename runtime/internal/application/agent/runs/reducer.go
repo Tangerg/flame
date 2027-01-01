@@ -112,7 +112,8 @@ func (r *reducer) reduce(ev ExecutionFact) (reduction, error) {
 		out.commit.CommitID = newRunCommitID()
 	}
 	expected := run.Running
-	if _, terminal := ev.(SegmentEnded); terminal {
+	switch ev.(type) {
+	case SegmentEnded, CompactionCompleted:
 		expected = run.Finished
 	}
 	return out, out.validate(expected)
@@ -151,11 +152,9 @@ func (r *reducer) reduceFact(ev ExecutionFact) (reduction, error) {
 	case ToolResultCommitted:
 		return r.finishToolResult(e)
 	case CompactionBoundary:
-		events, err := r.compaction(e)
-		if err != nil {
-			err = fmt.Errorf("%w: compaction: %w", errReducerInvariant, err)
-		}
-		return events, err
+		return r.compaction(e.Compaction)
+	case CompactionCompleted:
+		return r.endCompaction(e)
 	case SegmentEnded:
 		return r.endSegment(e)
 	default:

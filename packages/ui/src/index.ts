@@ -2,13 +2,14 @@
 export { focusBar } from "./focus-bar";
 export { formatBytes } from "./byte-size";
 export {
+  clipboardCode,
   copyText,
   useCopy,
   ClipboardReceiptProvider,
   type CopyReceipt,
 } from "./clipboard";
 export { useCodeWrap, type CodeActionLabels } from "./code-actions";
-export { codeSyntaxColors } from "./code-syntax";
+export { codeInk } from "./code-syntax.stylex";
 export { ContentVisibility, useContentVisible } from "./content-visibility";
 export {
   dayKey,
@@ -21,6 +22,7 @@ export {
 export { DialogPresence } from "./dialog-presence";
 export { useFieldVisibility } from "./field-visibility";
 export { caretToEnd, handoffFocus, isConcealed } from "./focus";
+export { useInGlance } from "./glance-place";
 export { HeadingLevel } from "./heading-level";
 export type { ImageSource, ImageViewportLabels } from "./image-view";
 export { isFindKey, isImeKey } from "./keyboard";
@@ -34,7 +36,6 @@ export {
 export { useNow } from "./now";
 export {
   copyReaderSelection,
-  markReaderLine,
   markReaderSource,
   readerLineProps,
   readerSourceProps,
@@ -137,7 +138,12 @@ export type { NavAction, NavToggle } from "./basic/nav-controls";
 export { NavGroup, type NavGroupProps } from "./basic/nav-group";
 export type { NavRowPreview } from "./basic/nav-preview";
 export { NavRow, type NavRowProps } from "./basic/nav-row";
-export { Notice, type NoticeAction, type NoticeProps } from "./basic/notice";
+export {
+  Notice,
+  type NoticeAction,
+  type NoticeCommand,
+  type NoticeProps,
+} from "./basic/notice";
 export { NumberField, type NumberFieldProps } from "./basic/number-field";
 export type { Placement as OverlayPlacement } from "./basic/overlay-placement";
 export { PaneSplit, type PaneSplitProps } from "./basic/pane-split";
@@ -282,6 +288,7 @@ export {
 } from "./basic/tool-strip";
 export { Toolbar } from "./basic/toolbar";
 export { useClampedText } from "./basic/text-clipping";
+export type { TextSpan } from "./basic/text-match";
 export {
   Tooltip,
   type TooltipProps,
@@ -358,6 +365,7 @@ export {
   type ChoiceMenuProps,
   type ChoiceMenuOption,
 } from "./advanced/choice-menu";
+export type { ArrivingCode } from "./advanced/code-lines";
 export {
   CodeActions,
   CodeBlock,
@@ -496,7 +504,6 @@ export {
   Glance,
   GlanceRow,
   GlanceSection,
-  useInGlance,
   type GlanceProps,
   type GlanceRowProps,
 } from "./advanced/glance";
@@ -568,6 +575,7 @@ export {
 } from "./advanced/message-actions";
 export { MessageField, type MessageFieldProps } from "./advanced/message-field";
 export { MessageFrame } from "./advanced/message-frame";
+export { MessageResult } from "./advanced/message-result";
 export { MetricTrend, type MetricTrendProps } from "./advanced/metric-trend";
 export {
   ModeMenu,
@@ -670,10 +678,7 @@ export {
   ReadingSurface,
   type ReadingSurfaceProps,
 } from "./advanced/reading-surface";
-export {
-  presentedCodeIn,
-  readingTextPresentation,
-} from "./advanced/reading-text";
+export { readingTextPresentation } from "./advanced/reading-text";
 export {
   Readout,
   type ReadoutValue,
@@ -764,17 +769,19 @@ export {
 } from "./advanced/source-details";
 export {
   CodeHighlightProvider,
-  type CodeSourceComponent,
-  type CodeSourceProps,
   type DiffLineRange,
   type DiffSourceComponent,
   type DiffSourceProps,
+  type OpenSyntax,
   type ReviewNotePlace,
   type ReviewPosition,
   type ReviewReader,
   type ReviewSourceComponent,
   type ReviewSourceFile,
   type ReviewSourceProps,
+  type SyntaxKind,
+  type SyntaxPart,
+  type SyntaxReading,
 } from "./advanced/source-renderers";
 export { SplitButton, type SplitButtonProps } from "./advanced/split-button";
 export {

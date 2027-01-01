@@ -30,11 +30,12 @@ export function ReadingBlock({
   styles: extra,
 }: ReadingBlockProps) {
   const text = typeof children === "string";
-  const always = focusMode === "always";
   return (
     <ScrollFrame
       ref={ref}
       bare={text}
+      label={label}
+      focusMode={focusMode}
       data-slot="reading-block"
       {...stylex.props(
         vocab.sourceHeight,
@@ -42,27 +43,18 @@ export function ReadingBlock({
         text && styles.text,
         extra,
       )}
-      render={(props, state) => {
-        const reading = always || state.hasOverflowX || state.hasOverflowY;
-        return (
-          <div
-            {...props}
-            tabIndex={reading ? 0 : -1}
-            role={reading ? "region" : undefined}
-            aria-label={reading ? label : undefined}
-          />
-        );
-      }}
       onCopy={(event) => {
-        if (source?.content.current)
+        if (source?.content.current) {
           copyReaderSelection(event, source.text, source.content.current);
+        }
       }}
       onKeyDown={(event) => {
-        if (event.target === event.currentTarget)
+        if (event.target === event.currentTarget) {
           selectAllInReader(
             event,
             source?.content.current ?? event.currentTarget,
           );
+        }
       }}
     >
       {text ? <RecordBody>{children}</RecordBody> : children}

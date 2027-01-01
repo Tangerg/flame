@@ -6,6 +6,7 @@ import {
   VisibleContext,
   type FallbackFocus,
 } from "../content-visibility";
+import { GlanceContext, type GlancePlace } from "../glance-place";
 import { HeadingLevel, useHeadingLevel } from "../heading-level";
 import { PanelHost, usePanelHostDensity, type PanelDensity } from "./panel";
 import { DetailContext, SurfaceContext } from "../surface-context";
@@ -22,6 +23,7 @@ export interface Placement {
   headingLevel: number;
   onSurface: boolean;
   isDetail: boolean;
+  glance: GlancePlace | null;
 }
 
 export function usePlacement(): Placement {
@@ -31,6 +33,7 @@ export function usePlacement(): Placement {
   const headingLevel = useHeadingLevel();
   const onSurface = use(SurfaceContext);
   const isDetail = use(DetailContext);
+  const glance = use(GlanceContext);
   return useMemo(
     () => ({
       density,
@@ -39,8 +42,17 @@ export function usePlacement(): Placement {
       headingLevel,
       onSurface,
       isDetail,
+      glance,
     }),
-    [density, visible, fallbackFocus, headingLevel, onSurface, isDetail],
+    [
+      density,
+      visible,
+      fallbackFocus,
+      headingLevel,
+      onSurface,
+      isDetail,
+      glance,
+    ],
   );
 }
 
@@ -56,9 +68,11 @@ export function Placed({
       <FallbackFocusContext value={placement.fallbackFocus}>
         <SurfaceContext value={placement.onSurface}>
           <DetailContext value={placement.isDetail}>
-            <HeadingLevel value={placement.headingLevel}>
-              {children}
-            </HeadingLevel>
+            <GlanceContext value={placement.glance}>
+              <HeadingLevel value={placement.headingLevel}>
+                {children}
+              </HeadingLevel>
+            </GlanceContext>
           </DetailContext>
         </SurfaceContext>
       </FallbackFocusContext>

@@ -14,7 +14,6 @@
 ) {
   --cell-inset: calc(var(--fs-prose) * 0.75);
   margin-inline: calc(-1 * var(--cell-inset));
-  container: prose-table / inline-size;
 }
 :where([data-slot="prose-table"]) :is(th, td) {
   padding-inline: var(--cell-inset, calc(var(--fs-prose) * 0.75));
@@ -26,6 +25,7 @@
   color: var(--muted);
   font-weight: var(--fw-semibold);
   overflow-wrap: normal;
+  text-wrap-style: balance;
 }
 /* Short tables have no stripes to connect the columns across a wide page. */
 :where([data-slot="prose-table"]):not(:has(> tbody > tr:nth-child(3)))
@@ -35,6 +35,8 @@
   border-block-end: 1px solid var(--border);
 }
 :where([data-slot="prose-table"]) th:not([scope="row"]) {
+  /* A short heading keeps its room beside a long column. */
+  min-inline-size: 4em;
   padding-block: calc(var(--fs-prose) * 0.375) calc(var(--fs-prose) * 0.5);
   vertical-align: bottom;
 }
@@ -43,6 +45,11 @@
 }
 :where([data-slot="prose-table"]) td {
   overflow-wrap: break-word;
+  /* Sentences fill their lines, and a phrase leaves no lone word on its last one. */
+  text-wrap-style: auto;
+  &[data-phrase] {
+    text-wrap-style: balance;
+  }
 }
 :where([data-slot="prose-table"]) [data-numeric] {
   min-width: calc(3ch + var(--spacing) * 6);
@@ -55,12 +62,6 @@
 }
 :where([data-slot="prose-table"]:dir(rtl)) > tbody > tr > td:dir(ltr) {
   text-align: right;
-}
-@container prose-table (width < 36rem) {
-  /* Leave three em for short headings and measurements beside a long column. */
-  :where([data-slot="prose-table"]) th:not([scope="row"]) {
-    min-inline-size: 4em;
-  }
 }
 :where([data-slot="prose-table"]) td code {
   overflow-wrap: break-word;
@@ -82,7 +83,8 @@
     border-end-end-radius: var(--shape-sm);
   }
   /* One or two shaded rows read as a selection, not as a reading aid. */
-  :where(tbody:has(> tr:nth-child(3))) > &:nth-child(odd) > :is(th, td) {
+  &:nth-child(odd):where(:nth-child(n + 3), :nth-last-child(n + 3))
+    > :is(th, td) {
     --table-row-fill: var(--default-soft);
     background-color: var(--table-row-fill);
   }
@@ -110,9 +112,7 @@
 }
 @media (forced-colors: none) {
   /* WebKit counts a protruding header pseudo-element in the scroll height. */
-  [data-overflow-y-start]
-    > [data-slot="prose-table"][data-pinned-header]
-    > thead {
+  [data-scrolled-down] > [data-slot="prose-table"][data-pinned-header] > thead {
     box-shadow: 0 7px 7px -3px var(--table-ground);
   }
 }

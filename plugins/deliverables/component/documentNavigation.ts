@@ -19,6 +19,11 @@ interface NavigationSnapshot {
     | { status: "failed"; error: unknown };
 }
 
+/** Nothing is opened, so the list of documents shows. */
+export function showsArchive({ selection, link }: NavigationSnapshot): boolean {
+  return selection === undefined && link === undefined;
+}
+
 function sameSelection(a?: Selection, b?: Selection): boolean {
   return a?.id === b?.id && a?.revision === b?.revision;
 }
@@ -51,10 +56,6 @@ export class DocumentNavigation {
   ) {}
 
   snapshot = () => this.#view;
-
-  archiveOpen(): boolean {
-    return this.#view.selection === undefined && this.#view.link === undefined;
-  }
 
   subscribe = (listener: () => void) => {
     this.#listeners.add(listener);

@@ -93,6 +93,9 @@ func cloneExecutionFact(fact ExecutionFact) (ExecutionFact, bool) {
 	case CompactionBoundary:
 		value.Compaction = value.Compaction.Clone()
 		return value, true
+	case CompactionCompleted:
+		value.Compaction = value.Compaction.Clone()
+		return value, true
 	default:
 		return nil, false
 	}

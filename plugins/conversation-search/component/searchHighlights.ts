@@ -126,10 +126,9 @@ export class SearchHighlights {
   readonly #all: string;
   readonly #active: string;
   readonly #rules: Readonly<Record<string, string>>;
-  readonly #styleCode: (ranges: readonly Range[]) => void;
   #diagram: SVGPathElement | null = null;
 
-  constructor(id: string, source: TranscriptSearchInput["literalSource"]) {
+  constructor(id: string) {
     this.#all = "flame-search-" + id.replace(/[^a-zA-Z0-9_-]/g, "");
     this.#active = this.#all + "-active";
     this.#rules = {
@@ -138,7 +137,6 @@ export class SearchHighlights {
       [this.#active]:
         `background-color: ${color.accent}; color: ${color.accentForeground};`,
     };
-    this.#styleCode = source.styleHighlights(this.#rules);
   }
 
   stylesheet(): string {
@@ -152,10 +150,9 @@ export class SearchHighlights {
     activeIndex: number,
     isDiagramText: TranscriptSearchInput["isDiagramText"],
   ): void {
-    this.#clearRanges();
+    this.clear();
     const active = ranges[activeIndex];
     if (active) this.#diagram = paintDiagramMatch(active, isDiagramText);
-    this.#styleCode(ranges);
 
     const inactive = ranges.filter((_, index) => index !== activeIndex);
     if (inactive.length > 0) {
@@ -165,11 +162,6 @@ export class SearchHighlights {
   }
 
   clear(): void {
-    this.#clearRanges();
-    this.#styleCode([]);
-  }
-
-  #clearRanges(): void {
     this.#diagram?.remove();
     this.#diagram = null;
     CSS.highlights.delete(this.#all);

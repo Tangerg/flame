@@ -21,7 +21,6 @@ import { useReadingPlace } from "./readingPlaces";
 
 const ms = stylex.create({
   start: { paddingBlockStart: space.s4 },
-  end: { height: "var(--composer-transcript-gap)" },
   // Its line reaches into the room above the first row.
   history: {
     position: "relative",
@@ -41,7 +40,8 @@ interface Props {
   rows: readonly TranscriptRow[];
   ctx: BlockCtx;
   sessionId: string;
-  historyId: string;
+  /** Null while the Session is still being opened. */
+  historyId: string | null;
   hasEarlier: boolean;
 }
 
@@ -51,7 +51,7 @@ export function MessageStream({ rows, ctx, sessionId, historyId, hasEarlier }: P
   const { running } = root;
   const [following, follow] = useReadingState();
   const reader = useMemo(
-    () => (following ? { sessionId, historyId, ...following } : null),
+    () => (following && historyId ? { sessionId, historyId, ...following } : null),
     [sessionId, historyId, following],
   );
   usePublishTranscriptReader(reader);
@@ -74,8 +74,7 @@ export function MessageStream({ rows, ctx, sessionId, historyId, hasEarlier }: P
       className={stylex.props(readingColumn.viewport).className}
       rows={rows}
       renderAll={renderAll}
-      // Let the gap below the final reply scroll away with the reply.
-      footer={<div aria-hidden="true" {...stylex.props(ms.end)} />}
+      endRoom="var(--composer-transcript-gap)"
       header={
         <>
           <div

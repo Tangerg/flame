@@ -4,7 +4,7 @@ import { type ChangedFile, DiffBody, FileChanges, PageStepper, vocab } from "@fl
 import { radius, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { changedLines, reviewFileName } from "@/features/agent/public/messagePresentation";
 import { useAgentSessionSummary } from "@/features/agent/public/session";
-import { type TurnChange } from "@/features/chat/message/application/turnChanges";
+import type { TurnChange } from "@/features/chat/message/application/turnChanges";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
 import { openWorkspaceFile, openWorkspaceViewAtPath } from "@/features/workspace/public/navigation";
 import { useWorkspaceCheckout } from "@/features/workspace/public/queries";
@@ -86,8 +86,9 @@ export function TurnChanges({
   function describe(change: TurnChange): ChangedFile {
     const { path, status, added, removed, patches } = change;
     const file = { ...reviewFileName(t, change), added, removed };
-    if (change.revised && patches.length < 2)
+    if (change.revised && patches.length < 2) {
       file.status = [file.status, t("approval.settled.edited")].filter(Boolean).join(" · ");
+    }
     const diff = diffView && !path.startsWith("/") ? diffView : undefined;
     const open = diff
       ? (origin: HTMLElement) => openWorkspaceViewAtPath(workspace, diff.id, path, origin)

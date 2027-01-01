@@ -19,6 +19,8 @@ func registerPluginTerminalConditions(s *Shapes) {
 		{When: whenEquals("hostAction", string(extension.TerminalRecordFeedback)), Required: []string{"contributionId"}},
 		{When: whenEquals("hostAction", string(extension.TerminalImportSession)), Forbidden: []string{"contributionId"}},
 		{When: whenEquals("hostAction", string(extension.TerminalExportSession)), Forbidden: []string{"contributionId"}},
+		{When: whenEquals("hostAction", string(extension.TerminalShowContext)), Forbidden: []string{"contributionId"}},
+		{When: whenEquals("hostAction", string(extension.TerminalCompactSession)), Forbidden: []string{"contributionId"}},
 	}})
 	s.constraint(ObjectConstraintSpec{
 		GoType: typeOf[protocol.PluginTerminalBinding](),

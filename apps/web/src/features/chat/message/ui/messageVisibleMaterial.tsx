@@ -3,7 +3,6 @@ import {
   type ReactNode,
   use,
   useLayoutEffect,
-  useMemo,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -54,7 +53,7 @@ export function MessageVisibleMaterialProvider({
   source,
   children,
 }: MessageVisibleMaterialContextValue & { children: ReactNode }) {
-  const material = useMemo(() => ({ owner, source }), [owner, source]);
+  const material = { owner, source };
   return (
     <MessageVisibleMaterialContext.Provider value={material}>
       {children}

@@ -17,7 +17,7 @@ func reviewTarget(request protocol.Request) conversation.ReviewTarget {
 }
 
 func questionRecord(item protocol.Item) conversation.QuestionRecord {
-	record := conversation.QuestionRecord{Kind: protocol.RequestQuestion, Fields: item.Body.Fields}
+	record := conversation.QuestionRecord{Kind: protocol.RequestQuestion, Asker: item.Body.Asker, Fields: item.Body.Fields}
 	if item.Kind == protocol.ItemPlanReview {
 		record.Kind = protocol.RequestPlanReview
 	}
@@ -41,7 +41,7 @@ func projectRequest(req protocol.Request, block *conversation.Block) (conversati
 		return conversation.Approval{ReviewTarget: reviewTarget(req), Title: title, Tool: block.Tool, Risk: p.Risk.Level,
 			Reasons: p.Risk.Reasons, EditablePaths: req.Options.EditablePaths, Remember: req.Options.Remember}, nil
 	case protocol.RequestQuestion:
-		return conversation.Question{ReviewTarget: reviewTarget(req), Fields: req.Options.Fields}, nil
+		return conversation.Question{ReviewTarget: reviewTarget(req), Asker: req.Options.Asker, Fields: req.Options.Fields}, nil
 	case protocol.RequestPlanReview:
 		if req.Options.Plan == nil {
 			return nil, runtimeContractViolation("plan review %s has no plan", req.ID)
@@ -82,6 +82,9 @@ func wireAnswer(decision conversation.InterruptDecision) (protocol.Answer, error
 		answer.Decision, answer.Reason, answer.Preview = given.Decision, given.Reason, given.Preview
 	case conversation.QuestionAnswer:
 		answer.Decision, answer.Values = protocol.DecisionAnswer, given.Values
+		if given.Declined {
+			answer.Decision = protocol.DecisionDecline
+		}
 	case conversation.PlanAnswer:
 		answer.Decision, answer.Reason = given.Decision, given.Reason
 	}

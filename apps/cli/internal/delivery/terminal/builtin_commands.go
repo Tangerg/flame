@@ -17,6 +17,7 @@ const (
 	commandCategoryFiles        = "Files"
 	commandCategoryModels       = "Models"
 	commandCategorySkills       = "Skills"
+	commandCategorySkillUse     = "Start a skill"
 	commandCategoryMCP          = "MCP servers"
 	commandCategoryPlugins      = "Plugins"
 	commandCategoryApplication  = "Application"

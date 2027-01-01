@@ -39,8 +39,9 @@ function tableRows(table: DOM.Element) {
   if (!sections) return;
   const rows: DOM.Element[] = [];
   for (const section of sections) {
-    if (section.attrs.length || (section.tagName !== "thead" && section.tagName !== "tbody"))
+    if (section.attrs.length || (section.tagName !== "thead" && section.tagName !== "tbody")) {
       return;
+    }
     const lines = elements(section);
     if (!lines || (section.tagName === "thead" && (rows.length || lines.length !== 1))) return;
     for (const line of lines) {
@@ -126,11 +127,11 @@ function dataTable(
   return { type: "table", align, children: rows, position };
 }
 
-export function remarkDataTables({ pending }: { pending: boolean }): Transformer<Root> {
+export function remarkDataTables(): Transformer<Root> {
   return (tree, file) => {
     for (const [index, node] of tree.children.entries()) {
       if (!node.position || (node.type !== "html" && node.type !== "paragraph")) continue;
-      const tail = pending && index === tree.children.length - 1;
+      const tail = !!file.data.pending && index === tree.children.length - 1;
       if (tail) {
         const start = node.position.start.offset;
         const prefix = file.toString().slice(start).trimStart();

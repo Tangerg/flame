@@ -148,8 +148,9 @@ export function useSelectPopup() {
         visible &&
         !detached.current &&
         portal?.contains(portal.ownerDocument.activeElement)
-      )
+      ) {
         trigger.current?.focus({ preventScroll: true });
+      }
     },
   });
   const { visible, detached, portalRef, positioner } = useOptionPopup(
@@ -171,8 +172,9 @@ export function useSelectPopup() {
         active !== doc.body &&
         active !== element &&
         !portalRef.current?.contains(active)
-      )
+      ) {
         return false;
+      }
       if (!detached.current) return true;
       return scrollingOwner(element) ?? false;
     },
@@ -211,8 +213,9 @@ function scrollingOwner(trigger: HTMLElement | null) {
       owner.tabIndex >= 0 &&
       (overflow === "auto" || overflow === "scroll") &&
       owner.scrollHeight > owner.clientHeight
-    )
+    ) {
       return owner;
+    }
   }
   return null;
 }

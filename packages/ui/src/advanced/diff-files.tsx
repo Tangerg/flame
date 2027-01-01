@@ -7,7 +7,7 @@ import {
   type Ref,
 } from "react";
 import { FilePath, pathClips } from "../basic/file-path";
-import { FileName, fileNameFrame, splitPath } from "../basic/file-name";
+import { FileName, splitPath } from "../basic/file-name";
 import { FileIcon } from "../basic/file-icon";
 import { DiffStat } from "../basic/diff-stat";
 import { useHeadingTag } from "../heading-level";
@@ -29,6 +29,9 @@ export interface DiffFileSummary {
 
 const styles = stylex.create({
   listIdentity: {
+    display: "flex",
+    flex: "1 1 0",
+    minWidth: 0,
     alignItems: "center",
     alignSelf: "center",
     gap: space.s2,
@@ -79,6 +82,7 @@ const styles = stylex.create({
     minWidth: 0,
   },
   headingName: { flex: "1 1 8rem" },
+  toolbarName: { display: "flex", flex: "1 1 0" },
   toolbarLine: { flexWrap: "nowrap", alignItems: "baseline" },
   toolbarState: {
     flex: "0 0 auto",
@@ -198,13 +202,7 @@ function DiffFileListRow({
         recordId={file.path}
         onClick={(event) => onSelect(file.path, event.currentTarget)}
       >
-        <span
-          {...stylex.props(
-            fileNameFrame.container,
-            styles.listIdentity,
-            type.uiMd,
-          )}
-        >
+        <span {...stylex.props(styles.listIdentity, type.uiMd)}>
           <FileIcon path={file.path} {...stylex.props(styles.fileIcon)} />
           <FileName path={file.path} directory={directory} />
         </span>
@@ -296,9 +294,7 @@ export function DiffFileHeader({
             tabIndex={truncated ? 0 : -1}
             {...stylex.props(
               styles.name,
-              compact
-                ? fileNameFrame.container
-                : [styles.clamp, styles.headingName],
+              compact ? styles.toolbarName : [styles.clamp, styles.headingName],
               type.uiMd,
             )}
           >

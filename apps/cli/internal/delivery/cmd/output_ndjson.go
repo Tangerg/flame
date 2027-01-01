@@ -133,6 +133,7 @@ type interruptJSON struct {
 	Reasons   []string           `json:"reasons,omitzero"`
 	Tool      *toolFrame         `json:"tool,omitzero"`
 	Risk      protocol.RiskLevel `json:"risk,omitzero"`
+	Asker     *question.Asker    `json:"asker,omitzero"`
 	Fields    []question.Field   `json:"fields,omitzero"`
 	Plan      []planFrame        `json:"plan,omitzero"`
 }
@@ -227,7 +228,7 @@ func encodeInterrupt(interrupt conversation.Interrupt) interruptJSON {
 	case conversation.Approval:
 		out.Kind, out.Reasons, out.Tool, out.Risk = protocol.RequestApproval, item.Reasons, encodeTool(item.Tool), item.Risk
 	case conversation.Question:
-		out.Kind, out.Fields = protocol.RequestQuestion, item.Fields
+		out.Kind, out.Asker, out.Fields = protocol.RequestQuestion, item.Asker, item.Fields
 	case conversation.PlanReview:
 		out.Kind, out.Plan = protocol.RequestPlanReview, encodePlan(item.Plan.Steps)
 	}

@@ -1,19 +1,37 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { useRef, useState } from "react";
 import {
-  bindOperations,
   defineComponent,
   failureText,
+  OperationFailure,
+  SnapshotStatus,
+  useRuntimeSnapshot,
   useTranslator,
-  type OperationContext,
+  type PluginComponentProps,
+  type Translate,
 } from "@flame/component-sdk";
-import { Button, Metadata, PanelSection, RecordBody } from "@flame/ui";
-import * as token from "@flame/ui/tokens.stylex";
+import { Plus } from "@flame/icons/react";
 import {
-  CAPABILITY_JSON,
-  type AccountsV1Output,
-  type MethodInputs,
-  type MethodOutputs,
-} from "../package/io.github.tangerg.flame/account/methods.generated";
+  Button,
+  handoffFocus,
+  Link,
+  ListRow,
+  Notice,
+  PanelSection,
+  RecordGroup,
+  RecordHeading,
+  RecordMeta,
+  useProviderGlyph,
+  type IconGlyph,
+} from "@flame/ui";
+import {
+  beginSignIn,
+  connectPlan,
+  readAccounts,
+  readPlan,
+  signInEnd,
+  signOut,
+  type Plan,
+} from "./account";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
 import { zhTW } from "./locales/zh-TW";
@@ -23,228 +41,329 @@ import { es } from "./locales/es";
 import { fr } from "./locales/fr";
 import { de } from "./locales/de";
 
-const catalogs = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
-const column = {
-  display: "grid",
-  gap: token.layout.fieldGap,
-  justifyItems: "start",
-  overflowWrap: "anywhere",
-} as const;
+const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
+const USAGE = "https://chatgpt.com/settings/usage";
 
-function operations(context: OperationContext) {
-  if (!context.binding) throw new Error("missing ChatGPT account binding");
-  return bindOperations<MethodInputs, MethodOutputs>(context, CAPABILITY_JSON, {
-    scope: "installation",
-    reference: context.binding.installationId,
-  });
+/** The row of an account Flame does not know yet. */
+const NEW_ACCOUNT = "";
+
+/** The last command, in the row it was given in, and what it leaves to say. */
+type Activity = { readonly row: string } & (
+  | {
+      readonly kind: "signIn";
+      /** Where it goes on. */
+      readonly page?: string;
+    }
+  | { readonly kind: "connect" | "signOut" }
+  | { readonly kind: "unfinished" | "unconfirmed" }
+  | { readonly kind: "failed"; readonly error: unknown }
+);
+
+/** The page shows an account that has changed since. Reading it again is enough. */
+const isOutdated = (error: unknown) =>
+  error instanceof OperationFailure &&
+  (error.code === "signed_in" || error.code === "stale_session");
+
+/** Goes on in the browser as a press on the link would. */
+function follow(page: string) {
+  const link = document.createElement("a");
+  link.href = page;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  document.body.append(link);
+  link.click();
+  link.remove();
 }
 
-export const ChatGPT = defineComponent(() => {
-  return function AccountSettings({ context, locale }) {
-    const t = useTranslator(catalogs, locale);
-    const [state, setState] = useState<AccountsV1Output>();
-    const [url, setURL] = useState("");
-    const [busy, setBusy] = useState(false);
-    const [connected, setConnected] = useState(false);
-    const [warning, setWarning] = useState(false);
-    const [error, setError] = useState("");
-    const active = state?.registrations.find(({ id }) => id === state.active);
-
-    async function perform(action: () => Promise<void>) {
-      setBusy(true);
-      setError("");
-      try {
-        await action();
-      } catch (err) {
-        if (!context.signal.aborted) setError(failureText(err, t));
-      } finally {
-        setBusy(false);
-      }
-    }
-
-    async function provider() {
-      const [current] = await context.track((signal) =>
-        context.runtime.providers
-          .list({ provider: "chatgpt" }, signal)
-          .autoPagingToArray(),
+function ActivityNotice({
+  activity,
+  t,
+}: {
+  activity: Activity | undefined;
+  t: Translate;
+}) {
+  switch (activity?.kind) {
+    case "signIn":
+      return (
+        activity.page && (
+          <Notice action={{ label: t("signIn.open"), href: activity.page }}>
+            {t("signIn.continue")}
+          </Notice>
+        )
       );
-      if (!current?.profile) throw new Error(t("declined"));
-      return current;
-    }
+    case "unfinished":
+      return <Notice status="danger">{t("signIn.unfinished")}</Notice>;
+    case "unconfirmed":
+      return <Notice status="warning">{t("signOut.unconfirmed")}</Notice>;
+    case "failed":
+      return <Notice status="danger">{failureText(activity.error, t)}</Notice>;
+    default:
+      return null;
+  }
+}
 
-    async function read() {
-      const accounts = await operations(context).query(
-        "flame.coding-plan/accounts.v1",
-        {},
-      );
-      if (!accounts.pending) {
-        if (url && !accounts.active) setError(t("declined"));
-        setURL("");
-      }
-      setState(accounts);
-      setConnected(false);
-      if (!accounts.active || url) return;
-      const current = await provider();
-      if (!current.configured || !current.enabled) return;
-      // A saved reference may point to a session that has been signed out.
-      const result = await context.track((signal) =>
-        context.runtime.providers.test(
-          { provider: current.id, version: current.version },
-          signal,
-        ),
-      );
-      if (result.state === "reachable") setConnected(true);
-      if (
-        result.state === "invalidCredentials" ||
-        result.state === "notEntitled"
-      ) {
-        setState(
-          await operations(context).query("flame.coding-plan/accounts.v1", {}),
-        );
-      }
-    }
-
-    const refresh = useEffectEvent(() => void perform(read));
-    useEffect(() => {
-      refresh();
-    }, [context.signal]);
-    useEffect(() => {
-      if (!url || error || busy) return;
-      const timer = setTimeout(refresh, 1500);
-      return () => clearTimeout(timer);
-    }, [url, error, busy]);
-
-    function authorize(registration: string) {
-      void perform(async () => {
-        setWarning(false);
-        const next = await operations(context).query(
-          "flame.coding-plan/authorize.v1",
-          { registration },
-        );
-        const link = new URL(next.url);
-        if (
-          link.origin !== "https://auth.openai.com" ||
-          link.pathname !== "/api/accounts/authorize" ||
-          link.username ||
-          link.password
-        ) {
-          throw new Error(t("declined"));
-        }
-        setURL(link.href);
-      });
-    }
-
-    function activatePlan(reference: string) {
-      void perform(async () => {
-        const current = await provider();
-        await context.track(() =>
-          context.runtime.providers.update({
-            provider: current.id,
-            version: current.version,
-            enabled: true,
-            credential: { op: "set", value: reference },
-          }),
-        );
-        setConnected(true);
-      });
-    }
-
-    function disconnect(reference: string) {
-      void perform(async () => {
-        const current = await provider();
-        const result = await operations(context).command(
-          "flame.coding-plan/sign-out.v1",
-          { reference },
-        );
-        setWarning(!result.revoked);
-        setConnected(false);
-        setState(undefined);
-        await context.track(() =>
-          context.runtime.providers.update({
-            provider: current.id,
-            version: current.version,
-            credential: { op: "clear" },
-          }),
-        );
-        await read();
-      });
-    }
-
-    return (
-      <PanelSection title="ChatGPT">
-        <div style={column}>
-          <RecordBody>{t("explain")}</RecordBody>
-          <a
-            href="https://chatgpt.com/settings/usage"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {t("usage")}
-          </a>
-          {state && active && (
-            <>
-              <strong>{active.label}</strong>
-              {connected ? (
-                <span role="status">{t("connected")}</span>
-              ) : (
-                <Button
-                  variant="primary"
-                  disabled={busy}
-                  onClick={() => activatePlan(state.reference)}
-                >
-                  {t("use")}
-                </Button>
-              )}
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() => disconnect(state.reference)}
-              >
-                {t("signOut")}
-              </Button>
-            </>
-          )}
-          {state && !active && (
-            <>
-              <Metadata>{t("local")}</Metadata>
-              {url ? (
-                <a href={url} target="_blank" rel="noopener noreferrer">
-                  {t("continue")}
-                </a>
-              ) : (
-                <>
-                  {state.registrations.map((entry) => (
-                    <Button
-                      key={entry.id}
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => authorize(entry.id)}
-                    >
-                      {t("again", { label: entry.label })}
-                    </Button>
-                  ))}
-                  <Button
-                    variant="primary"
-                    disabled={busy}
-                    onClick={() => authorize("")}
-                  >
-                    {state.registrations.length ? t("add") : t("signIn")}
-                  </Button>
-                </>
-              )}
-            </>
-          )}
-          {warning && <div role="alert">{t("revocation")}</div>}
-          {error && <div role="alert">{error}</div>}
+function SignedOutRow({
+  icon,
+  title,
+  description,
+  isMain,
+  activity,
+  signIn,
+  t,
+}: {
+  icon: IconGlyph;
+  title: string;
+  description?: string;
+  isMain: boolean;
+  activity: Activity | undefined;
+  signIn(): void;
+  t: Translate;
+}) {
+  return (
+    <ListRow>
+      <RecordHeading
+        icon={icon}
+        title={title}
+        description={description}
+        controls={
           <Button
-            variant="ghost"
-            disabled={busy}
-            onClick={() => void perform(read)}
+            variant={isMain ? "primary" : "ghost"}
+            size="sm"
+            aria-label={t("signIn.named", { account: title })}
+            isPending={activity?.kind === "signIn"}
+            onClick={signIn}
           >
-            {t("refresh")}
+            {t("signIn")}
           </Button>
-        </div>
-      </PanelSection>
-    );
+        }
+      />
+      <ActivityNotice activity={activity} t={t} />
+    </ListRow>
+  );
+}
+
+function SignedInRow({
+  label,
+  plan,
+  activity,
+  connect,
+  disconnect,
+  t,
+}: {
+  label: string;
+  plan: ReturnType<typeof useRuntimeSnapshot<Plan | undefined>>;
+  activity: Activity | undefined;
+  connect(): void;
+  disconnect(): void;
+  t: Translate;
+}) {
+  const row = useRef<HTMLElement>(null);
+  const isConnecting = activity?.kind === "connect";
+  const isLeaving = activity?.kind === "signOut";
+  const isInUse = plan.value === "inUse";
+  const isUnread = plan.value === undefined || plan.value === "ended";
+
+  const problem = () => {
+    switch (plan.value) {
+      case "unselected":
+      case "notEntitled":
+        return <Notice status="danger">{t(`plan.${plan.value}`)}</Notice>;
+      case "quotaExhausted":
+      case "timedOut":
+      case "failed":
+        return (
+          <Notice
+            status="danger"
+            action={{
+              label: t("common.retry"),
+              onClick: plan.reload,
+              isPending: plan.loading,
+            }}
+          >
+            {t(`plan.${plan.value}`)}
+          </Notice>
+        );
+      default:
+        return null;
+    }
   };
-});
+
+  return (
+    <ListRow ref={row} tabIndex={-1}>
+      <RecordHeading
+        icon={useProviderGlyph("chatgpt")}
+        title={label}
+        status={
+          <RecordMeta tone={isInUse ? "success" : undefined}>
+            <span role="status">
+              {isInUse && t("plan.inUse")}
+              {isUnread && plan.loading && t("plan.checking")}
+            </span>
+          </RecordMeta>
+        }
+        description={
+          <>
+            {t(isInUse ? "plan.choose" : "plan.counted")}{" "}
+            <Link.External href={USAGE}>{t("plan.usage")}</Link.External>
+          </>
+        }
+        controls={
+          <>
+            <Button
+              variant="ghost"
+              size="sm"
+              isPending={isLeaving}
+              disabled={isConnecting}
+              onClick={disconnect}
+            >
+              {t("signOut")}
+            </Button>
+            {plan.value === "unused" && (
+              <Button
+                variant="primary"
+                size="sm"
+                isPending={isConnecting || plan.loading}
+                disabled={isLeaving}
+                onClick={({ currentTarget }) => {
+                  handoffFocus(currentTarget, row.current);
+                  connect();
+                }}
+              >
+                {t("plan.use")}
+              </Button>
+            )}
+          </>
+        }
+      />
+      <SnapshotStatus snapshot={plan} placeholder={null} t={t} />
+      {problem()}
+      <ActivityNotice activity={activity} t={t} />
+    </ListRow>
+  );
+}
+
+function AccountSettings({ context, locale }: PluginComponentProps) {
+  const t = useTranslator(CATALOGS, locale);
+  const glyph = useProviderGlyph("chatgpt");
+  const accounts = useRuntimeSnapshot(context, [], (signal) =>
+    readAccounts(context, signal),
+  );
+  const { registrations = [], active, reference } = accounts.value ?? {};
+  const plan = useRuntimeSnapshot<Plan | undefined>(
+    context,
+    [{ name: "models" }],
+    async (signal) => {
+      if (!reference) return undefined;
+      const standing = await readPlan(context, reference, signal);
+      if (standing === "ended") accounts.reload();
+      return standing;
+    },
+    { subject: reference },
+  );
+  const [activity, setActivity] = useState<Activity>();
+  const command = useRef<AbortController>(null);
+
+  // A sign-in can wait in the browser for minutes, so the next command replaces it.
+  function begin(
+    started: Activity,
+    act: (signal: AbortSignal) => Promise<Activity | undefined>,
+  ) {
+    command.current?.abort();
+    const controller = new AbortController();
+    command.current = controller;
+    const signal = AbortSignal.any([context.signal, controller.signal]);
+    const { row } = started;
+    setActivity(started);
+    void act(signal)
+      .catch((error: unknown): Activity | undefined =>
+        isOutdated(error) ? undefined : { row, kind: "failed", error },
+      )
+      .then((left) => {
+        if (signal.aborted) return;
+        setActivity(left);
+        accounts.reload();
+      });
+  }
+
+  const signIn = (row: string) =>
+    begin({ row, kind: "signIn" }, async (signal) => {
+      const page = await beginSignIn(context, row, signal);
+      setActivity({ row, kind: "signIn", page });
+      follow(page);
+      const signedIn = await signInEnd(context, signal);
+      if (!signedIn.active) return { row, kind: "unfinished" };
+      try {
+        await connectPlan(context, signedIn.reference, signal);
+      } catch (error) {
+        return { row: signedIn.active, kind: "failed", error };
+      }
+      return undefined;
+    });
+
+  const connect = (row: string, reference: string) =>
+    begin({ row, kind: "connect" }, async (signal) => {
+      await connectPlan(context, reference, signal);
+      return undefined;
+    });
+
+  const disconnect = (row: string, reference: string) =>
+    begin({ row, kind: "signOut" }, async (signal) =>
+      (await signOut(context, reference, signal))
+        ? undefined
+        : { row, kind: "unconfirmed" },
+    );
+
+  const current = registrations.find(({ id }) => id === active);
+  const activityOf = (row: string) =>
+    activity?.row === row ? activity : undefined;
+
+  return (
+    <PanelSection>
+      <SnapshotStatus snapshot={accounts} t={t} />
+      {accounts.value && (
+        <RecordGroup variant="list">
+          {current && reference ? (
+            <SignedInRow
+              key={current.id}
+              label={current.label}
+              plan={plan}
+              activity={activityOf(current.id)}
+              connect={() => connect(current.id, reference)}
+              disconnect={() => disconnect(current.id, reference)}
+              t={t}
+            />
+          ) : (
+            <>
+              {registrations.map(({ id, label }, at) => (
+                <SignedOutRow
+                  key={id}
+                  icon={glyph}
+                  title={label}
+                  isMain={at === 0}
+                  activity={activityOf(id)}
+                  signIn={() => signIn(id)}
+                  t={t}
+                />
+              ))}
+              <SignedOutRow
+                icon={registrations.length ? Plus : glyph}
+                title={t(
+                  registrations.length ? "account.other" : "account.first",
+                )}
+                description={
+                  registrations.length ? undefined : t("plan.counted")
+                }
+                isMain={!registrations.length}
+                activity={activityOf(NEW_ACCOUNT)}
+                signIn={() => signIn(NEW_ACCOUNT)}
+                t={t}
+              />
+            </>
+          )}
+        </RecordGroup>
+      )}
+    </PanelSection>
+  );
+}
+
+export const ChatGPT = defineComponent(() => AccountSettings);

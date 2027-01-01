@@ -252,6 +252,9 @@ func (t *textRenderer) interrupted(interrupt conversation.Interrupt) {
 		}
 		t.block("  ", format.ApprovalReasons(item.Reasons))
 	case conversation.Question:
+		if item.Asker != nil && item.Asker.Message != "" {
+			t.block("  ", item.Asker.Message)
+		}
 		for _, field := range item.Fields {
 			t.line("  - " + field.Prompt)
 		}
@@ -262,6 +265,9 @@ func (t *textRenderer) interrupted(interrupt conversation.Interrupt) {
 
 func (t *textRenderer) answered(record conversation.QuestionRecord) {
 	t.blank()
+	if record.Asker != nil && record.Asker.Message != "" {
+		t.block("? ", record.Asker.Message)
+	}
 	for i, field := range record.Fields {
 		t.block("? ", field.Prompt)
 		if record.Decision == protocol.DecisionAnswer {

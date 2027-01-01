@@ -18,12 +18,9 @@ func (b *archiveBlobs) exchange(_ context.Context, _ exchangeSource, data []byte
 	return new(b.add(data, exchangeMediaType)), nil
 }
 
-func (b *archiveBlobs) reference(_ context.Context, _ protocol.SessionKey, _ string, part int, data []byte, media, name string) (*protocol.Content, error) {
-	ref := b.add(data, media)
-	ref.Name = name
-	if part >= 0 {
-		ref.Purpose = protocol.ContentAttachment
-	}
+func (b *archiveBlobs) reference(_ context.Context, _ protocol.SessionKey, _ string, _ int, meta protocol.Content, data []byte) (*protocol.Content, error) {
+	ref := b.add(data, meta.MediaType)
+	ref.Purpose, ref.Name = meta.Purpose, meta.Name
 	return &ref, nil
 }
 func (b *archiveBlobs) add(data []byte, media string) protocol.Content {

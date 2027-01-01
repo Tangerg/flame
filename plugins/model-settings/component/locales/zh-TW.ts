@@ -10,8 +10,9 @@ export const zhTW: Record<string, string> = {
   "providers.refused.changed": "這裡剛剛被變更。請看過最新內容後再試。",
   "providers.group.configured": "已設定",
   "providers.group.available": "可新增",
+  "providers.group.plan": "訂閱方案",
   "providers.group.unavailable": "無法使用",
-  "providers.group.unavailable.reason": "已啟用的外掛不再提供它們。",
+  "providers.group.unavailable.note": "已啟用的外掛不再提供它們。",
   "providers.incomplete": "設定未完成",
   "providers.connection.launch": "來自 Flame 的設定",
   "providers.connection.managed": "受管理金鑰",
@@ -19,6 +20,9 @@ export const zhTW: Record<string, string> = {
   "providers.actions": "{{provider}} 的更多操作",
   "providers.connect": "連線",
   "providers.connect.named": "連線 {{provider}}",
+  "providers.signIn": "登入",
+  "providers.signIn.named": "登入 {{provider}}",
+  "providers.account": "管理帳號",
   "providers.edit.title": "編輯 {{provider}} 連線",
   "providers.disconnect": "移除連線",
   "providers.disconnect.named": "移除 {{provider}} 連線",
@@ -27,10 +31,11 @@ export const zhTW: Record<string, string> = {
     "已儲存的連線資訊會被刪除，包括 API 金鑰。再次連線時需要重新填寫。",
   "providers.disconnect.managed": "這裡不再使用受管理金鑰，金鑰本身會保留。",
   "providers.disconnect.address": "已儲存的基礎 URL 會被刪除。",
-  "providers.interactiveOnly":
-    "僅供互動式對話使用，無法用於排程任務、自動推進目標或輔助模型。",
+  "providers.group.plan.note":
+    "只用於你參與的對話，不能用於排程任務、自動推進的目標和輔助模型。",
+  "providers.plan": "只用於你參與的對話。",
   "providers.test.unsupported": "此方案沒有可用的唯讀驗證介面，未傳送請求。",
-  "providers.test.notEntitled": "此金鑰沒有訂閱權限，請檢查方案和工作區。",
+  "providers.test.notEntitled": "沒有訂閱權限，請檢查方案和工作區。",
   "providers.test.quotaExhausted":
     "已達訂閱額度上限，請檢查重設時間和超額付費設定。",
   "providers.goBalance":
@@ -39,7 +44,6 @@ export const zhTW: Record<string, string> = {
     "請使用 M Plan 訂閱金鑰（sk-cp-）。方案額度用完後，MiniMax 可能會扣除已購買的點數。",
   "providers.mimoKeys":
     "請選擇 MiMo 控制台顯示的叢集。僅個人金鑰（tp-）支援測試，團隊金鑰（ttp-）可直接儲存使用。",
-  "providers.chatgpt": "請在「設定 → ChatGPT」登入或登出。",
   "providers.nano":
     "請使用僅限訂閱（Subscription only）的金鑰。若允許扣除餘額，Flame 會封鎖請求。",
   "providers.poe": "Poe 可能使用方案點數和額外購買的點數。測試只檢查總餘額。",
@@ -50,6 +54,7 @@ export const zhTW: Record<string, string> = {
   "providers.test.previous": "上一版連線測試",
   "providers.test.reachable": "連線正常",
   "providers.test.invalidCredentials": "供應商沒有接受這個 API 金鑰。",
+  "providers.test.signedOut": "登入已失效。",
   "providers.test.notConfigured": "供應商尚未設定完整，或已關閉。",
   "providers.test.timedOut": "供應商沒有及時回應。",
   "providers.test.failed": "供應商連不上，或拒絕了測試請求。",

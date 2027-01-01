@@ -5,7 +5,6 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -27,6 +26,7 @@ import { useStartupHold } from "@/lib/startup";
 import { clsx } from "clsx";
 import { space } from "@flame/ui/tokens.stylex";
 import { artifactMargin } from "@/ui/atoms/artifact-frame";
+import { copiedAsCode, notCopied } from "@/ui/atoms/excerpt";
 import { useStepResize } from "@/ui/atoms/use-step-resize";
 import { knownDiagramSize } from "./diagramSize";
 import {
@@ -56,7 +56,7 @@ export function MermaidBlock({ code, isWriting = false }: { code: string; isWrit
   const typography = useReadingTypography();
   const visible = useContentVisible();
   const away = useRuntimeAway();
-  const fencedCode = useMemo(() => `\`\`\`mermaid\n${code}\n\`\`\``, [code]);
+  const fencedCode = `\`\`\`mermaid\n${code}\n\`\`\``;
   // Null when the source is not a diagram that can be drawn.
   const [drawing, setDrawing] = useState<Diagram | null | undefined>(
     () => (!isWriting && typography && drawnMermaid(code, typography)) || undefined,
@@ -75,14 +75,9 @@ export function MermaidBlock({ code, isWriting = false }: { code: string; isWrit
     };
   }, [code, isWriting, typography]);
   const id = useId();
-  const svg = useMemo(
-    () => drawing && copyMermaidSvg(drawing.svg, `mermaid-${id.replace(/[^A-Za-z0-9_-]/g, "_")}`),
-    [drawing, id],
-  );
-  const size = useMemo(
-    () => drawing ?? (typography && knownDiagramSize(code, typography)),
-    [drawing, code, typography],
-  );
+  const svg =
+    drawing && copyMermaidSvg(drawing.svg, `mermaid-${id.replace(/[^A-Za-z0-9_-]/g, "_")}`);
+  const size = drawing ?? (typography && knownDiagramSize(code, typography));
   const stage = useRef<HTMLDivElement>(null);
   const sourceBody = useRef<HTMLDivElement>(null);
   const portalFocus = useRef<Element>(null);
@@ -133,12 +128,7 @@ export function MermaidBlock({ code, isWriting = false }: { code: string; isWrit
 
   if (isAwaited && isPending) {
     return (
-      <div
-        ref={frameRef}
-        data-markdown-copy="code-block"
-        data-markdown-copy-text={fencedCode}
-        {...stylex.props(artifactMargin)}
-      >
+      <div ref={frameRef} {...copiedAsCode(fencedCode)} {...stylex.props(artifactMargin)}>
         <ActivityLine
           active={!away}
           icon={iconGlyph("workflow")}
@@ -156,8 +146,7 @@ export function MermaidBlock({ code, isWriting = false }: { code: string; isWrit
         portalFocus.current = currentTarget.contains(target) ? null : target;
       }}
       aria-busy={isPending || undefined}
-      data-markdown-copy="code-block"
-      data-markdown-copy-text={fencedCode}
+      {...copiedAsCode(fencedCode)}
       {...stylex.props(artifactMargin)}
     >
       <FigureFrame
@@ -166,7 +155,7 @@ export function MermaidBlock({ code, isWriting = false }: { code: string; isWrit
         stageRef={stage}
         actions={
           <CodeActions
-            data-markdown-copy="exclude"
+            {...notCopied}
             code={fencedCode}
             labels={{ ...labels, copy: t("message.mermaid.copy") }}
             wrappable={false}
@@ -211,7 +200,7 @@ export function MermaidBlock({ code, isWriting = false }: { code: string; isWrit
 function ExpandedDiagram({ svg }: { svg: RenderedMermaidSvg }) {
   const t = useT();
   const id = useId().replace(/[^A-Za-z0-9_-]/g, "_");
-  const displayed = useMemo(() => copyMermaidSvg(svg, `viewer-${id}`), [svg, id]);
+  const displayed = copyMermaidSvg(svg, `viewer-${id}`);
   return (
     <div
       role="img"

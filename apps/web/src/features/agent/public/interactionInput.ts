@@ -1,5 +1,6 @@
 import type { CapturedInteraction, InteractionInput } from "@flame/component-sdk";
 import { parseJSON } from "@frame/sdk/json";
+import { writtenText } from "./contentBlock";
 import type { Message } from "./sessionView";
 
 const ACTION = "Action: ";
@@ -38,8 +39,8 @@ function field(line: string | undefined, prefix: string) {
 export function submittedInteraction({ role, blocks }: Pick<Message, "role" | "blocks">) {
   const [block] = blocks;
   if (role !== "user" || blocks.length !== 1 || block?.kind !== "text") return;
-  const { text } = block;
-  if (!text.startsWith(ACTION)) return;
+  const text = writtenText(block);
+  if (!text?.startsWith(ACTION)) return;
   const line = text.indexOf("\n");
   const start = line + 1 + PAYLOAD.length + 1;
   const end = text.lastIndexOf("\n\n");

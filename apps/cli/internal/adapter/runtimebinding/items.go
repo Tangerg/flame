@@ -17,6 +17,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/dustin/go-humanize"
 )
 
 func (c *Connection) ReadRunTranscript(ctx context.Context, key protocol.SessionKey, runID string) ([]conversation.Block, error) {
@@ -172,6 +173,16 @@ func (c *Connection) projectItem(ctx context.Context, item protocol.Item) (conve
 		if err != nil {
 			return conversation.Block{}, err
 		}
+		for i, part := range body.Result {
+			if part.Kind != protocol.BlockImage {
+				continue
+			}
+			image, err := c.inlineImage(ctx, item.ID, i, part)
+			if err != nil {
+				return conversation.Block{}, err
+			}
+			b.Images = append(b.Images, image)
+		}
 		b.Kind, b.Tool, b.CreatedAt = conversation.BlockTool, &tool, time.Time{}
 		b.Status = tool.Status.BlockStatus()
 	case protocol.BodyQuestion, protocol.BodyPlanReview:
@@ -213,23 +224,18 @@ func (c *Connection) messageContent(ctx context.Context, b *conversation.Block, 
 			if err != nil {
 				return fmt.Errorf("attachment size: %w", err)
 			}
-			id := fmt.Sprintf("%s:%d", b.ID, i)
-			name := cmp.Or(part.Label, ref.Name, string(part.Kind))
+			name := mediaName(part)
 			kind := protocol.InputAttachment
 			if part.Kind == protocol.BlockImage {
 				kind = protocol.InputImage
-				data, err := c.readContent(ctx, ref)
+				image, err := c.inlineImage(ctx, b.ID, i, part)
 				if err != nil {
 					return err
-				}
-				image := conversation.InlineImage{ID: id, Name: name, MIMEType: ref.MediaType, Data: data}
-				if err := image.Validate(); err != nil {
-					return fmt.Errorf("item %s image %d: %w", b.ID, i+1, err)
 				}
 				b.Images = append(b.Images, image)
 			}
 			if b.Kind == conversation.BlockUser {
-				attachment := authoring.Attachment{ID: id, Name: name, MIMEType: ref.MediaType, Kind: kind, Size: size}
+				attachment := authoring.Attachment{ID: mediaID(b.ID, i), Name: name, MIMEType: ref.MediaType, Kind: kind, Size: size}
 				if err := attachment.Validate(); err != nil {
 					return fmt.Errorf("item %s attachment %d: %w", b.ID, i+1, err)
 				}
@@ -258,6 +264,24 @@ func (c *Connection) messageContent(ctx context.Context, b *conversation.Block, 
 	return nil
 }
 
+func mediaID(itemID string, part int) string { return fmt.Sprintf("%s:%d", itemID, part) }
+
+func mediaName(part protocol.Block) string {
+	return cmp.Or(part.Label, part.Content.Name, string(part.Kind))
+}
+
+func (c *Connection) inlineImage(ctx context.Context, itemID string, index int, part protocol.Block) (conversation.InlineImage, error) {
+	data, err := c.readContent(ctx, part.Content)
+	if err != nil {
+		return conversation.InlineImage{}, err
+	}
+	image := conversation.InlineImage{ID: mediaID(itemID, index), Name: mediaName(part), MIMEType: part.Content.MediaType, Data: data}
+	if err := image.Validate(); err != nil {
+		return conversation.InlineImage{}, fmt.Errorf("item %s image %d: %w", itemID, index+1, err)
+	}
+	return image, nil
+}
+
 func (c *Connection) projectTool(ctx context.Context, item protocol.Item) (conversation.ToolCall, error) {
 	body := item.Body
 	if body.Tool == nil || body.Target == nil {
@@ -266,6 +290,9 @@ func (c *Connection) projectTool(ctx context.Context, item protocol.Item) (conve
 	tool := conversation.ToolCall{
 		Name: body.Tool.Name, Origin: body.Tool.Origin, Summary: body.Title, StartedAt: item.CreatedAt, FinishedAt: item.FinishedAt,
 		ArgumentsJSON: bytes.Clone(body.Arguments),
+	}
+	if len(body.EditedArguments) > 0 {
+		tool.ArgumentsJSON, tool.ProposedJSON = bytes.Clone(body.EditedArguments), tool.ArgumentsJSON
 	}
 	if tool.Origin == protocol.ToolMCP {
 		tool.Summary = conversation.ToolLabel(*body.Tool)
@@ -305,13 +332,20 @@ func (c *Connection) projectTool(ctx context.Context, item protocol.Item) (conve
 	} else {
 		var text []string
 		for _, part := range body.Result {
-			if part.Kind == protocol.BlockExcerpt {
+			switch part.Kind {
+			case protocol.BlockExcerpt:
 				data, err := c.readContent(ctx, part.Content)
 				if err != nil {
 					return tool, err
 				}
 				text = append(text, string(data))
-			} else {
+			case protocol.BlockImage, protocol.BlockAttachment:
+				size, err := strconv.ParseUint(part.Content.Bytes, 10, 64)
+				if err != nil {
+					return tool, fmt.Errorf("size of %s: %w", mediaName(part), err)
+				}
+				text = append(text, fmt.Sprintf("@ %s (%s, %s)", mediaName(part), part.Content.MediaType, humanize.IBytes(size)))
+			default:
 				text = append(text, part.Text)
 			}
 		}

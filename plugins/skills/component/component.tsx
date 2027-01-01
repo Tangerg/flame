@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import {
   ResultCheck,
+  settingsAction,
   SnapshotStatus,
   useTranslator,
   type PluginComponentProps,
@@ -29,6 +30,8 @@ import { ko } from "./locales/ko";
 import { es } from "./locales/es";
 import { fr } from "./locales/fr";
 import { de } from "./locales/de";
+
+export { SkillCommands } from "./commands";
 
 const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 const LISTS = { available: Available, proposals: Proposals, library: Library };
@@ -67,6 +70,7 @@ export function Skills({ context, locale }: PluginComponentProps) {
       (skill) => skill.id === sent?.id && matches(skill, query),
     );
   const List = LISTS[section];
+  const connection = settingsAction(context, "connection", t);
 
   return (
     <RecordPanel
@@ -165,6 +169,13 @@ export function Skills({ context, locale }: PluginComponentProps) {
             icon={BookOpen}
             title={t("off.title")}
             sub={t("off.sub")}
+            action={
+              connection && (
+                <Button variant="tertiary" onClick={connection.onClick}>
+                  {connection.label}
+                </Button>
+              )
+            }
           />
         ) : section !== "library" && !workspaceId ? (
           <EmptyState icon={BookOpen} title={t("folder.none")} />

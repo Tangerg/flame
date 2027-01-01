@@ -837,7 +837,7 @@ func (p *promptView) contextHints(width int) ([]control.Hint, control.Hint) {
 		return []control.Hint{{Label: reading.OneLine(err.Error())}}, p.sessionHint()
 	}
 	empty, hasInput := message.IsEmpty(), message.HasInput()
-	name, argument, command := parseSlashCommand(message.Text)
+	name, argument, command := p.completion.commands.parse(message.Text)
 	parked := p.interrupts.parked()
 	actions := p.actions()
 	switch {

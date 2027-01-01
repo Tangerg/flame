@@ -148,6 +148,7 @@ func currentSchema() []string {
 			`+runCapabilities.Definition()+`,
 			max_model_calls    INTEGER NOT NULL DEFAULT 0 CHECK (max_model_calls >= 0),
 			`+runGeneration.Definition()+`,
+			`+runCompaction.Definition()+`,
 			message_mark       INTEGER CHECK (message_mark IS NULL OR message_mark >= 0),
 			created_at         INTEGER NOT NULL,
 			updated_at         INTEGER NOT NULL CHECK (updated_at >= created_at),
@@ -157,6 +158,7 @@ func currentSchema() []string {
 			CHECK (parent_run_id IS NULL OR goal_incarnation_id = ''),
 			CHECK (parent_run_id IS NULL OR message_mark IS NULL),
 			CHECK (parent_run_id IS NULL OR max_model_calls = 0),
+			CHECK (compaction IS NULL OR (parent_run_id IS NULL AND goal_incarnation_id = '')),
 			CHECK (ending IS NULL OR active_segment_id = ''),
 			CHECK (ending IS NOT NULL OR imported_usage IS NULL),
 			CHECK (
@@ -646,12 +648,12 @@ func currentSchema() []string {
 					AND operation IS NULL AND run_id IS NULL AND session_id IS NULL)
 				OR (kind = '%[3]s'
 					AND payload IS NULL AND expires_at IS NULL
-					AND operation IN ('%[4]s','%[5]s','%[6]s','%[7]s','%[8]s') AND session_id IS NOT NULL AND run_id IS NOT NULL
+					AND operation IN ('%[4]s','%[5]s','%[6]s','%[7]s','%[8]s','%[11]s') AND session_id IS NOT NULL AND run_id IS NOT NULL
 					AND segment_id IS NOT NULL AND user_item_id IS NOT NULL)
 			)
 		)`, idempotencyPendingResponse, idempotencyResponse, idempotencyRunAcceptance,
 			runs.CommandStartOpening, runs.CommandResumeOpening, runs.CommandSteerInput, runs.CommandGoalRoundOpening, runs.CommandCancellation,
-			idempotencyPlugin, idempotencyExpired),
+			idempotencyPlugin, idempotencyExpired, runs.CommandCompactionOpening),
 		`CREATE INDEX IF NOT EXISTS idx_idempotency_records_expires_at
 			ON idempotency_records(expires_at) WHERE expires_at IS NOT NULL`,
 		`CREATE INDEX IF NOT EXISTS idx_idempotency_records_material_run

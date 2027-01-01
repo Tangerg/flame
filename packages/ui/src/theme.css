@@ -320,6 +320,7 @@
     --leading-relaxed: 1.65;
     --leading-relaxed-han: 1.7;
     --leading-prose: 1.75;
+    --sentence-wrap: pretty;
     --control-line-height-xs: calc(1 / 0.75);
     --control-line-height-sm: calc(1.25 / 0.875);
     --tracking-ui: 0em;
@@ -363,6 +364,11 @@
     --layer-drawer: 31;
     --layer-notification: 40;
     --layer-overlay: 100000;
+  }
+
+  /* Han lines break between any two characters. Evening them out only pulls the edge in. */
+  :root:is(:lang(zh), :lang(ja)) {
+    --sentence-wrap: wrap;
   }
 
   @media (pointer: coarse) {

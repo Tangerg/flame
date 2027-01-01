@@ -77,7 +77,7 @@ import type { CommandMenuAction } from "@/features/command/public/commands";
 import { WorkspaceViewBody } from "@/features/shell/workbench/panel/WorkspaceViewBody";
 import { WorkspaceWindowHeader } from "@/features/shell/workbench/panel/WorkspaceWindowHeader";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
-import { type WorkspaceFolderVisit } from "@/features/workspace/public/fileBrowser";
+import type { WorkspaceFolderVisit } from "@/features/workspace/public/fileBrowser";
 
 export interface ChatPanelHandle {
   focusComposer(): void;

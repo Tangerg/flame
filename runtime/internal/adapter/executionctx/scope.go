@@ -18,6 +18,7 @@ type executionScope struct {
 	runID        identity.RunID
 	toolItem     identity.ItemID
 	toolOutput   func(string) bool
+	callLifetime context.Context
 }
 
 // A new scope carries caller provenance through the parent context, but its
@@ -58,6 +59,22 @@ func WithToolOutput(ctx context.Context, item identity.ItemID, publish func(stri
 }
 
 func ToolItem(ctx context.Context) identity.ItemID { return currentScope(ctx).toolItem }
+
+// WithCallLifetime gives a Tool call the lifetime of its Run. What the call
+// leaves open while the Run waits for an answer ends with it.
+func WithCallLifetime(ctx, lifetime context.Context) context.Context {
+	scope := currentScope(ctx)
+	scope.callLifetime = lifetime
+	return context.WithValue(ctx, scopeKey{}, scope)
+}
+
+// CallLifetime is ctx itself for a call that no Run can wait with.
+func CallLifetime(ctx context.Context) context.Context {
+	if lifetime := currentScope(ctx).callLifetime; lifetime != nil {
+		return lifetime
+	}
+	return ctx
+}
 
 func ToolOutput(ctx context.Context) func(string) bool {
 	return currentScope(ctx).toolOutput

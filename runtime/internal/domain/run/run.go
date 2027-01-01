@@ -47,6 +47,7 @@ type Run struct {
 	capabilities      Capabilities
 	maxModelCalls     int64
 	generation        Generation
+	compaction        *CompactionRequest
 	createdAt         time.Time
 	updatedAt         time.Time
 }
@@ -62,6 +63,7 @@ type Snapshot struct {
 	Capabilities      Capabilities
 	MaxModelCalls     int64
 	Generation        Generation
+	Compaction        *CompactionRequest
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 }
@@ -75,7 +77,8 @@ func Admit(draft Draft) (Run, error) {
 		modelSelection: draft.ModelSelection, goalIncarnationID: draft.GoalIncarnationID,
 		lifecycle: ActiveSegment{ID: draft.SegmentID}, capabilities: draft.Capabilities.Clone(),
 		maxModelCalls: draft.MaxModelCalls, generation: draft.Generation.Clone(),
-		createdAt: draft.CreatedAt.UTC(), updatedAt: draft.CreatedAt.UTC(),
+		compaction: cloneCompaction(draft.Compaction),
+		createdAt:  draft.CreatedAt.UTC(), updatedAt: draft.CreatedAt.UTC(),
 	}, nil
 }
 
@@ -85,7 +88,8 @@ func Restore(snapshot Snapshot) (Run, error) {
 		modelSelection: snapshot.ModelSelection, goalIncarnationID: snapshot.GoalIncarnationID,
 		activeDuration: snapshot.ActiveDuration, capabilities: snapshot.Capabilities.Clone(),
 		maxModelCalls: snapshot.MaxModelCalls, generation: snapshot.Generation.Clone(),
-		createdAt: snapshot.CreatedAt.UTC(), updatedAt: snapshot.UpdatedAt.UTC(),
+		compaction: cloneCompaction(snapshot.Compaction),
+		createdAt:  snapshot.CreatedAt.UTC(), updatedAt: snapshot.UpdatedAt.UTC(),
 	}
 	if err := run.validateIdentity(); err != nil {
 		return Run{}, err
@@ -100,6 +104,9 @@ func Restore(snapshot Snapshot) (Run, error) {
 		return Run{}, err
 	}
 	if err := validateRootOwnership(run.lineage, run.goalIncarnationID, run.capabilities, run.maxModelCalls); err != nil {
+		return Run{}, err
+	}
+	if err := validateCompaction(run.compaction, run.lineage, run.goalIncarnationID, run.capabilities); err != nil {
 		return Run{}, err
 	}
 	switch lifecycle := snapshot.Lifecycle.(type) {
@@ -143,7 +150,8 @@ func (r Run) Equal(other Run) bool {
 func (r Run) sameIdentity(other Run) bool {
 	return r.sessionID == other.sessionID && r.id == other.id && r.lineage == other.lineage &&
 		r.modelSelection.Equal(other.modelSelection) && r.goalIncarnationID == other.goalIncarnationID &&
-		r.capabilities.Equal(other.capabilities) && r.maxModelCalls == other.maxModelCalls && r.generation.Equal(other.generation)
+		r.capabilities.Equal(other.capabilities) && r.maxModelCalls == other.maxModelCalls && r.generation.Equal(other.generation) &&
+		equalCompaction(r.compaction, other.compaction)
 }
 
 func (r Run) validateIdentity() error {
@@ -351,6 +359,9 @@ func (r Run) ActiveDuration() time.Duration { return r.activeDuration }
 func (r Run) Capabilities() Capabilities { return r.capabilities.Clone() }
 
 func (r Run) Generation() Generation { return r.generation.Clone() }
+
+// Compaction is set for a Run that only summarizes the earlier conversation.
+func (r Run) Compaction() *CompactionRequest { return cloneCompaction(r.compaction) }
 
 func (r Run) MaxModelCalls() int64     { return r.maxModelCalls }
 func (r Run) CreatedAt() time.Time     { return r.createdAt }

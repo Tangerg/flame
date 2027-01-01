@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useId } from "react";
 import type { Request } from "@flame/runtime-client/wire";
 import { useAnswer } from "@/features/agent/public/hitl";
-import { type ToolCall } from "@/features/agent/public/sessionView";
+import type { ToolCall } from "@/features/agent/public/sessionView";
 import { iconGlyph } from "@/ui/icons/index";
 import { settledApproval, type ToolMetaItem } from "@/features/agent/public/messagePresentation";
 import { ActivityLine, DiffStat, Notice, quoteSourceProps, vocab } from "@flame/ui";
@@ -10,7 +10,7 @@ import { useT } from "@/lib/i18n/index";
 import { toolCardModel } from "@/features/chat/tools/application/toolCardModel";
 import { toolCallIconFor } from "@/features/agent/public/toolIcon";
 import { InlineToolResult, ToolPreview } from "@/features/chat/tools/ui/ToolPreview";
-import { type ToolResultRendererSpec } from "@/features/chat/public/tools/types";
+import type { ToolResultRendererSpec } from "@/features/chat/public/tools/types";
 import { space } from "@flame/ui/tokens.stylex";
 import { useBackgroundCommand } from "@/features/chat/tools/ui/backgroundCommand";
 import { useToolPathRoot } from "@/features/chat/tools/ui/toolPathRoot";
@@ -23,7 +23,7 @@ interface Props {
   tool: ToolCall;
   /** What its line tells instead, where the Run is at work on it. */
   live?: LiveStep;
-  /** What waits for a decision. That is given at the composer. */
+  /** What waits for the reader, who answers at the composer. */
   awaiting: ReadonlyMap<string, Request>;
   inlineRenderer?: ToolResultRendererSpec;
   expanded: boolean;
@@ -34,9 +34,6 @@ const tc = stylex.create({
   details: { marginBlockStart: space.s2 },
   approval: { flexShrink: 0, whiteSpace: "nowrap" },
   meta: { whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" },
-  secondaryMeta: {
-    display: { default: "none", "@container (min-width: 24rem)": "inline" },
-  },
   status: {
     display: "flex",
     flexShrink: 0,
@@ -56,10 +53,14 @@ export function ToolCard({
   onExpandedChange,
 }: Props) {
   const t = useT();
-  const isWaiting = useAnswer(awaiting.get(tool.id)).available;
-  const own: LiveStep | undefined =
-    tool.status === "running" ? { kind: isWaiting ? "waiting" : "running", tool } : undefined;
-  const liveHeading = useLiveHeading(live ?? own, awaiting);
+  const request = awaiting.get(tool.id);
+  const isWaiting = useAnswer(request).available;
+  const own: LiveStep =
+    request && isWaiting ? { kind: "waiting", tool, request } : { kind: "running", tool };
+  const liveHeading = useLiveHeading(
+    live ?? (tool.status === "running" ? own : undefined),
+    awaiting,
+  );
   const model = toolCardModel(t, tool, useToolPathRoot());
   const summaryId = useId();
   const { label, detail } = model.intent;
@@ -127,7 +128,7 @@ function ToolMeta({ items }: { items: ToolMetaItem[] }) {
         <span
           key={item.id}
           data-tone={item.tone}
-          {...stylex.props(tc.meta, item.tone === "danger" ? vocab.danger : tc.secondaryMeta)}
+          {...stylex.props(tc.meta, item.tone === "danger" && vocab.danger)}
         >
           {item.label}
         </span>

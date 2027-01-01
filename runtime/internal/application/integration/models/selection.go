@@ -13,9 +13,6 @@ import (
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/content"
-	"github.com/Tangerg/scope/core/media"
-	"github.com/Tangerg/scope/models/catalog"
 )
 
 type Selector interface {
@@ -26,13 +23,6 @@ type SelectionInput struct {
 	Use      flamemodel.Use
 	Proposed flamemodel.Selection
 	Request  *chat.Request
-}
-
-// UnsupportedInputError names a kind of content that a model does not read.
-type UnsupportedInputError struct{ Content string }
-
-func (e *UnsupportedInputError) Error() string {
-	return "models: " + e.Content + " input is not supported"
 }
 
 // SelectionError names the model that could not be used.
@@ -132,48 +122,4 @@ func AdmitChat(selection flamemodel.Selection, profile modelprovider.Profile) er
 		return nil
 	}
 	return fmt.Errorf("%w: reasoning effort %q (available: %v)", flamemodel.ErrUnsupported, effort, facts.Reasoning.Levels)
-}
-
-// AdmitContent refuses content that the published facts of the model rule out.
-func AdmitContent(selection flamemodel.Selection, profile modelprovider.Profile, messages []chat.Message) error {
-	facts, published := profile.Model(selection.Model())
-	if !published {
-		return nil
-	}
-	for _, message := range messages {
-		for _, part := range message.Parts {
-			for _, block := range partContent(part) {
-				if kind := contentKind(block); !facts.Modalities.AcceptsInput(catalog.Modality(kind)) {
-					return &UnsupportedInputError{Content: kind}
-				}
-			}
-		}
-	}
-	return nil
-}
-
-func partContent(part chat.Part) []content.Block {
-	if part.ToolResult != nil {
-		return part.ToolResult.Output.Content
-	}
-	if block, ok := part.Content(); ok {
-		return []content.Block{block}
-	}
-	return nil
-}
-
-// contentKind is the modality of block, or its media type where none covers it.
-func contentKind(block content.Block) string {
-	if block.Media == nil {
-		return string(catalog.ModalityText)
-	}
-	declared := block.Media.Type()
-	switch {
-	case declared == media.TopLevelApplication.Type("pdf"):
-		return string(catalog.ModalityPDF)
-	case slices.Contains([]media.TopLevelType{media.TopLevelImage, media.TopLevelAudio, media.TopLevelVideo}, declared.TopLevel()):
-		return string(declared.TopLevel())
-	default:
-		return cmp.Or(string(declared), "undeclared")
-	}
 }

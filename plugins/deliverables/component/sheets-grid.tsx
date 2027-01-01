@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
   CellGrid,
@@ -126,6 +125,18 @@ function display(
   };
 }
 
+/** How far the sheet reaches, with what has been typed beyond it. */
+function usedArea(sheet: SheetView, edits: ReadonlyMap<string, CellValue>) {
+  let row = sheet.rows;
+  let column = sheet.columns;
+  for (const ref of edits.keys()) {
+    const point = pointOf(ref);
+    row = Math.max(row, point.row);
+    column = Math.max(column, point.column);
+  }
+  return { row, column };
+}
+
 export function SheetGrid({
   sheet,
   edits,
@@ -139,21 +150,8 @@ export function SheetGrid({
   edits: ReadonlyMap<string, CellValue>;
   t: Translate;
 }) {
-  const saved = useMemo(
-    () => new Map(sheet.cells.map((cell) => [cell.ref, cell])),
-    [sheet.cells],
-  );
-  const used = useMemo(() => {
-    let row = sheet.rows;
-    let column = sheet.columns;
-    for (const ref of edits.keys()) {
-      const point = pointOf(ref);
-      row = Math.max(row, point.row);
-      column = Math.max(column, point.column);
-    }
-    return { row, column };
-  }, [sheet, edits]);
-
+  const saved = new Map(sheet.cells.map((cell) => [cell.ref, cell]));
+  const used = usedArea(sheet, edits);
   const end = props.grid.range.end;
   return (
     <CellGrid

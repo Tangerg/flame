@@ -7,7 +7,6 @@ import { useActiveSessionId, useConversationKey } from "@/features/agent/public/
 import { GOAL_SLASH_COMMAND } from "@/features/goal/application/goalReadModel";
 import { useGoalAccess } from "@/features/goal/public/goals";
 import { useComposer } from "@/features/composer/public/composer";
-import { parseComposerSlashCommand } from "@/features/composer/public/draft";
 import { captureComposerFocus } from "@/features/composer/public/focus";
 
 export function GoalModeIndicator() {
@@ -20,7 +19,7 @@ function SessionGoalModeIndicator({ sessionId }: { sessionId: string }) {
   const composer = useComposer();
   const owner = useGoalAccess().submissions;
   const snapshot = useSyncExternalStore(owner.subscribe, () => owner.snapshot(sessionId));
-  const slash = parseComposerSlashCommand(composer.useText());
+  const command = composer.useSlashCommand();
 
   useEffect(
     () => () => {
@@ -29,7 +28,7 @@ function SessionGoalModeIndicator({ sessionId }: { sessionId: string }) {
     [owner, sessionId],
   );
 
-  if (slash?.command !== GOAL_SLASH_COMMAND) return null;
+  if (command !== GOAL_SLASH_COMMAND) return null;
 
   return (
     <>

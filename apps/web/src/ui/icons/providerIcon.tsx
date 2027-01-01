@@ -139,6 +139,20 @@ const MARKS: ReadonlyMap<string, IconGlyph> = new Map([
   ],
 ]);
 
+/** Whose mark a plan carries that is sold under a name of its own. */
+const SOLD_BY: ReadonlyMap<string, string> = new Map([
+  ["alibaba-coding-plan-cn", "alibaba"],
+  ["alibaba-coding-plan-global", "alibaba"],
+  ["alibaba-token-plan-cn", "alibaba"],
+  ["chatgpt", "openai"],
+  ["kimi-code-cn", "moonshot"],
+  ["kimi-code-global", "moonshot"],
+  ["minimax-m-plan-cn", "minimax"],
+  ["minimax-m-plan-global", "minimax"],
+  ["zhipu-coding-plan", "zhipu"],
+]);
+
 export function providerGlyph(provider: string): IconGlyph {
-  return MARKS.get(provider.toLowerCase()) ?? Server;
+  const id = provider.toLowerCase();
+  return MARKS.get(SOLD_BY.get(id) ?? id) ?? Server;
 }

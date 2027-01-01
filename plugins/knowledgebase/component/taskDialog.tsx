@@ -43,7 +43,7 @@ export function TaskDialog({
       <AcceptDialog
         {...dialog}
         work={work}
-        method={method}
+        method={method ?? work?.method}
         claims={claims}
         onAccept={(acceptance) =>
           void send(

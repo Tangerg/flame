@@ -1,6 +1,6 @@
 import type { HostContext, HostComponent } from "@/features/plugins/adapters/componentContext";
 import type { AssistantBlockProps } from "@/features/chat/public/assistantBlocks";
-import type { Source } from "@flame/runtime-client/wire";
+import type { Source, ComponentScope, PluginClientComponent } from "@flame/runtime-client/wire";
 
 import { captureClientTelemetry } from "@/lib/observability/clientTelemetry";
 import { reportPluginError } from "@/extensions/errors";
@@ -27,26 +27,28 @@ import { iconGlyph } from "@/ui/icons/index";
 import { FailureDetails } from "@/ui/index";
 import { Waiting } from "@/ui/deferred";
 import { failureDiagnostics } from "@/lib/diagnostics";
-import {
-  type CapturedFile,
-  type CapturedComposer,
-  type ComposerReference,
-  type CapturedProject,
-  type CapturedSession,
-  type CapturedToolResult,
-  type CapturedMessage,
-  type WorkspaceContext,
-  type ComponentComposition,
-  type ComponentReference,
-  type ComponentViews,
-  type ComposerStatusInput,
-  type SaveFileRequest,
+import type {
+  CapturedFile,
+  CapturedComposer,
+  ComposerReference,
+  CapturedProject,
+  CapturedSession,
+  CapturedToolResult,
+  CapturedMessage,
+  WorkspaceContext,
+  ComponentComposition,
+  ComponentReference,
+  ComponentViews,
+  ComposerStatusInput,
+  SaveFileRequest,
 } from "@flame/component-sdk";
 import { useOptionalWorkspace, type WorkspaceAccess } from "@/features/workspace/public/workspace";
 import { WorkspaceFolderContext } from "@/features/workspace/public/fileBrowser";
 import { rememberWorkspaceViewReload } from "@/features/workspace/public/viewReloadFocus";
 import { captureWorkspaceFiles } from "@/features/plugins/adapters/componentWorkspace";
-import { packageId, packageScopedId } from "@/features/plugins/adapters/packages";
+import { configurationId, packageId, packageScopedId } from "@/features/plugins/adapters/packages";
+import { settingsPaneForIntent } from "@/features/settings/public/intent";
+import { PLUGINS_PANE } from "@/features/settings/public/paneIDs";
 import {
   isWorkspaceResolving,
   resolvedWorkspaceCwd,
@@ -67,12 +69,11 @@ import {
   useNotifications,
   type NotificationAccess,
 } from "@/features/notifications/public/notifier";
-import { type FlameClient } from "@flame/runtime-client";
-import { type ComponentScope, type PluginClientComponent } from "@flame/runtime-client/wire";
-import { type ContributionScope } from "@/extensions/definePlugin";
+import type { FlameClient } from "@flame/runtime-client";
+import type { ContributionScope } from "@/extensions/definePlugin";
 import { lookupExtensionPoint } from "@/extensions/selectors/extensions";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
-import { type RuntimeProcess } from "@/features/connection/public/services";
+import type { RuntimeProcess } from "@/features/connection/public/services";
 import {
   useRuntimeCatalogGeneration,
   useRuntimeProcess,
@@ -90,7 +91,8 @@ import {
 } from "@/features/plugins/adapters/interaction";
 import {
   createClientCommandRegistration,
-  createComposerSlashHintRegistration,
+  createComposerSlashCommandRegistration,
+  createMessageSearchRegistration,
   createTextSelectionActionRegistration,
 } from "@/features/plugins/adapters/clientCommands";
 import { useSayReload } from "@/features/plugins/public/reloadMessage";
@@ -283,6 +285,7 @@ function capturedWorkspace(workspace: WorkspaceContext): WorkspaceContext {
 type ViewNavigation = Pick<
   WorkspaceAccess["navigation"],
   | "openView"
+  | "openSettings"
   | "replaceViewTarget"
   | "viewHref"
   | "viewReference"
@@ -333,18 +336,31 @@ function captureViews(
         const provider = requirements.requirements
           .find((entry) => entry.id === dependency)
           ?.bindings.find((binding) => binding.installationId === installationId);
-        if (!requirements.ready || !provider)
+        if (!requirements.ready || !provider) {
           throw new Error("A related view requires a currently admitted plugin dependency.");
+        }
         const matches = lookupExtensionPoint(WORKSPACE_VIEW).filter(
           (entry) =>
             entry.material === material &&
             entry.release?.installationId === installationId &&
             entry.release.release === provider.release,
         );
-        if (matches.length !== 1)
+        if (matches.length !== 1) {
           throw new Error("The selected provider must offer exactly one matching workspace view.");
+        }
         navigation.openView(matches[0]!.id, { origin, target });
       }),
+    openSettings(page: string, origin?: HTMLElement) {
+      signal.throwIfAborted();
+      const own = (target: string) => navigation.openSettings(PLUGINS_PANE, { origin, target });
+      if (page === "plugin") {
+        own(packageId(component.installationId));
+      } else if (page === "configuration") {
+        own(configurationId(component.installationId));
+      } else {
+        navigation.openSettings(settingsPaneForIntent(page), { origin });
+      }
+    },
     subscribeTarget(listener: (target: string) => void) {
       signal.throwIfAborted();
       const stop = navigation.subscribeViewTarget(view(component.componentId), (target) => {
@@ -472,12 +488,14 @@ class ComponentInstance {
                   void context
                     .openSession?.(review.sessionId)
                     .then((outcome) => {
-                      if (!signal.aborted && outcome === "opened")
+                      if (!signal.aborted && outcome === "opened") {
                         context.views?.open(review.componentId, review.target, origin);
+                      }
                     })
                     .catch((error: unknown) => {
-                      if (!signal.aborted)
+                      if (!signal.aborted) {
                         reportPluginError(packageId(component.installationId), "events", error);
+                      }
                     });
                 },
               )
@@ -503,14 +521,16 @@ class ComponentInstance {
     } satisfies HostContext);
     return context;
   }
-  // Only client effects register commands and observe root Run settlements.
+  // Only client effects observe root Run settlements. Commands come from them and
+  // from the placements that act on the Session in view.
   private effectCapabilities(
     signal: AbortSignal,
     component: HostContext["component"],
   ): Pick<
     HostContext,
     | "registerCommand"
-    | "registerComposerSlashHint"
+    | "registerComposerSlashCommand"
+    | "registerMessageSearch"
     | "registerTextSelectionAction"
     | "subscribeRootRunSettlements"
   > {
@@ -523,7 +543,14 @@ class ComponentInstance {
         this.sources.agent,
         this.sources.notificationAccess.messages,
       );
-    if (placement !== "clientEffect" && placement !== "sharedClientEffect")
+    const slashCommandRegistration = () =>
+      createComposerSlashCommandRegistration(
+        this.sources.lifetime,
+        signal,
+        component,
+        this.sources.notificationAccess.messages,
+      );
+    if (placement !== "clientEffect" && placement !== "sharedClientEffect") {
       return {
         registerCommand:
           placement === "transcriptSearch"
@@ -533,8 +560,16 @@ class ComponentInstance {
                   "Client command registration requires an effect or transcript search.",
                 );
               },
-        registerComposerSlashHint: () => {
-          throw new Error("Composer hint registration requires clientEffect placement.");
+        registerComposerSlashCommand:
+          placement === "composerToolbar"
+            ? slashCommandRegistration()
+            : () => {
+                throw new Error(
+                  "Slash command registration requires an effect or composer toolbar.",
+                );
+              },
+        registerMessageSearch: () => {
+          throw new Error("Message search registration requires clientEffect placement.");
         },
         registerTextSelectionAction: () => {
           throw new Error("Text selection action registration requires clientEffect placement.");
@@ -543,10 +578,12 @@ class ComponentInstance {
           throw new Error("Root run observation requires clientEffect placement.");
         },
       };
+    }
     const captureAddReference = this.sources.captureAddReference;
     return {
       registerCommand: commandRegistration(),
-      registerComposerSlashHint: createComposerSlashHintRegistration(this.sources.lifetime, signal),
+      registerComposerSlashCommand: slashCommandRegistration(),
+      registerMessageSearch: createMessageSearchRegistration(this.sources.lifetime, signal),
       registerTextSelectionAction: captureAddReference
         ? createTextSelectionActionRegistration(
             this.sources.lifetime,
@@ -920,7 +957,7 @@ function SessionComponent(props: InstalledComponentProps) {
   const sessionId = useActiveSessionId();
   const historyId = useActiveHistoryId();
   if (!sessionId) {
-    return props.placement === "composerStatus" ? null : (
+    return props.report ? null : (
       <EmptyState icon={iconGlyph("chat")} title={t("plugins.view.selectSession")} />
     );
   }

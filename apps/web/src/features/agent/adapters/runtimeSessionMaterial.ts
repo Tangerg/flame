@@ -27,9 +27,12 @@ export async function runtimeSessionMaterial(
   const items = await Promise.all(
     recorded.toReversed().map((item) => contents.item(client, item, signal)),
   );
-  const messages = items.flatMap(({ body }) => (body.type === "message" ? [body.blocks] : []));
+  const shown = items.flatMap(({ body }) => {
+    const blocks = body.type === "message" ? body.blocks : body.type === "tool" && body.result;
+    return blocks ? [blocks] : [];
+  });
   const parts = await Promise.all(
-    [...messages, ...inputs.map(({ blocks }) => blocks)].map((blocks) =>
+    [...shown, ...inputs.map(({ blocks }) => blocks)].map((blocks) =>
       contents.media(client, blocks, signal),
     ),
   );

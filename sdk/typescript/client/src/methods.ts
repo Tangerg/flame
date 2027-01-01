@@ -73,6 +73,9 @@ import type {
   ReviseGoalRequest,
   GoalSlot,
   CreateSessionRequest,
+  CompactSessionRequest,
+  CompactionStarted,
+  SessionContext,
   DeleteSessionRequest,
   Removed,
   CreateProjectRequest,
@@ -140,6 +143,10 @@ import type {
   MCPAuthDetail,
   MCPAuthorization,
   MCPAuthorizationRequest,
+  ListMCPResourcesRequest,
+  MCPResources,
+  ReadMCPResourceRequest,
+  MCPResourceContents,
   MCPServerDraft,
   TestMCPServerRequest,
   ModelInfo,
@@ -315,6 +322,11 @@ export interface Methods {
       request: AcknowledgeEffectsRequest,
       signal?: AbortSignal,
     ) => MutationPromise<AcknowledgedEffects>;
+    context: (sessionId: SessionId, signal?: AbortSignal) => Promise<SessionContext>;
+    compact: (
+      request: CompactSessionRequest,
+      signal?: AbortSignal,
+    ) => MutationPromise<CompactionStarted>;
     update: (request: UpdateSessionRequest) => MutationPromise<Session>;
     delete: (request: DeleteSessionRequest) => MutationPromise<Removed>;
   };
@@ -462,6 +474,11 @@ export interface Methods {
       request: MCPAuthorizationRequest,
       signal?: AbortSignal,
     ) => Promise<MCPAuthDetail>;
+    resources: (request: ListMCPResourcesRequest, signal?: AbortSignal) => Promise<MCPResources>;
+    readResource: (
+      request: ReadMCPResourceRequest,
+      signal?: AbortSignal,
+    ) => Promise<MCPResourceContents>;
   };
   bindings: {
     roles: (request?: ListRolesRequest, signal?: AbortSignal) => AutoPagingPromise<Page<Role>>;
@@ -648,6 +665,8 @@ export function createMethods(
       setDefaults: (request, signal) => call("sessions.setDefaults", request, signal),
       setFavorite: (request) => call("sessions.setFavorite", request),
       acknowledgeEffects: (request, signal) => call("sessions.acknowledgeEffects", request, signal),
+      context: (sessionId, signal) => call("sessions.context", { sessionId }, signal),
+      compact: (request, signal) => call("sessions.compact", request, signal),
       delete: (request) => call("sessions.delete", request),
     },
     history: {
@@ -801,6 +820,8 @@ export function createMethods(
       reconnect: (request, signal) => call("mcp.reconnect", request, signal),
       authorize: (request, signal) => call("mcp.authorize", request, signal),
       authorization: (request, signal) => call("mcp.authorization", request, signal),
+      resources: (request, signal) => call("mcp.resources", request, signal),
+      readResource: (request, signal) => call("mcp.readResource", request, signal),
     },
     bindings: {
       roles: (request, signal) => call("bindings.roles", request ?? {}, signal),

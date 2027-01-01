@@ -15,13 +15,14 @@ import {
   useWorkAttention,
   useWorkIndex,
   useWorkIndexActions,
+  WorkAttentionRow,
   type WorkSession,
 } from "@/features/navigation/public/workIndex";
 import { selectWorkspaceChat } from "@/features/workspace/public/navigation";
 import { describeWorkspaceViews, useWorkspaceViews } from "@/features/workspace/public/views";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { localeToBcp47, useLocale, useT } from "@/lib/i18n/index";
-import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
+import { useTranscriptActions } from "@/ui/agent/transcript-reader";
 import { DataError, Icon } from "@/ui/index";
 
 const styles = stylex.create({
@@ -91,15 +92,16 @@ function ProjectActivity({ projectId }: { projectId: string }) {
   const locale = localeToBcp47(useLocale());
   const workspace = useWorkspace();
   const actions = useWorkIndexActions();
-  const [, setReveal] = useTranscriptReveal();
+  const transcript = useTranscriptActions();
   const catalog = useAgentSessions();
   const { recents, hidden } = useWorkIndex();
   const members = recents.filter((session) => session.projectId === projectId);
-  const { pending, inputFailure, retry } = useWorkAttention([
+  const attention = useWorkAttention([
     ...members,
     ...hidden.filter((session) => session.projectId === projectId),
   ]);
 
+  const { pending, inputFailure } = attention;
   const needsAttention = new Set(pending.map((item) => item.sessionId));
   const remaining = members.filter((session) => !needsAttention.has(session.id));
   const active = remaining.filter(
@@ -127,7 +129,7 @@ function ProjectActivity({ projectId }: { projectId: string }) {
   const open = (sessionId: string, runId?: string) => {
     actions.selectSession(sessionId);
     selectWorkspaceChat(workspace, runId ? "hide-dock" : undefined);
-    if (runId) setReveal?.({ kind: "runResult", sessionId, runId });
+    if (runId) transcript?.setReveal({ kind: "runResult", sessionId, runId });
   };
   const sessionRow = (session: WorkSession, run?: AgentSessionRootOutcome) => {
     const status = sessionIsRunning(session)
@@ -159,16 +161,13 @@ function ProjectActivity({ projectId }: { projectId: string }) {
         <PanelSection title={t("workIndex.section.pending")}>
           {pending.length > 0 && (
             <ProjectList>
-              {pending.map(({ id, title, detail, open }) => (
-                <li key={id}>
-                  <NavRow
-                    icon={iconGlyph("bell")}
-                    detail={<bdi>{detail}</bdi>}
-                    onClick={({ currentTarget }) => open(currentTarget)}
-                  >
-                    {title}
-                  </NavRow>
-                </li>
+              {pending.map((item) => (
+                <WorkAttentionRow
+                  key={item.id}
+                  item={item}
+                  icon={iconGlyph("bell")}
+                  open={attention.open}
+                />
               ))}
             </ProjectList>
           )}
@@ -179,7 +178,7 @@ function ProjectActivity({ projectId }: { projectId: string }) {
               sub=""
               size="compact"
               align="start"
-              onRetry={() => void retry()}
+              onRetry={() => void attention.retry()}
             />
           )}
         </PanelSection>

@@ -62,8 +62,9 @@ class FileReferenceNode extends DecoratorNode<null> {
     this.__filePath = path;
   }
   static override importJSON(value: SerializedFileReference) {
-    if (typeof value.filePath !== "string" || !value.filePath)
+    if (typeof value.filePath !== "string" || !value.filePath) {
       throw new Error("invalid serialized file reference");
+    }
     return $createFileReference(value.filePath);
   }
   override exportJSON(): SerializedFileReference {
@@ -189,10 +190,15 @@ export function readContent(state: EditorState): DraftContent {
   return state.read(() => {
     const segments: DraftSegment[] = [];
     const visit = (node: LexicalNode) => {
-      if (node instanceof FileReferenceNode) segments.push({ kind: "file", path: node.__filePath });
-      else if ($isLineBreakNode(node)) segments.push({ kind: "text", text: "\n" });
-      else if ($isTextNode(node)) segments.push({ kind: "text", text: node.getTextContent() });
-      else if ($isElementNode(node)) node.getChildren().forEach(visit);
+      if (node instanceof FileReferenceNode) {
+        segments.push({ kind: "file", path: node.__filePath });
+      } else if ($isLineBreakNode(node)) {
+        segments.push({ kind: "text", text: "\n" });
+      } else if ($isTextNode(node)) {
+        segments.push({ kind: "text", text: node.getTextContent() });
+      } else if ($isElementNode(node)) {
+        node.getChildren().forEach(visit);
+      }
     };
     $getRoot()
       .getChildren()

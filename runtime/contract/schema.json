@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.1cb1b493e1ead07f9b0c42eb71c335120bc9a07c9914a2b2345ad26f9e7a0131",
+  "protocolVersion": "flame.rpc.ae33ba5e3085594f5f17be56ca3f9b14d8c05d7d318702a1d1587ba66360d977",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -294,6 +294,20 @@
         {
           "properties": {
             "decision": {
+              "const": "decline"
+            },
+            "preview": false,
+            "reason": false,
+            "values": false
+          },
+          "required": [
+            "decision",
+            "requestId"
+          ]
+        },
+        {
+          "properties": {
+            "decision": {
               "const": "approvePlan"
             },
             "preview": false,
@@ -340,6 +354,7 @@
         "allow",
         "deny",
         "answer",
+        "decline",
         "approvePlan",
         "requestChanges",
         "rejectPlan"
@@ -657,6 +672,9 @@
         "activeMs": {
           "type": "string"
         },
+        "compaction": {
+          "$ref": "#/$defs/RunCompaction"
+        },
         "contextTokens": {
           "type": "string"
         },
@@ -797,6 +815,21 @@
         "isolated",
         "title",
         "updatedAt"
+      ]
+    },
+    "Asker": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "name"
       ]
     },
     "BackendState": {
@@ -2059,6 +2092,66 @@
         "output"
       ]
     },
+    "CompactSessionRequest": {
+      "type": "object",
+      "properties": {
+        "condition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "direction": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "historyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "condition",
+        "historyId",
+        "sessionId"
+      ]
+    },
+    "CompactionStarted": {
+      "type": "object",
+      "properties": {
+        "historyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
+        },
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "historyId",
+        "runId",
+        "sessionId"
+      ]
+    },
     "Comparison": {
       "type": "object",
       "properties": {
@@ -2306,6 +2399,7 @@
         "clientEffect",
         "messageAction",
         "composerStatus",
+        "composerToolbar",
         "goalEditor",
         "transcriptRail",
         "transcriptSearch",
@@ -2595,6 +2689,36 @@
         "file",
         "result",
         "contract"
+      ]
+    },
+    "ContextKind": {
+      "type": "string",
+      "enum": [
+        "instructions",
+        "tools",
+        "state",
+        "summary",
+        "references",
+        "messages",
+        "replies",
+        "toolResults"
+      ]
+    },
+    "ContextPart": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ContextKind"
+        },
+        "tokens": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "kind",
+        "tokens"
       ]
     },
     "ContractDoc": {
@@ -3473,14 +3597,32 @@
             "$ref": "#/$defs/Choice"
           }
         },
+        "description": {
+          "type": "string"
+        },
+        "format": {
+          "$ref": "#/$defs/Format"
+        },
         "header": {
           "type": "string"
         },
         "kind": {
           "$ref": "#/$defs/FieldKind"
         },
+        "maximum": {
+          "type": "number"
+        },
+        "minimum": {
+          "type": "number"
+        },
         "prompt": {
           "type": "string"
+        },
+        "proposed": {
+          "$ref": "#/$defs/Value"
+        },
+        "required": {
+          "type": "boolean"
         }
       },
       "unevaluatedProperties": false,
@@ -3493,6 +3635,7 @@
       "type": "string",
       "enum": [
         "text",
+        "confirm",
         "single",
         "multi"
       ]
@@ -3869,6 +4012,17 @@
         "remap",
         "session",
         "source"
+      ]
+    },
+    "Format": {
+      "type": "string",
+      "enum": [
+        "number",
+        "integer",
+        "email",
+        "uri",
+        "date",
+        "dateTime"
       ]
     },
     "Gate": {
@@ -5639,6 +5793,9 @@
       "type": "object",
       "properties": {
         "arguments": {},
+        "asker": {
+          "$ref": "#/$defs/Asker"
+        },
         "blocks": {
           "type": "array",
           "items": {
@@ -5716,6 +5873,7 @@
         {
           "properties": {
             "arguments": false,
+            "asker": false,
             "childIds": false,
             "content": false,
             "editedArguments": false,
@@ -5743,6 +5901,7 @@
         },
         {
           "properties": {
+            "asker": false,
             "blocks": false,
             "content": false,
             "delivery": false,
@@ -5795,6 +5954,7 @@
         {
           "properties": {
             "arguments": false,
+            "asker": false,
             "blocks": false,
             "childIds": false,
             "content": false,
@@ -5824,6 +5984,7 @@
         {
           "properties": {
             "arguments": false,
+            "asker": false,
             "blocks": false,
             "childIds": false,
             "content": false,
@@ -5854,6 +6015,7 @@
         {
           "properties": {
             "arguments": false,
+            "asker": false,
             "blocks": false,
             "childIds": false,
             "delivery": false,
@@ -5884,6 +6046,7 @@
         {
           "properties": {
             "arguments": false,
+            "asker": false,
             "blocks": false,
             "childIds": false,
             "content": false,
@@ -6154,6 +6317,22 @@
       "required": [
         "historyId",
         "sessionId"
+      ]
+    },
+    "ListMCPResourcesRequest": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "server": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$"
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "server"
       ]
     },
     "ListMCPServersRequest": {
@@ -7320,6 +7499,152 @@
             "transport"
           ]
         }
+      ]
+    },
+    "MCPResource": {
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "description": {
+          "type": "string"
+        },
+        "mediaType": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "uri": {
+          "type": "string",
+          "minLength": 1
+        },
+        "uriTemplate": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "name"
+      ],
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "required": [
+                "uri"
+              ]
+            },
+            {
+              "required": [
+                "uriTemplate"
+              ]
+            }
+          ]
+        },
+        {
+          "if": {
+            "required": [
+              "uriTemplate"
+            ]
+          },
+          "then": {
+            "properties": {
+              "bytes": false,
+              "uri": false
+            }
+          }
+        }
+      ]
+    },
+    "MCPResourceContent": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "string",
+          "contentEncoding": "base64"
+        },
+        "mediaType": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string"
+        },
+        "uri": {
+          "type": "string"
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "uri"
+      ],
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "required": [
+                "text"
+              ]
+            },
+            {
+              "required": [
+                "data"
+              ]
+            }
+          ]
+        },
+        {
+          "if": {
+            "required": [
+              "text"
+            ]
+          },
+          "then": {
+            "properties": {
+              "data": false
+            }
+          }
+        }
+      ]
+    },
+    "MCPResourceContents": {
+      "type": "object",
+      "properties": {
+        "contents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MCPResourceContent"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "contents"
+      ]
+    },
+    "MCPResources": {
+      "type": "object",
+      "properties": {
+        "next": {
+          "type": "string"
+        },
+        "resources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MCPResource"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "resources"
       ]
     },
     "MCPServer": {
@@ -10554,6 +10879,40 @@
               "contributionId": false
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "hostAction": {
+                "const": "showContext"
+              }
+            },
+            "required": [
+              "hostAction"
+            ]
+          },
+          "then": {
+            "properties": {
+              "contributionId": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "hostAction": {
+                "const": "compactSession"
+              }
+            },
+            "required": [
+              "hostAction"
+            ]
+          },
+          "then": {
+            "properties": {
+              "contributionId": false
+            }
+          }
         }
       ]
     },
@@ -11381,6 +11740,24 @@
         }
       ]
     },
+    "ReadMCPResourceRequest": {
+      "type": "object",
+      "properties": {
+        "server": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$"
+        },
+        "uri": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "server",
+        "uri"
+      ]
+    },
     "ReadMode": {
       "type": "string",
       "enum": [
@@ -11972,6 +12349,7 @@
             },
             "options": {
               "properties": {
+                "asker": false,
                 "fields": false,
                 "plan": false
               },
@@ -12034,6 +12412,7 @@
             },
             "options": {
               "properties": {
+                "asker": false,
                 "editablePaths": false,
                 "fields": false,
                 "proposal": false,
@@ -12092,6 +12471,9 @@
     "RequestOptions": {
       "type": "object",
       "properties": {
+        "asker": {
+          "$ref": "#/$defs/Asker"
+        },
         "editablePaths": {
           "type": "array",
           "items": {
@@ -13647,6 +14029,9 @@
         "background": {
           "$ref": "#/$defs/TriggerRef"
         },
+        "compaction": {
+          "$ref": "#/$defs/RunCompaction"
+        },
         "contextTokens": {
           "type": "string"
         },
@@ -13748,6 +14133,15 @@
         "respond",
         "steer"
       ]
+    },
+    "RunCompaction": {
+      "type": "object",
+      "properties": {
+        "direction": {
+          "type": "string"
+        }
+      },
+      "unevaluatedProperties": false
     },
     "RunDetail": {
       "type": "object",
@@ -14433,6 +14827,47 @@
         "openRequests",
         "preferences",
         "session"
+      ]
+    },
+    "SessionContext": {
+      "type": "object",
+      "properties": {
+        "compactsAt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "historyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
+        },
+        "model": {
+          "$ref": "#/$defs/SessionModel"
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ContextPart"
+          }
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
+        },
+        "window": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "historyId",
+        "model",
+        "parts",
+        "sessionId"
       ]
     },
     "SessionDefaults": {
@@ -16107,7 +16542,9 @@
       "enum": [
         "recordFeedback",
         "importSession",
-        "exportSession"
+        "exportSession",
+        "showContext",
+        "compactSession"
       ]
     },
     "TestMCPServerRequest": {

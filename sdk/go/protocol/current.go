@@ -36,29 +36,30 @@ type TriggerRef struct {
 
 type Run struct {
 	// Ordinal is the position in local admission order, encoded in decimal.
-	Ordinal          string       `json:"ordinal"`
-	ID               string       `json:"id"`
-	SessionID        string       `json:"sessionId"`
-	HistoryID        string       `json:"historyId"`
-	RootRunID        string       `json:"rootRunId"`
-	ParentRunID      string       `json:"parentRunId,omitempty"`
-	SpawnedByItemID  string       `json:"spawnedByItemId,omitempty"`
-	TaskLabel        string       `json:"taskLabel,omitempty"`
-	OpeningItemID    string       `json:"openingItemId,omitempty"`
-	OpeningKeyDigest string       `json:"openingKeyDigest,omitempty"`
-	GoalID           string       `json:"goalId,omitempty"`
-	Background       *TriggerRef  `json:"background,omitzero"`
-	Status           RunStatus    `json:"status"`
-	Stopping         bool         `json:"stopping"`
-	Recovering       bool         `json:"recovering"`
-	CreatedAt        time.Time    `json:"createdAt"`
-	FinishedAt       time.Time    `json:"finishedAt,omitzero"`
-	Outcome          *Outcome     `json:"outcome,omitzero"`
-	Model            SessionModel `json:"model"`
-	Usage            UsageSummary `json:"usage"`
-	ActiveMS         string       `json:"activeMs"`
-	ContextTokens    string       `json:"contextTokens,omitempty"`
-	Actions          RunActions   `json:"actions"`
+	Ordinal          string         `json:"ordinal"`
+	ID               string         `json:"id"`
+	SessionID        string         `json:"sessionId"`
+	HistoryID        string         `json:"historyId"`
+	RootRunID        string         `json:"rootRunId"`
+	ParentRunID      string         `json:"parentRunId,omitempty"`
+	SpawnedByItemID  string         `json:"spawnedByItemId,omitempty"`
+	TaskLabel        string         `json:"taskLabel,omitempty"`
+	OpeningItemID    string         `json:"openingItemId,omitempty"`
+	OpeningKeyDigest string         `json:"openingKeyDigest,omitempty"`
+	GoalID           string         `json:"goalId,omitempty"`
+	Compaction       *RunCompaction `json:"compaction,omitzero"`
+	Background       *TriggerRef    `json:"background,omitzero"`
+	Status           RunStatus      `json:"status"`
+	Stopping         bool           `json:"stopping"`
+	Recovering       bool           `json:"recovering"`
+	CreatedAt        time.Time      `json:"createdAt"`
+	FinishedAt       time.Time      `json:"finishedAt,omitzero"`
+	Outcome          *Outcome       `json:"outcome,omitzero"`
+	Model            SessionModel   `json:"model"`
+	Usage            UsageSummary   `json:"usage"`
+	ActiveMS         string         `json:"activeMs"`
+	ContextTokens    string         `json:"contextTokens,omitempty"`
+	Actions          RunActions     `json:"actions"`
 }
 
 type RunActions struct {

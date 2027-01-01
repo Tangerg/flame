@@ -1,92 +1,50 @@
-import { useEffect } from "react";
+import { useState } from "react";
 import { canonicalJSON } from "@frame/sdk/json";
 import {
-  useContextState,
-  type WorkbenchContext,
   type PluginComponent,
+  useRuntimeSnapshot,
+  type WorkbenchContext,
 } from "@flame/component-sdk";
-import type { Source } from "@flame/runtime-client/wire";
 import { Button, Panel, PanelTitle } from "@flame/ui";
 
-type Board =
-  | { error: string }
-  | { frames: Source[]; summaries: Source[]; selected: Source | undefined };
-
 export function CompositionBoard({ context }: { context: WorkbenchContext }) {
-  const [board, setBoard] = useContextState<Board>(context);
   const { installationId, release } = context.component;
-  useEffect(() => {
-    const controller = new AbortController();
-    const signal = AbortSignal.any([controller.signal, context.signal]);
-    const point = (pointId: string) =>
-      context.runtime.bindings.point(
-        {
-          owner: { installationId, release },
-          pointId,
-          target: { scope: "installation", reference: installationId },
-          attributes: {},
-        },
-        signal,
-      );
-    const read = async () => {
-      const [frames, summaries] = await Promise.all([
-        point("frames"),
-        point("summary"),
-      ]);
-      if (signal.aborted) return;
-      setBoard((previous) => {
-        const chosen =
-          previous && "selected" in previous ? previous.selected : undefined;
-        const choices = summaries.matches.map(({ source }) => source);
-        return {
-          frames: frames.matches.map(({ source }) => source).reverse(),
-          summaries: choices,
-          selected:
-            chosen &&
-            choices.find(
-              (source) => canonicalJSON(source) === canonicalJSON(chosen),
-            ),
-        };
-      });
-    };
-    void context
-      .track(async () => {
-        const subscription = await context.runtime.runtime.watch(
-          { topics: [{ name: "bindings" }] },
+  const target = { scope: "installation", reference: installationId } as const;
+  const { value: board, error } = useRuntimeSnapshot(
+    context,
+    [{ name: "bindings" }],
+    async (signal) => {
+      const sourcesOf = async (pointId: string) => {
+        const owner = { installationId, release };
+        const { matches } = await context.runtime.bindings.point(
+          { owner, pointId, target, attributes: {} },
           signal,
         );
-        const events = subscription.events[Symbol.asyncIterator]();
-        try {
-          await read();
-          while (!signal.aborted && !(await events.next()).done) {
-            await read();
-          }
-          if (!signal.aborted) {
-            throw new Error("Binding observation ended unexpectedly");
-          }
-        } finally {
-          await events.return?.();
-        }
-      })
-      .catch((error: unknown) => {
-        if (!signal.aborted) {
-          setBoard({
-            error: error instanceof Error ? error.message : String(error),
-          });
-        }
-      });
-    return () => controller.abort();
-  }, [context, installationId, release, setBoard]);
+        return matches.map(({ source }) => source);
+      };
+      const [frames, summaries] = await Promise.all([
+        sourcesOf("frames"),
+        sourcesOf("summary"),
+      ]);
+      return { frames: frames.reverse(), summaries };
+    },
+  );
+  const [chosen, choose] = useState<string>();
+  if (error !== undefined) {
+    return (
+      <p role="status">
+        {error instanceof Error ? error.message : String(error)}
+      </p>
+    );
+  }
   if (!board) return <p role="status">Loading composition</p>;
-  if ("error" in board) return <p role="status">{board.error}</p>;
-  const target = { scope: "installation", reference: installationId };
   return (
     <Panel label="Plugin composition">
       <PanelTitle>Plugin composition</PanelTitle>
       {board.summaries.map((entry) => (
         <Button
           key={canonicalJSON(entry)}
-          onClick={() => setBoard({ ...board, selected: entry })}
+          onClick={() => choose(canonicalJSON(entry))}
         >
           Use {entry.contributionId}
         </Button>
@@ -95,7 +53,9 @@ export function CompositionBoard({ context }: { context: WorkbenchContext }) {
         pointId: "summary",
         target,
         attributes: {},
-        order: board.selected ? [board.selected] : [],
+        order: board.summaries.filter(
+          (entry) => canonicalJSON(entry) === chosen,
+        ),
       })}
       {context.compose({
         pointId: "frames",

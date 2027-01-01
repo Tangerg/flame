@@ -1,7 +1,20 @@
-import type { PluginClientComponent, PluginLabel, Release } from "@flame/runtime-client/wire";
+import type {
+  BackendState,
+  PluginClientComponent,
+  PluginLabel,
+  Release,
+} from "@flame/runtime-client/wire";
 import { type InstalledPackage, packageScopedId } from "@/features/plugins/adapters/packages";
+import type { PackageChoice } from "@/features/plugins/adapters/packageSource";
 import { DISTRIBUTION } from "@/features/plugins/adapters/pluginTasks";
 import { localizedText } from "@flame/component-sdk";
+
+/** A release that waits to take the place of the one in use. */
+type WaitingRelease =
+  /** To be compared with it first. */
+  | { readonly kind: "staged"; readonly version: string }
+  /** It came with Flame. */
+  | { readonly kind: "supplied"; readonly choice: PackageChoice };
 
 export interface ListedPlugin {
   readonly installation: InstalledPackage;
@@ -9,6 +22,11 @@ export interface ListedPlugin {
   readonly description: string;
   /** Installed by the person, not with Flame. */
   readonly isOwn: boolean;
+  /** All it does is translate Flame. */
+  readonly isLanguage: boolean;
+  /** There is something to set in it, or there are skills to choose from. */
+  readonly isConfigurable: boolean;
+  readonly update?: WaitingRelease;
   readonly searchText: string;
   readonly viewId?: string;
   readonly settingsId?: string;
@@ -25,16 +43,35 @@ export const labelIn = (locale: string, label: PluginLabel) => ({
   description: localizedText(label.description, label.localizedDescriptions, locale),
 });
 
+function waitingRelease(installation: InstalledPackage): WaitingRelease | undefined {
+  const { distributionDigest: sha256, management, selected, source, staged } = installation;
+  if (staged) return { kind: "staged", version: staged.packageVersion };
+  if (
+    management !== "distribution" ||
+    source.kind !== "catalog" ||
+    !sha256 ||
+    sha256 === selected.digest
+  ) {
+    return undefined;
+  }
+  const { entryId } = source;
+  return { kind: "supplied", choice: { catalogId: DISTRIBUTION, entryId, sha256 } };
+}
+
 export function listedPlugin(installation: InstalledPackage, locale: string): ListedPlugin {
   const { id, release, selected, source } = installation;
   const settings = only(release.components, "settingsPane");
   const view = only(release.components, "workspaceView");
   const { name, description } = labelIn(locale, selected);
+  const contents = releaseContents(release, locale);
   return {
     installation,
     name,
     description,
     isOwn: source.kind !== "catalog" || source.catalogId !== DISTRIBUTION,
+    isLanguage: contents.length === 1 && contents[0]!.kind === "languages",
+    isConfigurable: release.inputs.length + release.skills.length > 0,
+    update: waitingRelease(installation),
     searchText: [name, description, selected.title, selected.name, selected.description]
       .join("\n")
       .toLowerCase(),
@@ -42,6 +79,14 @@ export function listedPlugin(installation: InstalledPackage, locale: string): Li
     settingsId: settings && packageScopedId(id, settings.id),
   };
 }
+
+/** It is in use, but not as it should be until the person does something. */
+export const needsAttention = (
+  { installation, update }: ListedPlugin,
+  backend: BackendState | undefined,
+) =>
+  installation.enabled &&
+  (installation.realization !== "available" || backend === "failed" || update !== undefined);
 
 const CONTENTS = {
   views: ({ components }, locale) =>
@@ -75,28 +120,3 @@ export const releaseChanges = (current: Release, next: Release, locale: string) 
     const removed = [...before.difference(after)];
     return added.length || removed.length ? [{ kind, added, removed }] : [];
   });
-
-const isUnset = (installation: InstalledPackage, id: string) =>
-  (installation.inputs[id]?.state ?? "unset") === "unset";
-
-/** The settings without which the plugin cannot be enabled. */
-export const missingSettings = (installation: InstalledPackage) =>
-  installation.release.inputs.filter(({ id, required }) => required && isUnset(installation, id));
-
-/**
- * What has to be entered once another release is in use. A value stays only with
- * a setting that both releases declare alike, and a secret not even then.
- */
-export function settingsAfter(installation: InstalledPackage, next: Release) {
-  const left = next.inputs.filter(({ id, key, secret }) => {
-    const before = installation.release.inputs.find((input) => input.id === id);
-    const isSame = before?.key === key && before.secret === secret;
-    return !isSame || secret || isUnset(installation, id);
-  });
-  return {
-    /** The plugin cannot be enabled without them. */
-    needed: left.filter(({ required }) => required),
-    /** They have a value now. */
-    forgotten: left.filter(({ id }) => !isUnset(installation, id)),
-  };
-}

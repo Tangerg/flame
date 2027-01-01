@@ -141,7 +141,10 @@ func connectSession(
 	return session, cancelLifetime, nil
 }
 
-const maxMCPResponseFrameBytes = 64 << 20
+const (
+	maxMCPResponseFrameBytes = 64 << 20
+	sessionHeader            = "Mcp-Session-Id"
+)
 
 var (
 	errCrossOrigin              = errors.New("mcp: cross-origin request blocked")
@@ -177,6 +180,9 @@ type headerRoundTripper struct {
 }
 
 func (h *headerRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	if call := cancelledCall(req); call != nil {
+		defer call.notify()
+	}
 	request, err := h.bindRequest(req)
 	if err != nil {
 		if req.Body != nil {
@@ -196,9 +202,10 @@ func (h *headerRoundTripper) bindRequest(req *http.Request) (*http.Request, erro
 	if err := h.validateTarget(req.URL); err != nil {
 		return nil, err
 	}
-	// The SDK detaches its cancellation notification. Only DELETE owns a
-	// separate teardown lifetime after the Runtime retires the session.
-	if req.Method != http.MethodDelete {
+	// The SDK detaches the notice that cancels a call, so it can come after the
+	// lifetime has ended. It is worth sending only to a server that keeps a
+	// session: such a server closes the session once it has let go of the call.
+	if req.Header.Get(sessionHeader) == "" {
 		if err := h.lifetime.Err(); err != nil {
 			return nil, err
 		}

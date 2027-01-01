@@ -34,6 +34,8 @@ type Connections interface {
 	AuthorizationURL(context.Context, mcpserver.Name, AuthorizationAttemptID) string
 	// Probe fails only when it could not ask the server.
 	Probe(ctx context.Context, server mcpserver.Server) (mcpserver.ConnectionStatus, error)
+	Resources(ctx context.Context, server mcpserver.Server, cursor string) (ResourcePage, error)
+	ReadResource(ctx context.Context, server mcpserver.Server, uri string) ([]ResourceContent, error)
 }
 
 // The Connector supplies the decision before Runtime publishes its live effects

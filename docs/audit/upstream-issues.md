@@ -24,6 +24,28 @@ whole batch with duplicate call IDs before delivering any member.
 Return to the released SDK when upstream supports these guarantees and
 the MCP integration checks pass.
 
+## MCP Go SDK questions of a server
+
+Two parts of `Tangerg/go-sdk` v1.9.1-scope.17 concern a server that asks the
+user while it works on a call.
+
+`ClientSession` retires a cancelled call first and sends
+`notifications/cancelled` afterwards, from another goroutine. Once the session
+closes, it answers no request of the server and sends a notification only while a
+call or a request is open. If a call is cancelled because its session closes, a
+server that asks the user then hears neither the cancellation nor an answer. Its
+Tool handler keeps waiting, and the server never lets go of the session.
+[The connector](../../runtime/internal/adapter/integration/mcp/open_call.go)
+keeps the question open until the notice has left, and lets the calls end before
+it closes the session. Remove `awaitCancelNotice`, `observeCancelNotice` and
+`awaitCalls` when `Close` announces the calls it ends. To check, close a session
+while a server of protocol 2025-11-25 asks, and see its handler return.
+
+`ElicitParams.RequestedSchema` has the type `any`, so a received form loses the
+order of its properties. Runtime asks for the required ones first, in the order
+in which the server lists them, and for the others by name. Remove
+`propertyOrder` when the client gets the schema as it was sent.
+
 ## Frame claims of a stored release
 
 `Store.Acquire` of Frame v0.32.2 reads and hashes every file of a release before
@@ -134,6 +156,43 @@ The cost grows with the log for every Delegate, not for every round.
 Remove the history read when Scope can render the answer from the ended child.
 Check a Delegate that completes, fails, is canceled and cannot start.
 
+## Scope context of a model that thinks
+
+`chat.ValidateContextReplacement` of Scope v0.88.0 refuses a replacement that
+leaves out a message with provider state, or a result of its tool calls. Signed
+reasoning is such state, and so is the reasoning text of DeepSeek. In a long Run
+of a model that thinks, this covers nearly every message. No summary can shorten
+the Run, and it ends with `model_input_too_large` when the window is full.
+
+[The compactor](../../runtime/internal/adapter/run/compaction/compactor.go)
+therefore writes no summary that makes no room. `sessions.compact` is not
+affected. It works between two Runs, and the next one starts a new process from
+the summary alone.
+
+A provider needs such an exchange back whole or not at all. In a trial, a copy of
+Scope let a replacement drop a whole exchange unless it disclosed tools that the
+provider holds. The same Run then compacted once, from 75,000 to 7,000 tokens, and
+went on. Two tests of Scope,
+`TestReplayCannotSkipPartiallyMatchedNativeExchange` and
+`TestContextReplacementPreservesOpaqueReplayWithItsMessage`, ask for the stricter
+rule.
+
+Remove this entry when Scope accepts the replacement. Change
+`TestLongRunWritesNoSummaryThatMakesNoRoom` so that it expects one summary.
+
+## Scope media in Tool results
+
+The Chat Completions and Mistral clients of Scope v0.88.0 refuse a request with
+media in the result of a Tool, also for a model that reads pictures. The Gemini
+client sends them to every model, but models before Gemini 3 answer with an error.
+The result stays in the history, so each later request fails in the same way.
+
+The [provider adapter](../../sdk/go/plugin/modelprovider/adapter/tool_media.go)
+moves the pictures into a user message after the results for the providers that do
+not declare `ToolMedia`. Remove it with that declaration when the clients do this
+themselves. To check, let a Tool return a picture to a model of an OpenAI-compatible
+endpoint and to `gemini-2.5-pro`, and send another message afterwards.
+
 ## LibreOfficeKit workbook import on macOS
 
 The macOS x64 worker in `@deepseek-ai/libreoffice-kit-darwin-x64` 0.2.4
@@ -203,6 +262,45 @@ catalog model when it exposes the same information. Compare the generated
 references and replay captured answers on both versions, including
 positional arguments, validation and inline children.
 
+## React Compiler results
+
+`babel-plugin-react-compiler` 1.0.0 writes four forms wrong, and nothing
+reports it.
+
+- In a function inside a component, `const id = next.current++` takes the new
+  value ([react/react#35205](https://github.com/react/react/issues/35205)).
+- A block whose result is kept forgets a local that it increased. After
+  `if (!entry.read) unread++` in a loop that also builds a list, `unread` is
+  zero in every render that skips the loop
+  ([react/react#38138](https://github.com/react/react/issues/38138)).
+  `unread += 1` is remembered.
+- In `{ first: useRef(null) }`, the hook moves into the block that keeps the object.
+  Only the first render calls it, and the next one fails with another number of
+  hooks. A list and JSX do the same. No report is known in the React repository. The
+  Rust port in Oxc had the same fault
+  ([oxc-project/oxc#27422](https://github.com/oxc-project/oxc/issues/27422)).
+- An event handler that reads `waiting!.digest` makes every render read it, and
+  the first one without `waiting` fails
+  ([react/react#34194](https://github.com/react/react/issues/34194)). A fix is
+  proposed in [react/react#38191](https://github.com/react/react/pull/38191).
+
+In Flame the second tab of the terminal was named "Terminal 3", and the plugin
+settings failed on opening the dialog that takes another release.
+[`compileReact`](../../sdk/typescript/build/react.mjs) puts the operand or the
+name of the hook in parentheses in the first three places. The compiler does not
+take that form, so it leaves the function as written, and the build warns with the
+place. It writes the asserted value as `(0, waiting)`. The compiler does not look
+into that form, compares the whole `waiting`, and keeps the function.
+
+Remove `losesStep`, `losesRef`, `readsEarly` and their build tests when a release
+gives the examples their written result.
+
+Two rarer faults stay open. A kept block that depends on a local and changes it
+compares the next first value with the last final one. `[x, (x = y)]` can refer to a
+name that nothing declares
+([react/react#38905](https://github.com/react/react/issues/38905)). No component of
+Flame is written in either way.
+
 ## TanStack Hotkeys recording guard
 
 The [recording guard](https://github.com/TanStack/hotkeys/blob/main/packages/hotkeys/src/_recording-guard.ts)
@@ -228,6 +326,27 @@ Flame binds the [review](../../apps/web/src/lib/highlight/PierreReview.tsx)
 to the paths and sides of the comparison. Recheck the library with a chmod
 on the path above and a regular file replaced by a symlink when its parser
 accepts file identity separately from the patch.
+
+## Legend List wheel listeners
+
+The web list of `@legendapp/list` 3.10.0 replaces its passive `wheel` listener with
+one that can stop the wheel whenever it begins to scroll by itself, and puts the
+passive one back a second after that. It needs to stop the wheel only while it runs
+an animated scroll, but does this for instant scrolls as well, such as those that
+keep a reader at the end.
+
+WebKit keeps the kinds of wheel listeners around an element in its style. Each
+exchange therefore styles the whole list again, which takes 45 ms with 7,000
+elements. Opening or closing the Dock beside such a conversation took 80 to 105 ms
+and takes 30 to 60 ms without the exchange. Chrome goes through the list to
+update its hit testing.
+
+[`ReadingList`](../../packages/ui/src/advanced/reading-list.tsx) keeps a listener
+of this kind of its own, so that the exchange changes nothing. The first turn of a
+wheel then waits for the page, which adds 7 ms in Chrome.
+
+Make that listener passive when Legend keeps one listener, or exchanges it for
+animated scrolls alone.
 
 ## Oolong line breaks in Chinese prose
 

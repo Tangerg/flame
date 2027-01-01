@@ -17,6 +17,11 @@ func (a *app) chooseCommand(item base.Candidate) {
 		a.status.Warn(err.Error())
 		return
 	}
+	if a.commands.forAgent(name) {
+		a.composer.Controller().Replace(0, 0, 0, commandPrefix+name+" ")
+		a.focusPrompt()
+		return
+	}
 	if a.commands.arguments(name).Required() {
 		if !a.composer.Controller().Empty() {
 			a.status.Warn("/" + name + " needs arguments, stash or send the draft first")
@@ -37,10 +42,14 @@ func (a *app) newCommandPalette(title string, catalog *commandCatalog, choose fu
 	return control.NewPickerDialog(control.PickerDialogConfig[base.Candidate]{
 		Stack: a.stack, Title: title,
 		Verb: func(item base.Candidate) string {
-			if catalog.arguments(item.Text).Required() {
+			switch {
+			case catalog.forAgent(item.Text):
+				return "insert"
+			case catalog.arguments(item.Text).Required():
 				return "add arguments"
+			default:
+				return "run"
 			}
-			return "run"
 		},
 		PickerConfig: control.PickerConfig[base.Candidate]{
 			Placeholder: "search commands", Column: commandDetailColumn, Choose: choose,

@@ -160,8 +160,20 @@ const selectModelCall = `SELECT id,kind,use,origin,provider,model,reasoning_effo
      cost_nano_usd,request,response FROM visible_model_calls m`
 
 func (s *ModelCallStore) Get(ctx context.Context, sessionID identity.SessionID, id string) (sessions.ModelCall, bool, error) {
+	return s.find(ctx, `session_id=? AND id=?`, sessionID, id)
+}
+
+// LastInteraction is the last request of the Session's own Runs whose size is
+// known. A Session that has no answer yet gives the one it is waiting for.
+func (s *ModelCallStore) LastInteraction(ctx context.Context, sessionID identity.SessionID) (sessions.ModelCall, bool, error) {
+	return s.find(ctx, `seq = (SELECT seq FROM visible_model_calls WHERE session_id = ? AND use = ?
+		AND run_id IN (SELECT run_id FROM runs WHERE `+rootRunPredicate+`)
+		ORDER BY input_tokens IS NULL, seq DESC LIMIT 1)`, sessionID, flamemodel.Interaction)
+}
+
+func (s *ModelCallStore) find(ctx context.Context, selection string, args ...any) (sessions.ModelCall, bool, error) {
 	return scopedPair(ctx, s.db.read, func(ctx context.Context) (sessions.ModelCall, bool, error) {
-		call, err := scanModelCall(s.db.connection(ctx).QueryRowContext(ctx, selectModelCall+` WHERE session_id=? AND id=?`, sessionID, id))
+		call, err := scanModelCall(s.db.connection(ctx).QueryRowContext(ctx, selectModelCall+` WHERE `+selection, args...))
 		if errors.Is(err, sql.ErrNoRows) {
 			return sessions.ModelCall{}, false, nil
 		}

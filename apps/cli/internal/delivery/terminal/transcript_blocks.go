@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 )
@@ -137,7 +138,11 @@ func awaitedFromUser(interrupts []conversation.Interrupt, runID, key string, cal
 				return awaitingApproval
 			}
 		case conversation.Question:
-			if request.RunID == runID && call.AsksUser() {
+			asking := call.AsksUser()
+			if request.Asker != nil {
+				asking = call.Origin == protocol.ToolMCP
+			}
+			if request.RunID == runID && asking {
 				return "your answer"
 			}
 		case conversation.PlanReview:

@@ -8,7 +8,7 @@ export const ja: Record<string, string> = {
   "section.library": "個人ライブラリ",
   "read.failed": "スキルを読み込めませんでした。",
   "off.title": "この Runtime ではスキルを利用できません",
-  "off.sub": "「設定 → 接続」でスキルに対応した Runtime に接続してください。",
+  "off.sub": "スキルに対応した Runtime に接続してください。",
   "folder.none": "フォルダーを選択すると、そのスキルが表示されます",
   "empty.available": "利用可能なスキルはありません",
   "empty.proposals": "未処理の提案はありません",

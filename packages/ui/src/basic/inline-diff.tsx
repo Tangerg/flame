@@ -1,5 +1,4 @@
 import * as stylex from "@stylexjs/stylex";
-import { useMemo } from "react";
 import { color, space, surface } from "../tokens.stylex";
 import { wordDiff } from "../word-diff";
 
@@ -99,10 +98,7 @@ export function compareWords(
 
 export function InlineDiff({ original, revised, locale }: InlineDiffProps) {
   const language = locale ?? (document.documentElement.lang || undefined);
-  const words = useMemo(
-    () => compareWords({ original, revised, locale: language }, true),
-    [original, revised, language],
-  );
+  const words = compareWords({ original, revised, locale: language }, true);
   return (
     <span dir="auto" data-copyable="" {...stylex.props(styles.text)}>
       {words ?? <Replacement original={original} revised={revised} stacked />}

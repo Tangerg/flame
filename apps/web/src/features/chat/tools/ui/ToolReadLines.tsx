@@ -11,12 +11,10 @@ export function ToolReadLines({
   source: string;
   start: number;
 }) {
-  const text = source.replace(/\n$/, "");
-  const end = start + text.split("\n").length - 1;
   return (
     <CodeFrame bounded>
-      <CodeBody label={path} language={fileLanguage(path)} lineRange={{ start, end }}>
-        {text}
+      <CodeBody label={path} language={fileLanguage(path)} firstLine={start}>
+        {source}
       </CodeBody>
     </CodeFrame>
   );

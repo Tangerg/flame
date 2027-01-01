@@ -1,7 +1,7 @@
-import {
-  type ClientCommandInvocation,
-  type WorkbenchContext,
-  type useTranslator,
+import type {
+  ClientCommandInvocation,
+  WorkbenchContext,
+  useTranslator,
 } from "@flame/component-sdk";
 import {
   createMutationSettler,
@@ -67,11 +67,13 @@ export function createSessionImport(confirm: ReviewImport) {
           !isJSONObject(value) ||
           !isJSONObject(value.session) ||
           typeof value.session.id !== "string"
-        )
+        ) {
           throw new TypeError("Expected a session archive");
+        }
         id = value.session.id;
-        if (typeof value.session.title === "string" && value.session.title)
+        if (typeof value.session.title === "string" && value.session.title) {
           title = value.session.title;
+        }
       } catch (cause) {
         throw new Error(t("import.notJson"), { cause });
       }
@@ -123,8 +125,9 @@ export function createSessionImport(confirm: ReviewImport) {
         signal,
       );
       const [blocked] = review.blockedBy;
-      if (blocked && !pending.length)
+      if (blocked && !pending.length) {
         throw new Error(t(`import.blocked.${blocked}`));
+      }
       const originals = pending.flatMap(({ intent, idempotencyKey }) =>
         intent.kind === "restore"
           ? [{ id: idempotencyKey, mode: intent.mode }]

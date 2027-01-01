@@ -26,6 +26,7 @@ type Draft struct {
 	Capabilities  Capabilities
 	MaxModelCalls int64
 	Generation    Generation
+	Compaction    *CompactionRequest
 	CreatedAt     time.Time
 }
 
@@ -54,5 +55,8 @@ func (d Draft) Validate() error {
 	if err := d.Capabilities.Validate(); err != nil {
 		return err
 	}
-	return validateRootOwnership(d.Lineage, d.GoalIncarnationID, d.Capabilities, d.MaxModelCalls)
+	if err := validateRootOwnership(d.Lineage, d.GoalIncarnationID, d.Capabilities, d.MaxModelCalls); err != nil {
+		return err
+	}
+	return validateCompaction(d.Compaction, d.Lineage, d.GoalIncarnationID, d.Capabilities)
 }

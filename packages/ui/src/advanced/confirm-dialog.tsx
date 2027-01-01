@@ -9,7 +9,7 @@ import { color } from "../tokens.stylex";
 
 const styles = stylex.create({
   body: { color: color.foreground },
-  description: { margin: 0, color: color.muted, textWrap: "pretty" },
+  description: { margin: 0, color: color.muted },
 });
 
 export interface Confirmation {

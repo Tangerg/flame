@@ -36,9 +36,11 @@ type transcriptItemPayload struct {
 }
 
 type questionPayload struct {
-	Review  *plan.Review     `json:"review,omitzero"`
-	Fields  []question.Field `json:"fields,omitzero"`
-	Answers []question.Value `json:"answers,omitzero"`
+	Review   *plan.Review     `json:"review,omitzero"`
+	Asker    *question.Asker  `json:"asker,omitzero"`
+	Fields   []question.Field `json:"fields,omitzero"`
+	Answers  []question.Value `json:"answers,omitzero"`
+	Declined bool             `json:"declined,omitzero"`
 }
 
 type toolInvocationPayload struct {

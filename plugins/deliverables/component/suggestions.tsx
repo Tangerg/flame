@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
 import {
   EditList,
@@ -70,15 +70,11 @@ function SuggestedEdits<T, Operation>({
   ): void;
   confirm(trigger: HTMLButtonElement, decision: Decision<Operation>): void;
 }) {
-  const operations = useMemo(
-    () =>
-      (
-        projectNumbers(parseJSON(suggestion.operationsJSON)) as {
-          operations: Operation[];
-        }
-      ).operations,
-    [suggestion.operationsJSON],
-  );
+  const operations = (
+    projectNumbers(parseJSON(suggestion.operationsJSON)) as {
+      operations: Operation[];
+    }
+  ).operations;
   const locale = dateTime.resolvedOptions().locale;
   const pending = suggestion.status === "pending";
   const values = operations.map((_, index) => String(index));

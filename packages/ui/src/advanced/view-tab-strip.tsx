@@ -119,8 +119,9 @@ export function ViewTabStrip({
     const root = viewportRef.current;
     const strip = stripRef.current;
     if (!visible || !root || !strip || strip.hidden) return;
-    if (root.ownerDocument.activeElement === root)
+    if (root.ownerDocument.activeElement === root) {
       handoffFocus(root, activeViewTab(root));
+    }
     const interrupt = () => cancelAnimationFrame(scrollFrame.current);
     const reflect = () => {
       interrupt();
@@ -130,8 +131,9 @@ export function ViewTabStrip({
         tabOverflow(root, strip.clientWidth) > 0,
       );
       // A drop keeps the part of the strip the user just scrolled to.
-      if (!root.querySelector("[data-dragging]"))
+      if (!root.querySelector("[data-dragging]")) {
         root.scrollLeft = activeTabOffset(root);
+      }
       reflectOverflow(root);
     };
     // The switcher changes the viewport and tab widths. Apply the new
@@ -143,13 +145,15 @@ export function ViewTabStrip({
     });
     observer.observe(strip);
     observer.observe(root);
-    for (const tab of root.querySelectorAll("[data-view-tab]"))
+    for (const tab of root.querySelectorAll("[data-view-tab]")) {
       observer.observe(tab);
+    }
     const scrolled = () => reflectOverflow(root);
     const wheel = (event: WheelEvent) => {
       interrupt();
-      if (event.ctrlKey || event.shiftKey || event.deltaX || !event.deltaY)
+      if (event.ctrlKey || event.shiftKey || event.deltaX || !event.deltaY) {
         return;
+      }
       if (!tabOverflow(root)) return;
       const unit =
         event.deltaMode === WheelEvent.DOM_DELTA_PAGE

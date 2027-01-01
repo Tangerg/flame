@@ -25,7 +25,6 @@ function runtimeRunOutcome(outcome: Outcome): AgentRunOutcome {
 }
 
 export function runtimeRun(run: Run): AgentRunView {
-  const tokens = run.contextTokens && Number(run.contextTokens);
   return {
     id: run.id,
     ordinal: run.ordinal,
@@ -33,13 +32,13 @@ export function runtimeRun(run: Run): AgentRunView {
     parentRunId: run.parentRunId ?? null,
     rootRunId: run.rootRunId,
     spawnedByItemId: run.spawnedByItemId ?? null,
+    compaction: run.compaction ?? null,
     status: run.status,
     stopping: run.stopping,
     recovering: run.recovering,
     actions: run.actions,
     outcome: run.outcome ? runtimeRunOutcome(run.outcome) : null,
     modelSelection: run.model,
-    contextTokens: typeof tokens === "number" && Number.isSafeInteger(tokens) ? tokens : null,
     createdAt: run.createdAt,
     finishedAt: run.finishedAt ?? null,
     // It grows with every segment, and a Run that is still at work has no use for it.

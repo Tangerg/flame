@@ -122,6 +122,8 @@ type connections struct {
 	closed        bool
 	shutdownState *teardown
 	sessions      map[*sdk.ClientSession]*ownedSession
+	calls         map[*openCall]struct{}
+	readings      map[*sdk.ClientSession]int
 	retirements   map[*teardown]struct{}
 
 	oauthSessions oauthSessionStore
@@ -143,13 +145,17 @@ func (c *connections) setToolSink(sink func([]listedTool, []mcpserver.Name)) {
 
 const clientProtocolVersion = "v0.1.0"
 
-func newClient(changed func(context.Context, *sdk.ToolListChangedRequest)) *sdk.Client {
+func newClient(
+	changed func(context.Context, *sdk.ToolListChangedRequest),
+	elicit func(context.Context, *sdk.ElicitRequest) (*sdk.ElicitResult, error),
+) *sdk.Client {
 	// One admitted external invocation permits one call, including under load shedding.
 	client := sdk.NewClient(&sdk.Implementation{Name: identity.ProductName, Version: clientProtocolVersion}, &sdk.ClientOptions{
 		ToolListChangedHandler: changed,
+		ElicitationHandler:     elicit,
 		MultiRoundTrip:         &sdk.MultiRoundTripOptions{Disabled: true},
 	})
-	client.AddSendingMiddleware(markUnanswered)
+	client.AddSendingMiddleware(spellLinks, markUnanswered)
 	return client
 }
 

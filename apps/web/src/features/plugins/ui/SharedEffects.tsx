@@ -1,4 +1,4 @@
-import { useMemo, type ComponentType } from "react";
+import type { ComponentType } from "react";
 import { FormField, Select } from "@flame/ui";
 import { defineExtensionPoint } from "@/extensions/contracts";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
@@ -19,13 +19,9 @@ export const SHARED_CLIENT_EFFECT = defineExtensionPoint<SharedEffect>({
 
 function useSharedEffects() {
   const effects = useExtensionPoint(SHARED_CLIENT_EFFECT);
-  return useMemo(
-    () =>
-      Map.groupBy(
-        effects.toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
-        (e) => e.group,
-      ),
-    [effects],
+  return Map.groupBy(
+    effects.toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+    (e) => e.group,
   );
 }
 

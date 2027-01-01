@@ -180,8 +180,9 @@ export function ImageGallery({
       ((event.key === "Home" || event.key === "End") &&
         event.target instanceof HTMLElement &&
         event.target.scrollHeight > event.target.clientHeight)
-    )
+    ) {
       return;
+    }
     let index = pages.index;
     switch (event.key) {
       case "ArrowLeft":
@@ -200,8 +201,9 @@ export function ImageGallery({
         return;
     }
     event.preventDefault();
-    if (index >= 0 && index < pages.count && index !== pages.index)
+    if (index >= 0 && index < pages.count && index !== pages.index) {
       pages.onIndexChange(index);
+    }
   }
 
   const control = { variant: "ghost", isIconOnly: true } as const;

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
   bringFocus,
@@ -204,6 +204,7 @@ export function WorkbookStudio({
   t: Translate;
 }) {
   const [missingCell, setMissingCell] = useState(false);
+  const handoff = useHandoff(state, document, t);
   const grid = useCellGrid(() => {
     setMissingCell(false);
     handoff.clear();
@@ -217,21 +218,18 @@ export function WorkbookStudio({
     holding: !!grid.entry,
   });
   const { editedDraft, editable, dirty, apply, undo } = live;
-  const handoff = useHandoff(state, live.document, t);
   const layout = live.read?.value;
   const sheet =
     layout?.sheets.find((entry) => entry.id === sheetId) ?? layout?.sheets[0];
-  const edits = useMemo(() => {
-    const prefix = sheet ? `${sheet.id}!` : undefined;
-    return new Map(
-      (editedDraft?.operations ?? [])
-        .filter((operation) => prefix && operation.id.startsWith(prefix))
-        .map((operation) => [
-          operation.id.slice(prefix!.length),
-          operation.value,
-        ]),
-    );
-  }, [editedDraft, sheet]);
+  const prefix = sheet && `${sheet.id}!`;
+  const edits = new Map(
+    (editedDraft?.operations ?? []).flatMap(
+      ({ id, value }): [string, CellValue][] =>
+        prefix && id.startsWith(prefix)
+          ? [[id.slice(prefix.length), value]]
+          : [],
+    ),
+  );
   const savedCell = (ref: string) =>
     sheet?.cells.find((cell) => cell.ref === ref);
   const set = (refs: string[], value: CellValue) => {

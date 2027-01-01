@@ -1,4 +1,4 @@
-import { useMemo, type ComponentType, type ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import type { ComponentScope, PluginClientComponent, ReleaseID } from "@flame/runtime-client/wire";
 import { useLocale, type Label, labelText, type Translate } from "@/lib/i18n/index";
 import { localizedText } from "@flame/component-sdk";
@@ -164,11 +164,7 @@ export function soleFileBrowser(views: Iterable<WorkspaceViewSpec>): WorkspaceVi
 export function useWorkspaceViews(): WorkspaceViewSpec[] {
   const entries = useExtensionPoint(WORKSPACE_VIEW);
   const locale = useLocale();
-  return useMemo(
-    () =>
-      entries.map((entry) =>
-        entry.localizedTitles ? { ...entry, title: workspaceViewTitle(entry, locale) } : entry,
-      ),
-    [entries, locale],
+  return entries.map((entry) =>
+    entry.localizedTitles ? { ...entry, title: workspaceViewTitle(entry, locale) } : entry,
   );
 }

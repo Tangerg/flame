@@ -55,7 +55,6 @@ import { WORKSPACE_READ_FILE_KEY } from "@/features/workspace/public/queries";
 import { fileReferenceHref, readFileReference } from "@/features/workspace/public/fileReference";
 import { queryClient } from "@/lib/queryClient";
 import { TaskWorktreeCommands } from "../../../../../plugins/task-worktrees/component/commands";
-import { sessionSearchCatalog } from "../../../../../plugins/session-search/component/catalog";
 import {
   readWorktrees,
   startOrResumeSession,
@@ -586,8 +585,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
         if (
           recoveredPath &&
           (await fixture.workspacePath(worktree.workspaceId)) === dirname(recoveredPath)
-        )
+        ) {
           await writeFile(recoveredPath, baseline);
+        }
         await fixture.client.tasks.release(taskKey(worktree));
       }
     }
@@ -635,8 +635,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
               const key = rpcCommandKey(init?.body);
               if (!key) throw new Error("the worktree command omitted its key");
               const envelope = (await response.clone().json()) as { result?: unknown };
-              if (Object.hasOwn(envelope, "result"))
+              if (Object.hasOwn(envelope, "result")) {
                 receipts.push({ key, result: envelope.result });
+              }
               if (loseReceipt) {
                 await response.arrayBuffer();
                 throw new Error("connection lost after Git committed");
@@ -751,21 +752,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
           expect(opened?.workspace).toMatchObject({ id: workspaceId, kind: "task" });
           expect(listed?.workspace).toEqual(opened?.workspace);
           expect(sessionPlace(opened!).folder).toMatchObject({ workspaceId, kind: "task" });
-          const label = (id: string) => t("folder.worktree", { id });
-          const name = label(task.id.slice(0, 7));
-          const search = sessionSearchCatalog(
-            [result.card],
-            (await client.workspaces.list({ workspaceId })).items,
-            "Untitled",
-            label,
-          );
-          const workbench = workbenchSessionCatalog([listed!], [], t);
-          for (const catalog of [search, workbench]) {
-            expect(catalog.matches(name)).toMatchObject([
-              { id: sessionId, workspace: name, path: listed!.workspace.path },
-            ]);
-            expect(catalog.matches(listed!.workspace.path)[0]?.id).toBe(sessionId);
-          }
+          const name = t("folder.worktree", { id: task.id.slice(0, 7) });
+          const catalog = workbenchSessionCatalog([listed!], [], t);
+          expect(catalog.matches(name)).toMatchObject([
+            { id: sessionId, workspace: name, path: listed!.workspace.path },
+          ]);
+          expect(catalog.matches(listed!.workspace.path)[0]?.id).toBe(sessionId);
         } finally {
           await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
         }
@@ -845,10 +837,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       } finally {
         for (const { session } of await fixture.client.sessions
           .list({ workspaceId })
-          .autoPagingToArray())
+          .autoPagingToArray()) {
           await fixture.client.sessions.delete(
             await fixture.deletionTarget(asSessionId(session.id)),
           );
+        }
         await fixture.client.tasks.release(taskKey(task));
       }
     } finally {
@@ -1306,10 +1299,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       handleEvent(event) {
         invalidateWorkspaceEvent(web.agent.access, event);
         if (event.workspaceIds?.includes(workspaceId)) ready.resolve();
-        if (event.topics.includes("workspace") && event.topics.includes("sessions"))
+        if (event.topics.includes("workspace") && event.topics.includes("sessions")) {
           recovered.resolve();
-        if (event.sessionIds?.includes(sessionId) && event.topics.includes("sessions"))
+        }
+        if (event.sessionIds?.includes(sessionId) && event.topics.includes("sessions")) {
           renamed.resolve();
+        }
         if (event.topics.length === 1 && event.topics.includes("models")) modelChange.resolve();
       },
       invalidateAll: () => replaceWorkspaceReadModels(web.agent.access),
@@ -1935,8 +1930,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       events,
       "advance for both views of the separate Git directory",
       (event) => {
-        if (event.topic.name !== "workspace" || !event.topic.watchId || event.changedPaths?.length)
+        if (
+          event.topic.name !== "workspace" ||
+          !event.topic.watchId ||
+          event.changedPaths?.length
+        ) {
           return;
+        }
         pending.delete(event.topic.watchId);
         return pending.size === 0 ? event : undefined;
       },

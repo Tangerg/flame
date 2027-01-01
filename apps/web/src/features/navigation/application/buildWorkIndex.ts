@@ -1,4 +1,5 @@
 import { compareRuntimeInstants } from "@flame/runtime-client";
+import { replaceEqualDeep } from "@tanstack/react-query";
 import {
   isBlankSession,
   coversRun,
@@ -14,7 +15,6 @@ import type { ProjectSummary } from "@/features/projects/public/projects";
 import type {
   WorkGroup,
   WorkIndexContent,
-  WorkFolder,
   WorkProjectGroup,
   WorkSession,
 } from "@/features/navigation/domain/workIndex";
@@ -70,15 +70,6 @@ function toWorkSession(
     workspaceId: session.workspace.id,
     workspace: session.workspace,
     time: session.time,
-  };
-}
-
-function toWorkFolder(folder: WorkspaceFolderSummary): WorkFolder {
-  return {
-    id: folder.id,
-    path: folder.path,
-    name: folder.name,
-    cwdMissing: folder.cwdMissing,
   };
 }
 
@@ -139,18 +130,37 @@ export function buildWorkIndex({
   const groups: WorkGroup[] | undefined = folders?.flatMap((folder) => {
     const owned = byDirectory.get(folder.id) ?? [];
     if (sessions && !indexedDirectories.has(folder.id) && folder.sessionCount > 0) return [];
-    return [
-      {
-        folder: toWorkFolder(folder),
-        sessions: owned.sort(pinnedFirst),
-      },
-    ];
+    return [{ folder, sessions: owned.sort(pinnedFirst) }];
   });
 
   const projectGroups: WorkProjectGroup[] | undefined = projects?.map((project) => ({
-    project: { id: project.id, name: project.name, archived: project.archived },
+    project,
     sessions: (byProject.get(project.id) ?? []).sort(pinnedFirst),
   }));
 
   return { groups, projects: projectGroups, recents, hidden };
+}
+
+/** Every row whose session is another object is drawn anew, so one that has not changed stays the same. */
+export function shareUnchanged(
+  previous: WorkIndexContent,
+  next: WorkIndexContent,
+): WorkIndexContent {
+  const known = new Map(
+    [...previous.recents, ...previous.hidden].map((session) => [session.id, session]),
+  );
+  const kept = new Map(
+    [...next.recents, ...next.hidden].map((session) => [
+      session,
+      replaceEqualDeep(known.get(session.id), session),
+    ]),
+  );
+  const share = (sessions: WorkSession[]) =>
+    sessions.map((session) => kept.get(session) ?? session);
+  return {
+    groups: next.groups?.map((group) => ({ ...group, sessions: share(group.sessions) })),
+    projects: next.projects?.map((group) => ({ ...group, sessions: share(group.sessions) })),
+    recents: share(next.recents),
+    hidden: share(next.hidden),
+  };
 }

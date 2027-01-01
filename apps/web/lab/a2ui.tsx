@@ -6,7 +6,13 @@ import { createRoot } from "react-dom/client";
 import { createFlameClient } from "@flame/runtime-client";
 import { createMemoryTransport } from "@flame/runtime-client/testing";
 import type { SessionComponentContext, ComponentDefinition } from "@flame/component-sdk";
-import { Button, ContentVisibility, ReadingList, type ReadingListHandle } from "@flame/ui";
+import {
+  Button,
+  CodeBody,
+  ContentVisibility,
+  ReadingList,
+  type ReadingListHandle,
+} from "@flame/ui";
 import {
   review,
   plans,
@@ -59,7 +65,6 @@ import { recordedImageTransport } from "./scenarios/genuiImages";
 import { reportInteraction } from "./scenarios/genuiInteraction";
 import { createLabEnvironment } from "./environment";
 import { FIXTURE_DEFAULT_LOCALE, readAppearance } from "./address";
-import { PierreCode } from "@/lib/highlight/PierreCode";
 import "@flame/ui/styles.css";
 import "@/styles/globals.css";
 const definition = Object.values(
@@ -252,6 +257,9 @@ function Document({
       registerCommand() {
         throw new Error("unexpected command registration");
       },
+      registerComposerSlashCommand() {
+        throw new Error("unexpected command registration");
+      },
       compose: () => null,
     });
     return () => owner.abort();
@@ -411,7 +419,11 @@ function Fixture() {
         aria-label="Captured submission"
         style={{ overflowWrap: "anywhere", overflowY: "auto", maxHeight: "20dvh", flexShrink: 0 }}
       />
-      {code && <PierreCode source={'const exact = "9007199254740993";'} language="typescript" />}
+      {code && (
+        <CodeBody label="Highlighted code" language="typescript">
+          {'const exact = "9007199254740993";'}
+        </CodeBody>
+      )}
       <ContentVisibility visible={visible}>
         <Activity mode={visible ? "visible" : "hidden"}>
           <ReadingList

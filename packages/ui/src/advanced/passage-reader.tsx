@@ -4,7 +4,6 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -211,7 +210,7 @@ export function PassageReader({
   nameOf,
   actions,
 }: PassageReaderProps) {
-  const lines = useMemo(() => text.split("\n"), [text]);
+  const lines = text.split("\n");
   const content = useRef<HTMLDivElement>(null);
   const tabStop = useRef<HTMLButtonElement>(null);
   const bar = useRef<HTMLDivElement>(null);

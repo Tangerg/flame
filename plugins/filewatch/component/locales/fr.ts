@@ -11,7 +11,7 @@ export const fr = {
   "state.applying": "Application…",
   "state.watching": "Suivi en cours",
   inactive:
-    "Le processus en arrière-plan ne fonctionne pas et les modifications passent inaperçues. Vérifiez le plugin dans les réglages.",
+    "Le processus en arrière-plan ne fonctionne pas et les modifications passent inaperçues.",
   failed: "Le suivi s’est interrompu",
   rearm: "Reprendre le suivi",
   waiting: "Des modifications attendent et seront retentées automatiquement",

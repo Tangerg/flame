@@ -59,21 +59,21 @@ export function EmbeddingDialog({
   const invalid =
     !/^[\p{L}\p{M}\p{N}\p{P}\p{S}]+$/u.test(name) ||
     [...name].length > MAXIMUM_MODEL_IDENTITY_CHARACTERS;
-  const unchanged = model?.provider === source?.id && model?.model === name;
+  const sourceId = source?.id;
+  const unchanged =
+    !!model && model.provider === sourceId && model.model === name;
+  const isOutdated =
+    command?.phase === "refused" && isVersionConflict(command.error);
+  const latest = state.providers.value?.find(({ id }) => id === sourceId);
   const invalidated =
     !held &&
     (confirmationIssue(
       t,
       version,
       state.embedding.value?.version,
-      command?.phase === "refused" && isVersionConflict(command.error),
+      isOutdated,
     ) ||
-      (source &&
-        confirmationIssue(
-          t,
-          source.version,
-          state.providers.value?.find(({ id }) => id === source.id)?.version,
-        )));
+      (source && confirmationIssue(t, source.version, latest?.version)));
   return (
     <FormDialog
       open

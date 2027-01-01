@@ -335,7 +335,12 @@ export function useReadingEnd<T>({
       before.blank > 0 ? before.end : 0,
       before.rows - scrollLength,
     );
-    const by = now.end - end - above;
+    const moved = now.end - end;
+    // A view that has not moved so far has nowhere further to come from.
+    const by = Math.min(
+      Math.max(moved - above, Math.min(0, moved)),
+      Math.max(0, moved),
+    );
     if (by !== 0) follow(by);
   });
   useLayoutEffect(() => {

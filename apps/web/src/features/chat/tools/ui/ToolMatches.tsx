@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { FileMatches } from "@flame/ui";
 import type { ToolCall } from "@/features/agent/public/sessionView";
 import { searchHighlight } from "@/features/chat/tools/application/searchMatches";
@@ -18,7 +17,7 @@ export function ToolMatches({
 }) {
   const t = useT();
   const workspace = useWorkspace();
-  const highlight = useMemo(() => searchHighlight(pattern), [pattern]);
+  const highlight = searchHighlight(pattern);
   return (
     <FileMatches
       label={label}

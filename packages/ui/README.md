@@ -204,6 +204,7 @@ promise settles.
 | Browse matching filenames and lines                  | `FileMatches`                                                                                         | Hits, optional literal highlights and where to open a file                              |
 | Summarize a set of changed files                     | `FileChanges`                                                                                         | Counts, available file destinations and review action                                   |
 | Name a file in search results                        | `FileResult`                                                                                          | Path and kind                                                                           |
+| Show a message in search results                     | `MessageResult`                                                                                       | Session title, time, excerpt and where its words are                                    |
 | Browse folders and reopen a file                     | `FileTree` from `@flame/ui/file-tree`                                                                 | Directory pages, expanded folders, current path, file marks and open actions            |
 | Find a file by its name                              | `FileFilter` around the files it looks through                                                        | Query, results and what stands in for them                                              |
 | Open a page and navigate                             | `AddressBar` with an optional second opening action                                                   | Address policy, active page, history and page tools                                     |
@@ -228,8 +229,8 @@ promise settles.
 | Accept a file over a view                            | `FileDrop` or `DraftBox` with `useFileDrop`                                                           | Drag cue, ownership and which files to handle                                           |
 | Take a file from the disk                            | `FileField`                                                                                           | Accepted types, checks on the file and wording                                          |
 | Choose which figure to examine                       | `StatSwitch`, `MetricTrend`                                                                           | The figures, how they are written and what follows the choice                           |
-| Show a measured share                                | `Meter`                                                                                               | Measured value, positive range and handling of unavailable values                       |
-| Inspect a limited resource from a toolbar            | `CapacityButton`                                                                                      | Visibility, label, value, limit, locale and wording for exact amounts                   |
+| Show a measured share                                | `Meter`                                                                                               | Measured value, positive range, a value that matters and handling of unavailable values |
+| Inspect a limited resource from a toolbar            | `CapacityButton`                                                                                      | Visibility, label, value, limit if known, exact amounts and what to do about them       |
 | Show task completion                                 | `ProgressBar`                                                                                         | Completed work and total. Reserve `value={null}` for a running task of unknown duration |
 | Show a file transfer or a partial upload             | `TransferProgress`                                                                                    | Confirmed bytes, positive total, locale, label, amount wording and optional stop action |
 | Choose a step on an ordered path                     | `Flow`                                                                                                | Ordered labels and details, one-based selection and change handler                      |
@@ -483,7 +484,8 @@ away. Use a function if the target can change, as when filtering out the
 row that held it. This only moves focus if it is still on the action.
 
 Put a `NoticeTray` above an editor for updates that can wait while the user
-types. Keep each `Item` to one message and at most one action. Use `pending`
+types. Keep each `Item` to one message and at most one action. Give it a
+`dismiss` if it can be closed with its cause still there. Use `pending`
 while reconnecting. All messages are polite and describe their own action. For
 several recoveries, give `List` stable IDs and mark only the active action
 pending. A `Row` can hold related controls with their own semantics. Let
@@ -669,7 +671,6 @@ Keep text inputs and controls that need the arrow keys in a `Toolbar`,
 where each control has its own Tab stop.
 
 Use a `ToolButton` to keep a value and a short detail together in a toolbar.
-Give the toolbar an inline size container so the detail can yield to the name.
 For a popup, the full value and the action label remain in the accessible name.
 
 `ModeMenu` shows what applies here in its trigger. Its check marks the
@@ -707,8 +708,8 @@ Pass the focused element as `owner`, and provide a unique DOM id for each
 option. Keep `selectedIndex` in sync with `onHighlight`. The popup keeps
 the active result visible and exposes it to assistive technology.
 Pass an existing `listbox` only when the editor already creates one.
-For rich text, `tokenLength` aligns the popup to the start of the match.
-In a `DraftBox` the popup stays outside the box. Use `wide` for paths.
+The popup is as wide as the field, or as the `DraftBox` around it, and
+stands outside of it. Descriptions share one column.
 
 Use `InlineAutocomplete` to open a result with the arrow keys and Enter
 while keeping the query in focus. Provide the field's `search` as in
@@ -737,8 +738,8 @@ Keep the function for a reader that can outlive a row. It returns true
 when the tree has taken focus, even while waiting for the row.
 
 Use `FileResult` for file suggestions in a `SearchOverlay`, `FileFilter` or
-composer. The filename comes first, the folder moves below it in a narrow
-list, and the accessible name gives the full path. Use `FileName` when the
+composer. The filename comes first, the folder gives way to it, and the
+accessible name gives the full path. Use `FileName` when the
 row already has an icon. Pass `FileFilter` an undefined `paths` while idle
 and an empty list for a completed search without matches. A failed search
 offers a retry that returns focus to the query.
@@ -776,6 +777,10 @@ in prose or a review.
 Use `SessionResult` in search and session pickers. Pass the short workspace
 name and the full path together. When two titles in one folder match, set
 `precise` to tell their activity times apart to the second.
+
+Use `MessageResult` for a message found by its words. Pass the excerpt on
+one line and the found words as spans in UTF-16 units, in the order of the
+text and without overlaps.
 
 For folders, `workspaceLabels` in `@flame/ui/workspace-labels` gives the
 shortest distinct suffix of each path. Use `distinctIdPrefixes` for task
@@ -1209,9 +1214,8 @@ view. A pressed rating keeps its neighbors visible too. Use
 `useMessageActionsActive()` is true.
 
 Pass the same buttons as `actions` to `SentMessage`. Compose `SentMessage.Row`,
-`SentMessage.Bubble` and `SentMessage.Body` for rich messages inside an
-inline-size container. On the row, set `editing` to give the editor the whole
-width and hide the actions. Keep
+`SentMessage.Bubble` and `SentMessage.Body` for rich messages. On the row, set
+`editing` to give the editor the whole width and hide the actions. Keep
 attachments outside the body so they stay visible. Pass the active `editor`
 to the bubble for a full-width draft. If a row can leave the render window,
 record each message's expansion in `onExpandedChange` and restore it with
@@ -1549,11 +1553,19 @@ values for people who cannot see the insertions and deletions.
 
 ## Panels and reading
 
-`CodeBlock` shows source under a caption that names its language. For more in
-one frame, compose `CodeFrame` from `CodeCaption`, `CodeActions` and `CodeBody`.
-A `bounded` frame scrolls what does not fit the height that its place gives to
-source. `quiet` actions show only while the pointer or the keyboard is in the
-frame, for a frame in the middle of a text.
+`CodeBlock` shows source under a caption that names its language. Source
+without a name has no caption: its actions come over the corner of the frame
+while the pointer or the keyboard is in it. For more in one frame, compose
+`CodeFrame` from `CodeCaption`, `CodeActions` and `CodeBody`. Without a
+caption, give the actions to the frame itself with `actions`. A `bounded` frame
+scrolls what does not fit the height that its place gives to source. `quiet`
+actions in a caption show only on approach too, for a frame in the middle of a
+text.
+
+Source stands there in the ink of the text at once, also while it is being
+written. Its colors come from the host: `openSyntax` of `CodeHighlightProvider`
+tells what the parts of each line are, as soon as it has read them. Coloring
+moves no line, and the lines stay the same when the source is complete.
 
 Use `CodeMenu` to share line wrapping with code blocks and reviews. The
 find and line actions run after the menu closes. The range describes the
@@ -1641,12 +1653,13 @@ the end of a row in `Unfold`, so the list glides along instead of making room
 at once.
 
 `useReadingState()` returns a reader and a callback for `onFollowChange`. Pass
-the reader to `LatestButton`. The button appears once the reader has moved
-away from the end. It glides over up to two views and goes at once from
-farther away, with reduced motion or with `isInstant`, for fast output that
-can outpace a glide. Place the button over the list in a positioned container
-or pass `inline` in a footer. Supply `preserveFocus` for a pointer jump from
-an active editor. Use `readingViewport(list)` to reach the scroller from
+the reader to `LatestButton`. The button appears once there is something to
+read below the view. Give the free room under the last row as `endRoom`, so
+that it does not count. The button glides over up to two views and goes at
+once from farther away, with reduced motion or with `isInstant`, for fast
+output that can outpace a glide. Place it over the list in a positioned
+container or pass `inline` in a footer. Supply `preserveFocus` for a pointer
+jump from an active editor. Use `readingViewport(list)` to reach the scroller from
 outside the list. It returns null while a reader is unbound. An element in a
 row finds the scroller with `closestReadingViewport(element)`.
 
@@ -1750,8 +1763,9 @@ over the corner on approach.
 Use `TableReader` for an authored table that can open at a larger scale.
 Supply native table sections once, with `ProseCell` and `ProseHeaderCell`.
 The table fills the reading width. Where its place sets `room.wideMargin`, a wide
-one reaches past the text. The actions share the last heading when there is room
-on either side of its label. For a series with row labels, give the first column
+one reaches past the text. The actions stand at the end of a title right above
+the table. Without one they share the last heading when there is room on either
+side of its label. For a series with row labels, give the first column
 a heading so the reader can reserve its width. A wide table can show whole columns
 beside a short row label. Left and Right move one column at a time. Tables
 with uneven columns, links or controls scroll freely. The reader measures
@@ -1810,18 +1824,23 @@ page. Set `focusMode="overflow"` to skip it in the tab order while it fits.
 The region keeps a focused child in view as the window changes size.
 
 Use `ScrollFrame` for independently scrolling code and tables. Its ref and
-focus props address the native viewport. Supply a `contentElement` when the
-measured content must keep its semantics, such as a table with a sticky header.
+other props address the native viewport. Give it a `label`: Tab then reaches it
+as a region for as long as it scrolls, or always with `focusMode="always"`.
+Supply a `contentElement` when the content must keep its semantics, such as a
+table with a sticky header. The frame scrolls natively and draws thin rails of
+its own, which the browser moves with the scroll position.
 Set `pinnedHeader` or `pinnedStart` for a table whose headings or first column
 stay in view. The frame measures them and keeps clear of them whatever a search
 or the keyboard brings into view. Set `wholeColumns` when each step of its
 scroll ends on a column. A `ProseTable` pins the same parts with `pinnedHeader`
 and `pinnedColumn`.
+Set `railBelow` for content that reaches its lower edge, such as a drawing. The
+lower rail then stands below it, as it does below text that ends with a margin.
 Pass the reading direction as `dir` when it differs from the interface.
 This keeps the scroll thumb and viewport moving in the same direction.
-An owner that measures its own content, as `TableReader` does, says which ways
-it scrolls with `reach`. With `endRoom`, the room that content leaves at its
-end, the rails stand beside the content and not over it.
+An owner that measures its own content, as `TableReader` does, says how much of
+it shows with `share`. With `endRoom`, the room that content leaves at its end,
+the rails stand beside the content and not over it.
 Use [`readingRangeLayout`](src/advanced/reading-range.ts) to reveal a selection
 or search hit inside nested readers. It respects scroll padding and returns the
 passage bounds to the owner of the outer scrollport for final positioning.
@@ -1950,6 +1969,12 @@ context menu with its own interaction model.
 - What comes into place by itself fades in with `vocab.appear`. Words and marks
   about a wait take `vocab.appearLate`, because most waits end before they could
   be read.
+- A paragraph breaks its lines the way its language needs. A sentence in any
+  other element takes `vocab.sentence` for that, and sets no `textWrap`.
+- A text on one line loses its end with `vocab.truncate`. One whose end matters
+  most, such as a folder before its file, loses its start with
+  `vocab.truncateStart` and holds the words themselves, without an element
+  around them.
 - Respect reduced motion even for hover and selection highlights.
 
 ## Add a component
@@ -1970,7 +1995,8 @@ level that uses it.
 
 Components run in a browser window and nowhere else, so they never ask whether
 there is one. A module does nothing while it loads: what listens to the page
-starts in an effect.
+starts in an effect. A [compiler](../../sdk/typescript/build/README.md#react-components)
+keeps what they compute, so they cache nothing by hand to save work.
 
 A component keeps its `data-slot` names and the variables behind its styles to
 itself, and a level knows only the marks of its own and of those below. Give
@@ -2007,13 +2033,30 @@ window that shows a long conversation, the rest is what makes a pointer lag.
 - A `:has()` stands after a name, as in `[data-list]:has(hr)`. Alone, it makes
   the whole page wait for what it looks for. To the left of a `+` a tag does not
   count as a name, so give that element an attribute.
-- A `*` to the right of a `+` names its place, as in
-  `:where([data-prose] > *):where([data-title] + *)`. Alone, it has the whole
-  page styled again whenever an element comes or goes.
+- In a text, a `:has()` looks into its element and never at a sibling. With
+  `:has(+ …)` a word that comes in at the end has every block before it styled
+  again. Let the part that knows mark its neighbour, as a table does with the
+  title above it.
+- A `:has()` that finds nothing has gone through its whole element, and does so
+  again for each word that comes in there. Around a text, say how deep it looks,
+  as in `:has(> * > [data-key])`, or put in front of it what is rarely true, as
+  in `:focus-within:has(:focus-visible)`. A frame or message that shows actions
+  on approach has `data-approach="text"` for this reason.
+- What follows another element, or stands first or last, names its place before
+  that: `:where([data-prose] > *):where([data-title] + *)`,
+  `:where([data-prose] > *):where(:not(:last-child))`. Alone, a `+ *` has the
+  whole page styled again whenever an element comes or goes. With `:last-child`,
+  WebKit does the same to all that stands beside that element, such as the
+  conversation when the Dock opens.
+- What moves without an end, such as the light over a running line, changes
+  only its `transform` or `opacity`. A moving gradient is painted anew in every
+  frame, for as long as the line runs.
 
 Read the layout after a change of size with `onResize`. It lets every part of
 the page read before the first one writes, so all of them share one layout. A
 part with an observer of its own has the browser lay out a long text once more.
+What depends on the result of a change returns its next reading from it, which
+again waits for all the others. A part that needs no change returns nothing.
 
 Name both sides in `transition-property`, as in
 `margin-inline-start, margin-inline-end`. WebKit skips `margin-inline` and the

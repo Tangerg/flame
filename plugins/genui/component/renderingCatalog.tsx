@@ -148,8 +148,9 @@ function createReactComponents<
   const implementations: ReactCatalogComponent[] = [];
   for (const name in components) {
     const Render = renderers[name];
-    const { pending } = components[name];
-    const entry = createComponentImplementation(components[name], (options) => {
+    const component = components[name]!;
+    const { pending } = component;
+    const entry = createComponentImplementation(component, (options) => {
       const { props, context } = options;
       const { bindings, readOnly, t } = useDisplay();
       const { properties } = context.componentModel;
@@ -255,6 +256,7 @@ export class DisplayCatalog extends Catalog<ReactCatalogComponent> {
   }
 }
 
+// Left uncompiled by their lower-case names: the SDK's models change in place.
 const components = createReactComponents(trustedComponentApis, {
   ...controls,
   ...readings,

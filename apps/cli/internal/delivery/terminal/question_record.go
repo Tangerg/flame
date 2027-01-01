@@ -13,18 +13,18 @@ import (
 // newQuestionRecord sets what the user answered below each question, behind the
 // mark of a prompt.
 func newQuestionRecord(theme kit.Theme, record conversation.QuestionRecord) *noteBlock {
-	note := &noteBlock{label: "Question"}
-	if record.Kind == protocol.RequestPlanReview {
-		note.label = "Plan review"
-	}
+	note := &noteBlock{label: record.Heading()}
 	mark := text.Of(theme.Glyphs.Marker+" ", theme.Accent)
 	beside := func(words string, style grid.Style) {
 		paragraph := kit.NewParagraph(words, style)
 		paragraph.Indent = mark.Width()
 		note.Stack = append(note.Stack, paragraph)
 	}
+	if asker := record.Asker; asker != nil && asker.Message != "" {
+		beside(asker.Message, theme.Muted)
+	}
 	for i, field := range record.Fields {
-		if i > 0 {
+		if len(note.Stack) > 0 {
 			note.Stack = append(note.Stack, kit.Gap(1))
 		}
 		beside(field.Prompt, theme.Muted)

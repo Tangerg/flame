@@ -90,16 +90,13 @@ export function createGoalPlugin(
           notifications.notify("error", rpcErrorText(t, error) ?? t("goal.error.start")),
         retired: wasGenerationRetired,
       });
-      ctx.contributions.add(
-        SLASH_COMMAND,
-        {
-          description: "slash.goal",
-          run,
-          starter: true,
-          startsWork: (args) => args.trim() !== "",
-        },
-        { key: GOAL_SLASH_COMMAND },
-      );
+      ctx.contributions.add(SLASH_COMMAND, {
+        command: GOAL_SLASH_COMMAND,
+        description: "slash.goal",
+        run,
+        starter: true,
+        startsWork: (args) => args.trim() !== "",
+      });
     },
   });
 }

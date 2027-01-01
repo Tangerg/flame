@@ -27,30 +27,22 @@ export function useCompletionReminder(
   }, [ready, context.signal]);
 
   async function toggle() {
-    if (active.current) {
-      cancel();
-      return;
-    }
+    if (active.current) return cancel();
     const attempt = new AbortController();
     active.current = attempt;
     setAsking(true);
     onFeedback("");
-    try {
-      const permission = await context.notifications.requestAuthorization();
-      if (attempt.signal.aborted) return;
-      if (permission === "granted") {
-        setArmed(true);
-      } else {
-        cancel();
-        onFeedback(t("noNotify"));
-      }
-    } catch (error) {
-      if (!attempt.signal.aborted) {
-        cancel();
-        onFeedback(failureText(error, t, t("noNotify")));
-      }
-    } finally {
-      if (!attempt.signal.aborted) setAsking(false);
+    const refusal = await context.notifications.requestAuthorization().then(
+      (permission) => (permission === "granted" ? undefined : t("noNotify")),
+      (error: unknown) => failureText(error, t, t("noNotify")),
+    );
+    if (attempt.signal.aborted) return;
+    if (refusal === undefined) {
+      setArmed(true);
+      setAsking(false);
+    } else {
+      cancel();
+      onFeedback(refusal);
     }
   }
 

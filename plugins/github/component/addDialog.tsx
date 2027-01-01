@@ -1,5 +1,9 @@
 import { useState } from "react";
-import { CommandStatus, type Translate } from "@flame/component-sdk";
+import {
+  CommandStatus,
+  type Remedy,
+  type Translate,
+} from "@flame/component-sdk";
 import {
   FormDialog,
   FormField,
@@ -17,6 +21,7 @@ import { MAX_LINKS, type LinksState } from "./useLinks";
 export function AddDialog({
   operations,
   links,
+  remedy,
   finalFocus,
   onAdded,
   onClose,
@@ -24,6 +29,7 @@ export function AddDialog({
 }: {
   operations: Operations;
   links: LinksState;
+  remedy: Remedy;
   finalFocus: FormDialogProps["finalFocus"];
   onAdded(reference: Reference): void;
   onClose(): void;
@@ -35,7 +41,7 @@ export function AddDialog({
   const [reading, setReading] = useState(false);
   const { command } = links;
 
-  async function submit() {
+  function submit() {
     const reference = parseReference(text.trim());
     if (!reference) return setRefusal(t("add.unreadable"));
     if (links.has(reference)) return onAdded(reference);
@@ -45,18 +51,17 @@ export function AddDialog({
     const { repository, number } = reference;
     setUnread(undefined);
     setReading(true);
-    try {
-      await operations.query(METHODS.pull, { repository, number });
-      void links.add(reference, () => onAdded(reference));
-    } catch (error) {
-      if (refusalCode(error) === "not_found") {
-        setRefusal(refusalText(error, t));
-      } else {
-        setUnread(error);
-      }
-    } finally {
-      setReading(false);
-    }
+    operations
+      .query(METHODS.pull, { repository, number })
+      .then(() => void links.add(reference, () => onAdded(reference)))
+      .catch((error: unknown) => {
+        if (refusalCode(error) === "not_found") {
+          setRefusal(refusalText(error, t));
+        } else {
+          setUnread(error);
+        }
+      })
+      .finally(() => setReading(false));
   }
 
   return (
@@ -67,7 +72,9 @@ export function AddDialog({
         unread === undefined ? (
           <CommandStatus command={command} explain={refusalText} t={t} />
         ) : (
-          <Notice status="danger">{refusalText(unread, t)}</Notice>
+          <Notice status="danger" action={remedy(unread)}>
+            {refusalText(unread, t)}
+          </Notice>
         )
       }
       submitLabel={t("add.confirm")}
@@ -75,7 +82,7 @@ export function AddDialog({
       isPending={reading || command.running}
       disabled={command.busy}
       finalFocus={finalFocus}
-      onSubmit={() => void submit()}
+      onSubmit={submit}
       onClose={onClose}
     >
       <FormField label={t("add.field")} hint={t("add.hint")} error={refusal}>

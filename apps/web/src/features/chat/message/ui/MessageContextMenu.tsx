@@ -5,7 +5,7 @@ import type { TextSelectionInvocation } from "@flame/component-sdk";
 import { SelectionItems } from "@/features/composer/public/SelectionItems";
 import { captureTextSelection } from "@/features/composer/public/textSelection";
 import { useRuntime } from "@/features/connection/public/runtime";
-import { type Message } from "@/features/agent/public/sessionView";
+import type { Message } from "@/features/agent/public/sessionView";
 import { type ReactElement, type ReactNode, useState } from "react";
 import { iconGlyph } from "@/ui/icons/index";
 import { useCopy, ContextMenu, MenuActions } from "@flame/ui";

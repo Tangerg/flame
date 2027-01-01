@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useMemo, useRef, type ComponentProps, type ReactNode } from "react";
+import { useRef, type ComponentProps, type ReactNode } from "react";
 import { Disclosure, type DisclosureProps } from "../basic/disclosure";
 import { bequeathFocus } from "../basic/record-focus";
 import { recordRow } from "../basic/record-row.styles";
@@ -67,7 +67,7 @@ export function RecordDisclosure({
   ...disclosure
 }: RecordDisclosureProps) {
   const trigger = useRef<HTMLButtonElement>(null);
-  const returnToRecord = useMemo(() => ({ body: trigger }), []);
+  const returnToRecord = { body: trigger };
   const under = !!icon && recordRow.underTitle;
   return (
     <Disclosure

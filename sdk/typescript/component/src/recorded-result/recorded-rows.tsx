@@ -2,7 +2,6 @@ import { useReaderTranslator } from "./translate";
 import {
   Fragment,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -136,13 +135,9 @@ export function RecordedRows({
       setUnfilteredVisible((current) => current + RESULT_PAGE_ROWS);
     }
   }
-  const matching = useMemo(
-    () =>
-      filter
-        ? recorded.filter((row) => containsQuery(rowText(row), filter))
-        : recorded,
-    [recorded, filter],
-  );
+  const matching = filter
+    ? recorded.filter((row) => containsQuery(rowText(row), filter))
+    : recorded;
   const presented = matching.slice(0, visible);
   const lastSource = recorded.findLast((row) => row.kind === "source");
   const numberWidth = `${String(lastSource?.number ?? 1).length}ch`;

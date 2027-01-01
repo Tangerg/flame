@@ -12,10 +12,12 @@ import type {
   Request,
   Effect,
   RunActions,
+  RunCompaction,
   Plan,
   DeliveryOrigin,
 } from "@flame/runtime-client/wire";
-import type { ContentBlock } from "./contentBlock";
+import type { ContentBlock, MediaPart } from "./contentBlock";
+import type { LiveText } from "@/lib/liveText";
 
 export type { AgentMessagePhase, AgentRunStatus };
 
@@ -35,11 +37,15 @@ export type ToolCall = Mutable<Omit<CapturedToolResult, "changes" | "range">> & 
   title?: string;
   /** When it began to run. The wait for a decision on it came before. */
   startedAt?: number;
+  /** What it has put out so far, while it runs. */
+  output?: LiveText;
   category?: ToolCategory;
   changes?: Mutable<RecordedFileChange>[];
   range?: Mutable<NonNullable<CapturedToolResult["range"]>>;
   replacements?: number;
   readWithoutLines?: "past-end" | "empty-window";
+  /** The pictures and files that it returned. */
+  attachments?: MediaPart[];
 };
 
 export interface Message {
@@ -109,13 +115,14 @@ export interface AgentRunView {
   parentRunId: string | null;
   rootRunId: string;
   spawnedByItemId: string | null;
+  /** Set if it only summarizes its Session, which the user asked for. */
+  compaction: RunCompaction | null;
   status: AgentRunStatus;
   actions: RunActions;
   stopping: boolean;
   recovering: boolean;
   outcome: AgentRunOutcome | null;
   modelSelection?: AgentModelSelection | null;
-  contextTokens: number | null;
   createdAt: string;
   finishedAt: string | null;
   /** How long a finished Run worked, without the time it waited for an answer. */

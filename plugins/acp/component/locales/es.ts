@@ -133,7 +133,7 @@ export const es = {
 
   "refused.agentFailed": "{{agent}} informa: {{words}}",
   "refused.agentUnavailable":
-    "No se pudo iniciar {{agent}}. Revisa la ruta de su programa en Ajustes › Plugins.",
+    "No se pudo iniciar {{agent}}. Revisa la ruta de su programa.",
   "refused.agentChanged":
     "El programa de {{agent}} ya no es el mismo con el que se abrió esta sesión. Empieza una nueva.",
   "refused.signIn": "Primero debes iniciar sesión en {{agent}}. {{words}}",

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
@@ -39,8 +41,8 @@ func (s *Segments) prepareSegmentStartup(
 	requestContext context.Context,
 	spec segmentSpec,
 ) (*segmentStartup, error) {
-	if spec.BeginExecution == nil {
-		return nil, errors.New("runs: segment startup requires an execution start")
+	if (spec.BeginExecution == nil) == (spec.Work == nil) {
+		return nil, errors.New("runs: segment startup requires one way to execute its run")
 	}
 	taskContext, releaseTask, attached := s.tasks.Attach(requestContext)
 	if !attached {
@@ -56,7 +58,9 @@ func (s *Segments) prepareSegmentStartup(
 		releaseTask: releaseTask,
 	}
 	var err error
-	if _, deferred := spec.liveContinuationStage(); !deferred {
+	if _, deferred := spec.liveContinuationStage(); spec.Work != nil {
+		startup.executorEvents = spec.Work(runContext)
+	} else if !deferred {
 		startup.executorEvents, err = s.observations.Observe(runContext, spec.executorRef())
 		if err != nil {
 			return nil, startup.abort(err)
@@ -103,9 +107,9 @@ func (s *segmentStartup) activate(requestContext context.Context) error {
 		spec.staged.transfer()
 	}
 	s.markSegmentsStarted()
-	if spec.restoresSegments() {
-		s.segments.publications.publishRunMoved(spec.SessionID, spec.RunID)
-	}
+	// An observer cannot place the text of a Run that it does not know as running,
+	// so the Runs are announced before they can produce any.
+	s.segments.publications.publishRunsMoved(spec.SessionID, slices.Collect(maps.Keys(s.routes.byRunID))...)
 	if root, opened := spec.Opening.(rootOpening); opened {
 		s.segments.namer.NameSession(s.taskContext, Opened{
 			SessionID: spec.SessionID, RunID: spec.RunID, Workspace: spec.Workspace, UserText: root.OpeningUserText,
@@ -136,6 +140,10 @@ func (s *segmentStartup) beginExecution() {
 	if owner.canceling() {
 		owner.activation.resolve(nil, nil)
 		s.cancelRun()
+		return
+	}
+	if s.spec.Work != nil {
+		owner.activation.resolve(nil, nil)
 		return
 	}
 	if err := s.activateExecutor(s.taskContext); err != nil {

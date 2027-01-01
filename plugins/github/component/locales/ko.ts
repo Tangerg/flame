@@ -175,14 +175,13 @@ export const ko = {
 
   "refused.changed":
     "검토 기록이 다른 곳에서 변경되었고 지금은 최신 상태입니다. 다시 시도하세요.",
-  "refused.tokenMissing":
-    "이 작업에는 GitHub 토큰이 필요합니다. 설정 › 플러그인에서 GitHub 플러그인에 추가하세요.",
+  "refused.tokenMissing": "이 작업에는 GitHub 토큰이 필요합니다.",
   "refused.forbidden": "이 토큰으로는 할 수 없습니다.",
   "refused.missing":
     "GitHub에 이 풀 리퀘스트가 없거나 토큰으로 볼 수 없습니다.",
   "refused.tooMany": "GitHub에 요청이 너무 많았습니다. 나중에 다시 응답합니다.",
   "refused.token":
-    "GitHub에서 이 토큰을 받아들이지 않습니다. 설정 › 플러그인에서 새 토큰을 입력하세요.",
+    "GitHub에서 이 토큰을 받아들이지 않습니다. 새 토큰을 입력하세요.",
   "refused.unreachable": "GitHub에 연결할 수 없습니다.",
 
   "task.failing": "검사 실패",

@@ -129,9 +129,13 @@ func CloneContent(blocks []ContentBlock) []ContentBlock {
 }
 
 type Question struct {
-	Review  *plan.Review
+	Review *plan.Review
+	// Asker is absent when the model asks.
+	Asker   *question.Asker
 	Fields  []question.Field
 	Answers []question.Value
+	// Declined takes the place of Answers.
+	Declined bool
 }
 
 type ToolInvocation struct {
@@ -257,12 +261,15 @@ func (c ContentBlock) Validate() error {
 
 func (q Question) Validate() error {
 	if q.Review != nil {
-		if len(q.Fields) > 0 || q.Answers != nil {
+		if q.Asker != nil || len(q.Fields) > 0 || q.Answers != nil || q.Declined {
 			return errors.New("transcript: plan review cannot include question fields or answers")
 		}
 		return q.Review.Validate()
 	}
-	if err := question.Validate(q.Fields); err != nil || q.Answers == nil {
+	if q.Declined && q.Answers != nil {
+		return errors.New("transcript: a declined question cannot have answers")
+	}
+	if err := question.Validate(q.Asker, q.Fields); err != nil || q.Answers == nil {
 		return err
 	}
 	return question.Accept(q.Fields, q.Answers)
@@ -280,17 +287,17 @@ func (q Question) Answer(answer run.QuestionAnswer) (Question, error) {
 	if decision != nil {
 		answered.Review.Decision = decision
 	} else {
-		answered.Answers = answer.Values()
+		answered.Answers, answered.Declined = answer.Values(), answer.Declined()
 	}
 	return answered, answered.Validate()
 }
 
 func (q Question) Answered() bool {
-	return q.Answers != nil || q.Review != nil && q.Review.Decision != nil
+	return q.Answers != nil || q.Declined || q.Review != nil && q.Review.Decision != nil
 }
 
 func (q Question) Equal(other Question) bool {
-	return q.Review.Equal(other.Review) && q.Answered() == other.Answered() &&
+	return q.Review.Equal(other.Review) && q.Asker.Equal(other.Asker) && q.Answered() == other.Answered() && q.Declined == other.Declined &&
 		slices.EqualFunc(q.Fields, other.Fields, question.Field.Equal) &&
 		slices.EqualFunc(q.Answers, other.Answers, question.Value.Equal)
 }

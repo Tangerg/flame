@@ -213,7 +213,7 @@ export const zhTW = {
   "refused.embedding":
     "嵌入模型沒有回應。請稍後重試，或在設定中檢查它的供應商。",
   "refused.index": "嵌入模型在此期間換過。請為資料重建索引。",
-  "refused.noModel": "還沒有設定嵌入模型。請在「設定」→「模型供應商」中選擇。",
+  "refused.noModel": "還沒有設定嵌入模型。",
   "refused.missing": "它已不在專案中。",
   "refused.pdf": "這份 PDF 屬於其他專案。",
   "refused.pdfText": "這份 PDF 沒有可讀的文字。",

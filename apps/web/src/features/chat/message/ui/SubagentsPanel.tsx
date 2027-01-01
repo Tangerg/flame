@@ -1,13 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import {
-  Activity,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type RefObject,
-} from "react";
+import { Activity, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import {
   bequeathFocus,
   EmptyState,
@@ -62,7 +54,7 @@ import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useT } from "@/lib/i18n/index";
 import { AgentJumpToBottom } from "@/ui/agent/index";
 import { readingGutter } from "@/ui/agent/shell.stylex";
-import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
+import { useTranscriptActions, useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import { iconGlyph } from "@/ui/icons/index";
 import { useContentVisible } from "@/ui/index";
 import { revealTranscriptRunOutcome } from "./revealTranscriptTarget";
@@ -144,7 +136,7 @@ export function SubagentsPanel() {
   const session = useActiveSession();
   const loading = useSessionContent(sessionId) === "loading";
   const rows = useActiveConversationRows();
-  const subagents = useMemo(() => subagentsOf(rows.toReversed()), [rows]);
+  const subagents = subagentsOf(rows.toReversed());
   const selectedId = useWorkspaceSubagentRunId();
   const selected = subagents.find(({ run }) => run.id === selectedId);
   const parent = subagents.find(({ run }) => run.id === selected?.run.parentRunId);
@@ -289,36 +281,34 @@ function SubagentPage({ subagent, fullWidth }: { subagent: Subagent; fullWidth: 
   const [reader, follow] = useReadingState();
   const expandedIds = useExpandedWorkspaceToolIds();
   const onExpandedChange = useSetWorkspaceToolExpanded();
-  const prompt = useMemo(() => subagentPrompt(run, call), [run, call]);
-  const rows = useMemo(
-    () =>
-      delegatedTranscriptRows({ run, messages: prompt ? [prompt, ...messages] : messages }, facts),
-    [run, messages, prompt, facts],
+  const prompt = subagentPrompt(run, call);
+  const rows = delegatedTranscriptRows(
+    { run, messages: prompt ? [prompt, ...messages] : messages },
+    facts,
   );
   const list = reader?.atEnd === undefined ? undefined : reader.list;
   const quoted = useRevealTranscriptSource({ rows, list, childRunId });
-  const ctx = useMemo<BlockCtx>(
-    () => ({ sessionId, childRunId, expandedIds, onExpandedChange, quoted }),
-    [sessionId, childRunId, expandedIds, onExpandedChange, quoted],
-  );
+  const ctx: BlockCtx = { sessionId, childRunId, expandedIds, onExpandedChange, quoted };
 
   const place = useRef<HTMLDivElement>(null);
   useFailureSeen(place, run, visible && reader?.atEnd === true);
 
-  const [reveal, setReveal] = useTranscriptReveal();
+  const reveal = useTranscriptReveal();
+  const transcript = useTranscriptActions();
   const wanted =
     reveal?.kind === "childFailure" && reveal.runId === childRunId ? reveal : undefined;
   const lastRow = rows.at(-1);
   const rowKey = lastRow && messageRowKey(lastRow.message);
   useEffect(() => {
-    if (!visible || !wanted || !setReveal || !rowKey || !list) return;
+    if (!visible || !wanted || !transcript || !rowKey || !list) return;
     const attempt = new AbortController();
     const settle = () => {
-      if (!attempt.signal.aborted) setReveal((current) => (current === wanted ? null : current));
+      if (attempt.signal.aborted) return;
+      transcript.setReveal((current) => (current === wanted ? null : current));
     };
     void revealTranscriptRunOutcome(list, rowKey, childRunId, attempt.signal).then(settle, settle);
     return () => attempt.abort();
-  }, [visible, wanted, setReveal, rowKey, list, childRunId]);
+  }, [visible, wanted, transcript, rowKey, list, childRunId]);
 
   // The keyboard scrolls the list, not the page around it. Until its first placement the list
   // would take the focus for the wish to stay where it is.
@@ -345,7 +335,7 @@ function SubagentPage({ subagent, fullWidth }: { subagent: Subagent; fullWidth: 
         maintainScrollAtEndThreshold={0}
         onFollowChange={follow}
         header={<div aria-hidden="true" {...stylex.props(styles.edge)} />}
-        footer={<div aria-hidden="true" {...stylex.props(styles.edge)} />}
+        endRoom={space.s3}
         rows={rows}
         ctx={ctx}
         sessionId={sessionId}

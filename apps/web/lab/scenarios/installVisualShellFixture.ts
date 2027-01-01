@@ -1,6 +1,6 @@
 import type { VisualClient } from "./client";
 import { queryClient } from "@/lib/queryClient";
-import { type FlameClient, RpcConnectionError, type SessionCard } from "@flame/runtime-client";
+import type { FlameClient, SessionCard } from "@flame/runtime-client";
 import type {
   Forked,
   HistoryPreview,
@@ -10,12 +10,12 @@ import type {
 import { createElement, type FunctionComponent, useMemo, useRef } from "react";
 import type {
   ClientCommand,
+  FoundMessages,
   PluginComponentProps,
   SessionActionInput,
   WorkbenchContext,
 } from "@flame/component-sdk";
 import { contributeLayout } from "@/extensions/contributeHelpers";
-import { SessionSearch } from "../../../../plugins/session-search/component/component";
 import { registerPendingInputDataProvider } from "@/features/agent/adapters/runtimeDataProviders";
 import {
   RenameSession,
@@ -34,6 +34,7 @@ import {
 import commandMenu from "@/features/command/menu/index";
 import shortcuts from "@/features/command/shortcuts/index";
 import { useCommandMenuStore } from "@/features/command/menu/application/commandMenuState";
+import { FOUND_MESSAGES_KEY } from "@/features/command/public/messageSearch";
 import { defaultCommands } from "@/features/command/defaultCommands";
 import {
   sidebarActivity,
@@ -46,6 +47,7 @@ import flameLight from "@/features/theme/themes/flame-light";
 import { defaultAccents } from "@/features/theme/defaultAccents";
 import {
   WORKSPACE_FOLDERS_KEY,
+  WORKSPACE_LIST_FILES_KEY,
   type WorkspaceFolderSummary,
 } from "@/features/workspace/public/queries";
 import { DATA_PROVIDER, requiredParams } from "@/extensions/dataProvider";
@@ -53,11 +55,12 @@ import { SESSION_ACTION } from "@/features/navigation/public/sessionActions";
 import { definePlugin } from "@/extensions/definePlugin";
 import type { AnyPlugin } from "dougong";
 import type {
-  VisualFinderTrouble,
+  VisualMessageSearch,
   VisualShellOverlay,
   VisualWorkIndexState,
 } from "./shellFixtureStates";
 import { loadPluginsForTest } from "@/test/kernel";
+import { visualFilePage } from "./filePage";
 import { installVisualRuntimeServiceStatusPort } from "./installVisualRuntimeServiceStatusPort";
 import { visualComponentProps } from "./installedComponentProps";
 import { visualNavigationBootstrap, visualRuntimeStream } from "./visualRuntimePorts";
@@ -149,6 +152,38 @@ const SESSIONS: AgentSessionSummary[] = [
   ),
   session("visual-shell-adrift", "Draft a release note", "idle", "", "2026-07-24T14:30:00Z"),
 ];
+
+const MESSAGES: { sessionId: string; excerpt: string }[] = [
+  {
+    sessionId: "visual-shell-running",
+    excerpt:
+      "…The shell keeps the last answer while the protocol reconnects, so a replay never clears the Work Index. Each replay starts from the committed cursor…",
+  },
+  {
+    sessionId: "visual-shell-long",
+    excerpt: "重连之后，protocol 会先补发缺失的事件（replay），界面不用自己拼接历史。",
+  },
+  { sessionId: "visual-shell-runtime", excerpt: "Yes, replay works again." },
+];
+
+/** Finds the messages with every word, and where the words are. */
+function findMessages(query: string): FoundMessages["messages"] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return MESSAGES.flatMap(({ sessionId, excerpt }, index) => {
+    const text = excerpt.toLowerCase();
+    if (!words.every((word) => text.includes(word))) return [];
+    const found = words
+      .flatMap((word) =>
+        Array.from(text.matchAll(new RegExp(RegExp.escape(word), "g")), ({ index: start }) => ({
+          start,
+          end: start + word.length,
+        })),
+      )
+      .sort((a, b) => a.start - b.start);
+    const sentAt = new Date(VISUAL_NOW - (index + 1) * 90 * 60_000).toISOString();
+    return [{ sessionId, itemId: `visual-message-${index}`, sentAt, excerpt, found }];
+  });
+}
 
 export class VisualShellSessions {
   readonly byId = new Map<string, AgentSessionSummary>();
@@ -344,6 +379,7 @@ function dataProviderPlugin(
   sessions: VisualShellSessions,
   runtimeClient: () => FlameClient,
   visual: VisualClient,
+  messageSearch: VisualMessageSearch | null,
 ): AnyPlugin {
   const { state } = sessions;
   return definePlugin({
@@ -373,6 +409,20 @@ function dataProviderPlugin(
         fetcher: async (params) => {
           const id = requiredParams<string>(AGENT_SESSION_SUMMARY_KEY, params);
           return sessions.byId.get(id) ?? null;
+        },
+      });
+      ctx.contributions.add(DATA_PROVIDER, {
+        key: WORKSPACE_LIST_FILES_KEY,
+        fetcher: async () => visualFilePage([]),
+      });
+      ctx.contributions.add(DATA_PROVIDER, {
+        key: FOUND_MESSAGES_KEY,
+        fetcher: async (query): Promise<FoundMessages> => {
+          if (messageSearch === "failed") throw new Error("Visual message search failed");
+          return {
+            messages: findMessages(requiredParams<string>(FOUND_MESSAGES_KEY, query)),
+            incomplete: messageSearch === "incomplete",
+          };
         },
       });
     },
@@ -466,23 +516,6 @@ function clientEffectPlugin(
   });
 }
 
-/** Loses the connection after it has listed the sessions so many times. */
-function losingRuntime(runtime: FlameClient, answers: number): FlameClient {
-  let left = answers;
-  const list: FlameClient["sessions"]["list"] = (...request) => {
-    const sessions = runtime.sessions.list(...request);
-    return {
-      ...sessions,
-      async autoPagingToArray() {
-        if (left === 0) throw new RpcConnectionError("Visual connection lost");
-        left -= 1;
-        return sessions.autoPagingToArray();
-      },
-    };
-  };
-  return { ...runtime, sessions: { ...runtime.sessions, list } } as FlameClient;
-}
-
 /** Holds an archive of a listed session, and an import of it that was never confirmed. */
 function restoringRuntime(runtime: FlameClient, sessions: VisualShellSessions): FlameClient {
   const local = sessions.catalog.find(({ session }) => session.id === ACTIVE_SESSION_ID);
@@ -542,21 +575,9 @@ export async function installVisualShellFixture(
   sidebarOpen: boolean,
   overlay: VisualShellOverlay | null = null,
   longSessionAction = false,
-  finderTrouble: VisualFinderTrouble | null = null,
+  messageSearch: VisualMessageSearch | null = null,
 ): Promise<void> {
   const { state } = sessions;
-  if (state === "populated" && finderTrouble === "pages") {
-    for (let zone = 1; zone <= 23; zone++) {
-      const row = session(
-        `freight-${zone}`,
-        `Freight estimate for zone ${zone}`,
-        "idle",
-        VISUAL_WORKSPACE_PATH,
-        new Date(VISUAL_NOW - zone * 3_600_000).toISOString(),
-      );
-      sessions.byId.set(row.id, row);
-    }
-  }
   queryClient.clear();
   queryClient.setQueryDefaults([WORKSPACE_FOLDERS_KEY], { retry: false });
   queryClient.setQueryDefaults([AGENT_SESSIONS_KEY], { retry: false });
@@ -577,27 +598,10 @@ export async function installVisualShellFixture(
     visualRuntimeStream(visual),
     visualNavigationBootstrap(visual),
     sessionActionsPlugin(runtimeClient, longSessionAction),
-    dataProviderPlugin(sessions, runtimeClient, visual),
+    dataProviderPlugin(sessions, runtimeClient, visual, messageSearch),
     flameLight(visual.theme.access.preference),
     defaultAccents,
     flameDark(visual.theme.access.preference),
-    clientEffectPlugin(
-      finderTrouble === "unread" || finderTrouble === "outdated"
-        ? losingRuntime(runtimeClient(), finderTrouble === "unread" ? 0 : 1)
-        : runtimeClient(),
-      "search",
-      SessionSearch,
-      overlay === "finder" ? { command: "find", file: null } : undefined,
-      finderTrouble === "missing" || finderTrouble === "pages"
-        ? {
-            openSession: async (id) => {
-              if (finderTrouble === "pages" && id !== "freight-21") return "opened";
-              sessions.byId.delete(id);
-              return "missing";
-            },
-          }
-        : undefined,
-    ),
     ...(overlay === "import"
       ? [
           clientEffectPlugin(
@@ -630,5 +634,11 @@ export async function installVisualShellFixture(
     sidebarFooter,
   );
 
-  useCommandMenuStore.getState().setOpen(overlay === "commands");
+  const menu = useCommandMenuStore.getState();
+  if (overlay === "search") {
+    menu.setOpen(true, "workbench");
+    menu.setQuery("replay");
+  } else {
+    menu.setOpen(overlay === "commands");
+  }
 }

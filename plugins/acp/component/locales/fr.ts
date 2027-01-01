@@ -134,7 +134,7 @@ export const fr = {
 
   "refused.agentFailed": "{{agent}} signale : {{words}}",
   "refused.agentUnavailable":
-    "Impossible de démarrer {{agent}}. Vérifiez le chemin de son programme dans Paramètres › Plugins.",
+    "Impossible de démarrer {{agent}}. Vérifiez le chemin de son programme.",
   "refused.agentChanged":
     "Le programme de {{agent}} n’est plus celui avec lequel cette session a été ouverte. Commencez-en une nouvelle.",
   "refused.signIn": "Connectez-vous d’abord à {{agent}}. {{words}}",

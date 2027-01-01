@@ -80,6 +80,7 @@ var placements = map[extension.ComponentPlacement]placement{
 	extension.ComponentPlacementSharedClientEffect:     {scopes: clientScope},
 	extension.ComponentPlacementClientEffect:           {scopes: clientScope},
 	extension.ComponentPlacementComposerStatus:         {scopes: sessionScope},
+	extension.ComponentPlacementComposerToolbar:        {scopes: slices.Concat(clientScope, sessionScope)},
 	extension.ComponentPlacementGoalEditor:             {scopes: sessionScope},
 	extension.ComponentPlacementTranscriptRail:         {scopes: sessionScope},
 	extension.ComponentPlacementTranscriptSearch:       {scopes: sessionScope},

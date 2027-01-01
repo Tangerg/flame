@@ -73,8 +73,8 @@ export function TerminalTools({
       {share && (
         <ShareToggle
           {...share}
-          label={t("raw")}
-          description={t("rawDetail")}
+          label={t("output")}
+          description={t("outputDetail")}
           t={t}
         />
       )}

@@ -43,10 +43,12 @@ export function resultPage<Item>({
   locale: string;
   onPageChange(page: number): void;
 }) {
-  if (!Number.isSafeInteger(size) || size < 1)
+  if (!Number.isSafeInteger(size) || size < 1) {
     throw new RangeError("Invalid page size");
-  if (!Number.isSafeInteger(requested) || requested < 0)
+  }
+  if (!Number.isSafeInteger(requested) || requested < 0) {
     throw new RangeError("Invalid page index");
+  }
   const matches =
     typeof items === "function" ? items((requested + 1) * size + 1) : items;
   const page = Math.min(

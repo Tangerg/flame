@@ -111,8 +111,7 @@ export function ScrollFrameExample({ locale }: LabExampleProps) {
   const copy = foundationMessages[locale];
   return (
     <ScrollFrame
-      role="region"
-      aria-label={copy.ferryTraffic}
+      label={copy.ferryTraffic}
       pinnedHeader
       contentElement={<ProseTable pinnedHeader />}
       {...stylex.props(styles.table)}

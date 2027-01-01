@@ -1,4 +1,4 @@
-import { Alert } from "@flame/icons/react";
+import { Alert, X } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import {
@@ -14,6 +14,7 @@ import { useFocusExit, handoffFocus } from "../focus";
 import { Icon, type IconGlyph } from "../basic/font-scale";
 import type { NoticeCommand } from "../basic/notice";
 import { useNoticeActionFocus } from "../notice-focus";
+import { onResize } from "../resize";
 import { ScrollRegion } from "../basic/scroll-region";
 import { themeTransition } from "../theme-motion";
 import { Spinner } from "../basic/spinner";
@@ -63,7 +64,13 @@ const styles = stylex.create({
     color: color.muted,
   },
   text: { minWidth: 0, overflowWrap: "anywhere" },
-  action: { minWidth: 0, maxWidth: "100%", marginInlineStart: "auto" },
+  actions: {
+    display: "flex",
+    minWidth: 0,
+    maxWidth: "100%",
+    gap: space.s1,
+    marginInlineStart: "auto",
+  },
 });
 
 export interface NoticeTrayProps {
@@ -90,16 +97,18 @@ function Tray({
         region.parentElement?.closest<HTMLElement>('[role="region"]'),
       );
     };
-    const measure = () => {
-      const present = region.clientHeight > 0;
-      if (!present) release();
-      setOccupied(present);
-    };
-    const observer = new ResizeObserver(measure);
-    observer.observe(region);
-    measure();
+    let present: boolean | undefined;
+    const stop = onResize([region], () => {
+      const next = region.clientHeight > 0;
+      if (next === present) return;
+      present = next;
+      return () => {
+        if (!next) release();
+        setOccupied(next);
+      };
+    });
     return () => {
-      observer.disconnect();
+      stop();
       release();
     };
   }, [visible]);
@@ -161,23 +170,21 @@ function Row({ shown, ...props }: RowProps) {
   );
 }
 
-interface TrayAction extends NoticeCommand {
-  icon?: IconGlyph;
-}
-
 interface MessageProps {
   status?: "warning" | "danger" | "pending";
   icon?: IconGlyph;
-  action?: TrayAction;
+  action?: NoticeCommand;
+  /** Closes the notice, whatever becomes of its cause. */
+  dismiss?: NoticeCommand;
   children: ReactNode;
 }
 
 function Action({
   label,
-  icon,
+  mark,
   message,
   ...props
-}: TrayAction & { message: string }) {
+}: NoticeCommand & { mark?: IconGlyph; message: string }) {
   const ref = useNoticeActionFocus();
   return (
     <Button
@@ -185,16 +192,22 @@ function Action({
       size="sm"
       variant="ghost"
       {...props}
-      isIconOnly={!!icon}
-      aria-label={icon ? label : undefined}
+      isIconOnly={!!mark}
+      aria-label={mark ? label : undefined}
       aria-describedby={message}
     >
-      {icon ? <Icon glyph={icon} size="sm" /> : label}
+      {mark ? <Icon glyph={mark} size="sm" /> : label}
     </Button>
   );
 }
 
-function Message({ status, icon = Alert, action, children }: MessageProps) {
+function Message({
+  status,
+  icon = Alert,
+  action,
+  dismiss,
+  children,
+}: MessageProps) {
   const id = useId();
   return (
     <div data-slot="tray-notice" {...stylex.props(styles.notice)}>
@@ -214,9 +227,10 @@ function Message({ status, icon = Alert, action, children }: MessageProps) {
         )}
         <span {...stylex.props(styles.text)}>{children}</span>
       </span>
-      {action && (
-        <div {...stylex.props(styles.action)}>
-          <Action {...action} message={id} />
+      {(action || dismiss) && (
+        <div {...stylex.props(styles.actions)}>
+          {action && <Action {...action} message={id} />}
+          {dismiss && <Action {...dismiss} mark={X} message={id} />}
         </div>
       )}
     </div>

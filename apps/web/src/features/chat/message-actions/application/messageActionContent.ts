@@ -6,7 +6,9 @@ export function messageDraftContent(message: Message): DraftPart[] {
   for (const block of message.blocks) {
     switch (block.kind) {
       case "text":
-        if (block.text) parts.push({ kind: "text", text: block.text });
+        if (block.status !== "running" && block.text) {
+          parts.push({ kind: "text", text: block.text });
+        }
         break;
       case "image":
         parts.push({ kind: "image", mime: block.mime, data: block.data, label: block.label });

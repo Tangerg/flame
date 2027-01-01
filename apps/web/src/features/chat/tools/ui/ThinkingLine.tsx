@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { ActivityLine, useContentVisible, vocab } from "@flame/ui";
 import { useRuntimeAway } from "@/features/connection/public/serviceStatus";
 import { useT } from "@/lib/i18n";
+import { notCopied } from "@/ui/atoms/excerpt";
 import { iconGlyph } from "@/ui/icons/index";
 import { Elapsed } from "@/ui/index";
 
@@ -19,7 +20,7 @@ export function ThinkingLine({ since, delay }: { since?: number; delay?: string 
   if (!visible || away) return null;
   return (
     <div
-      data-markdown-copy="exclude"
+      {...notCopied}
       {...stylex.props(vocab.appearLate, styles.line, delay !== undefined && styles.after(delay))}
     >
       <ActivityLine

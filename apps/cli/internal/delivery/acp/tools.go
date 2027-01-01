@@ -45,7 +45,7 @@ func (p *projection) answerInterrupts(ctx context.Context, interrupts []conversa
 
 func (p *projection) requestPermission(ctx context.Context, approval conversation.Approval) (conversation.ApprovalAnswer, error) {
 	id := acp.ToolCallID(conversation.BlockKey(approval.RunID, approval.ItemID))
-	if err := p.publishTool(id, approval.Tool, acp.ToolCallStatusPending); err != nil {
+	if err := p.publishTool(id, approval.Tool, acp.ToolCallStatusPending, nil); err != nil {
 		return conversation.ApprovalAnswer{}, err
 	}
 	call := projectTool(id, approval.Tool, acp.ToolCallStatusPending)
@@ -107,13 +107,16 @@ func textContent(text string) acp.ToolCallContent {
 	return &acp.Content{Content: &acp.TextContent{Text: text}}
 }
 
-func (p *projection) publishTool(id acp.ToolCallID, tool *conversation.ToolCall, status acp.ToolCallStatus) error {
+func (p *projection) publishTool(id acp.ToolCallID, tool *conversation.ToolCall, status acp.ToolCallStatus, images []conversation.InlineImage) error {
 	previous, announced := p.tools[id]
 	if announced && (previous == status || status == acp.ToolCallStatusPending ||
 		previous == acp.ToolCallStatusCompleted || previous == acp.ToolCallStatusFailed) {
 		return nil
 	}
 	call := projectTool(id, tool, status)
+	for _, image := range images {
+		call.Content = append(call.Content, &acp.Content{Content: imageContent(image)})
+	}
 	var update acp.SessionUpdate = &call
 	if announced {
 		update = new(toolUpdate(call))

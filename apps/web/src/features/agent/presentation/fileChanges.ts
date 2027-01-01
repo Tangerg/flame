@@ -159,8 +159,11 @@ function countLines(file: StructuredPatch) {
   let removed = 0;
   for (const { lines } of file.hunks) {
     for (const line of lines) {
-      if (line.startsWith("+")) added++;
-      else if (line.startsWith("-")) removed++;
+      if (line.startsWith("+")) {
+        added++;
+      } else if (line.startsWith("-")) {
+        removed++;
+      }
     }
   }
   return { added, removed };

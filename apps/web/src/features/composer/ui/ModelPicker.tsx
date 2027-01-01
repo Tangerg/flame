@@ -7,7 +7,7 @@ import {
 import { failureText } from "@/lib/rpcErrors";
 import { tupleKey } from "@/lib/tupleKey";
 import * as stylex from "@stylexjs/stylex";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { useHeld } from "@/lib/useHeld";
 import { Icon } from "@/ui/index";
@@ -27,7 +27,7 @@ import { providerDisplayName } from "@flame/ui/provider-labels";
 import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
-import { useSettingsPaneForIntent } from "@/features/settings/public/intent";
+import { settingsPaneForIntent } from "@/features/settings/public/intent";
 import { useModelCatalog } from "@/features/providers/public/queries";
 import { reasoningEffortLabel } from "@/features/providers/public/reasoningEffort";
 import { useRecentModelsStore } from "@/features/composer/adapters/recentModels";
@@ -73,7 +73,6 @@ const styles = stylex.create({
 });
 
 export function ModelPicker() {
-  const providersPane = useSettingsPaneForIntent("model-providers");
   const t = useT();
   const locale = useLocale();
   const workspace = useWorkspace();
@@ -114,25 +113,23 @@ export function ModelPicker() {
     );
   }
   const carriesImages = composer.useHasImages();
-  const items = useMemo(() => {
-    const showProvider = new Set(models?.map((model) => model.provider)).size > 1;
-    return (models ?? []).map((model) => {
-      const providerName = providerDisplayName(model.provider);
-      return {
-        id: tupleKey(model.provider, model.id),
-        label: model.label,
-        group: showProvider ? { id: model.provider, label: providerName } : undefined,
-        leading: showProvider ? <ProviderIcon provider={model.provider} /> : undefined,
-        keywords: [model.provider, model.id, providerName],
-        active: model.provider === selection?.provider && model.id === selection.modelId,
-        warning:
-          carriesImages && model.rejectsInput("image")
-            ? t("composer.attachImage.unsupported")
-            : undefined,
-        model,
-      };
-    });
-  }, [models, selection, carriesImages, t]);
+  const showProvider = new Set(models?.map((model) => model.provider)).size > 1;
+  const items = (models ?? []).map((model) => {
+    const providerName = providerDisplayName(model.provider);
+    return {
+      id: tupleKey(model.provider, model.id),
+      label: model.label,
+      group: showProvider ? { id: model.provider, label: providerName } : undefined,
+      leading: showProvider ? <ProviderIcon provider={model.provider} /> : undefined,
+      keywords: [model.provider, model.id, providerName],
+      active: model.provider === selection?.provider && model.id === selection.modelId,
+      warning:
+        carriesImages && model.rejectsInput("image")
+          ? t("composer.attachImage.unsupported")
+          : undefined,
+      model,
+    };
+  });
 
   const selectionUnlisted =
     selection &&
@@ -266,7 +263,7 @@ export function ModelPicker() {
             onClick={() =>
               openWorkspaceSettingsPane(
                 workspace,
-                providersPane,
+                settingsPaneForIntent("model-providers"),
                 popup.trigger.ref.current ?? undefined,
               )
             }

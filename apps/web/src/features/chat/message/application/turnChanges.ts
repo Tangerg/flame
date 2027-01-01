@@ -1,4 +1,4 @@
-import { type TranscriptRow } from "@/features/agent/public/conversation";
+import type { TranscriptRow } from "@/features/agent/public/conversation";
 import {
   changedFiles,
   settledApproval,
@@ -27,8 +27,9 @@ export function changesByMessage(
       runOwner.status !== "finished" ||
       message.role !== "assistant" ||
       !message.blocks.some((block) => block.kind === "text" || block.kind === "tool")
-    )
+    ) {
       continue;
+    }
 
     const run = runs.get(runOwner.runId) ?? {
       messageId: message.id,
@@ -41,14 +42,16 @@ export function changesByMessage(
     for (const tool of Object.values(facts.toolCalls)) {
       if (run.seen.has(tool.id)) continue;
       run.seen.add(tool.id);
-      for (const change of changedFiles(tool, workspacePath))
+      for (const change of changedFiles(tool, workspacePath)) {
         recordChange(run.files, change, settledApproval(tool) === "edited");
+      }
     }
   }
 
   const changes = new Map<string, readonly TurnChange[]>();
-  for (const { messageId, files } of runs.values())
+  for (const { messageId, files } of runs.values()) {
     if (files.size) changes.set(messageId, [...files.values()]);
+  }
   return changes;
 }
 
@@ -65,15 +68,22 @@ function recordChange(
   const patches = earlier?.patches ?? [];
   if (earlier) {
     from = earlier.from ?? from;
-    if (earlier.status === "added") status = "added";
-    else if (earlier.status === "deleted") status = "modified";
-    else if (status === "modified") status = earlier.status;
+    if (earlier.status === "added") {
+      status = "added";
+    } else if (earlier.status === "deleted") {
+      status = "modified";
+    } else if (status === "modified") {
+      status = earlier.status;
+    }
     added = sum(earlier.added, added);
     removed = sum(earlier.removed, removed);
   }
   // A missing patch in the middle would make the remaining steps misleading.
-  if (added === undefined || removed === undefined) patches.length = 0;
-  else if (patch) patches.push({ patch, excerpt, revised });
+  if (added === undefined || removed === undefined) {
+    patches.length = 0;
+  } else if (patch) {
+    patches.push({ patch, excerpt, revised });
+  }
   files.set(path, {
     path,
     from,

@@ -56,8 +56,11 @@ type RequestOptions struct {
 	Proposal      *Proposal        `json:"proposal,omitzero"`
 	EditablePaths []string         `json:"editablePaths,omitzero"`
 	Remember      []RememberChoice `json:"remember,omitzero"`
-	Fields        []question.Field `json:"fields,omitzero"`
-	Plan          *Plan            `json:"plan,omitzero"`
+	// Asker is set when an MCP server asks and not the model. Such a question can
+	// have no Fields: it then only asks for consent.
+	Asker  *question.Asker  `json:"asker,omitzero"`
+	Fields []question.Field `json:"fields,omitzero"`
+	Plan   *Plan            `json:"plan,omitzero"`
 }
 
 type RememberChoice struct {
@@ -115,14 +118,15 @@ const (
 	DecisionAllow          AnswerDecision = "allow"
 	DecisionDeny           AnswerDecision = "deny"
 	DecisionAnswer         AnswerDecision = "answer"
+	DecisionDecline        AnswerDecision = "decline"
 	DecisionApprovePlan    AnswerDecision = "approvePlan"
 	DecisionRequestChanges AnswerDecision = "requestChanges"
 	DecisionRejectPlan     AnswerDecision = "rejectPlan"
 )
 
 // Answer closes one Request. Its Values answer the Fields of a question, one
-// for each in the same order. A person who declines to answer leaves them all
-// empty.
+// for each in the same order; an empty one leaves its Field unanswered. A
+// person who wants to answer none of them declines the question.
 type Answer struct {
 	RequestID string           `json:"requestId"`
 	Decision  AnswerDecision   `json:"decision"`

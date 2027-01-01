@@ -46,7 +46,7 @@ export const en = {
   screen: "Visible output",
   command: "Last command",
   status: "Exit",
-  raw: "Share live output",
+  output: "Share live output",
   detach: "Detach",
   reconnect: "Reconnect",
   detached: "Reconnect within one minute to keep this process.",
@@ -58,6 +58,8 @@ export const en = {
   terminalControls: "Terminal controls",
   directory: "Working directory",
   terminal: "Terminal",
+  closed: "Terminal closed",
+  open: "Open",
   browser: "Browser",
   choose: "Open a session with a workspace to use this view.",
   openTerminal: "Open terminal",
@@ -65,6 +67,7 @@ export const en = {
   close: "Stop",
   share: "Share with AI",
   unshare: "Stop sharing",
+  shared: "Shared with AI",
   unavailable: "Could not connect to the local workspace console.",
   stalled:
     "The connection stopped reading input. Open a new session in this pane.",
@@ -83,8 +86,8 @@ export const en = {
   stopTab: "The output will be lost and any connected process will stop.",
   stopBrowser: "This closes the private session and clears its browsing data.",
   invalidAddress: "Enter an HTTP or HTTPS address without sign-in details.",
-  rawDetail:
-    "A live reference will be added to your draft. The AI can read recent output, including text that has been overwritten.",
+  outputDetail:
+    "A live reference will be added to your draft. The AI can read the screen and up to 1,000 lines above it.",
   bodyDetail:
     "A live reference will be added to your draft. The AI can read the entire page, including text outside the viewport, until you navigate or reload.",
   pageChanged: "The page or its size changed. Try again in the current view.",

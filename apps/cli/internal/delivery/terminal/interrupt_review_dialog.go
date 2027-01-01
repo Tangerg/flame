@@ -142,11 +142,21 @@ func (p *interruptPrompts) reviewedApproval(request conversation.Approval, answe
 }
 
 func (p *interruptPrompts) reviewedQuestion(request conversation.Question, answer conversation.QuestionAnswer) kit.Stack {
+	if len(request.Fields) == 0 {
+		verdict := "Accepted"
+		if answer.Declined {
+			verdict = "Declined"
+		}
+		return kit.Stack{p.reviewedRequest(request.Asker.Message), reviewedAnswer(kit.NewParagraph(verdict, p.Theme.Text))}
+	}
 	content := make(kit.Stack, 0, 2*len(request.Fields))
 	for index, field := range request.Fields {
-		given, style := format.Answer(answer.Values[index]), p.Theme.Text
-		if given == "" {
-			given, style = "Skipped", p.Theme.Muted
+		given, style := "Declined", p.Theme.Muted
+		if !answer.Declined {
+			given = "Skipped"
+			if words := format.Answer(answer.Values[index]); words != "" {
+				given, style = words, p.Theme.Text
+			}
 		}
 		content = append(content, p.reviewedRequest(field.Prompt), reviewedAnswer(kit.NewParagraph(given, style)))
 	}

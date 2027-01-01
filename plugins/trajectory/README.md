@@ -71,10 +71,10 @@ table, the plugin uses the first line of the opening request instead.
 Runtime commits a proposal only while it applies.
 
 The selected [compaction strategy](backend/compaction.go) provides instructions
-for one compaction. Runtime owns capacity checks, protected messages, model
-calls and the history commit. An unavailable required strategy leaves history
-intact. Select `continuity-compaction` for `flame.compaction.v1` to use this
-package's strategy.
+for one compaction. A direction from the user follows them. Runtime owns capacity
+checks, protected messages, model calls and the history commit. An unavailable
+required strategy leaves history intact. Select `continuity-compaction` for
+`flame.compaction.v1` to use this package's strategy.
 
 See the [release declaration](package/io.github.tangerg.flame/declaration.json)
 and [shared build workflow](../README.md#build-a-distribution).

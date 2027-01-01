@@ -6,5 +6,21 @@
     "description": "Prepare a one-time local channel for a human-operated workspace surface.",
     "input": "schema.json#/$defs/ChannelV1Input",
     "output": "schema.json#/$defs/ChannelV1Output"
+  },
+  {
+    "name": "flame.workspace-console/close.v1",
+    "kind": "command",
+    "target": "installation",
+    "description": "Close a terminal of the agent and end its program.",
+    "input": "schema.json#/$defs/CloseV1Input",
+    "output": "schema.json#/$defs/CloseV1Output"
+  },
+  {
+    "name": "flame.workspace-console/terminals.v1",
+    "kind": "query",
+    "target": "installation",
+    "description": "List the terminals that the agent opened, in the order it opened them.",
+    "input": "schema.json#/$defs/TerminalsV1Input",
+    "output": "schema.json#/$defs/TerminalsV1Output"
   }
 ]

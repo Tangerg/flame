@@ -48,6 +48,9 @@ func (r *Runtime) GetSession(ctx context.Context, request protocol.GetSessionReq
 func (r *Runtime) GetSessionSnapshot(ctx context.Context, request protocol.GetSessionSnapshotRequest) (*protocol.SessionView, error) {
 	return r.invoke[protocol.GetSessionSnapshotRequest, *protocol.SessionView](ctx, delivery.Name("sessions.snapshot"), request, protocol.CommandOptions{})
 }
+func (r *Runtime) GetSessionContext(ctx context.Context, request protocol.GetSessionRequest) (*protocol.SessionContext, error) {
+	return r.invoke[protocol.GetSessionRequest, *protocol.SessionContext](ctx, delivery.Name("sessions.context"), request, protocol.CommandOptions{})
+}
 func (r *Runtime) WatchSession(ctx context.Context, request protocol.WatchSessionRequest) (*protocol.SessionView, iter.Seq2[protocol.SessionEvent, error], error) {
 	return r.invokeStream[protocol.WatchSessionRequest, *protocol.SessionView, protocol.SessionEvent](ctx, delivery.Name("sessions.watch"), request, protocol.CommandOptions{})
 }
@@ -104,6 +107,9 @@ func (r *Runtime) UpdateProject(ctx context.Context, request protocol.UpdateProj
 }
 func (r *Runtime) StartRun(ctx context.Context, request protocol.StartRunRequest, options protocol.CommandOptions) (*protocol.Started, error) {
 	return r.invoke[protocol.StartRunRequest, *protocol.Started](ctx, delivery.Name("runs.start"), request, options)
+}
+func (r *Runtime) CompactSession(ctx context.Context, request protocol.CompactSessionRequest, options protocol.CommandOptions) (*protocol.CompactionStarted, error) {
+	return r.invoke[protocol.CompactSessionRequest, *protocol.CompactionStarted](ctx, delivery.Name("sessions.compact"), request, options)
 }
 func (r *Runtime) RespondRun(ctx context.Context, request protocol.RespondRunRequest, options protocol.CommandOptions) (*protocol.Responded, error) {
 	return r.invoke[protocol.RespondRunRequest, *protocol.Responded](ctx, delivery.Name("runs.respond"), request, options)
@@ -236,6 +242,12 @@ func (r *Runtime) AuthorizeMCPServer(ctx context.Context, request protocol.MCPSe
 }
 func (r *Runtime) GetMCPAuthorization(ctx context.Context, request protocol.MCPAuthorizationRequest) (*protocol.MCPAuthDetail, error) {
 	return r.invoke[protocol.MCPAuthorizationRequest, *protocol.MCPAuthDetail](ctx, delivery.Name("mcp.authorization"), request, protocol.CommandOptions{})
+}
+func (r *Runtime) ListMCPResources(ctx context.Context, request protocol.ListMCPResourcesRequest) (*protocol.MCPResources, error) {
+	return r.invoke[protocol.ListMCPResourcesRequest, *protocol.MCPResources](ctx, delivery.Name("mcp.resources"), request, protocol.CommandOptions{})
+}
+func (r *Runtime) ReadMCPResource(ctx context.Context, request protocol.ReadMCPResourceRequest) (*protocol.MCPResourceContents, error) {
+	return r.invoke[protocol.ReadMCPResourceRequest, *protocol.MCPResourceContents](ctx, delivery.Name("mcp.readResource"), request, protocol.CommandOptions{})
 }
 func (r *Runtime) OpenRealm(ctx context.Context, request protocol.OpenRealmRequest, options protocol.CommandOptions) (*protocol.RealmOpened, error) {
 	return r.invoke[protocol.OpenRealmRequest, *protocol.RealmOpened](ctx, delivery.Name("host.openRealm"), request, options)

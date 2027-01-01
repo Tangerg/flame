@@ -50,8 +50,9 @@ function answerVisualRequests(
     !first ||
     first.answer.condition !== submission.condition ||
     snapshot.requests?.length !== submission.answers.length
-  )
+  ) {
     throw new Error("The visual questions changed");
+  }
   for (const answer of submission.answers) {
     const request = snapshot.requests.find((r) => r.id === answer.requestId);
     const item = snapshot.items.find((i) => i.id === request?.itemId);
@@ -59,8 +60,9 @@ function answerVisualRequests(
       item?.body.type !== "question" &&
       item?.body.type !== "planReview" &&
       item?.body.type !== "tool"
-    )
+    ) {
       throw new Error("No visual item for this answer");
+    }
     item.body.resolution = {
       at,
       resolvedBy: "owner",
@@ -79,8 +81,9 @@ function answerVisualRequests(
           tool.origin === "builtin" &&
           (tool.name === "edit" || tool.name === "apply_patch") &&
           !equalJSON(args, item.body.arguments)
-        )
+        ) {
           item.body.editedArguments = args;
+        }
       }
       continue;
     }

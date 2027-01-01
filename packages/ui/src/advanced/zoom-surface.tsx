@@ -145,8 +145,9 @@ export function ZoomSurface(props: SurfaceProps) {
         !port.clientHeight ||
         !content.offsetWidth ||
         !content.offsetHeight
-      )
+      ) {
         return;
+      }
       const fit = Math.max(
         setup.minScale,
         Math.min(
@@ -155,8 +156,9 @@ export function ZoomSurface(props: SurfaceProps) {
           port.clientHeight / content.offsetHeight,
         ),
       );
-      if (previousFit === undefined || controls.state.scale === previousFit)
+      if (previousFit === undefined || controls.state.scale === previousFit) {
         void controls.centerView(fit, 0);
+      }
       previousFit = fit;
     };
     const observer = new ResizeObserver(resize);

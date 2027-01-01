@@ -1,4 +1,5 @@
 import path from "node:path";
+import profile from "@flame/component-sdk/profile" with { type: "json" };
 import { defaultClientConditions } from "vite";
 import stylex from "@stylexjs/unplugin";
 
@@ -9,11 +10,19 @@ import stylex from "@stylexjs/unplugin";
 export const STYLEX_CONDITIONS = ["stylex", ...defaultClientConditions];
 
 const root = path.resolve(import.meta.dirname);
+
+// Without targets the styles are lowered for old browsers, which lose `:dir()` on the way.
+const targets = Object.fromEntries(
+  profile.browserTargets.map((target) => {
+    const [, browser, version] = /^([a-z]+)(\d+)$/.exec(target);
+    return [browser, Number(version) << 16];
+  }),
+);
 const options = {
   dev: false,
   runtimeInjection: false,
   useCSSLayers: false,
-  lightningcssOptions: { minify: true },
+  lightningcssOptions: { minify: true, targets },
   unstable_moduleResolution: { type: "commonJS", rootDir: root },
   aliases: { "@/*": [path.resolve(root, "src", "*")] },
 };

@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/scope/core/chat"
@@ -226,12 +228,30 @@ func (r *reducer) completeTool(out *reduction, ref *openTool, e ToolPresentation
 	return nil
 }
 
-func (r *reducer) compaction(e CompactionBoundary) (reduction, error) {
-	item, err := transcript.NewCompaction(r.itemIdentity(NewItemID()), e.Compaction)
+func (r *reducer) compaction(summarized conversation.Compaction) (reduction, error) {
+	item, err := transcript.NewCompaction(r.itemIdentity(NewItemID()), summarized)
 	if err != nil {
-		return reduction{}, err
+		return reduction{}, fmt.Errorf("%w: compaction: %w", errReducerInvariant, err)
 	}
 	out := r.durable()
 	out.completeItem(ItemWrite{item: item})
+	return out, nil
+}
+
+// One commit holds the summary and the end of its Run. The next Run of the
+// Session must not start between them.
+func (r *reducer) endCompaction(completed CompactionCompleted) (reduction, error) {
+	if r.cfg.Opened.Compaction() == nil {
+		return reduction{}, fmt.Errorf("%w: compaction ends a run with another purpose", errExecutorContract)
+	}
+	out, err := r.compaction(completed.Compaction)
+	if err != nil {
+		return reduction{}, err
+	}
+	terminal, err := r.finishedRun(run.Completed{})
+	if err != nil {
+		return reduction{}, fmt.Errorf("%w: compaction end: %w", errExecutorContract, err)
+	}
+	out.commit.Run = &terminal
 	return out, nil
 }

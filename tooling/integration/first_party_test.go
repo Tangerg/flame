@@ -162,6 +162,7 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 		"flame.custom-theme-editor": extension.ComponentPlacementCustomThemeEditor,
 		"flame.goals":               extension.ComponentPlacementGoalEditor,
 		"flame.selection-quote":     extension.ComponentPlacementSharedClientEffect,
+		"flame.session-context":     extension.ComponentPlacementComposerToolbar,
 		"flame.turn-navigation":     extension.ComponentPlacementTranscriptRail,
 	} {
 		item := installed[name]

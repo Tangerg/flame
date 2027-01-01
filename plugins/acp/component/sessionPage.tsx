@@ -30,7 +30,7 @@ import { FolderChanges } from "./folderChanges";
 import { METHODS } from "./methods";
 import type { Operations, Turn } from "./operations";
 import { PermissionCard, questionOf } from "./permissionCard";
-import { refusalCode, refusalText } from "./refusals";
+import { refusalCode, refusalRemedy, refusalText } from "./refusals";
 import { folderName } from "./sessions";
 import { isActivity, partOf, TranscriptEntry } from "./transcript";
 import { useCommand } from "./useCommand";
@@ -139,11 +139,13 @@ function Heading({
 
 /** A session on its way in, one that could not be read, or one with no history. */
 function Unsaid({
+  context,
   reading: { value, error, loading, reload },
   agent,
   isStarting,
   t,
 }: {
+  context: WorkbenchContext;
   reading: TalkReading;
   agent: string;
   isStarting: boolean;
@@ -164,6 +166,11 @@ function Unsaid({
     return <TranscriptLoading label={t("common.loading")} />;
   }
   const isGone = refusalCode(error) === "session_unavailable";
+  const way = refusalRemedy(context, t)(error) ?? {
+    label: t("common.retry"),
+    onClick: reload,
+    isPending: loading,
+  };
   return (
     <PanelCenter role="status">
       <EmptyState
@@ -175,10 +182,10 @@ function Unsaid({
             <Button
               variant="tertiary"
               size="sm"
-              isPending={loading}
-              onClick={reload}
+              isPending={way.isPending}
+              onClick={way.onClick}
             >
-              {t("common.retry")}
+              {way.label}
             </Button>
           )
         }
@@ -348,6 +355,7 @@ export function SessionPage({
                 command={report}
                 finalFocus={field}
                 explain={(error, t) => refusalText(error, t, agent)}
+                remedy={refusalRemedy(context, t)}
                 t={t}
               />
             )}
@@ -361,7 +369,7 @@ export function SessionPage({
                 cwd={cwd}
                 isSending={answer.running}
                 isHeld={answer.busy}
-                takesFocus={takesFocus}
+                takesFocusRef={takesFocus}
                 field={field}
                 onAnswer={({ id: optionId }) =>
                   void answer.send({ id, permissionId: request.id, optionId })
@@ -486,6 +494,7 @@ export function SessionPage({
           />
         ) : (
           <Unsaid
+            context={context}
             reading={reading}
             agent={agent}
             isStarting={connect.running}

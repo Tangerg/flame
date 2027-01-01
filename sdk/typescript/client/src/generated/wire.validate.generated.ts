@@ -40,6 +40,7 @@ export type WireTypeName =
   | "ArchiveResult"
   | "ArchiveRun"
   | "ArchiveSession"
+  | "Asker"
   | "BackendState"
   | "BackendStatus"
   | "Background"
@@ -78,6 +79,8 @@ export type WireTypeName =
   | "CommandLookup"
   | "CommandOutputPage"
   | "CommandResult"
+  | "CompactSessionRequest"
+  | "CompactionStarted"
   | "Comparison"
   | "ComparisonAfter"
   | "ComparisonBefore"
@@ -95,6 +98,8 @@ export type WireTypeName =
   | "Content"
   | "ContentDecision"
   | "ContentPurpose"
+  | "ContextKind"
+  | "ContextPart"
   | "ContractDoc"
   | "CreateProjectRequest"
   | "CreateSessionRequest"
@@ -138,6 +143,7 @@ export type WireTypeName =
   | "Files"
   | "ForkCheckout"
   | "Forked"
+  | "Format"
   | "Gate"
   | "GateOperation"
   | "GateVerdict"
@@ -202,6 +208,7 @@ export type WireTypeName =
   | "ListFilePathsRequest"
   | "ListFilesRequest"
   | "ListItemsRequest"
+  | "ListMCPResourcesRequest"
   | "ListMCPServersRequest"
   | "ListManagedSkillsRequest"
   | "ListModelsRequest"
@@ -233,6 +240,10 @@ export type WireTypeName =
   | "MCPAuthorizationState"
   | "MCPConnection"
   | "MCPConnectionWrite"
+  | "MCPResource"
+  | "MCPResourceContent"
+  | "MCPResourceContents"
+  | "MCPResources"
   | "MCPServer"
   | "MCPServerDraft"
   | "MCPServerState"
@@ -379,6 +390,7 @@ export type WireTypeName =
   | "PutRuleRequest"
   | "Range"
   | "ReadFileRequest"
+  | "ReadMCPResourceRequest"
   | "ReadMode"
   | "ReadPluginLocaleRequest"
   | "ReadinessState"
@@ -442,6 +454,7 @@ export type WireTypeName =
   | "RuleTarget"
   | "Run"
   | "RunActions"
+  | "RunCompaction"
   | "RunDetail"
   | "RunOptions"
   | "RunOutcomeType"
@@ -468,6 +481,7 @@ export type WireTypeName =
   | "ServerInfo"
   | "Session"
   | "SessionCard"
+  | "SessionContext"
   | "SessionDefaults"
   | "SessionDestination"
   | "SessionEvent"
@@ -645,6 +659,12 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         reason: absent(),
       }, ["decision", "requestId", "values"]),
       fields({
+        decision: literal("decline"),
+        preview: absent(),
+        reason: absent(),
+        values: absent(),
+      }, ["decision", "requestId"]),
+      fields({
         decision: literal("approvePlan"),
         preview: absent(),
         reason: absent(),
@@ -662,7 +682,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["decision", "requestId"]),
     ]),
   ]),
-  AnswerDecision: enumOf(["allow", "deny", "answer", "approvePlan", "requestChanges", "rejectPlan"]),
+  AnswerDecision: enumOf(["allow", "deny", "answer", "decline", "approvePlan", "requestChanges", "rejectPlan"]),
   AppliedChange: object({
     from: text(),
     hunks: integer(),
@@ -731,6 +751,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ArchiveRun: allOf([
     object({
       activeMs: text(),
+      compaction: ref(() => CHECKS.RunCompaction),
       contextTokens: text(),
       endedAt: text(),
       id: allOf([text(), minLength(1)]),
@@ -769,6 +790,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     updatedAt: text(),
     workspaceLabel: text(),
   }, ["createdAt", "favorite", "id", "isolated", "title", "updatedAt"]),
+  Asker: object({
+    message: text(),
+    name: text(),
+  }, ["name"]),
   BackendState: enumOf(["idle", "starting", "running", "failed"]),
   BackendStatus: object({
     installationId: allOf([text(), pattern("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"), pattern("[1-9a-f]")]),
@@ -1171,6 +1196,17 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     output: text(),
     page: ref(() => CHECKS.CommandOutputPage),
   }, ["output"]),
+  CompactSessionRequest: object({
+    condition: allOf([text(), minLength(1)]),
+    direction: allOf([text(), maxLength(4096)]),
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+  }, ["condition", "historyId", "sessionId"]),
+  CompactionStarted: object({
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+  }, ["historyId", "runId", "sessionId"]),
   Comparison: object({
     after: ref(() => CHECKS.ComparisonAfter),
     baseCommit: text(),
@@ -1257,7 +1293,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["historyId", "itemId", "scope", "sessionId"]),
     ]),
   ]),
-  ComponentPlacement: enumOf(["workspaceChangesAction", "sharedClientEffect", "sessionSummary", "export", "workspaceView", "projectView", "settingsPane", "customThemeEditor", "clientEffect", "messageAction", "composerStatus", "goalEditor", "transcriptRail", "transcriptSearch", "sessionAction", "fileRenderer", "toolResultRenderer", "assistantBlockRenderer"]),
+  ComponentPlacement: enumOf(["workspaceChangesAction", "sharedClientEffect", "sessionSummary", "export", "workspaceView", "projectView", "settingsPane", "customThemeEditor", "clientEffect", "messageAction", "composerStatus", "composerToolbar", "goalEditor", "transcriptRail", "transcriptSearch", "sessionAction", "fileRenderer", "toolResultRenderer", "assistantBlockRenderer"]),
   ComponentRef: object({
     componentId: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
     contextDigest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
@@ -1311,6 +1347,11 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     value: ref(() => CHECKS.Content),
   }, ["receipt", "state", "value"]),
   ContentPurpose: enumOf(["attachment", "restore", "package", "archive", "trajectory", "module", "file", "result", "contract"]),
+  ContextKind: enumOf(["instructions", "tools", "state", "summary", "references", "messages", "replies", "toolResults"]),
+  ContextPart: object({
+    kind: ref(() => CHECKS.ContextKind),
+    tokens: allOf([text(), minLength(1)]),
+  }, ["kind", "tokens"]),
   ContractDoc: object({
     content: ref(() => CHECKS.Content),
     signatures: array(ref(() => CHECKS.Signature)),
@@ -1515,11 +1556,17 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   Field: object({
     allowCustom: flag(),
     choices: array(ref(() => CHECKS.Choice)),
+    description: text(),
+    format: ref(() => CHECKS.Format),
     header: text(),
     kind: ref(() => CHECKS.FieldKind),
+    maximum: numeric(),
+    minimum: numeric(),
     prompt: text(),
+    proposed: ref(() => CHECKS.Value),
+    required: flag(),
   }, ["kind", "prompt"]),
-  FieldKind: enumOf(["text", "single", "multi"]),
+  FieldKind: enumOf(["text", "confirm", "single", "multi"]),
   FileChange: allOf([
     object({
       addedLines: integer(),
@@ -1626,6 +1673,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     source: ref(() => CHECKS.SessionKey),
     throughRunId: text(),
   }, ["remap", "session", "source"]),
+  Format: enumOf(["number", "integer", "email", "uri", "date", "dateTime"]),
   Gate: object({
     cause: text(),
     operation: ref(() => CHECKS.GateOperation),
@@ -2160,6 +2208,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ItemBody: allOf([
     object({
       arguments: anything(),
+      asker: ref(() => CHECKS.Asker),
       blocks: array(ref(() => CHECKS.Block)),
       childIds: array(text()),
       content: ref(() => CHECKS.Content),
@@ -2184,6 +2233,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     oneOf([
       fields({
         arguments: absent(),
+        asker: absent(),
         childIds: absent(),
         content: absent(),
         editedArguments: absent(),
@@ -2203,6 +2253,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         type: literal("message"),
       }, ["blocks", "type"]),
       fields({
+        asker: absent(),
         blocks: absent(),
         content: absent(),
         delivery: absent(),
@@ -2236,6 +2287,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["fields", "type"]),
       fields({
         arguments: absent(),
+        asker: absent(),
         blocks: absent(),
         childIds: absent(),
         content: absent(),
@@ -2257,6 +2309,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["plan", "type"]),
       fields({
         arguments: absent(),
+        asker: absent(),
         blocks: absent(),
         childIds: absent(),
         content: absent(),
@@ -2278,6 +2331,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["summary", "throughItemId", "type"]),
       fields({
         arguments: absent(),
+        asker: absent(),
         blocks: absent(),
         childIds: absent(),
         delivery: absent(),
@@ -2300,6 +2354,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["content", "type"]),
       fields({
         arguments: absent(),
+        asker: absent(),
         blocks: absent(),
         childIds: absent(),
         content: absent(),
@@ -2380,6 +2435,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["historyId", "sessionId"]),
+  ListMCPResourcesRequest: object({
+    from: text(),
+    server: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
+  }, ["server"]),
   ListMCPServersRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
     limit: allOf([integer(), minimum("1"), maximum("500")]),
@@ -2711,6 +2770,47 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["args", "executable", "transport"]),
     ]),
   ]),
+  MCPResource: allOf([
+    object({
+      bytes: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
+      description: text(),
+      mediaType: text(),
+      name: text(),
+      title: text(),
+      uri: allOf([text(), minLength(1)]),
+      uriTemplate: allOf([text(), minLength(1)]),
+    }, ["name"]),
+    anyOf([fields({}, ["uri"]), fields({}, ["uriTemplate"])]),
+    ifThen(
+      fields({}, ["uriTemplate"]),
+      fields({
+        bytes: absent(),
+        uri: absent(),
+      }, []),
+    ),
+  ]),
+  MCPResourceContent: allOf([
+    object({
+      data: text(),
+      mediaType: allOf([text(), minLength(1)]),
+      text: text(),
+      uri: text(),
+    }, ["uri"]),
+    anyOf([fields({}, ["text"]), fields({}, ["data"])]),
+    ifThen(
+      fields({}, ["text"]),
+      fields({
+        data: absent(),
+      }, []),
+    ),
+  ]),
+  MCPResourceContents: object({
+    contents: array(ref(() => CHECKS.MCPResourceContent)),
+  }, ["contents"]),
+  MCPResources: object({
+    next: text(),
+    resources: array(ref(() => CHECKS.MCPResource)),
+  }, ["resources"]),
   MCPServer: allOf([
     object({
       connection: ref(() => CHECKS.MCPConnection),
@@ -3676,6 +3776,22 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         contributionId: absent(),
       }, []),
     ),
+    ifThen(
+      fields({
+        hostAction: literal("showContext"),
+      }, ["hostAction"]),
+      fields({
+        contributionId: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        hostAction: literal("compactSession"),
+      }, ["hostAction"]),
+      fields({
+        contributionId: absent(),
+      }, []),
+    ),
   ]),
   PluginTheme: object({
     colors: ref(() => CHECKS.PluginThemeColors),
@@ -3901,6 +4017,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, []),
     ),
   ]),
+  ReadMCPResourceRequest: object({
+    server: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
+    uri: allOf([text(), minLength(1)]),
+  }, ["server", "uri"]),
   ReadMode: enumOf(["text", "raw"]),
   ReadPluginLocaleRequest: object({
     installationId: allOf([text(), pattern("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"), pattern("[1-9a-f]")]),
@@ -4049,6 +4169,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       fields({
         kind: literal("approval"),
         options: fields({
+          asker: absent(),
           fields: absent(),
           plan: absent(),
         }, ["editablePaths", "proposal", "remember"]),
@@ -4065,6 +4186,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       fields({
         kind: literal("planReview"),
         options: fields({
+          asker: absent(),
           editablePaths: absent(),
           fields: absent(),
           proposal: absent(),
@@ -4079,6 +4201,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ]),
   RequestKind: enumOf(["approval", "question", "planReview", "unavailable"]),
   RequestOptions: object({
+    asker: ref(() => CHECKS.Asker),
     editablePaths: array(text()),
     fields: array(ref(() => CHECKS.Field)),
     plan: ref(() => CHECKS.Plan),
@@ -4546,6 +4669,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     actions: ref(() => CHECKS.RunActions),
     activeMs: text(),
     background: ref(() => CHECKS.TriggerRef),
+    compaction: ref(() => CHECKS.RunCompaction),
     contextTokens: text(),
     createdAt: text(),
     finishedAt: text(),
@@ -4572,6 +4696,9 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     respond: ref(() => CHECKS.Action),
     steer: ref(() => CHECKS.Action),
   }, ["cancel", "respond", "steer"]),
+  RunCompaction: object({
+    direction: text(),
+  }, []),
   RunDetail: object({
     effects: array(ref(() => CHECKS.Effect)),
     localCallsUsed: integer(),
@@ -4742,6 +4869,14 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     preferences: ref(() => CHECKS.Preferences),
     session: ref(() => CHECKS.Session),
   }, ["activity", "defaults", "hasFailedChild", "openRequests", "preferences", "session"]),
+  SessionContext: object({
+    compactsAt: allOf([text(), minLength(1)]),
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    model: ref(() => CHECKS.SessionModel),
+    parts: array(ref(() => CHECKS.ContextPart)),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    window: allOf([text(), minLength(1)]),
+  }, ["historyId", "model", "parts", "sessionId"]),
   SessionDefaults: object({
     maxModelCalls: allOf([integer(), minimum("1")]),
     model: ref(() => CHECKS.SessionModel),
@@ -5175,7 +5310,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   TerminalBindingSource: enumOf(["value", "row", "context", "form"]),
   TerminalContext: enumOf(["workspace", "workspaceId", "timeZone"]),
   TerminalFormKind: enumOf(["text", "integer", "number", "boolean", "choice", "workspace"]),
-  TerminalHostAction: enumOf(["recordFeedback", "importSession", "exportSession"]),
+  TerminalHostAction: enumOf(["recordFeedback", "importSession", "exportSession", "showContext", "compactSession"]),
   TestMCPServerRequest: allOf([
     object({
       draft: ref(() => CHECKS.MCPServerDraft),
@@ -5531,6 +5666,7 @@ const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "sessions.list": ref(() => CHECKS.ListSessionsRequest),
   "sessions.get": ref(() => CHECKS.GetSessionRequest),
   "sessions.snapshot": ref(() => CHECKS.GetSessionSnapshotRequest),
+  "sessions.context": ref(() => CHECKS.GetSessionRequest),
   "sessions.watch": ref(() => CHECKS.WatchSessionRequest),
   "sessions.create": ref(() => CHECKS.CreateSessionRequest),
   "sessions.update": ref(() => CHECKS.UpdateSessionRequest),
@@ -5550,6 +5686,7 @@ const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "projects.create": ref(() => CHECKS.CreateProjectRequest),
   "projects.update": ref(() => CHECKS.UpdateProjectRequest),
   "runs.start": ref(() => CHECKS.StartRunRequest),
+  "sessions.compact": ref(() => CHECKS.CompactSessionRequest),
   "runs.respond": ref(() => CHECKS.RespondRunRequest),
   "runs.cancel": ref(() => CHECKS.CancelRunRequest),
   "runs.steer": ref(() => CHECKS.SteerRunRequest),
@@ -5594,6 +5731,8 @@ const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "mcp.reconnect": ref(() => CHECKS.MCPServerTarget),
   "mcp.authorize": ref(() => CHECKS.MCPServerTarget),
   "mcp.authorization": ref(() => CHECKS.MCPAuthorizationRequest),
+  "mcp.resources": ref(() => CHECKS.ListMCPResourcesRequest),
+  "mcp.readResource": ref(() => CHECKS.ReadMCPResourceRequest),
   "host.openRealm": ref(() => CHECKS.OpenRealmRequest),
   "host.acquire": ref(() => CHECKS.AcquireComponentRequest),
   "host.seal": ref(() => CHECKS.SealRealmRequest),
@@ -5672,6 +5811,7 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "sessions.list": ref(() => CHECKS.PageOfSessionCard),
   "sessions.get": ref(() => CHECKS.SessionInfo),
   "sessions.snapshot": ref(() => CHECKS.SessionView),
+  "sessions.context": ref(() => CHECKS.SessionContext),
   "sessions.watch": ref(() => CHECKS.SessionView),
   "sessions.create": ref(() => CHECKS.SessionInfo),
   "sessions.update": ref(() => CHECKS.Session),
@@ -5691,6 +5831,7 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "projects.create": ref(() => CHECKS.Project),
   "projects.update": ref(() => CHECKS.Project),
   "runs.start": ref(() => CHECKS.Started),
+  "sessions.compact": ref(() => CHECKS.CompactionStarted),
   "runs.respond": ref(() => CHECKS.Responded),
   "runs.cancel": ref(() => CHECKS.Cancellation),
   "runs.steer": ref(() => CHECKS.Delivery),
@@ -5735,6 +5876,8 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "mcp.reconnect": ref(() => CHECKS.MCPServer),
   "mcp.authorize": ref(() => CHECKS.MCPAuthorization),
   "mcp.authorization": ref(() => CHECKS.MCPAuthDetail),
+  "mcp.resources": ref(() => CHECKS.MCPResources),
+  "mcp.readResource": ref(() => CHECKS.MCPResourceContents),
   "host.openRealm": ref(() => CHECKS.RealmOpened),
   "host.acquire": ref(() => CHECKS.Use),
   "host.seal": ref(() => CHECKS.RealmClosure),

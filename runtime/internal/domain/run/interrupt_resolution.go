@@ -13,6 +13,7 @@ type InterruptResolution struct {
 	approval *approval.Resolution
 }
 
+// QuestionAnswer has values unless the person declined, or decided on a plan.
 type QuestionAnswer struct {
 	values []question.Value
 	review *plan.Decision
@@ -33,10 +34,14 @@ func (q QuestionAnswer) Review() *plan.Decision {
 }
 
 func NewQuestionAnswer(values []question.Value) (InterruptResolution, error) {
-	if len(values) == 0 {
+	if values == nil {
 		return InterruptResolution{}, errors.New("run: question answer requires values")
 	}
 	return InterruptResolution{question: &QuestionAnswer{values: question.CloneAll(values)}}, nil
+}
+
+func NewQuestionRefusal() InterruptResolution {
+	return InterruptResolution{question: &QuestionAnswer{}}
 }
 
 func NewApprovalAnswer(answer approval.Resolution) (InterruptResolution, error) {
@@ -71,3 +76,5 @@ func (r InterruptResolution) Approval() *approval.Resolution {
 }
 
 func (q QuestionAnswer) Values() []question.Value { return question.CloneAll(q.values) }
+
+func (q QuestionAnswer) Declined() bool { return q.values == nil && q.review == nil }

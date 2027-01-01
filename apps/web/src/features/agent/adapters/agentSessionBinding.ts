@@ -144,7 +144,8 @@ export function bindAgentSession(
       const start = trace ? performance.now() : undefined;
       previews.prune(entry.view);
       due = performance.now() + previewInterval;
-      store().setPreviews(sessionId, previews.snapshot());
+      const published = previews.publish();
+      if (published !== entry.previews) store().setPreviews(sessionId, published);
       if (received !== undefined && start !== undefined) {
         const end = performance.now();
         performance.measure("flame.session.batch", { start: received, end: start });

@@ -59,7 +59,11 @@ interface Problem {
   conflict?: boolean;
 }
 
-const REVISION_CONFLICT = "revision_conflict";
+function isConflict(error: unknown) {
+  return (
+    error instanceof OperationFailure && error.code === "revision_conflict"
+  );
+}
 
 function isDeleted(error: unknown) {
   return error instanceof RpcError && error.data.code === "not_found";
@@ -144,36 +148,34 @@ export function useFileWatch(context: WorkbenchContext, t: Translate) {
     setProblem({ text: t("conflict.edit") });
   }
 
+  async function explain(error: unknown) {
+    if (mutationSettlementIsUnknown(error)) {
+      setProblem({ lookupError: error });
+    } else if (!isConflict(error)) {
+      setProblem({ text: failureText(error, t) });
+    } else if (task?.kind === "edit") {
+      await updateEditor().catch((cause) =>
+        setProblem({ text: failureText(cause, t) }),
+      );
+    } else {
+      setProblem({ text: t("conflict.rule"), conflict: true });
+      reading.reload();
+    }
+  }
+
   async function send(execute: () => Promise<Settings>) {
     if (!unconfirmed) setProblem(undefined);
     setSaid(undefined);
+    let settings: Settings;
     try {
-      const settings = await execute();
-      if (context.signal.aborted) return;
-      if (unconfirmed) reading.reload();
-      setTask(undefined);
-      setSaid(t(settings.trigger ? "said.saved" : "said.stopped"));
+      settings = await execute();
     } catch (error) {
-      if (mutationSettlementIsUnknown(error)) {
-        setProblem({ lookupError: error });
-        return;
-      }
-      if (
-        error instanceof OperationFailure &&
-        error.code === REVISION_CONFLICT
-      ) {
-        if (task?.kind === "edit") {
-          await updateEditor().catch((cause) =>
-            setProblem({ text: failureText(cause, t) }),
-          );
-        } else {
-          setProblem({ text: t("conflict.rule"), conflict: true });
-          reading.reload();
-        }
-        return;
-      }
-      setProblem({ text: failureText(error, t) });
+      return explain(error);
     }
+    if (context.signal.aborted) return;
+    if (unconfirmed) reading.reload();
+    setTask(undefined);
+    setSaid(t(settings.trigger ? "said.saved" : "said.stopped"));
   }
 
   return {

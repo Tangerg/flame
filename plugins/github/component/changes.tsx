@@ -42,13 +42,10 @@ export function useReadingPlace(
   const view = useReviewView({ reader });
   const { focusNote } = view;
   const [wanted, setWanted] = useState<string>();
-  const show = useCallback(
-    (finding: string) => {
-      focusNote(finding);
-      setWanted(finding);
-    },
-    [focusNote],
-  );
+  const show = (finding: string) => {
+    focusNote(finding);
+    setWanted(finding);
+  };
   return { view, ...writing, wanted, setWanted, show };
 }
 
@@ -275,17 +272,14 @@ export function Changes({
     const isInPlace = files.some(({ notes }) =>
       notes?.some((note) => note.id === id && note.lines),
     );
+    const details = [
+      !isInPlace && t("finding.atLine", { line: String(finding.line) }),
+      decision && t(decisionWord(decision, false)),
+    ];
     return (
       <ReviewNote
         key={id}
-        detail={
-          [
-            !isInPlace && t("finding.atLine", { line: String(finding.line) }),
-            decision && t(decisionWord(decision, false)),
-          ]
-            .filter(Boolean)
-            .join(" · ") || undefined
-        }
+        detail={details.filter(Boolean).join(" · ") || undefined}
         takesFocus={view.takesFocus(id)}
         onEdit={(note) => onDecide(finding, note)}
       >

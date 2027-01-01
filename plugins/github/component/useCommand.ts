@@ -46,19 +46,21 @@ export function useCommand<M extends CommandMethod>(
     onUnknown?: (key: string) => void,
   ) {
     setError(undefined);
+    let output: Output;
     try {
-      const output = await answer;
-      if (context.signal.aborted) return;
-      settled?.(output);
-      next.current?.(output);
-      next.current = undefined;
+      output = await answer;
     } catch (cause) {
       setError(cause);
       if (context.signal.aborted) return;
       refused?.(cause);
       const pending = onUnknown && author.originalCommand();
       if (pending?.state === "recoverable") onUnknown?.(pending.idempotencyKey);
+      return;
     }
+    if (context.signal.aborted) return;
+    settled?.(output);
+    next.current?.(output);
+    next.current = undefined;
   }
 
   return {

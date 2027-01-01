@@ -19,6 +19,7 @@ const EXPLAINED = [
   "package_invalid",
   "plugin_refused",
   "plugin_unavailable",
+  "server_refused",
   "server_unavailable",
 ];
 

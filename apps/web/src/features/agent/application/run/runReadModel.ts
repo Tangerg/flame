@@ -1,5 +1,5 @@
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import type {
   AgentModelSelection,
   AgentRunOutcome,
@@ -15,7 +15,8 @@ export class CurrentRootMaterial {
   readonly ordinal: string | null;
   readonly status: AgentRunView["status"] | "idle";
   readonly outcome: AgentRunOutcome | null;
-  readonly contextTokens: number | null;
+  /** It summarizes the Session and takes no message in. */
+  readonly compacts: boolean;
   readonly modelSelection: AgentModelSelection | null;
   readonly startedAt: number | null;
   readonly finishedAt: string | null;
@@ -25,7 +26,7 @@ export class CurrentRootMaterial {
     this.ordinal = run?.ordinal ?? null;
     this.status = run?.status ?? "idle";
     this.outcome = run?.outcome ?? null;
-    this.contextTokens = run?.contextTokens ?? null;
+    this.compacts = Boolean(run?.compaction);
     this.modelSelection = run?.modelSelection ?? null;
     this.startedAt = epochMillis(run?.createdAt);
     this.finishedAt = run?.finishedAt ?? null;
@@ -45,12 +46,9 @@ export function useStopCurrentRootRun(): (() => boolean) | null {
   const agentAccess = useAgentDependencies();
   const run = agentAccess.view.useCurrentRootRun();
   const target = run?.actions.cancel.condition ? run : null;
-  const stop = useCallback(
-    () =>
-      target !== null &&
-      cancelSessionRun(agentAccess, { sessionId: target.sessionId, runId: target.id }),
-    [agentAccess, target],
-  );
+  const stop = () =>
+    target !== null &&
+    cancelSessionRun(agentAccess, { sessionId: target.sessionId, runId: target.id });
   return target && stop;
 }
 
@@ -76,7 +74,7 @@ export function useCurrentRootMaterial(): CurrentRootMaterial {
   const agentAccess = useAgentDependencies();
 
   const run = agentAccess.view.useCurrentRootRun();
-  return useMemo(() => CurrentRootMaterial.from(run), [run]);
+  return CurrentRootMaterial.from(run);
 }
 
 export function useActiveRun(runId: string | null): AgentRunView | null {
@@ -109,10 +107,7 @@ interface SessionProblemNotice {
 export function useActiveSessionProblem(): SessionProblemNotice | null {
   const agentAccess = useAgentDependencies();
   const problem = agentAccess.view.useProblem();
-  return useMemo(
-    () => problem && { problem, dismiss: () => agentAccess.view.dismissProblem(problem) },
-    [agentAccess, problem],
-  );
+  return problem && { problem, dismiss: () => agentAccess.view.dismissProblem(problem) };
 }
 
 function epochMillis(iso: string | undefined): number | null {

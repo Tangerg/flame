@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { use, useCallback, useEffect, type Ref, type RefObject } from "react";
+import { use, useEffect, type Ref, type RefObject } from "react";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import {
   $getRoot,
@@ -91,8 +91,9 @@ function ComposerBinding({ draftKey }: { draftKey: string }) {
               ? readRange(editor)
               : (blurredSelection ?? readRange(editor));
           return () => {
-            if (!editor.isEditable() || editor.isComposing() || capturedRevision !== revision)
+            if (!editor.isEditable() || editor.isComposing() || capturedRevision !== revision) {
               return false;
+            }
             root.focus({ preventScroll: true });
             if (root.ownerDocument.activeElement !== root) return false;
             editor.update(
@@ -135,15 +136,12 @@ export function ComposerEditor({
   const supplements = useTurnTakesSupplements();
   const commands = useSlashCommandSuggestions();
   const { warningId, waiting, wordsUse } = use(ComposerCapabilities);
-  const onKey = useCallback(
-    (key: string, event: KeyboardEvent) => {
-      const handler = lookupExtensionByKey(COMPOSER_KEY_BINDING, key)?.handler;
-      if (!handler) return false;
-      const once = key === "Enter" || key === "Escape";
-      return Boolean((once && event.repeat) || handler({ submit, event }));
-    },
-    [submit],
-  );
+  const onKey = (key: string, event: KeyboardEvent) => {
+    const handler = lookupExtensionByKey(COMPOSER_KEY_BINDING, key)?.handler;
+    if (!handler) return false;
+    const once = key === "Enter" || key === "Escape";
+    return Boolean((once && event.repeat) || handler({ submit, event }));
+  };
   return (
     <DraftEditor
       {...input}

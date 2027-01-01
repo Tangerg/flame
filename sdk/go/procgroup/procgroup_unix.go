@@ -10,8 +10,11 @@ import (
 	"syscall"
 )
 
+// A command that starts a session of its own already leads its process group.
 func configure(command *exec.Cmd) {
-	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if command.SysProcAttr == nil || !command.SysProcAttr.Setsid {
+		command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	}
 }
 
 func terminate(process *os.Process) error {

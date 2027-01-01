@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useCallback, useMemo, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { actionVisibility } from "../action-visibility";
 import { approach } from "../approach.stylex";
 import { controlStyles } from "../control.styles";
@@ -126,14 +126,13 @@ const styles = stylex.create({
     flexShrink: 1_000_000,
     minWidth: 0,
     color: color.muted,
-    textAlign: "left",
   },
   previous: { flexShrink: 10, minWidth: 0, color: color.muted },
   renamed: { flexShrink: 1 },
   // Two names take precedence over a fragment of their shared folder.
   sharedFolder: { flex: 1, containerType: "inline-size" },
   sharedFolderText: {
-    display: { default: "inline", "@container (width < 3.5rem)": "none" },
+    display: { default: "block", "@container (width < 3.5rem)": "none" },
   },
   // Until approached they leave their room to the path.
   tools: {
@@ -215,21 +214,21 @@ export function ReviewPath({
         </bdi>
         {folder && (
           <span
-            dir="rtl"
-            data-file-path-part=""
             {...stylex.props(
               styles.folder,
               sameFolder && styles.sharedFolder,
               type.uiSm,
-              vocab.truncate,
             )}
           >
-            <bdi
-              dir="ltr"
-              {...stylex.props(sameFolder && styles.sharedFolderText)}
+            <span
+              data-file-path-part=""
+              {...stylex.props(
+                vocab.truncateStart,
+                sameFolder && styles.sharedFolderText,
+              )}
             >
               {folder}
-            </bdi>
+            </span>
           </span>
         )}
         {status && (
@@ -367,33 +366,26 @@ export function ReviewBody({
   mark?(file: ReviewFile): ReactNode;
 }) {
   const { attach, fold, initialPosition, isCollapsed, measure, split } = view;
-  const files = useMemo(
-    () =>
-      sourceFiles.map((file) => ({ ...file, collapsed: isCollapsed(file) })),
-    [sourceFiles, isCollapsed],
-  );
+  const files = sourceFiles.map((file) => ({
+    ...file,
+    collapsed: isCollapsed(file),
+  }));
   const wrapped = useCodeWrap();
   const Source = useReviewSource();
-  const byPath = useMemo(
-    () => new Map(files.map((file) => [file.path, file])),
-    [files],
-  );
-  const renderHeader = useCallback(
-    (path: string) => {
-      const file = byPath.get(path);
-      return (
-        file && (
-          <ReviewFileHeader
-            file={file}
-            actions={actions?.(file)}
-            mark={mark?.(file)}
-            onCollapsedChange={fold}
-          />
-        )
-      );
-    },
-    [byPath, actions, mark, fold],
-  );
+  const byPath = new Map(files.map((file) => [file.path, file]));
+  const renderHeader = (path: string) => {
+    const file = byPath.get(path);
+    return (
+      file && (
+        <ReviewFileHeader
+          file={file}
+          actions={actions?.(file)}
+          mark={mark?.(file)}
+          onCollapsedChange={fold}
+        />
+      )
+    );
+  };
   return (
     <div ref={measure} {...stylex.props(styles.viewport)}>
       <Source

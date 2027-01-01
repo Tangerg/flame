@@ -22,7 +22,10 @@ import (
 
 const forkRun keymap.Action = "fork-run"
 
-const goalRoundLabel = "Goal round"
+const (
+	goalRoundLabel  = "Goal round"
+	compactionLabel = "Context compaction"
+)
 
 // forkTitleColumns leaves the title of a fork as much of its prompt as a list
 // of sessions shows.
@@ -46,6 +49,9 @@ func (e timelineEntry) label(glyphs kit.Glyphs) string {
 	}
 	if e.Run.GoalID != "" {
 		return goalRoundLabel
+	}
+	if request := e.Run.Compaction; request != nil {
+		return strings.Join(nonEmptyStrings([]string{compactionLabel, reading.OneLine(request.Direction)}), format.Separator)
 	}
 	return "Run " + shortIdentity(e.Run.ID)
 }

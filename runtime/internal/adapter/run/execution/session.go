@@ -52,6 +52,7 @@ type interactionState struct {
 	mu             sync.Mutex
 	restoreHead    runs.ExecutionTreeHead
 	toolMetadata   map[string]toolCallMetadata
+	callLifetimes  map[scoperun.ProcessID]callLifetime
 	steerRequests  map[scoperun.SignalID]runs.PreparedSteer
 	process        *scoperun.Handle[scoperun.Payload]
 	observer       context.Context

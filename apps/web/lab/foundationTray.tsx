@@ -1,4 +1,4 @@
-import { Refresh, X } from "@flame/icons/react";
+import { Refresh } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
 import { Button, Input, NoticeTray, vocab } from "@flame/ui";
@@ -82,9 +82,10 @@ export function NoticeTrayExample({ variant, locale, observe }: LabExampleProps)
                 waiting
                   ? { label: copy.cancel, onClick: () => finish("cancel") }
                   : warning
-                    ? { label: copy.close, icon: X, onClick: () => finish("close") }
+                    ? undefined
                     : { label: copy.retryRead, onClick: () => finish("retry") }
               }
+              dismiss={waiting ? undefined : { label: copy.close, onClick: () => finish("close") }}
             >
               {waiting ? copy.trayWaiting : warning ? copy.offlineNotes : copy.readerFailure}
             </NoticeTray.Item>

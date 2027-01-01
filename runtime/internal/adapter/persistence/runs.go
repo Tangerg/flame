@@ -72,12 +72,13 @@ func (r *RunStore) Admit(ctx context.Context, draft run.Draft) error {
 		result, err := r.db.connection(ctx).ExecContext(ctx, `INSERT INTO runs(
 			   run_id, session_id, spawned_by_item_id, parent_run_id, root_run_id,
 			   active_segment_id, provider, model, reasoning_effort, goal_incarnation_id,
-			   capabilities, max_model_calls,generation, message_mark, created_at, updated_at)
-			 VALUES (?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(run_id) DO NOTHING`,
+			   capabilities, max_model_calls,generation,compaction, message_mark, created_at, updated_at)
+			 VALUES (?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(run_id) DO NOTHING`,
 			admitted.ID(), admitted.SessionID(), lineage.SpawnedByItemID(), lineage.ParentRunID(), admitted.RootID(),
 			admitted.ActiveSegmentID(), admitted.ModelSelection().Provider(), admitted.ModelSelection().Model(),
 			admitted.ModelSelection().ReasoningEffort(), admitted.GoalIncarnationID().String(),
-			runCapabilities.Of(admitted.Capabilities()), admitted.MaxModelCalls(), runGeneration.Of(admitted.Generation()), nil, now, now)
+			runCapabilities.Of(admitted.Capabilities()), admitted.MaxModelCalls(), runGeneration.Of(admitted.Generation()),
+			runCompaction.Of(admitted.Compaction()), nil, now, now)
 		switch {
 		case isUniqueViolation(err):
 			return run.ErrSessionBusy
@@ -398,12 +399,13 @@ func (r *RunStore) Restore(ctx context.Context, value sessions.HistoryRun) error
 		   run_id, session_id, spawned_by_item_id, parent_run_id, root_run_id,
 		   provider, model, reasoning_effort, goal_incarnation_id,
 		   ending, active_duration_ns, imported_usage,
-		   capabilities, max_model_calls,generation, message_mark, created_at, updated_at)
-		 VALUES (?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		   capabilities, max_model_calls,generation,compaction, message_mark, created_at, updated_at)
+		 VALUES (?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			row.ID, row.SessionID, row.SpawnedByItemID, row.ParentRunID, row.RootRunID,
 			row.Provider, row.Model, row.ReasoningEffort, row.GoalIncarnationID,
 			runEnding.Of(row.Ending), row.ActiveDurationNS, importedUsage.Of(new(newRunUsageRow(value.Usage))),
-			runCapabilities.Of(row.Capabilities), row.MaxModelCalls, runGeneration.Of(row.Generation), row.MessageMark, row.CreatedAt, row.UpdatedAt)
+			runCapabilities.Of(row.Capabilities), row.MaxModelCalls, runGeneration.Of(row.Generation), runCompaction.Of(row.Compaction),
+			row.MessageMark, row.CreatedAt, row.UpdatedAt)
 		if isUniqueViolation(err) {
 			return fmt.Errorf("%w: run %q already exists", run.ErrIdentityConflict, row.ID)
 		}

@@ -58,11 +58,9 @@ const CHUNK_RULES: readonly (readonly [chunk: string, paths: readonly string[]])
       "node_modules/@shikijs/vscode-textmate/",
     ],
   ],
-  // KaTeX JS is statically reachable through rehype-katex, while its
-  // stylesheet is a dependency of the lazy Markdown renderer. Giving
-  // both the same manual chunk name makes Rolldown attach the lazy CSS
-  // to the eager JS group and emit it in index.html. Keep the style on
-  // the renderer's lazy edge with a distinct identity.
+  // Giving KaTeX and its stylesheet the same manual chunk name makes Rolldown
+  // emit the stylesheet in index.html, though only the lazy Markdown renderer
+  // needs it. Keep the style on the renderer's lazy edge with a distinct identity.
   ["katex-style", ["node_modules/katex/dist/katex.min.css"]],
   ["katex", ["node_modules/katex/"]],
   ["mermaid", ["node_modules/pele/dist/esm/lazy.js"]],

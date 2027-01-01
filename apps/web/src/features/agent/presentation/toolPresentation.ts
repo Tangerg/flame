@@ -22,16 +22,10 @@ export interface ToolMetaItem {
   tone: ToolMetaTone;
 }
 
-/** Compare the submitted command to the one that received approval. */
 export function settledApproval(tool: ToolCall): "approved" | "declined" | "edited" | undefined {
   if (!tool.approvalDecision) return undefined;
   if (tool.approvalDecision === "deny") return "declined";
-  if (tool.editedArgs !== undefined) return "edited";
-  if (tool.command !== undefined) {
-    const original = tool.args.command;
-    if (typeof original === "string" && original !== tool.command) return "edited";
-  }
-  return "approved";
+  return tool.editedArgs ? "edited" : "approved";
 }
 
 /** What a finished call changed, with paths as the workspace knows them. */

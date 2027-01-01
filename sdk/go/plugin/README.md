@@ -220,7 +220,8 @@ approval. `plugin.NewCommandTool` takes a `plugin.ToolCommand[P, R]` and needs
 `Prepared.Receipts`. Give the Tool a stable `Name`, a short action `Title` for
 people and a `Description` whose first line explains when to use it. The model
 sees arguments and results in snake_case. Published wire types keep their
-camelCase keys. `Prepared.Tools` and `ToolSummary` become the `tools` export.
+camelCase keys. A result of Scope's type `tool.Output` reaches the model as the text
+and files it holds. `Prepared.Tools` and `ToolSummary` become the `tools` export.
 
 Return ordinary errors. A refusal rejects the call, and any other error of a
 query is a failure whose text the model reads, including a cancellation. After
@@ -334,6 +335,10 @@ keeps neither a client nor a key between requests. `Profile.Admit` is the one
 rule by which Runtime and the adapter judge a connection. A model call is always
 a stream, and its `StreamReceipt` binds the complete response. A response may
 accompany a provider failure. Runtime sends each request once.
+
+A Tool can return pictures. Set `ToolMedia` of the `adapter.Definition` for the
+models whose API takes media in the result of a Tool. For all others the adapter
+sends the pictures as input right after the results, and describes other media.
 
 Profiles carry Scope catalog models with explicit pricing rates. Embedding
 calls use Scope's typed request and response. Rebuild the adapter and host

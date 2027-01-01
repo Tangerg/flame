@@ -328,10 +328,10 @@ asks Runtime to select the folder there, even if the text ends up unchanged.
 Clearing the field chooses the default workspace.
 
 A `hostAction` is an alternative to a list. Available actions are
-`recordFeedback`, `importSession`, and `exportSession`. The terminal owns
-prompt and local file interaction. Feedback targets the exact local
-contribution and sends `feedback.record`. Session transfers use public
-Session commands.
+`recordFeedback`, `importSession`, `exportSession`, `showContext` and
+`compactSession`. The terminal owns prompt and local file interaction.
+Feedback targets the exact local contribution and sends `feedback.record`. The
+others use public Session commands and take no contribution.
 
 ## Contextual Session actions
 

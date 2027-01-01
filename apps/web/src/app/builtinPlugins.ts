@@ -50,7 +50,6 @@ import { messageCopy, messageEdit, messageRegenerate } from "@/features/chat/mes
 import { createGoalPlugin } from "@/features/goal/index";
 import { createInstalledPluginLoader, pluginManagementPane } from "@/features/plugins/index";
 import { createProviderCatalogPlugin } from "@/features/providers/index";
-import contextUsage from "@/features/chat/context-usage/index";
 import shortcuts from "@/features/command/shortcuts/index";
 import {
   sidebarActions,
@@ -179,7 +178,6 @@ export function createBuiltinPlugins({
     commandMenu,
     createGoalPlugin(agentAccess, composerAccess, runtimeAccess, runtimeClient, goals, messages),
     providerSetup,
-    contextUsage,
   ];
 
   return [

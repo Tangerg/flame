@@ -13,11 +13,14 @@ import {
 import { type as typeStep } from "@flame/ui/tokens.stylex";
 import { useRequestState, useShownRequest } from "@/features/agent/public/hitl";
 import {
+  answerExpectation,
+  answerFits,
   choiceWords,
   chooseAnswer,
-  emptyQuestionDraft,
+  offeredChoices,
   questionAnswer,
   questionAnswered,
+  questionDraft,
   readAnswer,
   takesOwnWords,
   writeAnswer,
@@ -29,30 +32,38 @@ import { useComposer } from "@/features/composer/public/composer";
 import { useT } from "@/lib/i18n/index";
 import { retainDraftFocus } from "@/ui/agent/index";
 import { useStepResize } from "@/ui/atoms/use-step-resize";
-import { RequestText } from "./RequestControls";
+import { requestLine, RequestText } from "./RequestControls";
 import type { RequestFormProps } from "./requestFormProps";
 
 interface Progress {
   values: QuestionDraft;
   index: number;
   place?: WordsPlace;
+  /** The answer was given, and it did not fit. */
+  isRefused?: boolean;
 }
 
-/** Questions of the model, answered one at a time and sent together. */
+/** The words of a server never become the next message when the question goes away. */
+function isProposed(field: Field): boolean {
+  return !!field.proposed?.text;
+}
+
+/** Questions of the model or an MCP server, answered one at a time and sent together. */
 export function QuestionForm({ request, asker, note, handle }: RequestFormProps<"question">) {
-  const { fields } = request.options;
+  const { asker: server, fields } = request.options;
   const t = useT();
   const id = useId();
   const composer = useComposer();
+  const written = useRef<HTMLDivElement>(null);
   const { isPending, isSettled, disabled, submit } = useRequestAnswer(request);
   const [progress, setProgress] = useRequestState<Progress>(request, () => ({
-    values: emptyQuestionDraft(fields),
+    values: questionDraft(fields),
     index: 0,
   }));
-  const { values, index, place } = progress;
+  const { values, index } = progress;
   const field = fields[index]!;
   const given = values[index]!;
-  const takesWords = takesOwnWords(field);
+  const place = isProposed(field) ? "card" : progress.place;
   const { words, clear } = useDraftWords({
     request,
     place,
@@ -60,14 +71,19 @@ export function QuestionForm({ request, asker, note, handle }: RequestFormProps<
     onPlace: (next) => setProgress({ ...progress, place: next }),
     onReturn: () => change({ ...given, text: undefined }),
   });
-  const isInDraft = takesWords && words !== undefined;
-  const value = isInDraft && words.trim() ? readAnswer(field, given, words) : given;
+  const read = words?.trim() ? readAnswer(field, given, words) : undefined;
+  const isInDraft = words !== undefined && (takesOwnWords(field) || !!read);
+  const value = read ?? given;
   const last = index === fields.length - 1;
   const canGoOn = !disabled && questionAnswered(value);
   const unanswered = last
     ? values.filter((other, at) => at !== index && !questionAnswered(other)).length
     : 0;
+  const isWrong = !!progress.isRefused && !answerFits(field, value);
+  const isMissing = isWrong && !questionAnswered(value);
+  const expectation = isMissing ? t("question.required") : answerExpectation(t, field);
   const promptId = `${id}-prompt-${index}`;
+  const expectationId = expectation && `${id}-expectation`;
   const unansweredId = `${id}-unanswered`;
 
   function change(next: Value) {
@@ -79,18 +95,32 @@ export function QuestionForm({ request, asker, note, handle }: RequestFormProps<
     change(chooseAnswer(field, given, chosen));
   }
 
-  function turnTo(next: number, answer = value) {
-    if (isInDraft) clear();
-    setProgress({ values: values.with(index, answer), index: next });
+  function turnTo(next: number, answer = value, isRefused = false) {
+    if (isInDraft) {
+      clear();
+      const to = fields[next]!;
+      if (isProposed(to) || !takesOwnWords(to)) handle.current?.open();
+    }
+    setProgress({ values: values.with(index, answer), index: next, isRefused });
   }
 
   function goOn(answer: Value) {
     if (isPending) return;
+    if (!answerFits(field, answer)) {
+      setProgress({ ...progress, isRefused: true });
+      written.current?.querySelector<HTMLElement>("input, textarea")?.focus();
+      return;
+    }
     if (!last) {
       turnTo(index + 1, answer);
       return;
     }
     const answers = values.with(index, answer);
+    const wrong = fields.findIndex((other, at) => !answerFits(other, answers[at]!));
+    if (wrong >= 0) {
+      turnTo(wrong, answer, true);
+      return;
+    }
     if (!submit(questionAnswer(answers))) return;
     if (isInDraft) clear();
     setProgress({ ...progress, values: answers });
@@ -123,7 +153,23 @@ export function QuestionForm({ request, asker, note, handle }: RequestFormProps<
       ref={useStepResize<HTMLElement>(String(index))}
       questionId={promptId}
       question={field.prompt}
-      description={asker}
+      description={
+        <>
+          {requestLine([asker, server?.name, server?.message])}
+          {field.description && <div>{field.description}</div>}
+          {expectation && (
+            <div
+              // Only a new element is read out as an alert.
+              key={String(isWrong)}
+              id={expectationId}
+              role={isWrong ? "alert" : undefined}
+              {...stylex.props(isWrong && vocab.danger)}
+            >
+              {expectation}
+            </div>
+          )}
+        </>
+      }
       note={note}
       isFoldable
       handle={handle}
@@ -150,11 +196,11 @@ export function QuestionForm({ request, asker, note, handle }: RequestFormProps<
             variant="ghost"
             disabled={disabled}
             onMouseDown={retainDraftFocus}
-            onClick={() => submit(questionAnswer(emptyQuestionDraft(fields)))}
+            onClick={() => submit({ decision: "decline" })}
           >
             {t("question.action.decline")}
           </DecisionBar.Action>
-          {fields.length > 1 && (
+          {!field.required && (fields.length > 1 || server) && (
             <DecisionBar.Action
               variant="ghost"
               disabled={disabled}
@@ -179,6 +225,7 @@ export function QuestionForm({ request, asker, note, handle }: RequestFormProps<
     >
       {!(isInDraft && field.kind === "text") && (
         <div
+          ref={written}
           // Before the choices, which keep a plain Enter from doing anything.
           onKeyDownCapture={(event) => {
             const inText = event.target instanceof HTMLTextAreaElement;
@@ -198,8 +245,10 @@ export function QuestionForm({ request, asker, note, handle }: RequestFormProps<
           <QuestionControls
             choices={choices}
             promptId={promptId}
+            expectationId={expectationId}
             field={field}
             value={value}
+            isWrong={isWrong}
             disabled={disabled}
             onChoose={choose}
             onWrite={isInDraft ? undefined : (text) => change(writeAnswer(field, given, text))}
@@ -213,16 +262,20 @@ export function QuestionForm({ request, asker, note, handle }: RequestFormProps<
 function QuestionControls({
   choices,
   promptId,
+  expectationId,
   field,
   value,
+  isWrong,
   disabled,
   onChoose,
   onWrite,
 }: {
   choices: Ref<ChoiceListHandle>;
   promptId: string;
+  expectationId?: string;
   field: Field;
   value: Value;
+  isWrong: boolean;
   disabled: boolean;
   onChoose(chosen: string[]): void;
   /** Without it the words are written elsewhere. */
@@ -235,10 +288,19 @@ function QuestionControls({
     value: value.text ?? "",
   };
   if (field.kind === "text") {
-    return <RequestText {...words} disabled={disabled} onChange={(text) => onWrite?.(text)} />;
+    return (
+      <RequestText
+        {...words}
+        isWord={!!field.format}
+        isInvalid={isWrong}
+        describedBy={expectationId}
+        disabled={disabled}
+        onChange={(text) => onWrite?.(text)}
+      />
+    );
   }
-  const options = (field.choices ?? []).map((choice) => {
-    const { label, recommended } = choiceWords(choice.label);
+  const options = offeredChoices(field).map((choice) => {
+    const { label, recommended } = choiceWords(t, field, choice.label);
     return {
       value: choice.label,
       label,
@@ -251,6 +313,7 @@ function QuestionControls({
       handle={choices}
       numbered
       aria-labelledby={promptId}
+      aria-describedby={expectationId}
       multiple={field.kind === "multi"}
       disabled={disabled}
       options={options}

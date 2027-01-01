@@ -64,6 +64,13 @@ class Candidate extends MenuOption {
   }
 }
 
+/** The commands whose name starts with the query, then those with a later word that does. */
+function commandsNamed(query: string, commands: readonly SlashCommandSuggestion[]) {
+  const containing = (part: string) =>
+    commands.filter(({ command }) => command.toLowerCase().includes(part + query.toLowerCase()));
+  return [...new Set([...containing("/"), ...containing("-")])];
+}
+
 function suggestionToken(text: string): string | undefined {
   return /(?:^|\s)(@[^\s@]*|\/[^\s/]*)$/.exec(text)?.[1];
 }
@@ -140,18 +147,14 @@ export function DraftSuggestions({ commands }: { commands: readonly SlashCommand
         ? []
         : kind === "file"
           ? mentions.map((entry) => new Candidate(entry.path, { kind: "file", type: entry.kind }))
-          : commands
-              .filter(({ command }) => command.toLowerCase().startsWith("/" + query.toLowerCase()))
-              .map(
-                ({ command, description }) =>
-                  new Candidate(command, { kind: "slash", description }),
-              ),
+          : commandsNamed(query, commands).map(
+              ({ command, description }) => new Candidate(command, { kind: "slash", description }),
+            ),
     [query, kind, mentions, commands],
   );
   const renderMenu: MenuRenderFn<Candidate> = (
     anchor,
     { selectedIndex, setHighlightedIndex, selectOptionAndCleanUp, options: items },
-    matchingString,
   ) => {
     const owner = editor.getRootElement();
     if (!anchor.current || !owner) return null;
@@ -160,8 +163,6 @@ export function DraftSuggestions({ commands }: { commands: readonly SlashCommand
         owner={owner}
         listbox={anchor.current}
         label={t(kind === "file" ? "composer.mention.heading" : "composer.slash.heading")}
-        tokenLength={1 + matchingString.length}
-        wide={kind === "file"}
         selectedIndex={selectedIndex}
         onHighlight={setHighlightedIndex}
         options={items.map((option, index) => ({

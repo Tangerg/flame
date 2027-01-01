@@ -36,18 +36,6 @@ import {
   type ProviderSettings,
 } from "./settings";
 
-const planHints = new Map([
-  ["nanogpt-pro", "providers.nano"],
-  ["poe", "providers.poe"],
-  ["ollama-cloud", "providers.ollama"],
-  ["opencode-go", "providers.goBalance"],
-  ["minimax-m-plan-cn", "providers.minimaxCredits"],
-  ["minimax-m-plan-global", "providers.minimaxCredits"],
-  ["xiaomi-token-plan-cn", "providers.mimoKeys"],
-  ["xiaomi-token-plan-sgp", "providers.mimoKeys"],
-  ["xiaomi-token-plan-ams", "providers.mimoKeys"],
-]);
-
 export type ProviderTask = "connect" | "disconnect";
 
 interface ProviderProps {
@@ -60,25 +48,29 @@ interface ProviderProps {
   t: Translate;
 }
 
+/** The settings of the account that serves in place of a key. */
+export const accountPageOf = ({ id, profile }: Provider) =>
+  profile && id === "chatgpt" ? "chatgpt" : undefined;
+
 /** A connection from Flame's own configuration can only be changed there. */
 const isRemovable = ({ connectionSource }: Provider) =>
   connectionSource === "saved" || connectionSource === "managed";
 
-export type Standing = "configured" | "available" | "unavailable";
+export type Standing = "configured" | "available" | "plan" | "unavailable";
 
 /** Undefined for one that is neither offered nor kept. */
 export function standingOf(provider: Provider): Standing | undefined {
-  if (!provider.profile) {
-    return isRemovable(provider) ? "unavailable" : undefined;
-  }
-  return provider.configured || isRemovable(provider)
-    ? "configured"
-    : "available";
+  const { configured, profile } = provider;
+  if (!profile) return isRemovable(provider) ? "unavailable" : undefined;
+  if (configured || isRemovable(provider)) return "configured";
+  return profile.interactiveOnly ? "plan" : "available";
 }
 
 interface ProviderPartProps extends ProviderProps {
   /** Its last command has not been answered. */
   isUnanswered: boolean;
+  /** One signs in to it, on a page of its own. */
+  hasAccount: boolean;
 }
 
 function ProviderMenu({
@@ -88,12 +80,13 @@ function ProviderMenu({
   open,
   control,
   isUnanswered,
+  hasAccount,
   isTestHeld,
-  testMenu,
+  testMenuRef,
   t,
 }: ProviderPartProps & {
   isTestHeld: boolean;
-  testMenu: RefObject<HTMLButtonElement | null>;
+  testMenuRef: RefObject<HTMLButtonElement | null>;
 }) {
   const { id, enabled, configured } = provider;
   return (
@@ -102,7 +95,7 @@ function ProviderMenu({
       label={t("providers.actions", { provider: providerDisplayName(id) })}
     >
       <MoreMenu.Item
-        label={t("common.edit")}
+        label={t(hasAccount ? "providers.account" : "common.edit")}
         disabled={isUnanswered}
         onAfterClose={() => open("connect")}
       />
@@ -111,13 +104,13 @@ function ProviderMenu({
           label={t("providers.test")}
           disabled={isUnanswered || isTestHeld}
           onAfterClose={(opener) => {
-            testMenu.current = opener;
+            testMenuRef.current = opener;
             opener.focus({ preventScroll: true });
             void settings.test(context, provider);
           }}
         />
       )}
-      {isRemovable(provider) && (
+      {isRemovable(provider) && !hasAccount && (
         <MoreMenu.Item
           label={t("providers.disconnect")}
           variant="danger"
@@ -136,23 +129,26 @@ function ProviderControl({
   open,
   control,
   isUnanswered,
+  hasAccount,
   toggle,
   t,
 }: ProviderPartProps & { toggle: Ref<HTMLElement> }) {
   const { id, enabled, configured } = provider;
   const name = { provider: providerDisplayName(id) };
+  const connect = hasAccount ? "providers.signIn" : "providers.connect";
   switch (standingOf(provider)) {
     case "available":
+    case "plan":
       return (
         <Button
           ref={control}
           variant="ghost"
           size="sm"
-          aria-label={t("providers.connect.named", name)}
+          aria-label={t(`${connect}.named`, name)}
           disabled={isUnanswered}
           onClick={() => open("connect")}
         >
-          {t("providers.connect")}
+          {t(connect)}
         </Button>
       );
     case "unavailable":
@@ -188,11 +184,13 @@ function ProviderControl({
 /** What keeps a provider from being used, and the way on. */
 function TestProblem({
   outcome,
+  hasAccount,
   onEdit,
   onTest,
   t,
 }: {
   outcome: Exclude<Probe["state"], "reachable">;
+  hasAccount: boolean;
   onEdit(): void;
   onTest(): void;
   t: Translate;
@@ -204,11 +202,18 @@ function TestProblem({
       status="danger"
       action={
         isSetup
-          ? { label: t("common.edit"), onClick: onEdit }
+          ? {
+              label: t(hasAccount ? "providers.signIn" : "common.edit"),
+              onClick: onEdit,
+            }
           : { label: t("providers.test.again"), onClick: onTest }
       }
     >
-      {t(`providers.test.${outcome}`)}
+      {t(
+        hasAccount && outcome === "invalidCredentials"
+          ? "providers.test.signedOut"
+          : `providers.test.${outcome}`,
+      )}
     </Notice>
   );
 }
@@ -229,13 +234,15 @@ export function ProviderRow({
     settings.subscribe,
     settings.getSnapshot,
   );
-  const { id, configured, connectionSource, baseUrl } = provider;
-  const planHint = planHints.get(id);
+  const { id, configured, connectionSource, baseUrl, profile } = provider;
   const isKept = standingOf(provider) === "configured";
+  const isKeptPlan = isKept && profile?.interactiveOnly;
   const isIncomplete = !configured && isKept;
+  const hasAccount = accountPageOf(provider) !== undefined;
   const parts = {
     ...props,
     isUnanswered: commands.get(id)?.phase === "unknown",
+    hasAccount,
   };
   const test = commands.get(testOf(provider));
   const outcome = test ? undefined : outcomes.get(testOf(provider));
@@ -278,42 +285,30 @@ export function ProviderRow({
           </>
         }
         description={
-          id === "chatgpt" && provider.profile
-            ? t("providers.chatgpt")
-            : (baseUrl || embedding || provider.profile?.interactiveOnly) && (
-                <>
-                  {(baseUrl ||
-                    embedding ||
-                    provider.profile?.endpointPolicy?.fixedUrl) && (
-                    <span data-copyable="" {...stylex.props(vocab.mono)}>
-                      {baseUrl ?? provider.profile?.endpointPolicy?.fixedUrl}
-                      {embedding && <RecordExcerpt>{embedding}</RecordExcerpt>}
-                    </span>
-                  )}
-                  {provider.profile?.interactiveOnly && (
-                    <RecordExcerpt>
-                      {t("providers.interactiveOnly")}
-                    </RecordExcerpt>
-                  )}
-                  {planHint && <RecordExcerpt>{t(planHint)}</RecordExcerpt>}
-                </>
-              )
+          (baseUrl || embedding || isKeptPlan) && (
+            <>
+              {(baseUrl || embedding) && (
+                <span data-copyable="" {...stylex.props(vocab.mono)}>
+                  {baseUrl}
+                  {embedding && <RecordExcerpt>{embedding}</RecordExcerpt>}
+                </span>
+              )}
+              {isKeptPlan && (
+                <RecordExcerpt>{t("providers.plan")}</RecordExcerpt>
+              )}
+            </>
+          )
         }
         actions={
-          isKept &&
-          (id !== "chatgpt" || !provider.profile) && (
+          isKept && (
             <ProviderMenu
               {...parts}
               isTestHeld={isHeld(test)}
-              testMenu={testMenu}
+              testMenuRef={testMenu}
             />
           )
         }
-        controls={
-          (id !== "chatgpt" || !provider.profile || isKept) && (
-            <ProviderControl {...parts} toggle={toggle} />
-          )
-        }
+        controls={<ProviderControl {...parts} toggle={toggle} />}
       />
       {!isOpen && (
         <CommandFeedback
@@ -338,9 +333,10 @@ export function ProviderRow({
           t={t}
         />
       )}
-      {outcome && outcome !== "reachable" && id !== "chatgpt" ? (
+      {outcome && outcome !== "reachable" ? (
         <TestProblem
           outcome={outcome}
+          hasAccount={hasAccount}
           onEdit={() => open("connect")}
           onTest={() => void settings.test(context, provider)}
           t={t}

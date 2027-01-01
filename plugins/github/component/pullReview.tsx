@@ -41,7 +41,7 @@ import { Discussion } from "./discussion";
 import { EarlierFindings, Findings } from "./findings";
 import type { Finding, Operations, Pull } from "./operations";
 import { pullKey, type Reference } from "./references";
-import { refusalCode, refusalText } from "./refusals";
+import { refusalCode, refusalRemedy, refusalText } from "./refusals";
 import { ReviewToolbar, type Part } from "./reviewToolbar";
 import { useChanges } from "./useChanges";
 import { useFindingDraft } from "./useFindingDraft";
@@ -201,6 +201,7 @@ export function PullReview({
             isPending: reading.loading,
           };
 
+  const remedy = refusalRemedy(context, t);
   const feedback = (
     <>
       <Announcement>{said}</Announcement>
@@ -211,7 +212,14 @@ export function PullReview({
         ]}
         t={t}
       />
-      {!task && <CommandStatus command={command} explain={refusalText} t={t} />}
+      {!task && (
+        <CommandStatus
+          command={command}
+          explain={refusalText}
+          remedy={remedy}
+          t={t}
+        />
+      )}
     </>
   );
   // A version that nobody inspected is missing, although its pull request is not.
@@ -280,11 +288,13 @@ export function PullReview({
                   <Notice
                     status="danger"
                     title={t("changes.failed")}
-                    action={{
-                      label: t("common.retry"),
-                      onClick: changes.reload,
-                      isPending: changes.loading,
-                    }}
+                    action={
+                      remedy(changes.error) ?? {
+                        label: t("common.retry"),
+                        onClick: changes.reload,
+                        isPending: changes.loading,
+                      }
+                    }
                   >
                     {refusalText(changes.error, t)}
                   </Notice>
@@ -318,6 +328,7 @@ export function PullReview({
                 snapshot={reading}
                 failed={t("review.failed")}
                 explain={refusalText}
+                remedy={remedy}
                 t={t}
               />
             )}
@@ -481,6 +492,7 @@ export function PullReview({
               setSaid(t("decide.saved"));
               end(task);
             }}
+            remedy={remedy}
             finalFocus={finalFocus}
             onClose={() => {
               command.leave();

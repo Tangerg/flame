@@ -114,6 +114,7 @@ export function CommandMenu() {
             search.sessions,
             { id: "actions", label: t("workbenchSearch.actions"), items: actions },
             search.files,
+            search.messages,
           ],
         };
       }}

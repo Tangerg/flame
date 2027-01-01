@@ -91,7 +91,7 @@ export function CodeMenuExample({ locale, variant, observe }: LabExampleProps) {
         ref={reader}
         label={copy.exampleCode}
         language="ts"
-        lineRange={numbered ? range : undefined}
+        firstLine={numbered ? first : undefined}
       >
         {lines.join("\n")}
       </CodeBody>

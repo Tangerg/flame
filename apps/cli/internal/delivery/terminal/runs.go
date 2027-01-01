@@ -201,5 +201,8 @@ func runActivity(run protocol.Run, label string) string {
 	if run.Recovering {
 		return "recovering"
 	}
+	if run.Compaction != nil {
+		return "compacting the context"
+	}
 	return label
 }

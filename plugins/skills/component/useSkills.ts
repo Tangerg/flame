@@ -63,6 +63,48 @@ function isOff(error: unknown) {
   );
 }
 
+/** The lists have different owners, so one can fail while the others stand. */
+async function readLists(
+  { skills }: WorkbenchContext["runtime"],
+  workspaceId: string | undefined,
+  signal: AbortSignal,
+  previous: Snapshot | undefined,
+): Promise<Snapshot> {
+  const listed = async <T extends object>(
+    last: T | undefined,
+    read: () => Promise<T>,
+  ) => {
+    try {
+      return await read();
+    } catch (error) {
+      if (isOff(error)) throw error;
+      return { ...last, error } as T;
+    }
+  };
+  try {
+    const [available, proposals, library] = await Promise.all([
+      listed(previous?.available, async () => {
+        if (!workspaceId) return {};
+        const found = skills.discover({ workspaceId }, signal);
+        const { diagnostics: issues } = await found;
+        return { items: await found.autoPagingToArray(), issues };
+      }),
+      listed(previous?.proposals, async () => {
+        if (!workspaceId) return {};
+        const open = skills.proposals({ workspaceId, status: "open" }, signal);
+        return { items: await open.autoPagingToArray() };
+      }),
+      listed(previous?.library, async () => ({
+        items: await skills.library({}, signal).autoPagingToArray(),
+      })),
+    ]);
+    return { available, proposals, library };
+  } catch (error) {
+    if (!isOff(error)) throw error;
+    return { off: true, available: {}, proposals: {}, library: {} };
+  }
+}
+
 export function useSkills(context: WorkbenchContext, t: Translate) {
   const { runtime, workspace, signal } = context;
   const workspaceId = workspace?.workspaceId;
@@ -73,48 +115,11 @@ export function useSkills(context: WorkbenchContext, t: Translate) {
   const [sent, setSent] = useContextState<Sent>(context);
   const [said, setSaid] = useContextState<string>(context);
 
-  // The three lists have different owners, so one can fail while the others stand.
-  const reading = useRuntimeSnapshot<Snapshot>(
+  const reading = useRuntimeSnapshot(
     context,
     [{ name: "skills", ...(workspaceId && { workspaceId }) }],
-    async (signal, previous) => {
-      const listed = async <T extends object>(
-        last: T | undefined,
-        read: () => Promise<T>,
-      ) => {
-        try {
-          return await read();
-        } catch (error) {
-          if (isOff(error)) throw error;
-          return { ...last, error } as T;
-        }
-      };
-      try {
-        const [available, proposals, library] = await Promise.all([
-          listed(previous?.available, async () => {
-            if (!workspaceId) return {};
-            const found = runtime.skills.discover({ workspaceId }, signal);
-            const { diagnostics: issues } = await found;
-            return { items: await found.autoPagingToArray(), issues };
-          }),
-          listed(previous?.proposals, async () => {
-            if (!workspaceId) return {};
-            const open = runtime.skills.proposals(
-              { workspaceId, status: "open" },
-              signal,
-            );
-            return { items: await open.autoPagingToArray() };
-          }),
-          listed(previous?.library, async () => ({
-            items: await runtime.skills.library({}, signal).autoPagingToArray(),
-          })),
-        ]);
-        return { available, proposals, library };
-      } catch (error) {
-        if (!isOff(error)) throw error;
-        return { off: true, available: {}, proposals: {}, library: {} };
-      }
-    },
+    (signal, previous: Snapshot | undefined) =>
+      readLists(runtime, workspaceId, signal, previous),
   );
   const lists = reading.value;
 
@@ -125,12 +130,12 @@ export function useSkills(context: WorkbenchContext, t: Translate) {
       : { title: t("change.failed"), text: failureText(error, t) };
   }
 
-  async function send<Answer>(
+  const send = async <Answer>(
     about: Pick<Sent, "id" | "decision">,
     answer: MutationPromise<Answer>,
     settle: (answer: Answer) => Problem | undefined,
     phase: "running" | "checking" = "running",
-  ) {
+  ) => {
     const command = {
       ...about,
       check: () =>
@@ -147,19 +152,21 @@ export function useSkills(context: WorkbenchContext, t: Translate) {
       lookupError: current?.lookupError,
     }));
     setSaid(undefined);
+    let result: Answer;
     try {
-      const result = await answer;
-      if (signal.aborted) return;
-      const problem = settle(result);
-      setSent(problem && { ...command, phase: "refused", problem });
+      result = await answer;
     } catch (error) {
       setSent(
         mutationSettlementIsUnknown(error)
           ? { ...command, phase: "unanswered", lookupError: error }
           : { ...command, phase: "refused", problem: problemOf(error) },
       );
+      return;
     }
-  }
+    if (signal.aborted) return;
+    const problem = settle(result);
+    setSent(problem && { ...command, phase: "refused", problem });
+  };
 
   const unanswered = sent?.phase === "unanswered" || sent?.phase === "checking";
   const busy = unanswered || sent?.phase === "running";

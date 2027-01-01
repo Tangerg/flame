@@ -17,7 +17,8 @@ export function planRenderUnits(
   toolCalls: Record<string, ToolCall>,
   placementOf: (tool: ToolCall) => ToolPlacement = () => "shared",
 ): MessageRenderUnit[] {
-  const hasQuestion = blocks.some((block) => block.kind === "question");
+  // The call of an MCP server goes on after its question, so it is told apart.
+  const hasQuestion = blocks.some((block) => block.kind === "question" && !block.body.asker);
   const units: MessageRenderUnit[] = [];
   blocks.forEach((block, index) => {
     // It stands at the composer until it is answered.

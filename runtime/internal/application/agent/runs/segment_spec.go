@@ -2,6 +2,7 @@ package runs
 
 import (
 	"context"
+	"iter"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
@@ -27,7 +28,10 @@ type segmentSpec struct {
 	admission         ownership.RunAdmission
 	staged            *stagedExecutionHandoff
 	BeginExecution    func(context.Context) error
-	DetachActivation  bool
+	// Work replaces the executor of a Run that only Runtime itself carries out.
+	// Its context ends with a stop.
+	Work             func(context.Context) iter.Seq[ExecutorEvent]
+	DetachActivation bool
 }
 
 type segmentOpening interface{ segmentOpening() }
@@ -47,6 +51,7 @@ type rootOpening struct {
 	Capabilities      run.Capabilities
 	MaxModelCalls     int64
 	Generation        run.Generation
+	Compaction        *run.CompactionRequest
 }
 
 type treeResumption struct {
@@ -65,7 +70,7 @@ func (o rootOpening) draft(spec segmentSpec) run.Draft {
 		ModelSelection:    o.ModelSelection,
 		GoalIncarnationID: o.GoalIncarnationID, GoalRevision: o.GoalRevision,
 		Capabilities:  o.Capabilities,
-		MaxModelCalls: o.MaxModelCalls, Generation: o.Generation,
+		MaxModelCalls: o.MaxModelCalls, Generation: o.Generation, Compaction: o.Compaction,
 		CreatedAt: o.CreatedAt,
 	}
 }

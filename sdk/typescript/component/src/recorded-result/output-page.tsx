@@ -11,7 +11,6 @@ import {
 import type { TerminalLine } from "./terminal-text";
 import { useReaderTranslator } from "./translate";
 
-const pageInset = `calc(${token.layout.edgeGutter} - ${token.edge.focusInset})`;
 const quiet: CSSProperties = {
   margin: 0,
   paddingInline: token.layout.edgeGutter,
@@ -62,7 +61,7 @@ export function OutputPage({
           }
         >
           {command ? (
-            <OutputCommand text={command} />
+            <OutputCommand text={command} t={t} />
           ) : (
             command === null && label
           )}
@@ -77,19 +76,19 @@ export function OutputPage({
         <OutputLines
           reader={reader}
           lines={lines}
-          inset={pageInset}
+          inset={token.layout.edgeGutter}
           footer={
             <div
               role="status"
               style={{
                 ...quiet,
-                paddingInline: pageInset,
-                paddingBlock: `${status ? token.space.s2 : 0} ${token.layout.edgeGutter}`,
+                paddingBlockStart: status ? token.space.s2 : 0,
               }}
             >
               {status}
             </div>
           }
+          endRoom={token.layout.edgeGutter}
           search={search}
           onSearch={setSearch}
           t={t}

@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useMemo, useState, type KeyboardEvent } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { CodeFrame } from "./code-block";
 import { FileRow, fileRow } from "./file-row";
@@ -36,9 +36,7 @@ const styles = stylex.create({
   },
   code: { display: "flex", minWidth: 0, whiteSpace: "pre" },
   fragment: { overflow: "hidden", textOverflow: "ellipsis" },
-  preserveTrailingSpace: {
-    "::after": { content: '""', display: "inline-block" },
-  },
+  lead: { whiteSpace: "pre" },
   first: { flexShrink: 0, maxWidth: "100%" },
   found: {
     color: color.foreground,
@@ -132,10 +130,11 @@ function MatchedText({ text, words }: { text: string; words?: RegExp }) {
   return (
     <span dir="ltr" {...stylex.props(styles.code)}>
       {first && lead && (
-        <span dir="rtl" data-match-text="" {...stylex.props(styles.fragment)}>
-          <bdi dir="ltr" {...stylex.props(styles.preserveTrailingSpace)}>
-            {lead}
-          </bdi>
+        <span
+          data-match-text=""
+          {...stylex.props(vocab.truncateStart, styles.lead)}
+        >
+          {lead}
         </span>
       )}
       {first && (
@@ -170,8 +169,8 @@ export function FileMatches({
   more,
   onOpen,
 }: FileMatchesProps) {
-  const { files, count } = useMemo(() => groupedHits(hits), [hits]);
-  const words = useMemo(() => matchWords(highlight), [highlight]);
+  const { files, count } = groupedHits(hits);
+  const words = matchWords(highlight);
   const [position, setPosition] = useState(0);
   const active = Math.min(position, count - 1);
   if (!count && !more) return null;
@@ -188,7 +187,7 @@ export function FileMatches({
           );
           if (at >= 0) setPosition(at);
         }}
-        contentElement={<div role="presentation" style={{ minWidth: 0 }} />}
+        contentElement={<div role="presentation" />}
         {...stylex.props(styles.list, type.uiMd)}
       >
         {files.map(({ path, line, lines, row }) => {

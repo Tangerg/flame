@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { ScopedPersistence } from "@/lib/persistedStore";
 import { openSession } from "@/features/agent/application/session/sessionSelectionModel";
+import type { Message } from "@/features/agent/public/sessionView";
 import {
   coversRun,
   type ChildFailureRead,
@@ -53,8 +54,8 @@ interface AgentSessionState {
   lastSessionId: string;
   // Null until the first Session catalog suggests a place.
   draftPlace: SessionPlace | null;
-  // The Session being prepared behind the draft page.
-  draftOpening: { readonly sessionId?: string } | null;
+  // The Session being prepared behind the draft page, and the message that it begins with.
+  draftOpening: { readonly message?: Message; readonly sessionId?: string } | null;
   hiddenSessions: HiddenSessions;
   readOutcomes: RunOutcomeReads;
   readChildFailures: ChildFailureReads;

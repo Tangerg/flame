@@ -8,53 +8,52 @@ import {
   RecordMeta,
   RecordDisclosure,
   Switch,
+  Tooltip,
 } from "@flame/ui";
 import type { BackendState } from "@flame/runtime-client/wire";
 import type { PluginError } from "@/extensions/errors";
 import type { PackageOperations } from "@/features/plugins/adapters/packages";
 import {
-  DISTRIBUTION,
+  missingSettings,
   restartBackend,
   setPluginEnabled,
-  stageRelease,
 } from "@/features/plugins/adapters/pluginTasks";
 import { isHeld, type CommandState } from "@/features/plugins/adapters/trackedCommands";
 import { useT } from "@/lib/i18n/index";
+import { Icon } from "@/ui/icons/index";
 import { CommandNotice } from "./CommandNotice";
 import { PluginDetails } from "./PluginDetails";
-import { missingSettings, type ListedPlugin } from "./pluginPresentation";
+import type { ListedPlugin } from "./pluginPresentation";
 
-export type PluginTask = "configure" | "enable" | "update" | "replace" | "uninstall";
-
-/** The release that waits to be accepted. One of Flame's own is still to be fetched. */
-function waitingUpdate({ installation }: ListedPlugin) {
-  const { distributionDigest, management, selected, source, staged } = installation;
-  if (staged) return { version: staged.packageVersion };
-  if (
-    management !== "distribution" ||
-    source.kind !== "catalog" ||
-    !distributionDigest ||
-    distributionDigest === selected.digest
-  ) {
-    return undefined;
-  }
-  const { entryId } = source;
-  return { choice: { catalogId: DISTRIBUTION, entryId, sha256: distributionDigest } };
-}
+export type PluginTask = "configure" | "enable" | "replace" | "uninstall";
 
 function PluginProblem({
   plugin,
   backend,
+  onReplace,
   onRestart,
 }: {
   plugin: ListedPlugin;
   backend: BackendState | undefined;
+  onReplace: ((opener: HTMLElement) => void) | undefined;
   onRestart: (() => void) | undefined;
 }) {
   const t = useT();
   const { realization } = plugin.installation;
   if (realization === "unavailable") {
-    return <Notice status="danger">{t("plugins.problem.files")}</Notice>;
+    return (
+      <Notice
+        status="danger"
+        action={
+          onReplace && {
+            label: t("plugins.replace"),
+            onClick: ({ currentTarget }) => onReplace(currentTarget),
+          }
+        }
+      >
+        {t("plugins.problem.files")}
+      </Notice>
+    );
   }
   if (realization === "unsupported") {
     return <Notice status="danger">{t("plugins.problem.unsupported")}</Notice>;
@@ -79,11 +78,13 @@ export function PluginRow({
   isExpanded,
   isInDialog,
   isNew,
+  isUpdating,
   triggerRef,
   onExpandedChange,
   onOpenView,
   onOpenSettings,
   onTask,
+  onUpdate,
 }: {
   plugin: ListedPlugin;
   /** How its program is doing, if it has one and is enabled. */
@@ -97,22 +98,25 @@ export function PluginRow({
   isInDialog: boolean;
   /** Installed a moment ago, and to be enabled next. */
   isNew: boolean;
+  /** Takes up the release that waits, or is about to. */
+  isUpdating: boolean;
   triggerRef: Ref<HTMLButtonElement>;
   onExpandedChange(isExpanded: boolean): void;
   onOpenView?(opener: HTMLElement): void;
   onOpenSettings?(opener: HTMLElement): void;
   onTask(task: PluginTask, opener: HTMLElement): void;
+  onUpdate(opener: HTMLElement): void;
 }) {
   const t = useT();
-  const menu = useRef<HTMLButtonElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
-  const { description, installation, isOwn, name } = plugin;
-  const { enabled, release, selected } = installation;
-  const held = isHeld(command) || operations.signal.aborted;
-  const update = waitingUpdate(plugin);
+  const { description, installation, isConfigurable, isOwn, name, update } = plugin;
+  const { enabled, selected } = installation;
+  const held = isUpdating || isHeld(command) || operations.signal.aborted;
   const actions = t("plugins.actions", { name });
-  const configurable = release.inputs.length + release.skills.length > 0;
   const restart = () => void restartBackend(operations, installation);
+  const settings = isConfigurable
+    ? { hint: t("plugins.configure"), open: (opener: HTMLElement) => onTask("configure", opener) }
+    : onOpenSettings && { hint: t("plugins.openSettings"), open: onOpenSettings };
   const setEnabled = (next: boolean) => {
     if (next && missingSettings(installation).length) return onTask("enable", toggle.current!);
     return setPluginEnabled(operations, installation, next);
@@ -140,17 +144,10 @@ export function PluginRow({
           : description && <RecordExcerpt lines={1}>{description}</RecordExcerpt>
       }
       actions={
-        <MoreMenu ref={menu} label={actions}>
+        <MoreMenu label={actions}>
           {onOpenView && <MoreMenu.Item label={t("plugins.open")} onAfterClose={onOpenView} />}
-          {onOpenSettings && (
+          {isConfigurable && onOpenSettings && (
             <MoreMenu.Item label={t("plugins.openSettings")} onAfterClose={onOpenSettings} />
-          )}
-          {configurable && (
-            <MoreMenu.Item
-              label={t("plugins.configure")}
-              disabled={held}
-              onAfterClose={(opener) => onTask("configure", opener)}
-            />
           )}
           {(backend === "running" || backend === "failed") && (
             <MoreMenu.Item label={t("plugins.restart")} disabled={held} onAfterClose={restart} />
@@ -174,16 +171,27 @@ export function PluginRow({
             <Button
               variant="tertiary"
               size="sm"
+              isPending={isUpdating && command?.phase === "running"}
               disabled={held}
-              onClick={(event) => {
-                if (update.choice) void stageRelease(operations, installation, update.choice);
-                onTask("update", event.currentTarget);
-              }}
+              onClick={(event) => onUpdate(event.currentTarget)}
             >
-              {update.version && update.version !== selected.packageVersion
+              {update.kind === "staged" && update.version !== selected.packageVersion
                 ? t("plugins.updateTo", { version: update.version })
                 : t("plugins.update")}
             </Button>
+          )}
+          {settings && (
+            <Tooltip.Button
+              aria-label={t("plugins.configure.title", { name })}
+              hint={settings.hint}
+              variant="ghost"
+              size="sm"
+              isIconOnly
+              disabled={isConfigurable && held}
+              onClick={(event) => settings.open(event.currentTarget)}
+            >
+              <Icon name="settings" />
+            </Tooltip.Button>
           )}
           <Switch
             ref={toggle}
@@ -203,7 +211,7 @@ export function PluginRow({
                 command?.phase === "refused" && isErrorType(command.error, "config_invalid")
                   ? {
                       label: t("plugins.configure"),
-                      onClick: () => onTask("configure", menu.current!),
+                      onClick: ({ currentTarget }) => onTask("configure", currentTarget),
                     }
                   : undefined
               }
@@ -214,7 +222,14 @@ export function PluginRow({
               {t("plugins.installed.next")}
             </Notice>
           )}
-          <PluginProblem plugin={plugin} backend={backend} onRestart={held ? undefined : restart} />
+          {!update && (
+            <PluginProblem
+              plugin={plugin}
+              backend={backend}
+              onReplace={held ? undefined : (opener) => onTask("replace", opener)}
+              onRestart={held ? undefined : restart}
+            />
+          )}
         </>
       }
     >

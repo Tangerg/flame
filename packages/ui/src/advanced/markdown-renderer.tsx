@@ -7,7 +7,6 @@ import {
   memo,
   use,
   useId,
-  useMemo,
   type ComponentProps,
   type MouseEvent,
   type ReactElement,
@@ -106,13 +105,14 @@ function MarkdownLink({
   const label = <Linked value>{children}</Linked>;
   const words = visibleText(children);
   const isShown = [words, `mailto:${words}`, `http://${words}`].includes(href);
-  if (isMarkdownFragment(href))
+  if (isMarkdownFragment(href)) {
     return (
       <a {...props} href={href} title={title} onClick={goToPlace}>
         {label}
       </a>
     );
-  if (WEB.test(href) || /^mailto:/i.test(href))
+  }
+  if (WEB.test(href) || /^mailto:/i.test(href)) {
     return (
       <a
         {...props}
@@ -123,6 +123,7 @@ function MarkdownLink({
         {label}
       </a>
     );
+  }
   return (
     <span id={props.id} title={title}>
       {children}
@@ -137,7 +138,7 @@ function MarkdownImage({ src, alt, title }: ComponentProps<"img">) {
   const { image } = useMarkdownLabels();
   const linked = use(Linked);
   const address = typeof src === "string" ? src : "";
-  if (WEB.test(address))
+  if (WEB.test(address)) {
     return (
       <ImageNotice
         label={alt || title || address}
@@ -145,6 +146,7 @@ function MarkdownImage({ src, alt, title }: ComponentProps<"img">) {
         href={linked ? undefined : address}
       />
     );
+  }
   return (
     <ImageNotice
       label={alt || undefined}
@@ -171,8 +173,9 @@ function MarkdownCode({ node, children }: ComponentProps<"pre"> & ExtraProps) {
       caption={fenceCaption(language, fenced?.["data-note"]) || undefined}
       labels={labels.code}
       sourceBodyRef={(body) => {
-        if (body && lines)
+        if (body && lines) {
           markQuoteLine(body, lines.start.line, lines.end.line);
+        }
       }}
     >
       {visibleText(children).replace(/\n$/, "")}
@@ -213,7 +216,7 @@ const document: Components = {
   a: MarkdownLink,
   img: MarkdownImage,
   pre: MarkdownCode,
-  code: ({ children }) => <InlineCode>{children}</InlineCode>,
+  code: ({ node: _node, ...props }) => <InlineCode {...props} />,
   kbd: ({ children }) => <Kbd>{children}</Kbd>,
   li(props) {
     const task = props.className?.includes("task-list-item")
@@ -294,30 +297,27 @@ export const MarkdownDocument = memo(function MarkdownDocument({
 }: DocumentOptions) {
   const labels = useMarkdownLabels();
   const prefix = `${useId()}-`;
-  const options = useMemo(
-    (): Options => ({
-      remarkPlugins: [
-        remarkGfm,
-        remarkCjkFriendly,
-        remarkCallouts,
-        remarkFenceNotes,
-        ...(breaks ? [remarkBreaks] : []),
-        ...(html ? [] : [remarkLiteralHtml]),
-      ],
-      remarkRehypeOptions: {
-        clobberPrefix: "",
-        footnoteLabel: labels.footnotes,
-        footnoteBackLabel: (index, reuse) =>
-          labels.backReference(`${index + 1}${reuse > 1 ? `-${reuse}` : ""}`),
-      },
-      rehypePlugins: [
-        ...(html ? asLayout : []),
-        [rehypePlaces, prefix],
-        rehypeTypesetting,
-      ],
-    }),
-    [labels, prefix, breaks, html],
-  );
+  const options: Options = {
+    remarkPlugins: [
+      remarkGfm,
+      remarkCjkFriendly,
+      remarkCallouts,
+      remarkFenceNotes,
+      ...(breaks ? [remarkBreaks] : []),
+      ...(html ? [] : [remarkLiteralHtml]),
+    ],
+    remarkRehypeOptions: {
+      clobberPrefix: "",
+      footnoteLabel: labels.footnotes,
+      footnoteBackLabel: (index, reuse) =>
+        labels.backReference(`${index + 1}${reuse > 1 ? `-${reuse}` : ""}`),
+    },
+    rehypePlugins: [
+      ...(html ? asLayout : []),
+      [rehypePlaces, prefix],
+      rehypeTypesetting,
+    ],
+  };
   return (
     <ReactMarkdown {...options} components={document} urlTransform={asWritten}>
       {children}

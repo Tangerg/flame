@@ -1,16 +1,15 @@
 import {
   createContext,
-  useCallback,
   useContext,
   useLayoutEffect,
-  useMemo,
+  useRef,
   useState,
   type Dispatch,
   type PropsWithChildren,
   type SetStateAction,
 } from "react";
 import type { ReadingState } from "@flame/ui";
-import { type TranscriptSource } from "./transcript-source";
+import type { TranscriptSource } from "./transcript-source";
 
 export interface TranscriptReader extends ReadingState {
   readonly sessionId: string;
@@ -29,15 +28,21 @@ interface CompleteRequest {
   hasSearchAnchor?: () => boolean;
 }
 
-const TranscriptReaderContext = createContext<{
-  reader: TranscriptReader | null;
+/** What can be done with the conversation on the page. It never changes, so using it draws nothing. */
+interface TranscriptActions {
+  /** The transcript the page shows at the moment of the call. */
+  reader(): TranscriptReader | null;
   publish: Dispatch<SetStateAction<TranscriptReader | null>>;
-  complete: boolean;
-  hasSearchAnchor(): boolean;
-  requestComplete(hasSearchAnchor?: () => boolean): () => void;
-  reveal: TranscriptReveal | null;
   setReveal: Dispatch<SetStateAction<TranscriptReveal | null>>;
-} | null>(null);
+  /** Asks for every row until the returned function is called. */
+  requestComplete(sessionId: string, hasSearchAnchor?: () => boolean): () => void;
+  hasSearchAnchor(): boolean;
+}
+
+const ActionsContext = createContext<TranscriptActions | null>(null);
+const ReaderContext = createContext<TranscriptReader | null>(null);
+const RevealContext = createContext<TranscriptReveal | null>(null);
+const CompleteContext = createContext(false);
 
 export function TranscriptReaderProvider({
   sessionId,
@@ -45,47 +50,58 @@ export function TranscriptReaderProvider({
   children,
 }: PropsWithChildren<{ sessionId: string; historyId: string | null }>) {
   const [published, publish] = useState<TranscriptReader | null>(null);
-  const [reveal, setReveal] = useState<TranscriptReveal | null>(null);
-  const [requests, setRequests] = useState<ReadonlyMap<symbol, CompleteRequest>>(() => new Map());
+  const [wanted, setReveal] = useState<TranscriptReveal | null>(null);
+  const [asked, setAsked] = useState<ReadonlyMap<symbol, CompleteRequest>>(() => new Map());
   useLayoutEffect(() => {
     setReveal((current) => (current?.sessionId === sessionId ? current : null));
   }, [sessionId]);
+
   const reader =
     published?.sessionId === sessionId && published.historyId === historyId ? published : null;
-  const requestComplete = useCallback(
-    (hasSearchAnchor?: () => boolean) => {
+  const requests = [...asked.values()].filter((request) => request.sessionId === sessionId);
+  const latest = useRef({ reader, requests });
+  useLayoutEffect(() => {
+    latest.current = { reader, requests };
+  });
+  const actions: TranscriptActions = {
+    reader: () => latest.current.reader,
+    publish,
+    setReveal,
+    requestComplete: (id, hasSearchAnchor) => {
       const request = Symbol();
-      setRequests((current) => new Map(current).set(request, { sessionId, hasSearchAnchor }));
+      setAsked((current) => new Map(current).set(request, { sessionId: id, hasSearchAnchor }));
       return () =>
-        setRequests((current) => {
+        setAsked((current) => {
           const remaining = new Map(current);
           remaining.delete(request);
           return remaining;
         });
     },
-    [sessionId],
+    hasSearchAnchor: () => latest.current.requests.some((request) => request.hasSearchAnchor?.()),
+  };
+
+  return (
+    <ActionsContext value={actions}>
+      <ReaderContext value={reader}>
+        <RevealContext value={wanted?.sessionId === sessionId ? wanted : null}>
+          <CompleteContext value={requests.length > 0}>{children}</CompleteContext>
+        </RevealContext>
+      </ReaderContext>
+    </ActionsContext>
   );
-  const value = useMemo(() => {
-    const active = [...requests.values()].filter((item) => item.sessionId === sessionId);
-    return {
-      reader,
-      publish,
-      complete: active.length > 0,
-      hasSearchAnchor: () => active.some((item) => item.hasSearchAnchor?.()),
-      requestComplete,
-      reveal: reveal?.sessionId === sessionId ? reveal : null,
-      setReveal,
-    };
-  }, [reader, requests, requestComplete, reveal, sessionId]);
-  return <TranscriptReaderContext value={value}>{children}</TranscriptReaderContext>;
+}
+
+/** `null` away from a conversation. */
+export function useTranscriptActions(): TranscriptActions | null {
+  return useContext(ActionsContext);
 }
 
 export function useTranscriptReader(): TranscriptReader | null {
-  return useContext(TranscriptReaderContext)?.reader ?? null;
+  return useContext(ReaderContext);
 }
 
 export function usePublishTranscriptReader(reader: TranscriptReader | null) {
-  const publish = useContext(TranscriptReaderContext)?.publish;
+  const publish = useTranscriptActions()?.publish;
   useLayoutEffect(() => {
     if (!publish) return;
     publish(reader);
@@ -95,18 +111,10 @@ export function usePublishTranscriptReader(reader: TranscriptReader | null) {
 }
 
 export function useCompleteTranscriptRequired(): boolean {
-  return useContext(TranscriptReaderContext)?.complete ?? false;
+  return useContext(CompleteContext);
 }
 
-export function useRequestCompleteTranscript() {
-  return useContext(TranscriptReaderContext)?.requestComplete;
-}
-
-export function useSearchAnchor() {
-  return useContext(TranscriptReaderContext)?.hasSearchAnchor;
-}
-
-export function useTranscriptReveal() {
-  const context = useContext(TranscriptReaderContext);
-  return [context?.reveal, context?.setReveal] as const;
+/** The place somebody asked to see, until the transcript has shown it. */
+export function useTranscriptReveal(): TranscriptReveal | null {
+  return useContext(RevealContext);
 }

@@ -97,7 +97,11 @@ func systemInvariants() []invariantEntry {
 	}, {
 		Key:        "run_receipts_identify_the_admitted_history",
 		Why:        "Run command receipts retain the Session, History, Run and any admitted input Item even after removal. Restoring the same IDs in a new history cannot transfer an earlier admission.",
-		Boundaries: []string{"runs.start", "runs.steer", "runs.respond", "runs.cancel", "commands.get", boundarySessionsImport, boundarySessionsRollback},
+		Boundaries: []string{"runs.start", "sessions.compact", "runs.steer", "runs.respond", "runs.cancel", "commands.get", boundarySessionsImport, boundarySessionsRollback},
+	}, {
+		Key:        "requested_compaction_is_a_run",
+		Why:        "A compaction that someone asks for opens a Run of its own. Its summary and its end commit together. When it is stopped or fails, the conversation stays as it was.",
+		Boundaries: []string{"sessions.compact", "sessions.watch", "runs.get", "runs.cancel"},
 	}, {
 		Key:        "receipt_verification_is_independent_of_disclosure",
 		Why:        "The original provider alone can prove a dispatched command. A withdrawn installation or a host checking another component can attest the decision without obtaining its body or permission to dispatch.",

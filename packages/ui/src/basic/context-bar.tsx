@@ -17,13 +17,13 @@ const styles = stylex.create({
     gap: space.s1,
   },
   inset: { paddingInline: space.s1, paddingBlock: space.s1 },
-  items: { flex: "1 1 12ch", containerType: "inline-size" },
+  items: { flex: "1 1 12ch" },
   entry: {
     minWidth: 0,
     maxWidth: {
-      default: "min(20rem, calc((100% - var(--spacing)) / 2))",
+      // Half of the bar, or all of one that is less than 22rem wide.
+      default: `min(100%, max(min(20rem, (100% - ${space.s1}) / 2), (22rem - 100%) * 999))`,
       ":only-child": "100%",
-      "@container (width < 22rem)": "100%",
     },
   },
   item: {

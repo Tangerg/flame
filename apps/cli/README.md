@@ -105,9 +105,10 @@ Read the Run outcome to distinguish cancellation from failure.
 The Workbench keeps observing after a stop request until Runtime reports the
 outcome. A Run that finished before cancellation can still show as completed.
 
-In JSON and NDJSON, `outcome.kind` describes the ending. `output` holds what a
-tool call returned, also when it failed, and `feedback` what the user wrote when
-they denied it. A call with the status `unknown` may have taken effect, and its
+In JSON and NDJSON, `outcome.kind` describes the ending. The `arguments` of a
+tool call include what the user edited at approval. `output` holds what the
+call returned, also when it failed, and `feedback` what the user wrote when they
+denied it. A call with the status `unknown` may have taken effect, and its
 `problem.message` says why nobody knows. Run summaries include `stopping` and
 `recovering`.
 The Session picker keeps inherited failures out of its alerts. Open the
@@ -489,9 +490,9 @@ all. A call that failed says why in the list.
 
 Press `v` for the full reader. It opens on what the call returned. A running or
 retained command opens at its output. Press `r` to switch to the arguments,
-times and complete result. If you edited a shell command before approving it,
-the reader shows the reviewed command above the original proposal. The request
-total includes any time spent waiting for approval. Pressing `F9` just after
+times and complete result. If you edited a call before approving it, the reader
+shows the approved arguments above the original proposal. The request total
+includes any time spent waiting for approval. Pressing `F9` just after
 approval follows the output as soon as the command starts. If Runtime moves
 the command to the background, the open reader keeps following the same
 process.
@@ -697,6 +698,13 @@ A checked **Other** keeps its answer visible when you move to another
 option or return from an earlier question. Use `PageUp` and `PageDown`
 to read a long question without moving the selection. On a short screen
 the bottom border shows which lines are visible.
+
+A question of an MCP server names the server and shows its message above the
+prompt. The line below the prompt says what fits, such as a whole number from
+1 to 14, and the form keeps an answer that does not. **Skip** is there when the
+server can do without an answer. A server that only needs your consent gets
+**Accept** or **Decline**. `Ctrl+C` declines any question as a whole, and the
+agent goes on without an answer.
 
 Scrolling the list keeps your choices. If you scroll past a selected answer,
 the submit key shows the choice or the total number of checked options.
@@ -949,6 +957,10 @@ session. An answer that never left opens again in its form for you to submit.
   `deny` remembers a decision about all its calls.
 - `/plugin-restart <plugin>` starts the program of a plugin again. It takes the
   plugin's title, package name or installation ID.
+- `/<skill> <task>` asks the agent to follow a Skill that it can load in this
+  folder. The `/` menu and the command palette list those Skills by name and
+  complete a part of it. The message goes to the agent like any other, so it
+  also steers a running turn or waits in the queue. Commands keep their names.
 - `/skills <name>` reads the selected Skill document. `/utility default` uses the Runtime default
   and `/utility <provider/model>` selects an exact utility model.
 - `/feedback` selects the latest finished reply once. Repeating an unresolved

@@ -91,7 +91,7 @@ func (w *WorkingContextComposer) ComposeWorkingContext(
 	}
 	message := input.Message.Clone()
 	if injected != "" {
-		message.Parts = slices.Insert(message.Parts, 0, chat.NewTextPart("<hook-context>\n"+injected+"\n</hook-context>"))
+		message.Parts = slices.Insert(message.Parts, 0, chat.NewTextPart(frameHookContext(injected)))
 	}
 	for _, contribution := range contributed {
 		if contribution.Relevant != "" {
@@ -127,16 +127,20 @@ func (w *WorkingContextComposer) promptHookText(ctx context.Context, input runs.
 		}
 		switch decision.Verdict {
 		case hook.CommandDeny:
-			return "", &runs.PromptRejectedError{Event: event.Event, Reason: cmp.Or(strings.TrimSpace(decision.Reason), "blocked by a lifecycle hook")}
+			return "", refusedByHook(event.Event, decision)
 		case hook.CommandAsk:
 			reason := strings.TrimSpace("Approval is available for PreToolUse hooks. " + decision.Reason)
-			return "", &runs.PromptRejectedError{Event: event.Event, Reason: reason}
+			return "", &runs.HookRefusalError{Event: event.Event, Reason: reason}
 		}
 		if text := strings.TrimSpace(decision.InjectContext); text != "" {
 			injected = append(injected, text)
 		}
 	}
 	return strings.Join(injected, "\n"), nil
+}
+
+func refusedByHook(event hook.Event, decision hook.CommandDecision) error {
+	return &runs.HookRefusalError{Event: event, Reason: cmp.Or(strings.TrimSpace(decision.Reason), "blocked by a lifecycle hook")}
 }
 
 func (w *WorkingContextComposer) beforeToolUse(
@@ -194,18 +198,24 @@ func (w *WorkingContextComposer) afterToolUse(
 	return err
 }
 
-func (w *WorkingContextComposer) beforeCompaction(
+func (w *WorkingContextComposer) authorizeCompaction(
 	ctx context.Context,
 	sessionID identity.SessionID, workspace session.Workspace,
-) (bool, error) {
+) error {
 	bound, err := w.config.Hooks.For(ctx, workspace)
 	if err != nil {
-		return false, fmt.Errorf("execution: resolve pre-compaction hooks: %w", err)
+		return fmt.Errorf("execution: resolve pre-compaction hooks: %w", err)
 	}
 	decision, err := bound.Run(ctx, workspace, hook.Input{
 		Event: hook.PreCompact, SessionID: sessionID.String(),
 	})
-	return err == nil && decision.Verdict != hook.CommandDeny, err
+	if err != nil {
+		return fmt.Errorf("execution: run pre-compaction hooks: %w", err)
+	}
+	if decision.Verdict == hook.CommandDeny {
+		return refusedByHook(hook.PreCompact, decision)
+	}
+	return nil
 }
 
 func (w *WorkingContextComposer) NotifyWaiting(

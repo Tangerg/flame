@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type Ref } from "react";
+import { useEffect, useState, type Ref } from "react";
 import type { SessionComponentContext, Translate } from "@flame/component-sdk";
 import { Activity } from "@flame/icons/react";
 import type { Page } from "@flame/runtime-client/wire";
@@ -23,6 +23,7 @@ import {
   needsAttention,
   recordKey,
   runId,
+  type RecordEntry,
 } from "./recordFacts";
 
 /** "all" lifts a filter. Kinds are record categories plus "attention". */
@@ -37,11 +38,24 @@ export const KIND_FILTERS = [
 ] as const;
 export type KindFilter = (typeof KIND_FILTERS)[number];
 
-/** The records a kind stands for. */
-export function recordsOf(rows: readonly ObservationRow[], kind: KindFilter) {
-  const entries = groupAttempts(rows);
-  if (kind === UNFILTERED) return entries;
-  return entries.filter(({ row }) =>
+/** The records of a run with the words sought, whatever their kind. */
+export function findRecords(
+  rows: readonly ObservationRow[],
+  run: string,
+  search: string,
+  t: Translate,
+) {
+  const query = search.toLocaleLowerCase();
+  return groupAttempts(rows).filter(
+    ({ row, attempts }) =>
+      (run === UNFILTERED || runId(row) === run) &&
+      [row, ...attempts].some((record) => matches(record, query, t)),
+  );
+}
+
+export function recordsOf(found: readonly RecordEntry[], kind: KindFilter) {
+  if (kind === UNFILTERED) return found;
+  return found.filter(({ row }) =>
     kind === "attention" ? needsAttention(row) : category(row) === kind,
   );
 }
@@ -58,45 +72,41 @@ function useExpandedRecords(rows: readonly ObservationRow[]): ExpandedRecords {
       return retained.size === current.size ? current : retained;
     });
   }, [rows]);
-  return useMemo(
-    () => ({
-      get: (key) => expanded.get(key),
-      setOpen: (key, open) =>
-        setExpanded((current) => {
-          if (current.has(key) === open) return current;
-          const next = new Map(current);
-          if (open) {
-            next.set(key, {
-              evidenceOpen: false,
-              sourcePosition: { current: null },
-            });
-          } else {
-            next.delete(key);
-          }
-          return next;
-        }),
-      setEvidenceOpen: (key, open) =>
-        setExpanded((current) => {
-          const expansion = current.get(key);
-          if (!expansion || expansion.evidenceOpen === open) return current;
-          // A closing panel can detach after the next evidence reader has opened.
-          return new Map(current).set(key, {
-            evidenceOpen: open,
+  return {
+    get: (key) => expanded.get(key),
+    setOpen: (key, open) =>
+      setExpanded((current) => {
+        if (current.has(key) === open) return current;
+        const next = new Map(current);
+        if (open) {
+          next.set(key, {
+            evidenceOpen: false,
             sourcePosition: { current: null },
           });
-        }),
-    }),
-    [expanded],
-  );
+        } else {
+          next.delete(key);
+        }
+        return next;
+      }),
+    setEvidenceOpen: (key, open) =>
+      setExpanded((current) => {
+        const expansion = current.get(key);
+        if (!expansion || expansion.evidenceOpen === open) return current;
+        // A closing panel can detach after the next evidence reader has opened.
+        return new Map(current).set(key, {
+          evidenceOpen: open,
+          sourcePosition: { current: null },
+        });
+      }),
+  };
 }
 
 export function TrajectoryReport({
   page,
   context,
   pageNumber,
+  entries,
   kind,
-  run,
-  search,
   onClearFilters,
   ref,
   t,
@@ -105,22 +115,16 @@ export function TrajectoryReport({
   page: Page<ObservationRow>;
   context: SessionComponentContext;
   pageNumber: number;
+  entries: readonly RecordEntry[];
   kind: KindFilter;
-  run: string;
-  search: string;
-  onClearFilters: () => void;
+  /** Only while something is filtered. */
+  onClearFilters?: () => void;
   ref?: Ref<HTMLParagraphElement>;
   t: Translate;
   locale: string;
 }) {
   const expanded = useExpandedRecords(page.items);
-  const fmt = useMemo(() => makeFormatters(locale), [locale]);
-  const query = search.toLocaleLowerCase();
-  const entries = recordsOf(page.items, kind).filter(
-    ({ row, attempts }) =>
-      (run === UNFILTERED || runId(row) === run) &&
-      [row, ...attempts].some((record) => matches(record, query, t)),
-  );
+  const fmt = makeFormatters(locale);
   const attention = entries.filter(({ row }) => needsAttention(row)).length;
   return (
     <>
@@ -163,7 +167,7 @@ export function TrajectoryReport({
               : t("empty.none.title")
           }
           action={
-            (kind !== UNFILTERED || run !== UNFILTERED || search !== "") && (
+            onClearFilters && (
               <Button onClick={onClearFilters} variant="tertiary">
                 {t("common.clearFilters")}
               </Button>

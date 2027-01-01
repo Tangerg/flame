@@ -39,12 +39,24 @@ import {
   useReviewDrafts,
   useSuggestionChoices,
 } from "./annotationDrafts";
-import { DocumentNavigation, type Selection } from "./documentNavigation";
+import {
+  DocumentNavigation,
+  showsArchive,
+  type Selection,
+} from "./documentNavigation";
 
 interface RevisionPage {
   entries: RevisionSummary[];
   known: ReadonlyMap<string, RevisionSummary>;
   next?: string;
+}
+
+// What was read for another document is not shown with this one.
+function readFor<Read extends { input: { id: string } }>(
+  id: string | undefined,
+  read: Read | undefined,
+) {
+  return read?.input.id === id ? read : undefined;
 }
 
 function distinguishVersions(known: Map<string, RevisionSummary>) {
@@ -83,6 +95,19 @@ function commandNotice(
   return { kind: "command", message: notice };
 }
 
+// A file that is ready stays on offer; what was said of another version goes.
+function noticeFor(revision: string | undefined, notice: Notice | undefined) {
+  switch (notice?.kind) {
+    case "error":
+    case "save":
+      return undefined;
+    case "command":
+      return notice.revision?.id === revision ? notice : undefined;
+    default:
+      return notice;
+  }
+}
+
 export function useDeliverables(context: WorkbenchContext, locale: string) {
   const operations = useMemo(
     () => bindDeliverableOperations(context),
@@ -98,10 +123,7 @@ export function useDeliverables(context: WorkbenchContext, locale: string) {
   );
   const { values, query, abort } = useProjections(context, operations, signal);
   const support = values[METHODS.catalog];
-  const { catalog, error: catalogError } = useMemo(
-    () => readCatalog(support?.value),
-    [support?.value],
-  );
+  const { catalog, error: catalogError } = readCatalog(support?.value);
   const archivePager = useMemo(
     () =>
       new CursorPager(signal, (before, readSignal) =>
@@ -133,19 +155,7 @@ export function useDeliverables(context: WorkbenchContext, locale: string) {
           return head.id;
         },
         (previous, next) => {
-          setNotice((current) => {
-            switch (current?.kind) {
-              case "error":
-              case "save":
-                return undefined;
-              case "command":
-                return current.revision?.id === next?.revision
-                  ? current
-                  : undefined;
-              default:
-                return current;
-            }
-          });
+          setNotice((current) => noticeFor(next?.revision, current));
           abort(METHODS.read);
           if (previous?.id === next?.id) return;
           abort(METHODS.threads);
@@ -155,18 +165,14 @@ export function useDeliverables(context: WorkbenchContext, locale: string) {
       ),
     [signal, operations, abort, context.views, setNotice],
   );
-  const { selection, link } = useSyncExternalStore(
-    navigation.subscribe,
-    navigation.snapshot,
-  );
-  const archiveOpen = navigation.archiveOpen();
+  const view = useSyncExternalStore(navigation.subscribe, navigation.snapshot);
+  const { selection, link } = view;
+  const archiveOpen = showsArchive(view);
   const selectedDocument = selection?.id;
-  const requested = values[METHODS.read];
+  const selectedRevision = selection?.revision;
+  const requested = readFor(selectedDocument, values[METHODS.read]);
   const read =
-    requested?.input.id === selectedDocument &&
-    requested?.input.revision === selection?.revision
-      ? requested
-      : undefined;
+    requested?.input.revision === selectedRevision ? requested : undefined;
   const [previous, present] = useState<DocumentRead>();
   const shown =
     previous &&
@@ -230,15 +236,15 @@ export function useDeliverables(context: WorkbenchContext, locale: string) {
       ),
     [context.views, navigation],
   );
-  const selectRevision = useCallback(
-    (revision: Revision, captured: Selection | undefined) => {
-      navigation.replace(captured, {
-        id: revision.documentId,
-        revision: revision.id,
-      });
-    },
-    [navigation],
-  );
+  const selectRevision = (
+    revision: Revision,
+    captured: Selection | undefined,
+  ) => {
+    navigation.replace(captured, {
+      id: revision.documentId,
+      revision: revision.id,
+    });
+  };
 
   // Navigation changes which projections are visible. Manual and Runtime
   // refreshes invalidate those same reads without capturing an older selection.
@@ -265,13 +271,16 @@ export function useDeliverables(context: WorkbenchContext, locale: string) {
   useEffect(() => {
     // A target delivered during layout may replace the initial archive render.
     const wanted =
-      navigation.archiveOpen() || archivePager.snapshot()?.value !== undefined;
+      showsArchive(navigation.snapshot()) ||
+      archivePager.snapshot()?.value !== undefined;
     if (!current || !listed || !wanted) return;
     void archivePager.refresh();
     return archivePager.stop;
   }, [current, listed, archivePager, navigation]);
   useEffect(() => {
-    if (!current || !archiveOpen || !navigation.archiveOpen()) return;
+    if (!current || !archiveOpen || !showsArchive(navigation.snapshot())) {
+      return;
+    }
     void query(METHODS.uploads, {});
     return () => abort(METHODS.uploads);
   }, [current, abort, archiveOpen, navigation, query]);
@@ -300,50 +309,40 @@ export function useDeliverables(context: WorkbenchContext, locale: string) {
   const confirmComment = comments.confirm;
   const reviews = useReviewDrafts(context);
   const confirmReview = reviews.confirm;
-  const settle = useCallback(
-    (
-      method: CommandMethod,
-      id: string,
-      result: unknown,
-      followUp?: () => void,
-    ) => {
-      if (method === METHODS.comment || method === METHODS.reply) {
-        confirmComment(id);
-      }
-      if (method === METHODS.review) confirmReview(id);
-      const announced = commandNotice(method, result, shown);
-      if (announced) {
-        tell(announced);
-      } else {
-        setNotice((previous) =>
-          previous?.kind === "error" && previous.method === method
-            ? undefined
-            : previous,
-        );
-      }
+  const settle = (
+    method: CommandMethod,
+    id: string,
+    result: unknown,
+    followUp?: () => void,
+  ) => {
+    if (method === METHODS.comment || method === METHODS.reply) {
+      confirmComment(id);
+    }
+    if (method === METHODS.review) confirmReview(id);
+    const announced = commandNotice(method, result, shown);
+    if (announced) {
+      tell(announced);
+    } else {
+      setNotice((previous) =>
+        previous?.kind === "error" && previous.method === method
+          ? undefined
+          : previous,
+      );
+    }
+    if (followUp) {
       try {
-        followUp?.();
+        followUp();
       } catch (error) {
         fail(error);
       }
-      const { reload } = COMMAND_EFFECTS[method];
-      if (reload === "uploads") {
-        void query(METHODS.uploads, {});
-      } else if (reload === "views") {
-        refresh();
-      }
-    },
-    [
-      confirmComment,
-      confirmReview,
-      fail,
-      query,
-      refresh,
-      setNotice,
-      shown,
-      tell,
-    ],
-  );
+    }
+    const { reload } = COMMAND_EFFECTS[method];
+    if (reload === "uploads") {
+      void query(METHODS.uploads, {});
+    } else if (reload === "views") {
+      refresh();
+    }
+  };
   const journal = useDeliverableCommands({
     operations,
     signal,
@@ -385,14 +384,8 @@ export function useDeliverables(context: WorkbenchContext, locale: string) {
     shown,
     present,
     history,
-    threads:
-      values[METHODS.threads]?.input.id === selection?.id
-        ? values[METHODS.threads]
-        : undefined,
-    suggestions:
-      values[METHODS.suggestions]?.input.id === selection?.id
-        ? values[METHODS.suggestions]
-        : undefined,
+    threads: readFor(selectedDocument, values[METHODS.threads]),
+    suggestions: readFor(selectedDocument, values[METHODS.suggestions]),
     listPrevious: Boolean(list?.cursors.length),
     historyPrevious: Boolean(history?.cursors.length),
     ...journal,

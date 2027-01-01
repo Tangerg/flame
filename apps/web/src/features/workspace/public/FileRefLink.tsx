@@ -6,6 +6,7 @@ import {
   parseWorkspaceFileMention,
   workspaceFileMentionLabel,
 } from "@/features/agent/public/fileRefs";
+import { copiedAs } from "@/ui/atoms/excerpt";
 
 interface FileReferencePresentation {
   origin: RefObject<HTMLElement | null>;
@@ -47,8 +48,7 @@ export function FileRefLink({
       label={isMention ? workspaceFileMentionLabel(path) : label}
       aria-label={label}
       title={title ?? (isMention ? path : undefined)}
-      data-markdown-copy={isMention ? "file-mention" : undefined}
-      data-markdown-copy-text={isMention ? label : undefined}
+      {...(isMention && copiedAs(label))}
       onOpen={open}
     />
   );

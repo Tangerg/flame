@@ -1,0 +1,7 @@
+{
+  "resources": [
+    {"uri":"travel://terms","name":"terms","title":"Terms","description":"How to cancel a booking.","mediaType":"text/markdown","bytes":"2048"},
+    {"uriTemplate":"travel://bookings/{number}","name":"booking"}
+  ],
+  "next": "40"
+}

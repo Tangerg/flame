@@ -76,49 +76,41 @@ export function WorktreeSession({
     };
   }, [visible]);
 
+  /** Tells what stood in the way of the Session. */
+  const enter = async (): Promise<Issue | undefined> => {
+    const target = await track((active) =>
+      startOrResumeSession(
+        runtime.sessions,
+        {
+          workspaceId,
+          displayed: session,
+          projectId: context.project?.id,
+          retry: issue?.state === "unknown" ? issue.command : undefined,
+        },
+        active,
+      ),
+    );
+    if (signal.aborted) return;
+    if (target.state === "changed") return { ...target, observed: worktree };
+    if (target.state !== "ready") return target;
+    // A Session that came after the reader had left does not call them back.
+    if (showing.current) {
+      const outcome = await openTaskSession?.(workspaceId, target.session.id);
+      if (outcome === "missing") return { state: outcome, observed: worktree };
+    }
+    if (!signal.aborted && (!session || issue?.state === "unknown")) reload();
+  };
+
   const open = async () => {
     if (pending || !openTaskSession) return;
     attempts.update(workspaceId, { pending: true, issue });
-    let problem: Issue | undefined;
-    try {
-      const target = await track((active) =>
-        startOrResumeSession(
-          runtime.sessions,
-          {
-            workspaceId,
-            displayed: session,
-            projectId: context.project?.id,
-            retry: issue?.state === "unknown" ? issue.command : undefined,
-          },
-          active,
-        ),
-      );
-      if (signal.aborted) return;
-      if (target.state !== "ready") {
-        problem =
-          target.state === "changed"
-            ? { ...target, observed: worktree }
-            : target;
-        return;
-      }
-      if (showing.current) {
-        const outcome = await openTaskSession(workspaceId, target.session.id);
-        if (outcome === "missing") {
-          problem = { state: "missing", observed: worktree };
-          return;
-        }
-      }
-      if (!signal.aborted && (!session || issue?.state === "unknown")) reload();
-    } catch (error) {
-      problem = { state: "failed", observed: worktree, error };
-    } finally {
-      if (!signal.aborted) {
-        attempts.update(
-          workspaceId,
-          problem && { pending: false, issue: problem },
-        );
-      }
-    }
+    const problem = await enter().catch((error: unknown): Issue => ({
+      state: "failed",
+      observed: worktree,
+      error,
+    }));
+    if (signal.aborted) return;
+    attempts.update(workspaceId, problem && { pending: false, issue: problem });
   };
 
   if (issue?.state === "unknown") {

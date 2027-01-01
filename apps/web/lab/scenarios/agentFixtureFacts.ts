@@ -6,8 +6,6 @@ export const VISUAL_PRIMARY_MODEL_CONTEXT_WINDOW = 1_050_000;
 export const VISUAL_COMPONENT_INSTALLATION = "33333333-3333-4333-8333-333333333333";
 export const VISUAL_MEMORY_INSTALLATION = "11111111-1111-4111-8111-111111111111";
 
-export const VISUAL_CONTEXT_TOKENS = 96_000;
-
 /** The workspace shared by the main session, its Git changes and its native agent. */
 export const VISUAL_WORKSPACE = { id: "visual_workspace", path: "/Users/visual/scope" };
 /** The main workspace as referenced by session and path fixtures. */

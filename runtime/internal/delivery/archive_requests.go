@@ -26,7 +26,9 @@ func restoreArchivePrompt(snap *transcript.ItemSnapshot, item protocol.ArchiveIt
 		return errors.New("unresolved prompt in terminal history")
 	}
 	if item.Kind == protocol.ItemQuestion {
-		snap.Body = transcript.QuestionBody{Question: transcript.Question{Fields: item.Body.Fields, Answers: resolution.Values}}
+		snap.Body = transcript.QuestionBody{Question: transcript.Question{
+			Asker: item.Body.Asker, Fields: item.Body.Fields, Answers: resolution.Values, Declined: resolution.Decision == protocol.DecisionDecline,
+		}}
 		return nil
 	}
 	if item.Body.Plan == nil {

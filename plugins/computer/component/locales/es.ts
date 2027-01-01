@@ -20,10 +20,9 @@ export const es = {
   "ended.canceled": "La operación se canceló y el control ha terminado",
   "ended.shutdown": "El plugin se detuvo y el control ha terminado",
   ends: "Termina {{time}}",
-  setup:
-    "No se ha elegido un motor de control. Configura este plugin en Ajustes › Plugins y selecciona una aplicación ChatGPT instalada.",
+  setup: "Elige una aplicación ChatGPT instalada como motor de control.",
   stuck:
-    "Puede que siga operando este ordenador. Compruébalo en ese ordenador y después desactiva y vuelve a activar este plugin en Ajustes › Plugins.",
+    "Puede que siga operando este ordenador. Compruébalo en ese ordenador y después desactiva y vuelve a activar este plugin.",
   "open.duration": "Duración",
   "open.action": "Permitir el control",
   "open.failed": "No se pudo iniciar el control",

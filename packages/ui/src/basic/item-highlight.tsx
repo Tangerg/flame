@@ -1,14 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
-import type { StyleXArray, StyleXStyles } from "@stylexjs/stylex";
 import { motion as anim } from "motion/react";
-import {
-  createContext,
-  use,
-  useId,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, use, useId, useState, type ReactNode } from "react";
 import { themeTransition } from "../theme-motion";
 import { radius, surface } from "../tokens.stylex";
 
@@ -27,14 +19,11 @@ export function HoverTrack({
   styles,
 }: {
   children: ReactNode;
-  styles?: StyleXArray<StyleXStyles | null | false>;
+  styles?: stylex.StyleXArray<stylex.StyleXStyles | null | false>;
 }) {
   const layoutId = useId();
   const [hovered, setHovered] = useState<string | null>(null);
-  const track = useMemo<HoverTrack>(
-    () => ({ layoutId, hovered, enter: setHovered }),
-    [layoutId, hovered],
-  );
+  const track: HoverTrack = { layoutId, hovered, enter: setHovered };
   return (
     <Ctx value={track}>
       <div
@@ -81,7 +70,7 @@ export function ItemHighlight({
   styles,
 }: {
   layoutId: string;
-  styles?: StyleXArray<StyleXStyles | null | false>;
+  styles?: stylex.StyleXArray<stylex.StyleXStyles | null | false>;
 }) {
   // Motion slides a highlight only when this differs from the last one's, and re-measures a
   // mounted one only when it changes. Tied to the item, content moving above causes no slide.

@@ -1,4 +1,3 @@
-import { useCallback } from "react";
 import { useKeptState, type WorkbenchContext } from "@flame/component-sdk";
 import { z } from "zod/v4";
 import { FIELD_LIMITS, LIMITS } from "../contracts/limits";
@@ -77,18 +76,15 @@ function useAnnotationDrafts<T extends { pending?: string }>(
       if (!kept?.[key]) uncleared.add(key.split("/")[0]!);
     }
   }
-  const confirm = useCallback(
-    (pending: string) => {
-      keep((all) => {
-        if (!all) return;
-        const entry = Object.entries(all).find(
-          ([, draft]) => draft.pending === pending,
-        );
-        return entry ? without(all, entry[0]) : all;
-      });
-    },
-    [keep],
-  );
+  const confirm = (pending: string) => {
+    keep((all) => {
+      if (!all) return;
+      const entry = Object.entries(all).find(
+        ([, draft]) => draft.pending === pending,
+      );
+      return entry ? without(all, entry[0]) : all;
+    });
+  };
   return {
     confirm,
     issue,

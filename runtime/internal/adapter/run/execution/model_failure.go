@@ -1,14 +1,12 @@
 package execution
 
 import (
-	"errors"
 	"fmt"
 	"sync"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	scoperun "github.com/Tangerg/scope/agent/run"
-	coreinvocation "github.com/Tangerg/scope/core/invocation"
 )
 
 func (i *interactionSession) rememberModelFailure(source scoperun.ProcessID, cause error) error {
@@ -16,23 +14,8 @@ func (i *interactionSession) rememberModelFailure(source scoperun.ProcessID, cau
 	if !owner.Valid() {
 		return fmt.Errorf("execution: failed model process %s has no product owner", source)
 	}
-	i.modelFailures.record(owner, modelFailure(cause))
+	i.modelFailures.record(owner, runs.ModelFailure(cause))
 	return nil
-}
-
-// modelFailure is how a failed model call ends its Run. Whether the call ran is
-// recorded with the call and is no part of the reason.
-func modelFailure(cause error) run.Failure {
-	if classified, ok := errors.AsType[*run.FailureError](cause); ok {
-		return run.Failure{Kind: classified.Kind, Detail: run.Diagnostic(classified), RetryAfter: classified.RetryAfter}
-	}
-	if call, ok := errors.AsType[*coreinvocation.Failure](cause); ok {
-		cause = call.Cause
-	}
-	if errors.Is(cause, modelref.ErrInputTooLarge) {
-		return run.Failure{Kind: run.FailureModelInputTooLarge, Detail: run.Diagnostic(cause)}
-	}
-	return run.Failure{Kind: run.FailureInternal, Detail: run.Diagnostic(cause)}
 }
 
 type interactionModelFailures struct {

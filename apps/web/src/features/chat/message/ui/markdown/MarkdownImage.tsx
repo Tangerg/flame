@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useT } from "@/lib/i18n/index";
 
 import { ImagePreviewGallery } from "@/features/chat/message/ui/ImagePreviewGallery";
@@ -46,7 +46,7 @@ export function MarkdownImage({
   linked = false,
 }: Props) {
   const t = useT();
-  const size = useMemo(() => inlineImageSize(src), [src]);
+  const size = inlineImageSize(src);
   const [failedSource, setFailedSource] = useState<string | null>(null);
   const unavailable = !isInlineImage(src) || failedSource === src;
   const paragraphStyles = layout === "paragraph" && mi.paragraph;
