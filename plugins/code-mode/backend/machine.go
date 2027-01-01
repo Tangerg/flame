@@ -48,6 +48,11 @@ const prelude = `(() => {
   return log;
 })()`
 
+type scriptCall struct {
+	codemode.Observation
+	promise *quickjs.PromiseCapability
+}
+
 type completion struct {
 	index      int
 	settlement codemode.Settlement
@@ -63,12 +68,11 @@ type machine struct {
 	vm    *quickjs.VM
 	log   quickjs.Value
 
-	records     []codemode.Observation
-	promises    map[int]*quickjs.PromiseCapability
-	queue       []int
+	calls       []scriptCall
+	next        int
 	running     int
 	completions chan completion
-	calls       sync.WaitGroup
+	workers     sync.WaitGroup
 	unwatch     func() bool
 
 	received int
@@ -89,8 +93,7 @@ func start(ctx context.Context, host *scriptHost) (_ *machine, err error) {
 	vm.SetMemoryLimit(codemode.MemoryBytes)
 	m := &machine{
 		ctx: ctx, host: host, tools: string(names), vm: vm,
-		promises:    make(map[int]*quickjs.PromiseCapability),
-		completions: make(chan completion, codemode.Calls),
+		completions: make(chan completion, codemode.ConcurrentCalls),
 	}
 	m.unwatch = context.AfterFunc(ctx, vm.Interrupt)
 	defer func() {
@@ -135,7 +138,7 @@ func (m *machine) run(source string) (codemode.Outcome, error) {
 			m.fail(errorText(err))
 			break
 		}
-		if m.running == 0 && len(m.queue) == 0 {
+		if m.running == 0 {
 			m.fail("the script awaits a promise that can never settle")
 			break
 		}
@@ -152,17 +155,22 @@ func (m *machine) run(source string) (codemode.Outcome, error) {
 }
 
 func (m *machine) outcome() codemode.Outcome {
-	return codemode.Outcome{Status: m.status, Error: m.failure, Output: strings.TrimSuffix(m.output.String(), "\n"), Calls: m.records}
+	records := make([]codemode.Observation, len(m.calls))
+	for i := range m.calls {
+		records[i] = m.calls[i].Observation
+	}
+	return codemode.Outcome{Status: m.status, Error: m.failure, Output: strings.TrimSuffix(m.output.String(), "\n"), Calls: records}
 }
 
 func (m *machine) close() {
 	if m.unwatch != nil {
 		m.unwatch()
 	}
-	m.calls.Wait()
-	for index, promise := range m.promises {
-		promise.Free()
-		delete(m.promises, index)
+	m.workers.Wait()
+	for _, call := range m.calls {
+		if call.promise != nil {
+			call.promise.Free()
+		}
 	}
 	if m.log.VM() != nil {
 		m.log.Free()
@@ -227,34 +235,29 @@ func (m *machine) describe(name string) string {
 }
 
 func (m *machine) call(name, arguments string) quickjs.Value {
-	index := len(m.records)
-	m.records = append(m.records, codemode.Observation{Call: codemode.Call{Tool: name, Arguments: arguments}})
 	promise, err := m.vm.NewPromiseCapability()
+	m.calls = append(m.calls, scriptCall{
+		Observation: codemode.Observation{Pending: codemode.Call{Tool: name, Arguments: arguments}},
+		promise:     promise,
+	})
 	if err != nil {
 		m.fail(errorText(err))
 		return quickjs.UndefinedValue
 	}
-	if index >= codemode.Calls {
+	if len(m.calls) > codemode.Calls {
 		m.finish(builtin.ScriptCallLimitExceeded)
 	}
-	if m.status != "" {
-		pending := promise.Promise.Dup()
-		promise.Free()
-		return pending
-	}
-	m.promises[index] = promise
-	m.queue = append(m.queue, index)
 	m.dispatch()
 	return promise.Promise.Dup()
 }
 
 func (m *machine) dispatch() {
-	for m.status == "" && m.running < codemode.ConcurrentCalls && len(m.queue) > 0 {
-		index := m.queue[0]
-		m.queue = m.queue[1:]
+	for m.status == "" && m.running < codemode.ConcurrentCalls && m.next < len(m.calls) {
+		index := m.next
+		m.next++
 		m.running++
-		call := m.records[index].Call
-		m.calls.Go(func() {
+		call := m.calls[index].Pending
+		m.workers.Go(func() {
 			settlement, err := m.host.call(m.ctx, codemode.ToolRequest{Index: index, Call: call})
 			m.completions <- completion{index: index, settlement: settlement, err: err}
 		})
@@ -266,8 +269,8 @@ func (m *machine) settle(done completion) error {
 	if done.err != nil {
 		return done.err
 	}
-	promise := m.promises[done.index]
-	delete(m.promises, done.index)
+	promise := m.calls[done.index].promise
+	m.calls[done.index] = scriptCall{}
 	defer promise.Free()
 	var err error
 	if value := done.settlement.Value; done.settlement.Status == builtin.ScriptCallSucceeded {
@@ -281,7 +284,7 @@ func (m *machine) settle(done completion) error {
 		}
 		m.received += len(value)
 		_, err = promise.Resolve.Call(quickjs.UndefinedValue, delivered)
-		m.records[done.index].Received = err == nil
+		m.calls[done.index].Received = err == nil
 	} else {
 		var rejection []byte
 		rejection, err = json.Marshal(map[string]string{"status": string(done.settlement.Status), "message": done.settlement.Message})

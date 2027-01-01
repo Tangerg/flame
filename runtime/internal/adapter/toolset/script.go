@@ -179,16 +179,19 @@ func (h *scriptHost) result(outcome codemode.Outcome) (builtin.ScriptResult, err
 		if index < len(outcome.Calls) {
 			observed = outcome.Calls[index]
 		}
-		request := observed.Call
+		request := observed.Pending
 		attempt := h.calls[index]
-		if attempt != nil {
-			if index < len(outcome.Calls) && request != attempt.request {
-				return builtin.ScriptResult{}, errors.New("script: engine reported a different tool request")
+		switch {
+		case request != (codemode.Call{}):
+			if observed.Received || attempt != nil && request != attempt.request {
+				return builtin.ScriptResult{}, errors.New("script: engine reported a conflicting pending request")
 			}
-			request = attempt.request
-		}
-		if request.Tool == "" {
+		case index < len(outcome.Calls) && (attempt == nil || attempt.settled == nil):
+			return builtin.ScriptResult{}, errors.New("script: engine reported an unconfirmed reply")
+		case attempt == nil:
 			continue
+		default:
+			request = attempt.request
 		}
 		call := builtin.ScriptCall{Tool: request.Tool}
 		var effective *tool.Arguments

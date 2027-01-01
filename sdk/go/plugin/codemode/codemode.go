@@ -11,7 +11,7 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
-const Reference = "flame.code-mode.v1"
+const Reference = "flame.code-mode.v2"
 
 const (
 	Deadline        = 3 * time.Minute
@@ -51,8 +51,10 @@ type Settlement struct {
 	OmittedBytes int                      `json:"omittedBytes,omitzero"`
 }
 
+// Each observation occupies its original call index. Once the host replies,
+// it owns the request and the engine reports only delivery to JavaScript.
 type Observation struct {
-	Call
+	Pending  Call `json:"pending,omitzero"`
 	Received bool `json:"received,omitempty"`
 }
 
@@ -64,7 +66,7 @@ type Outcome struct {
 }
 
 var runMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[Request, Outcome], frame.MethodConfig{
-	Name: "flame.code-mode/run.v1", Kind: frame.Query, Target: string(extension.ComponentScopeSession),
+	Name: "flame.code-mode/run.v2", Kind: frame.Query, Target: string(extension.ComponentScopeSession),
 	Description: "Run JavaScript with the tools captured for the original Run call.",
 })
 

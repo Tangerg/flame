@@ -20,8 +20,11 @@ the call. A script read gives the model no read-before-write authority.
 ## Evidence and recovery
 
 Runtime tracks which requests it dispatched and which effects it confirmed.
-The engine reports which results reached the script. The
-[call record](../../runtime/internal/adapter/toolset/script.go) includes
+The engine reports delivery to JavaScript by call index. It includes the
+original request only while awaiting a reply, so an early return also records
+queued reads.
+
+The [call record](../../runtime/internal/adapter/toolset/script.go) includes
 effective arguments and confirmed outcomes. It keeps delivered results,
 only the size for an undelivered success, and distinguishes unconfirmed
 calls from requests that never started.

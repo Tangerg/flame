@@ -1,14 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
-    "Observation": {
+    "Call": {
       "additionalProperties": false,
       "properties": {
         "arguments": {
           "type": "string"
-        },
-        "received": {
-          "type": "boolean"
         },
         "tool": {
           "type": "string"
@@ -20,7 +17,19 @@
       ],
       "type": "object"
     },
-    "RunV1Input": {
+    "Observation": {
+      "additionalProperties": false,
+      "properties": {
+        "pending": {
+          "$ref": "#/$defs/Call"
+        },
+        "received": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "RunV2Input": {
       "additionalProperties": false,
       "properties": {
         "script": {
@@ -42,7 +51,7 @@
       ],
       "type": "object"
     },
-    "RunV1Output": {
+    "RunV2Output": {
       "additionalProperties": false,
       "properties": {
         "calls": {

@@ -83,7 +83,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
       ["bindings", "tools"],
       ["enter_plan_mode", "exit_plan_mode", "set_plan"],
     ],
-    ["flame.code-mode.v1", ["bindings", "tools"], ["run_script"]],
+    ["flame.code-mode.v2", ["bindings", "tools"], ["run_script"]],
     ["flame.hooks.v1", ["bindings", "hooks"], []],
     ["flame.feedback.v2", ["bindings"], []],
     ["flame.model-provider.v1/anthropic", ["bindings", "models"], []],

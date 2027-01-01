@@ -53,7 +53,7 @@ return "x".repeat(%d);`, codemode.OutputBytes),
 		},
 		{
 			name:   "a_batch_stops_at_the_first_excess_call",
-			script: fmt.Sprintf(`return await Promise.all(Array.from({length: %d}, () => tools.read({path: "page.txt"})));`, codemode.Calls+2),
+			script: fmt.Sprintf(`return await Promise.all(Array.from({length: %d}, (_, i) => tools.read({path: "page-" + i + ".txt"})));`, codemode.Calls+2),
 			status: builtin.ScriptCallLimitExceeded,
 			calls:  codemode.Calls + 1,
 		},
@@ -85,8 +85,12 @@ return "x".repeat(%d);`, codemode.OutputBytes),
 			if result.Status != test.status || result.Output != test.output || len(result.Calls) != test.calls {
 				t.Fatalf("script status=%q output=%.100q calls=%d error=%q", result.Status, result.Output, len(result.Calls), result.Error)
 			}
-			if test.status == builtin.ScriptCallLimitExceeded && result.Calls[codemode.Calls].Status != builtin.ScriptCallNotDispatched {
-				t.Fatalf("first call over the limit = %+v", result.Calls[codemode.Calls])
+			if test.status == builtin.ScriptCallLimitExceeded {
+				last := result.Calls[codemode.Calls]
+				if last.Status != builtin.ScriptCallNotDispatched || last.Tool != string(builtin.Read) ||
+					string(last.Arguments["path"]) != fmt.Sprintf(`"page-%d.txt"`, codemode.Calls) {
+					t.Fatalf("first call over the limit = %+v", last)
+				}
 			}
 		})
 	}
