@@ -13,23 +13,23 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (b blobReader) restoreTool(snap *transcript.ItemSnapshot, item protocol.ArchiveItem, record protocol.ArchiveResult, out *sessions.Snapshot) error {
-	var data archivedInvocation
-	if err := json.Unmarshal(record.Invocation, &data, json.RejectUnknownMembers(true)); err != nil {
-		return err
+func (b blobReader) restoreTool(snap *transcript.ItemSnapshot, item protocol.ArchiveItem, out *sessions.Snapshot) error {
+	if item.Body.Tool == nil {
+		return errors.New("missing archived tool")
 	}
-	called, err := identifyTool(record.Tool)
-	if err != nil || !called.Ref.CalledAs(data.Name) {
+	called, err := identifyTool(*item.Body.Tool)
+	if err != nil {
 		return errors.New("invalid recorded tool identity")
 	}
-	inv := transcript.ToolInvocation{Tool: called, Name: data.Name, Title: data.Title}
-	if data.Rejected != "" {
-		if len(data.Arguments) != 0 {
+	record := item.Invocation
+	inv := transcript.ToolInvocation{Tool: called, Name: record.Name, Title: item.Body.Title}
+	if record.Rejected != "" {
+		if len(item.Body.Arguments) != 0 {
 			return errors.New("rejected invocation has arguments")
 		}
-		inv.Input = transcript.RejectedInput(data.Rejected)
+		inv.Input = transcript.RejectedInput(record.Rejected)
 	} else {
-		arguments, err := tool.ParseArguments(string(data.Arguments))
+		arguments, err := tool.ParseArguments(string(item.Body.Arguments))
 		if err != nil {
 			return err
 		}
@@ -42,44 +42,42 @@ func (b blobReader) restoreTool(snap *transcript.ItemSnapshot, item protocol.Arc
 		}
 		inv.Result = &result
 	}
-	if data.OffloadID != "" {
-		id, err := transcript.ParseToolResultID(data.OffloadID)
+	if ref := record.Offload; ref != nil {
+		id, err := transcript.ParseToolResultID(ref.ID)
 		if err != nil {
 			return err
 		}
-		hash := record.BodySHA
-		only := record.ModelOnlySHA != ""
-		if only {
-			if hash != "" {
-				return errors.New("ambiguous tool offload")
-			}
-			hash = record.ModelOnlySHA
-		}
-		dataBytes, err := b.read(hash)
-		if err != nil || !utf8.Valid(dataBytes) {
+		data, err := b.read(ref.SHA256)
+		if err != nil || !utf8.Valid(data) {
 			return errors.New("missing full tool output")
 		}
-		inv.Offload = &transcript.ToolResultRef{ID: id, ModelOnly: only}
-		out.ToolResults = append(out.ToolResults, transcript.ToolResultBlob{ID: id, SessionID: snap.Identity.SessionID, CreatedAt: data.OffloadedAt, Body: string(dataBytes)})
-	} else if record.BodySHA != "" || record.ModelOnlySHA != "" || !data.OffloadedAt.IsZero() {
-		return errors.New("orphaned tool output")
+		inv.Offload = &transcript.ToolResultRef{ID: id, ModelOnly: ref.ModelOnly}
+		out.ToolResults = append(out.ToolResults, transcript.ToolResultBlob{ID: id, SessionID: snap.Identity.SessionID, CreatedAt: ref.CreatedAt, Body: string(data)})
 	}
 	call := transcript.ToolCallBody{Invocation: inv, FinishedAt: item.FinishedAt}
-	if data.Duration != "" {
-		n, err := archiveNumber(data.Duration)
+	if record.DurationNS != "" {
+		n, err := archiveNumber(record.DurationNS)
 		if err != nil {
 			return err
 		}
 		call.ExecutionDuration = new(time.Duration(n))
 	}
 	if snap.Decision.By == transcript.ResolutionOwnerUser {
+		var edited *tool.Arguments
+		if len(item.Body.EditedArguments) != 0 {
+			value, err := tool.ParseArguments(string(item.Body.EditedArguments))
+			if err != nil {
+				return err
+			}
+			edited = &value
+		}
 		d := item.Body.Resolution
-		resolved, err := approval.Resolve(approval.Decision(d.Decision), "", data.Edited, d.Reason)
+		resolved, err := approval.Resolve(approval.Decision(d.Decision), "", edited, d.Reason)
 		if err != nil {
 			return err
 		}
 		call.Approval = &resolved
-	} else if data.Edited != nil {
+	} else if len(item.Body.EditedArguments) != 0 {
 		return errors.New("edited tool arguments lack owner approval")
 	}
 	if p := item.Body.Problem; p != nil {

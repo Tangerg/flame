@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
@@ -67,7 +68,7 @@ func (a *agent) prompt(ctx context.Context, session *acp.AgentSession, request *
 		return nil, err
 	}
 	id := string(session.ID())
-	if err := protocol.ValidateSessionID(id); err != nil {
+	if err := identity.ValidateSession(id); err != nil {
 		return nil, invalidParams("invalid session identifier")
 	}
 	if err := context.Cause(ctx); err != nil {

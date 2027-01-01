@@ -15,25 +15,33 @@ type archiveBlobs struct {
 }
 
 func (b *archiveBlobs) exchange(_ context.Context, _ exchangeSource, data []byte) (*protocol.Content, error) {
-	return new(b.add(data, exchangeMediaType)), nil
+	return new(b.add(protocol.Content{Purpose: protocol.ContentResult, MediaType: exchangeMediaType}, data)), nil
 }
 
-func (b *archiveBlobs) reference(_ context.Context, _ protocol.SessionKey, _ string, _ int, meta protocol.Content, data []byte) (*protocol.Content, error) {
-	ref := b.add(data, meta.MediaType)
-	ref.Purpose, ref.Name = meta.Purpose, meta.Name
-	return &ref, nil
+func archiveReference(_ context.Context, _ itemSource, meta protocol.Content, data []byte) (*protocol.Content, error) {
+	return new(archiveContent(meta, data)), nil
 }
-func (b *archiveBlobs) add(data []byte, media string) protocol.Content {
+
+func archiveContent(meta protocol.Content, data []byte) protocol.Content {
+	meta.SHA256 = protocol.ContentDigest(data)
+	meta.Ref, meta.Bytes = meta.SHA256, strconv.Itoa(len(data))
+	return meta
+}
+
+func (b *archiveBlobs) reference(_ context.Context, _ itemSource, meta protocol.Content, data []byte) (*protocol.Content, error) {
+	return new(b.add(meta, data)), nil
+}
+
+func (b *archiveBlobs) add(meta protocol.Content, data []byte) protocol.Content {
 	if b.captured == nil {
 		b.captured = make(map[string]bool)
 	}
-	sha := protocol.ContentDigest(data)
-	size := strconv.Itoa(len(data))
-	if !b.captured[sha] {
-		b.values = append(b.values, protocol.ArchiveBlob{SHA256: sha, Bytes: size, MediaType: media, Data: data})
-		b.captured[sha] = true
+	ref := archiveContent(meta, data)
+	if !b.captured[ref.SHA256] {
+		b.values = append(b.values, protocol.ArchiveBlob{SHA256: ref.SHA256, Bytes: ref.Bytes, MediaType: ref.MediaType, Data: data})
+		b.captured[ref.SHA256] = true
 	}
-	return protocol.Content{Ref: sha, Purpose: protocol.ContentResult, SHA256: sha, Bytes: size, MediaType: media}
+	return ref
 }
 
 type encodedSizeLimit struct {

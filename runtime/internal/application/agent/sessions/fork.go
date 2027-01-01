@@ -77,7 +77,7 @@ func (c *Coordinator) Fork(ctx context.Context, spec ForkSpec, complete operatio
 	}); err != nil {
 		return err
 	}
-	c.publishFork(fork.history, fork.planReplacement != nil)
+	c.publishFork(fork.material.HistorySnapshot, fork.planReplacement != nil)
 	return nil
 }
 
@@ -101,11 +101,17 @@ func (c *Coordinator) prepareFork(ctx context.Context, spec ForkSpec) (ForkPlan,
 		Owner: operation.ContentOwner(ctx), SessionID: spec.ParentID, HistoryID: spec.Basis.HistoryID,
 		ThroughRunID: spec.FromRunID, Plan: planReplacement != nil,
 	}
-	parent := source.Session
+	parentWorkspace := source.Session.Workspace()
 	if err := source.rekey(child, &origin); err != nil {
 		return ForkPlan{}, err
 	}
-	return newForkPlan(parent, spec.Basis, source, origin, planReplacement)
+	if err := source.ValidateChild(); err != nil {
+		return ForkPlan{}, err
+	}
+	return ForkPlan{
+		parentWorkspace: parentWorkspace, basis: spec.Basis, origin: origin,
+		material: source, planReplacement: planReplacement,
+	}, nil
 }
 
 func (c *Coordinator) publishFork(forked HistorySnapshot, hasPlan bool) {

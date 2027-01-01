@@ -5,6 +5,8 @@ import (
 	"errors"
 	"slices"
 	"time"
+
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 type Ref struct {
@@ -226,7 +228,7 @@ func (l CommandLookup) RunAdmission(scope, method, key string) (RunAdmission, er
 		}
 		*dest = ref.ID
 	}
-	if ValidateSessionID(admission.SessionID) != nil || admission.HistoryID == "" || ValidateRunID(admission.RunID) != nil {
+	if identity.ValidateSession(admission.SessionID) != nil || admission.HistoryID == "" || identity.ValidateRun(admission.RunID) != nil {
 		return RunAdmission{}, ErrInvalidResponse
 	}
 	switch method {
@@ -242,7 +244,7 @@ func (l CommandLookup) RunAdmission(scope, method, key string) (RunAdmission, er
 	default:
 		return RunAdmission{}, ErrInvalidResponse
 	}
-	if admission.UserItemID != "" && ValidateItemID(admission.UserItemID) != nil {
+	if admission.UserItemID != "" && identity.ValidateItem(admission.UserItemID) != nil {
 		return RunAdmission{}, ErrInvalidResponse
 	}
 	return admission, nil

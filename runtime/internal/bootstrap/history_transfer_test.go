@@ -160,18 +160,24 @@ func TestRestoredInputStaysSettledWhenTheRunEndedAtTheUnixEpoch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(archive.Runs) != 1 || len(archive.Inputs) != 1 || len(archive.Items) != 1 || archive.Inputs[0].Delivery.Observation != protocol.ObservationUnknown {
-		t.Fatalf("expected one unanswered input: %+v", archive.Inputs)
+	if len(archive.Runs) != 1 || len(archive.UnappliedInputs) != 0 || len(archive.Items) != 1 || archive.Items[0].Body.Delivery == nil || archive.Items[0].Body.Delivery.Observation != protocol.ObservationUnknown {
+		t.Fatalf("expected one unanswered input: %+v", archive.Items)
 	}
+	item := &archive.Items[0]
+	admission := item.Body.Delivery
+	item.Body.Delivery = nil
+	if _, err := previewArchive(ctx, api.host.Endpoint(), *archive, session.WorkspaceID); !errors.Is(err, protocol.ErrArchiveInvalid) {
+		t.Fatalf("user message without an admission: %v", err)
+	}
+	item.Body.Delivery = admission
 	end := time.Unix(0, 0).UTC()
 	start := end.Add(-time.Minute)
 	archive.Session.CreatedAt, archive.Session.UpdatedAt = start, end
 	archive.Runs[0].StartedAt, archive.Runs[0].EndedAt = start, end
-	want := archive.Inputs[0].Delivery
+	want := *admission
 	want.AcceptedAt, want.ResolvedAt = start, start
-	archive.Inputs[0].Delivery = want
-	archive.Items[0].CreatedAt, archive.Items[0].FinishedAt = start, start
-	archive.Items[0].Body.Delivery = &want
+	item.CreatedAt, item.FinishedAt = start, start
+	item.Body.Delivery = &want
 	t.Setenv("FLAME_HOME", t.TempDir())
 	destination, reader, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	restored, err := restoreArchive(ctx, destination.Endpoint(), *archive)
@@ -183,7 +189,7 @@ func TestRestoredInputStaysSettledWhenTheRunEndedAtTheUnixEpoch(t *testing.T) {
 		t.Errorf("restored input: %+v, %v, want %+v", input, err, want)
 	}
 	again, err := reader.exportArchive(ctx, restored.Session.ID)
-	if err != nil || len(again.Inputs) != 1 || again.Inputs[0].Delivery != want || len(again.Items) != 1 || again.Items[0].Body.Delivery == nil || *again.Items[0].Body.Delivery != want {
+	if err != nil || len(again.UnappliedInputs) != 0 || len(again.Items) != 1 || again.Items[0].Body.Delivery == nil || *again.Items[0].Body.Delivery != want {
 		t.Fatalf("settled input changed across export: %+v, %v", again, err)
 	}
 }

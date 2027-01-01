@@ -196,26 +196,28 @@ func TestSessionReopensCitedTextAlongsideInlineAndReferencedMedia(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i, raw := range archive.Messages {
-		var message chat.Message
-		if err := json.Unmarshal(raw.Payload, &message); err != nil {
-			t.Fatal(err)
+	for _, recorded := range archive.Runs {
+		for i, raw := range recorded.Messages {
+			var message chat.Message
+			if err := json.Unmarshal(raw, &message); err != nil {
+				t.Fatal(err)
+			}
+			if message.Role != chat.RoleAssistant {
+				continue
+			}
+			if message.Text() != "ACB" || len(message.Parts) != 4 || !slices.Equal(message.Parts[0].Citations, citations) || message.Parts[3].Media.Source.URI != referenced.Source.URI {
+				t.Fatal("archive did not preserve exactly the public assistant parts")
+			}
+			message.Parts = append(message.Parts, chat.NewReasoningPart("private observation", nil))
+			recorded.Messages[i], err = json.Marshal(message)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := previewArchive(ctx, reopened.Endpoint(), *archive, ""); !errors.Is(err, protocol.ErrArchiveInvalid) {
+				t.Fatalf("restore preview accepted a private reasoning part: %v", err)
+			}
+			return
 		}
-		if message.Role != chat.RoleAssistant {
-			continue
-		}
-		if message.Text() != "ACB" || len(message.Parts) != 4 || !slices.Equal(message.Parts[0].Citations, citations) || message.Parts[3].Media.Source.URI != referenced.Source.URI {
-			t.Fatal("archive did not preserve exactly the public assistant parts")
-		}
-		message.Parts = append(message.Parts, chat.NewReasoningPart("private observation", nil))
-		archive.Messages[i].Payload, err = json.Marshal(message)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := previewArchive(ctx, reopened.Endpoint(), *archive, ""); !errors.Is(err, protocol.ErrArchiveInvalid) {
-			t.Fatalf("restore preview accepted a private reasoning part: %v", err)
-		}
-		return
 	}
 	t.Fatal("native assistant message missing")
 }

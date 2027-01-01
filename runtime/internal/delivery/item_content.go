@@ -1,6 +1,7 @@
 package delivery
 
 import (
+	"bytes"
 	"context"
 	json "encoding/json/v2"
 	"errors"
@@ -15,25 +16,33 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
+const itemContentPrefix = "item."
+
+type itemField string
+
 const (
-	itemContentPrefix    = "item."
-	structuredResultPart = -1
-	completeBodyPart     = -2
+	inputAttachment itemField = "input"
+	agentAttachment itemField = "message"
+	toolContent     itemField = "content"
+	toolDetails     itemField = "details"
+	completeBody    itemField = "body"
 )
 
 // References authenticate a source and its bytes. They never grant access
 // to a detached copy after the item's history has been replaced.
 type itemSource struct {
 	protocol.SessionKey
-	ItemID string `json:"itemId"`
-	Part   int    `json:"part"`
-	Digest string `json:"digest"`
+	ItemID string    `json:"itemId"`
+	Field  itemField `json:"field"`
+	Part   int       `json:"part,omitzero"`
+	Digest string    `json:"digest"`
 }
 
-func (h *handler) itemReference(ctx context.Context, key protocol.SessionKey, id string, part int, meta protocol.Content, data []byte) (*protocol.Content, error) {
+func (h *handler) itemReference(ctx context.Context, source itemSource, meta protocol.Content, data []byte) (*protocol.Content, error) {
 	meta.SHA256, meta.Bytes = protocol.ContentDigest(data), strconv.Itoa(len(data))
+	source.Digest = meta.SHA256
 	var err error
-	meta.Ref, err = h.signReference(ctx, itemContentPrefix, itemSource{SessionKey: key, ItemID: id, Part: part, Digest: meta.SHA256})
+	meta.Ref, err = h.signReference(ctx, itemContentPrefix, source)
 	if err != nil {
 		return nil, err
 	}
@@ -54,50 +63,54 @@ func (h *handler) readItemContent(ctx context.Context, ref string) (operation.St
 	if err != nil {
 		return empty, protocol.ErrContentGone
 	}
-	value := operation.StagedContent{Ref: ref, Purpose: string(protocol.ContentResult), SHA256: source.Digest}
-	item, found, err := h.Queries.Item(ctx, id, source.HistoryID, itemID)
-	if err != nil && !errors.Is(err, sessions.ErrItemNotCommitted) {
-		if errors.Is(err, session.ErrNotFound) || errors.Is(err, sessions.ErrHistoryChanged) {
+	value, err := h.loadItemContent(ctx, source, id, itemID)
+	if err != nil {
+		if errors.Is(err, session.ErrNotFound) || errors.Is(err, sessions.ErrHistoryChanged) ||
+			errors.Is(err, sessions.ErrInputUnavailable) || errors.Is(err, sessions.ErrItemNotCommitted) {
 			return empty, protocol.ErrContentGone
 		}
 		return empty, err
 	}
-	call, called := item.ToolCall()
-	switch {
-	case called && source.Part >= structuredResultPart:
+	if protocol.ContentDigest(value.Data) != source.Digest {
+		return empty, protocol.ErrContentGone
+	}
+	value.Ref, value.SHA256 = ref, source.Digest
+	return value, nil
+}
+
+func (h *handler) loadItemContent(ctx context.Context, source itemSource, id identity.SessionID, itemID identity.ItemID) (operation.StagedContent, error) {
+	var empty operation.StagedContent
+	if source.Field == inputAttachment {
+		block, err := h.Queries.InputAttachment(ctx, id, source.HistoryID, itemID, source.Part)
+		if err != nil {
+			return empty, err
+		}
+		return attachmentContent(block)
+	}
+	item, found, err := h.Queries.Item(ctx, id, source.HistoryID, itemID)
+	if err != nil {
+		return empty, err
+	}
+	if !found {
+		return empty, protocol.ErrContentGone
+	}
+	value := operation.StagedContent{Purpose: string(protocol.ContentResult)}
+	switch source.Field {
+	case toolContent, toolDetails:
+		call, _ := item.ToolCall()
 		var recorded bool
-		if value.Data, value.MediaType, recorded = recordedResult(call.Invocation.Result, source.Part); !recorded {
+		if value.Data, value.MediaType, recorded = source.recordedResult(call.Invocation.Result); !recorded {
 			return empty, protocol.ErrContentGone
 		}
-	case source.Part >= 0:
-		var blocks []transcript.ContentBlock
-		if found {
-			switch body := item.Body().(type) {
-			case transcript.UserMessageBody:
-				blocks = body.Content
-			case transcript.AgentMessageBody:
-				blocks = body.Content
-			}
-		} else if errors.Is(err, sessions.ErrItemNotCommitted) {
-			input, err := h.Queries.Input(ctx, id, source.HistoryID, itemID)
-			if err != nil {
-				if errors.Is(err, sessions.ErrInputUnavailable) || errors.Is(err, session.ErrNotFound) || errors.Is(err, sessions.ErrHistoryChanged) {
-					return empty, protocol.ErrContentGone
-				}
-				return empty, err
-			}
-			blocks = input.Body.Content
-		}
-		if source.Part >= len(blocks) {
+	case agentAttachment:
+		message, _ := item.BodyView().(transcript.AgentMessageBody)
+		if source.Part < 0 || source.Part >= len(message.Content) {
 			return empty, protocol.ErrContentGone
 		}
-		block := blocks[source.Part]
-		if block.Kind != transcript.ImageContent && block.Kind != transcript.AttachmentContent {
-			return empty, protocol.ErrContentGone
-		}
-		value.Purpose = string(protocol.ContentAttachment)
-		value.Data, value.MediaType, value.Name = block.Bytes, block.MediaType, block.Name
-	case found && source.Part == completeBodyPart:
+		block := message.Content[source.Part]
+		block.Bytes = bytes.Clone(block.Bytes)
+		return attachmentContent(block)
+	case completeBody:
 		presented, err := h.items().publicItem(ctx, item)
 		if err != nil {
 			return empty, err
@@ -110,25 +123,34 @@ func (h *handler) readItemContent(ctx context.Context, ref string) (operation.St
 	default:
 		return empty, protocol.ErrContentGone
 	}
-	if protocol.ContentDigest(value.Data) != value.SHA256 {
-		return empty, protocol.ErrContentGone
-	}
 	return value, nil
 }
 
+func attachmentContent(block transcript.ContentBlock) (operation.StagedContent, error) {
+	if block.Kind != transcript.ImageContent && block.Kind != transcript.AttachmentContent {
+		return operation.StagedContent{}, protocol.ErrContentGone
+	}
+	return operation.StagedContent{
+		Purpose: string(protocol.ContentAttachment), MediaType: block.MediaType, Name: block.Name, Data: block.Bytes,
+	}, nil
+}
+
 // recordedResult is a whole result or the one part of it that a reference names.
-func recordedResult(result *tool.Result, part int) (data []byte, mediaType string, recorded bool) {
+func (source itemSource) recordedResult(result *tool.Result) (data []byte, mediaType string, recorded bool) {
 	if result == nil {
 		return nil, "", false
 	}
-	output := result.Output()
-	if part == structuredResultPart {
-		return output.Details, "application/json", len(output.Details) != 0
+	output := result.View()
+	if source.Field == toolDetails {
+		return bytes.Clone(output.Details), "application/json", len(output.Details) != 0
 	}
-	parts := output.Content
-	if part >= len(parts) {
+	parts, part := output.Content, source.Part
+	if part < 0 || part >= len(parts) {
 		return nil, "", false
 	}
 	data, mediaType = resultPartBytes(parts[part])
+	if parts[part].Media != nil {
+		data = bytes.Clone(data)
+	}
 	return data, mediaType, true
 }

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -76,7 +77,7 @@ func (s StartRun) Validate() error {
 }
 
 func (s SteerTarget) Validate() error {
-	problems := []error{protocol.ValidateSessionID(s.SessionID), protocol.ValidateRunID(s.RunID)}
+	problems := []error{identity.ValidateSession(s.SessionID), identity.ValidateRun(s.RunID)}
 	if s.HistoryID == "" || s.Condition == "" {
 		problems = append(problems, errors.New("observed history and steering condition are required"))
 	}

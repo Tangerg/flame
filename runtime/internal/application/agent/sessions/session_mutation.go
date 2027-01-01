@@ -59,6 +59,7 @@ func (c *Coordinator) DeleteSession(ctx context.Context, target DeleteTarget, co
 		})
 }
 
+// RestoreSession borrows the decoded snapshot through the commit and its reply.
 func (c *Coordinator) RestoreSession(ctx context.Context, snapshot Snapshot, expected HistoryBasis, complete operation.Reply[Info]) error {
 	sessionID := snapshot.Session.ID()
 	releaseSession, err := c.ClaimIdleSession(ctx, sessionID)

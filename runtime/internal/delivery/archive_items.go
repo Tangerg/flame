@@ -1,10 +1,13 @@
 package delivery
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
@@ -108,18 +111,11 @@ func (b blobReader) assistantBlocks(item protocol.ArchiveItem) ([]transcript.Con
 	return append(blocks, rest...), err
 }
 
-// archiveItems restores the items of an archive in their recorded order. Every
-// input, tool result and blob of the archive must belong to one of them.
 type archiveItems struct {
-	out        *sessions.Snapshot
-	runs       map[string]run.Run
-	blobs      blobReader
-	inputs     map[string]*sessions.InputRecord
-	results    map[string]protocol.ArchiveResult
-	children   map[string][]identity.RunID
-	ordinal    int64
-	referenced *archiveBlobs
-	projection itemProjection
+	out      *sessions.Snapshot
+	runs     map[string]run.Run
+	blobs    blobReader
+	children map[string][]identity.RunID
 }
 
 func restoreArchiveItems(out *sessions.Snapshot, art protocol.Archive, runs map[string]run.Run) error {
@@ -127,79 +123,53 @@ func restoreArchiveItems(out *sessions.Snapshot, art protocol.Archive, runs map[
 	if err != nil {
 		return err
 	}
-	referenced := &archiveBlobs{}
 	items := &archiveItems{
 		out: out, runs: runs, blobs: blobs,
-		inputs:   make(map[string]*sessions.InputRecord, len(art.Inputs)),
-		results:  make(map[string]protocol.ArchiveResult, len(art.ToolResults)),
 		children: make(map[string][]identity.RunID),
-
-		referenced: referenced,
-		projection: itemProjection{reference: referenced.reference, children: true},
 	}
-	openings, err := items.collectInputs(art.Inputs)
-	if err != nil {
-		return err
-	}
-	if err := items.collectChildren(art.Runs, openings); err != nil {
-		return err
-	}
-	for _, result := range art.ToolResults {
-		if _, duplicate := items.results[result.ItemID]; duplicate {
-			return fmt.Errorf("item %q: duplicate tool evidence", result.ItemID)
+	for _, record := range art.Runs {
+		if record.SpawnedByItemID != "" {
+			items.children[record.SpawnedByItemID] = append(items.children[record.SpawnedByItemID], runs[record.ID].ID())
 		}
-		items.results[result.ItemID] = result
+	}
+	unapplied := make(map[string]bool, len(art.UnappliedInputs))
+	for _, value := range art.UnappliedInputs {
+		d := value.Delivery
+		id, err := identity.ParseItem(d.UserItemID)
+		if err != nil {
+			return err
+		}
+		root, found := runs[d.RootRunID]
+		if !found || unapplied[d.UserItemID] || d.Origin != protocol.DeliverySteer {
+			return fmt.Errorf("invalid unapplied input %q", id)
+		}
+		input, err := blobs.input(value, root, id, time.Time{})
+		if err != nil {
+			return fmt.Errorf("input %q: %w", id, err)
+		}
+		if !equivalentJSON(d, presentDelivery(input)) {
+			return fmt.Errorf("input %q: invalid disposition", id)
+		}
+		unapplied[d.UserItemID] = true
+		out.Inputs = append(out.Inputs, input)
 	}
 	for _, value := range art.Items {
+		if unapplied[value.ID] {
+			return fmt.Errorf("unapplied input %q already has an item", value.ID)
+		}
 		if err := items.restore(value); err != nil {
 			return fmt.Errorf("item %q: %w", value.ID, err)
 		}
 	}
-	return items.settle()
-}
-
-// collectInputs returns the item that opened each root run.
-func (a *archiveItems) collectInputs(values []protocol.InputRecord) (map[string]string, error) {
-	openings := make(map[string]string)
-	a.out.Inputs = make([]sessions.InputRecord, len(values))
-	var sequence int64
-	for i, value := range values {
-		delivery := value.Delivery
-		record, err := a.input(value)
-		if err == nil && record.Sequence <= sequence {
-			err = errors.New("invalid order")
-		}
-		if err == nil && delivery.Origin == protocol.DeliveryOpening && openings[delivery.RootRunID] != "" {
-			err = errors.New("duplicate opening")
-		}
-		if err != nil {
-			return nil, fmt.Errorf("input %q: %w", delivery.UserItemID, err)
-		}
-		sequence = record.Sequence
-		if delivery.Origin == protocol.DeliveryOpening {
-			openings[delivery.RootRunID] = delivery.UserItemID
-		}
-		a.out.Inputs[i] = record
-		a.inputs[delivery.UserItemID] = &a.out.Inputs[i]
+	if len(blobs.used) != len(blobs.data) {
+		return errors.New("orphaned archive evidence")
 	}
-	return openings, nil
-}
-
-func (a *archiveItems) input(value protocol.InputRecord) (sessions.InputRecord, error) {
-	root, found := a.runs[value.Delivery.RootRunID]
-	if !found || !root.Lineage().IsRoot() || a.inputs[value.Delivery.UserItemID] != nil {
-		return sessions.InputRecord{}, errors.New("invalid ownership")
-	}
-	return a.blobs.input(value, root)
-}
-
-func (a *archiveItems) collectChildren(records []protocol.ArchiveRun, openings map[string]string) error {
-	for _, record := range records {
-		if record.OpeningItemID != openings[record.ID] {
-			return fmt.Errorf("run %q: inconsistent opening item", record.ID)
-		}
-		if record.SpawnedByItemID != "" {
-			a.children[record.SpawnedByItemID] = append(a.children[record.SpawnedByItemID], a.runs[record.ID].ID())
+	// A steer can be admitted well before its Item. Restore assigns new
+	// local sequences in admission order, independent of transcript order.
+	slices.SortFunc(out.Inputs, func(a, b sessions.InputRecord) int { return cmp.Compare(a.Sequence, b.Sequence) })
+	for i := 1; i < len(out.Inputs); i++ {
+		if out.Inputs[i].Sequence == out.Inputs[i-1].Sequence {
+			return errors.New("duplicate input sequence")
 		}
 	}
 	return nil
@@ -213,10 +183,6 @@ func (a *archiveItems) restore(value protocol.ArchiveItem) error {
 	if !found {
 		return fmt.Errorf("unknown run %q", value.RunID)
 	}
-	row, err := a.row(value)
-	if err != nil {
-		return err
-	}
 	if value.State == protocol.ItemOpen || value.FinishedAt.IsZero() || value.FinishedAt.Before(value.CreatedAt) {
 		return errors.New("invalid settlement")
 	}
@@ -224,6 +190,7 @@ func (a *archiveItems) restore(value protocol.ArchiveItem) error {
 	if err != nil {
 		return err
 	}
+	row := sessions.ItemRecord{Children: a.children[value.ID]}
 	snapshot := transcript.ItemSnapshot{
 		Identity: transcript.ItemIdentity{SessionID: a.out.Session.ID(), RunID: owner.ID(), ItemID: itemID, OccurredAt: value.CreatedAt},
 		Status:   transcript.ItemCompleted,
@@ -234,23 +201,19 @@ func (a *archiveItems) restore(value protocol.ArchiveItem) error {
 	if err := restoreArchiveDecision(&snapshot, value); err != nil {
 		return err
 	}
-	if err := a.restoreBody(&snapshot, value, row.Delivery); err != nil {
+	if err := a.restoreBody(&snapshot, value, owner, &row); err != nil {
 		return err
 	}
 	row.Item, err = transcript.RestoreItem(snapshot)
 	if err != nil {
 		return err
 	}
-	// The same projection as items.get checks the cross-links, decisions,
-	// submitted arguments, result bytes and displayed terminal state.
-	check, err := a.projection.publicItem(context.Background(), row)
+	// Check the same metadata that the live Item presents, without expanding
+	// the recorded output into a second set of result blocks.
+	projection := itemProjection{reference: archiveReference, children: true}
+	check, err := projection.item(context.Background(), row)
 	if err != nil {
 		return err
-	}
-	// The archived invocation owns the edit. Its optional copy on the
-	// public Item must agree whenever the archive includes it.
-	if len(value.Body.EditedArguments) == 0 {
-		check.Body.EditedArguments = nil
 	}
 	if !equivalentJSON(check.Body, value.Body) || check.State != value.State || check.Kind != value.Kind || !check.FinishedAt.Equal(value.FinishedAt) {
 		return errors.New("does not match the recorded evidence")
@@ -259,37 +222,16 @@ func (a *archiveItems) restore(value protocol.ArchiveItem) error {
 	return nil
 }
 
-// row places an item and takes the input that a user message delivers.
-func (a *archiveItems) row(value protocol.ArchiveItem) (sessions.ItemRecord, error) {
-	order, err := archiveNumber(value.Ordinal)
-	if err != nil || order <= a.ordinal {
-		return sessions.ItemRecord{}, errors.New("invalid order")
-	}
-	a.ordinal = order
-	revision, err := archiveNumber(value.Revision)
-	if err != nil || revision == 0 {
-		return sessions.ItemRecord{}, errors.New("invalid revision")
-	}
-	row := sessions.ItemRecord{Revision: revision, Children: a.children[value.ID]}
-	row.Position.Ordinal = order
-	input := a.inputs[value.ID]
-	switch {
-	case value.Kind != protocol.ItemUser && input != nil:
-		return sessions.ItemRecord{}, errors.New("input identity collides with another item")
-	case value.Kind == protocol.ItemUser:
-		if input == nil || input.RootRunID != a.runs[value.RunID].ID() || !input.AppliedAt.Equal(value.CreatedAt) {
-			return sessions.ItemRecord{}, errors.New("user message has no matching admitted input")
-		}
-		row.Delivery = input
-		delete(a.inputs, value.ID)
-	}
-	return row, nil
-}
-
-func (a *archiveItems) restoreBody(snapshot *transcript.ItemSnapshot, value protocol.ArchiveItem, delivery *sessions.InputRecord) error {
+func (a *archiveItems) restoreBody(snapshot *transcript.ItemSnapshot, value protocol.ArchiveItem, owner run.Run, row *sessions.ItemRecord) error {
 	switch value.Kind {
 	case protocol.ItemUser:
-		snapshot.Body = delivery.Body
+		record := protocol.InputRecord{Delivery: *value.Body.Delivery, Blocks: value.Body.Blocks}
+		input, err := a.blobs.input(record, owner, snapshot.Identity.ItemID, value.CreatedAt)
+		if err != nil {
+			return err
+		}
+		snapshot.Body, row.Delivery = input.Body, &input
+		a.out.Inputs = append(a.out.Inputs, input)
 		return nil
 	case protocol.ItemAssistant:
 		blocks, err := a.blobs.assistantBlocks(value)
@@ -316,49 +258,23 @@ func (a *archiveItems) restoreBody(snapshot *transcript.ItemSnapshot, value prot
 	case protocol.ItemQuestion, protocol.ItemPlanReview:
 		return restoreArchivePrompt(snapshot, value)
 	case protocol.ItemTool:
-		result, found := a.results[value.ID]
-		if !found {
-			return errors.New("missing archived invocation")
-		}
-		delete(a.results, value.ID)
-		return a.blobs.restoreTool(snapshot, value, result, a.out)
+		return a.blobs.restoreTool(snapshot, value, a.out)
 	default:
 		return errors.New("unsupported item kind")
 	}
 }
 
-// settle refuses evidence that no item has claimed.
-func (a *archiveItems) settle() error {
-	for _, input := range a.out.Inputs {
-		if _, unclaimed := a.inputs[input.ItemID.String()]; unclaimed && !input.AppliedAt.IsZero() {
-			return fmt.Errorf("input %q: missing applied message", input.ItemID)
-		}
-	}
-	for _, blob := range a.referenced.values {
-		if _, err := a.blobs.read(blob.SHA256); err != nil {
-			return err
-		}
-	}
-	if len(a.blobs.used) != len(a.blobs.data) || len(a.results) != 0 {
-		return errors.New("orphaned archive evidence")
-	}
-	return nil
-}
-
-func (b blobReader) input(value protocol.InputRecord, r run.Run) (sessions.InputRecord, error) {
+func (b blobReader) input(value protocol.InputRecord, r run.Run, item identity.ItemID, applied time.Time) (sessions.InputRecord, error) {
 	var rec sessions.InputRecord
 	d := value.Delivery
-	item, err := identity.ParseItem(d.UserItemID)
-	if err != nil {
-		return rec, err
-	}
-	rec.ItemID, rec.RootRunID, rec.AcceptedAt = item, r.ID(), d.AcceptedAt
+	rec.ItemID, rec.RootRunID, rec.AcceptedAt, rec.AppliedAt = item, r.ID(), d.AcceptedAt, applied
 	rec.RootUpdatedAt = r.UpdatedAt()
 	rec.Outcome, _ = r.Outcome()
-	rec.Sequence, err = archiveNumber(d.Sequence)
-	if err != nil || d.AcceptedAt.IsZero() {
+	sequence, err := archiveNumber(d.Sequence)
+	if err != nil || sequence == 0 || d.AcceptedAt.IsZero() || !r.Lineage().IsRoot() {
 		return rec, errors.New("invalid admission")
 	}
+	rec.Sequence = sequence
 	switch d.Origin {
 	case protocol.DeliveryOpening:
 		rec.Body.Origin = transcript.UserInputOpening
@@ -369,17 +285,11 @@ func (b blobReader) input(value protocol.InputRecord, r run.Run) (sessions.Input
 	default:
 		return rec, errors.New("invalid origin")
 	}
-	if d.Disposition == protocol.InputApplied {
-		rec.AppliedAt = d.ResolvedAt
-	}
 	switch d.Observation {
 	case protocol.ObservationIncluded:
 		rec.Evidence = sessions.InputIncluded
 	case protocol.ObservationUnknown:
 		rec.Evidence = sessions.InputDispatched
-	}
-	if !equivalentJSON(d, presentDelivery(rec)) {
-		return rec, errors.New("invalid disposition")
 	}
 	rec.Body.Content, err = b.blocks(value.Blocks)
 	if err != nil {

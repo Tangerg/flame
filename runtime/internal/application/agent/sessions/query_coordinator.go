@@ -23,6 +23,8 @@ const (
 
 type queryTranscriptReader interface {
 	TraceItems(context.Context, TrajectoryFilter, TrajectoryItems) error
+	HasInput(context.Context, identity.SessionID, identity.ItemID) (bool, error)
+	InputAttachment(context.Context, identity.SessionID, identity.ItemID, int) (transcript.ContentBlock, error)
 	LastOrdinal(context.Context, identity.SessionID) (int64, error)
 	ResultOrigins(context.Context, []string, bool) ([]ResultOrigin, error)
 	ItemsByID(context.Context, []identity.ItemID) (map[identity.ItemID]transcript.Item, error)

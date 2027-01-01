@@ -3,6 +3,7 @@ package dispatch
 import (
 	"reflect"
 
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -137,7 +138,7 @@ func resourceIDs(fields ...string) []FieldConstraint {
 	var constraints []FieldConstraint
 	for _, field := range fields {
 		constraints = append(constraints, FieldConstraint{Field: field, Kind: ConstraintNonEmpty})
-		constraints = append(constraints, boundedIdentity(field, protocol.MaximumResourceIdentityCharacters)...)
+		constraints = append(constraints, boundedIdentity(field, identity.MaximumResourceCharacters)...)
 	}
 	return constraints
 }

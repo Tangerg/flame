@@ -63,10 +63,17 @@ describe("CLI Workbench Runtime ownership", () => {
     const archive = await readArchive(original.client, sessionId);
     expect(archive.runs).toHaveLength(2);
     expect(archive.runs.map((item) => item.id)).toContain(child.runId);
-    expect(archive.toolResults.length).toBeGreaterThanOrEqual(3);
+    const calls = archive.items.filter((item) => item.kind === "tool");
+    expect(calls.length).toBeGreaterThanOrEqual(3);
+    for (const call of calls) {
+      expect(call.invocation).toBeDefined();
+    }
     expect(archive.plan?.steps).toHaveLength(2);
     expect(archive.blobs.length).toBeGreaterThan(0);
-    expect(archive.runs.some((run) => run.messageMark !== undefined)).toBe(true);
+    expect(archive.runs.find((run) => run.id === started.runId)?.messages?.length).toBeGreaterThan(
+      0,
+    );
+    expect(archive.runs.find((run) => run.id === child.runId)?.messages).toBeUndefined();
     expect((await replacement.client.sessions.list()).items).toEqual([]);
     const charges = async () =>
       (await replacement.client.usage.report({ groupBy: ["session"] })).totals;
@@ -94,7 +101,7 @@ describe("CLI Workbench Runtime ownership", () => {
     expect(again.runs).toEqual(archive.runs);
     expect(again.items.map(({ id }) => id)).toEqual(archive.items.map(({ id }) => id));
     expect(again.plan?.steps).toEqual(archive.plan?.steps);
-    expect(again.toolResults).toEqual(archive.toolResults);
+    expect(again.items.filter((item) => item.kind === "tool")).toEqual(calls);
     const opening = await client.items.get({ ...restoredKey, itemId: started.userItemId });
     if (opening.body.type !== "message") throw new Error("missing restored image message");
     expect(await openingDraft(client, opening.body.blocks)).toContainEqual(

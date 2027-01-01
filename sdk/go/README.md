@@ -87,6 +87,12 @@ session. Refresh both on `protocol.TopicPolicy`.
 
 ## Preserve evidence across calls
 
+Treat resource IDs as opaque. Use `identity.ValidateSession`,
+`identity.ValidateRun` and `identity.ValidateItem` for string fields. Use
+`identity.ParseSession`, `identity.ParseRun` and `identity.ParseItem` when
+you need the typed ID. The same `identity.MaximumResourceCharacters` limit
+applies to both forms.
+
 For a content upload, nil and zero-length data both represent an empty file.
 Read with the complete returned `protocol.Content`. Both local and remote
 reads report `protocol.ErrContentGone` for an unavailable reference.
@@ -157,7 +163,8 @@ reads report `protocol.ErrContentGone` for an unavailable reference.
   `Server` and `Name` for one of an MCP server. The name that the model calls it
   by can carry a suffix.
   Treat unknown Tool output as opaque. In a Session archive, an
-  `ArchiveResult` with no `Output` has no recorded result. Decode a present
+  Tool Item carries its `ArchiveInvocation` on `ArchiveItem.Invocation`.
+  A missing `Output` means no result was recorded. Decode a present
   `Output` as Scope's `tool.Output`. Its `Details` can hold any JSON value,
   including a JSON string or null. Its `Content` holds text or media.
   The empty output `{}` records a Tool that returned no content.

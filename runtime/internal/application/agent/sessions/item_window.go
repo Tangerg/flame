@@ -14,7 +14,6 @@ import (
 )
 
 var ErrItemNotCommitted = errors.New("sessions: input has not committed a transcript item")
-var ErrItemExceedsWindow = errors.New("sessions: the first item cannot fit in this window")
 
 // ItemRevisions selects records newer than the revision read for each ID.
 // Revisions start at one, so zero selects an item the reader hasn't seen.
@@ -27,6 +26,7 @@ type ItemFilter struct {
 	SessionID       identity.SessionID
 	HistoryID       string
 	RunID           identity.RunID
+	ItemID          identity.ItemID
 	IncludeChildren bool
 	Kinds           []string
 	Order           transcript.SequenceOrder
@@ -80,8 +80,17 @@ func (r ItemRecord) Final() bool {
 	return r.Status() != transcript.ItemRunning && !r.AwaitingAcknowledgement()
 }
 
-// An ItemConsumer returns false to leave this item for the next window.
-type ItemConsumer func(ItemRecord) (bool, error)
+// An ItemConsumer takes at least the first item. When it fills the page
+// exactly, the reader only needs to check whether another row exists.
+type ItemConsumer func(ItemRecord) (ItemStep, error)
+
+type ItemStep uint8
+
+const (
+	TakeItem ItemStep = iota
+	TakeLastItem
+	LeaveItem
+)
 
 // HistoryPage is what belongs to the items of a page: the complete trees of
 // their Runs, oldest first, and the messages that these Runs accepted and that
@@ -99,28 +108,27 @@ func (c *QueryCoordinator) Item(ctx context.Context, id identity.SessionID, hist
 		if history == "" {
 			return ErrHistoryChanged
 		}
-		if err := c.sessions.CheckHistory(ctx, id, history); err != nil {
-			return err
-		}
 		filter := ItemFilter{
-			SessionID: id, HistoryID: history, AfterRevision: ItemRevisions{itemID: 0},
+			SessionID: id, HistoryID: history, ItemID: itemID,
 			IncludeChildren: true, Order: transcript.NewestFirst,
 		}
-		_, err := c.transcript.WalkItems(ctx, filter, ItemPosition{}, 1, func(row ItemRecord) (bool, error) {
+		_, err := c.transcript.WalkItems(ctx, filter, ItemPosition{}, 1, func(row ItemRecord) (ItemStep, error) {
 			item, found = row, true
-			return true, nil
+			return TakeItem, nil
 		})
 		if err != nil || found {
 			return err
 		}
-		input, err := c.material.ReadInput(ctx, id, history, itemID)
-		if errors.Is(err, ErrInputUnavailable) {
-			return nil
+		// A hit already matched the history in the query. Distinguish a
+		// replaced history from an input awaiting publication on a miss.
+		if err := c.sessions.CheckHistory(ctx, id, history); err != nil {
+			return err
 		}
+		admitted, err := c.transcript.HasInput(ctx, id, itemID)
 		if err != nil {
 			return err
 		}
-		if input.AppliedAt.IsZero() {
+		if admitted {
 			return ErrItemNotCommitted
 		}
 		return nil
@@ -132,12 +140,12 @@ func (c *QueryCoordinator) History(ctx context.Context, filter ItemFilter, curso
 	var page HistoryPage
 	err := c.itemScope(ctx, filter, func(ctx context.Context, filter ItemFilter) error {
 		var members []identity.RunID
-		next, err := c.readItems(ctx, filter, cursor, limit, func(row ItemRecord) (bool, error) {
-			accepted, err := consume(row)
-			if accepted {
+		next, err := c.readItems(ctx, filter, cursor, limit, func(row ItemRecord) (ItemStep, error) {
+			step, err := consume(row)
+			if step != LeaveItem && err == nil {
 				members = append(members, row.RunID())
 			}
-			return accepted, err
+			return step, err
 		})
 		if err != nil {
 			return err

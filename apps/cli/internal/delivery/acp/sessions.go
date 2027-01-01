@@ -6,7 +6,7 @@ import (
 
 	"github.com/Tangerg/acp"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 func (a *agent) newSession(ctx context.Context, _ *acp.AgentConn, request *acp.NewSessionRequest) (*acp.NewSessionResponse, error) {
@@ -66,7 +66,7 @@ func (a *agent) openSession(ctx context.Context, id acp.SessionID, cwd string, s
 	if err := checkSessionServers(servers); err != nil {
 		return conversation.View{}, err
 	}
-	if err := protocol.ValidateSessionID(string(id)); err != nil {
+	if err := identity.ValidateSession(string(id)); err != nil {
 		return conversation.View{}, invalidParams("invalid session identifier")
 	}
 	resolved, err := a.runtime.Resolve(ctx, cwd)

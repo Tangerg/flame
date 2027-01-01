@@ -9,6 +9,8 @@ import (
 
 func (s *SessionStore) TrajectoryExportSize(ctx context.Context, sessionID identity.SessionID) (records, bytes int64, err error) {
 	return scopedPair(ctx, s.db.read, func(ctx context.Context) (records, bytes int64, err error) {
+		// Count each attachment at its base64 size in the export budget,
+		// independently of its binary storage.
 		const query = `SELECT COALESCE(SUM(records), 0), COALESCE(SUM(bytes), 0) FROM (
 		SELECT COUNT(*) records, SUM(octet_length(title) + COALESCE(octet_length(` + workspaceAddress + `),0)
 			+ octet_length(id) + octet_length(parent_id) + octet_length(reasoning_effort)
@@ -16,7 +18,9 @@ func (s *SessionStore) TrajectoryExportSize(ctx context.Context, sessionID ident
 		UNION ALL SELECT COUNT(*), SUM(octet_length(message)) FROM messages WHERE session_id = ?1
 		UNION ALL SELECT COUNT(*), SUM(octet_length(h.payload) + octet_length(h.item_id)
 			+ octet_length(h.run_id) + octet_length(h.session_id)
-			+ COALESCE(octet_length(i.origin) + octet_length(i.blocks), 0))
+			+ COALESCE(octet_length(i.origin) + octet_length(i.blocks)
+				+ (SELECT COALESCE(SUM(((octet_length(m.data) + 2) / 3) * 4), 0)
+			   FROM input_media m WHERE m.item_id=i.item_id), 0))
 			` + storedTranscriptFrom + ` WHERE h.session_id = ?1
 		UNION ALL SELECT COUNT(*), SUM(COALESCE(octet_length(ending),0)
 			+ COALESCE(octet_length(imported_usage),0) + octet_length(capabilities)

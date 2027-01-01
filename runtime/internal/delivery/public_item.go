@@ -16,28 +16,30 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/question"
 	"github.com/Tangerg/scope/core/content"
 	"github.com/Tangerg/scope/core/media"
 )
 
 type itemProjection struct {
 	// reference addresses data, one part of an item. meta gives its purpose, media
-	// type and name.
-	reference func(ctx context.Context, key protocol.SessionKey, itemID string, part int, meta protocol.Content, data []byte) (*protocol.Content, error)
+	// type and name. The referenced bytes are read-only.
+	reference func(ctx context.Context, source itemSource, meta protocol.Content, data []byte) (*protocol.Content, error)
 	children  bool
 }
 
 func (h *handler) items() itemProjection {
 	return itemProjection{reference: h.itemReference, children: true}
 }
-func (p itemProjection) blocks(ctx context.Context, key protocol.SessionKey, id string, parts []transcript.ContentBlock) ([]protocol.Block, error) {
+func (p itemProjection) blocks(ctx context.Context, source itemSource, parts []transcript.ContentBlock) ([]protocol.Block, error) {
 	blocks := make([]protocol.Block, 0, len(parts))
 	for index, part := range parts {
 		switch part.Kind {
 		case transcript.TextContent:
 			blocks = append(blocks, protocol.Block{Kind: protocol.BlockText, Text: part.Text})
 		case transcript.ImageContent, transcript.AttachmentContent:
-			ref, err := p.reference(ctx, key, id, index, protocol.Content{Purpose: protocol.ContentAttachment, MediaType: part.MediaType, Name: part.Name}, part.Bytes)
+			source.Part = index
+			ref, err := p.reference(ctx, source, protocol.Content{Purpose: protocol.ContentAttachment, MediaType: part.MediaType, Name: part.Name}, part.Bytes)
 			if err != nil {
 				return nil, err
 			}
@@ -71,9 +73,25 @@ func itemKey(row sessions.ItemRecord) protocol.SessionKey {
 }
 
 func (p itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord) (protocol.Item, error) {
+	out, err := p.item(ctx, row)
+	if err != nil {
+		return out, err
+	}
+	out.Ordinal = strconv.FormatInt(row.Position.Ordinal, 10)
+	out.Revision = strconv.FormatInt(row.Revision, 10)
+	if call, ok := row.ToolCall(); ok && out.Body.Type == protocol.BodyTool && call.Invocation.Result != nil {
+		out.Body.Result, out.Body.Structured, out.Body.ResultRef, err = p.resultContent(ctx, out.SessionKey, out.ID, *call.Invocation.Result)
+		if err != nil {
+			return out, err
+		}
+	}
+	out.EvidenceDigest, err = itemEvidenceDigest(out)
+	return out, err
+}
+
+func (p itemProjection) item(ctx context.Context, row sessions.ItemRecord) (protocol.Item, error) {
 	out := protocol.Item{
 		SessionKey: itemKey(row), ID: row.ID().String(), RunID: row.RunID().String(),
-		Ordinal: strconv.FormatInt(row.Position.Ordinal, 10), Revision: strconv.FormatInt(row.Revision, 10),
 		State: protocol.ItemSettled, CreatedAt: row.OccurredAt(), FinishedAt: row.OccurredAt(),
 	}
 	switch row.Status() {
@@ -84,15 +102,15 @@ func (p itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord)
 	}
 	body := &out.Body
 	var err error
-	switch stored := row.Body().(type) {
+	switch stored := row.BodyView().(type) {
 	case transcript.UserMessageBody:
 		out.Kind, body.Type = protocol.ItemUser, protocol.BodyMessage
 		body.Delivery = new(presentDelivery(*row.Delivery))
-		body.Blocks, err = p.blocks(ctx, out.SessionKey, out.ID, stored.Content)
+		body.Blocks, err = p.blocks(ctx, itemSource{SessionKey: out.SessionKey, ItemID: out.ID, Field: inputAttachment}, stored.Content)
 	case transcript.AgentMessageBody:
 		out.Kind, body.Type = protocol.ItemAssistant, protocol.BodyMessage
 		body.Phase = messagePhases.mustWire(cmp.Or(stored.Phase, transcript.MessageCommentary))
-		body.Blocks, err = p.blocks(ctx, out.SessionKey, out.ID, stored.Content)
+		body.Blocks, err = p.blocks(ctx, itemSource{SessionKey: out.SessionKey, ItemID: out.ID, Field: agentAttachment}, stored.Content)
 	case transcript.ToolCallBody:
 		out.Kind = protocol.ItemTool
 		out.FinishedAt = stored.FinishedAt
@@ -129,16 +147,13 @@ func (p itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord)
 		if stored.OutcomeUnknown() {
 			body.Effects = append(body.Effects, presentEffect(row.Item))
 		}
-		if inv.Result != nil {
-			body.Result, body.Structured, body.ResultRef, err = p.resultContent(ctx, out.SessionKey, out.ID, *inv.Result)
-		}
 	case transcript.QuestionBody:
 		if review := stored.Question.Review; review != nil {
 			out.Kind, body.Type = protocol.ItemPlanReview, protocol.BodyPlanReview
 			body.Plan = presentPlan(out.SessionID, review.Proposal)
 		} else {
 			out.Kind, body.Type = protocol.ItemQuestion, protocol.BodyQuestion
-			body.Asker, body.Fields = stored.Question.Asker, stored.Question.Fields
+			body.Asker, body.Fields = stored.Question.Asker.Clone(), question.CloneAll(stored.Question.Fields)
 		}
 		out.FinishedAt = row.Decision().At
 		if row.Status() == transcript.ItemIncomplete {
@@ -155,9 +170,6 @@ func (p itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord)
 	}
 	if row.Decision().By != "" && body.Type != protocol.BodyRestricted {
 		body.Resolution = new(presentResolution(row.Item))
-	}
-	if err == nil {
-		out.EvidenceDigest, err = itemEvidenceDigest(out)
 	}
 	return out, err
 }
@@ -265,7 +277,7 @@ func excerpt(data []byte, limit int) string {
 }
 
 func (p itemProjection) resultContent(ctx context.Context, key protocol.SessionKey, id string, result tool.Result) ([]protocol.Block, jsontext.Value, *protocol.Content, error) {
-	output := result.Output()
+	output := result.View()
 	if parts := output.Content; len(parts) != 0 {
 		blocks := make([]protocol.Block, len(parts))
 		for index, part := range parts {
@@ -278,34 +290,29 @@ func (p itemProjection) resultContent(ctx context.Context, key protocol.SessionK
 	}
 	data := output.Details
 	if len(data) <= inlineResultBytes {
-		return []protocol.Block{}, jsontext.Value(data), nil, nil
+		return []protocol.Block{}, jsontext.Value(data).Clone(), nil, nil
 	}
-	ref, err := p.reference(ctx, key, id, structuredResultPart, protocol.Content{Purpose: protocol.ContentResult, MediaType: "application/json"}, data)
+	ref, err := p.reference(ctx, itemSource{SessionKey: key, ItemID: id, Field: toolDetails}, protocol.Content{Purpose: protocol.ContentResult, MediaType: "application/json"}, data)
 	return []protocol.Block{}, nil, ref, err
 }
 
 func (p itemProjection) resultPart(ctx context.Context, key protocol.SessionKey, id string, index int, part content.Block) (protocol.Block, error) {
-	data, mediaType := resultPartBytes(part)
-	if part.Media == nil {
-		return p.resultText(ctx, key, id, index, data)
+	if part.Media == nil && len(part.Text) <= inlineResultBytes {
+		return protocol.Block{Kind: protocol.BlockText, Text: part.Text}, nil
 	}
-	if part.Media.Source.Kind != media.SourceBytes {
+	if part.Media != nil && part.Media.Source.Kind != media.SourceBytes {
 		return protocol.Block{Kind: protocol.BlockText, Text: flamemodel.DescribeMedia(part.Media)}, nil
+	}
+	data, mediaType := resultPartBytes(part)
+	ref, err := p.reference(ctx, itemSource{SessionKey: key, ItemID: id, Field: toolContent, Part: index}, protocol.Content{Purpose: protocol.ContentResult, MediaType: mediaType}, data)
+	if part.Media == nil {
+		return protocol.Block{Kind: protocol.BlockExcerpt, Text: excerpt(data, 1024), Content: ref}, err
 	}
 	kind := protocol.BlockAttachment
 	if part.Media.Type().TopLevel() == media.TopLevelImage {
 		kind = protocol.BlockImage
 	}
-	ref, err := p.reference(ctx, key, id, index, protocol.Content{Purpose: protocol.ContentResult, MediaType: mediaType}, data)
 	return protocol.Block{Kind: kind, Content: ref, Label: part.Media.Name}, err
-}
-
-func (p itemProjection) resultText(ctx context.Context, key protocol.SessionKey, id string, part int, text []byte) (protocol.Block, error) {
-	if len(text) <= inlineResultBytes {
-		return protocol.Block{Kind: protocol.BlockText, Text: string(text)}, nil
-	}
-	ref, err := p.reference(ctx, key, id, part, protocol.Content{Purpose: protocol.ContentResult, MediaType: textMediaType}, text)
-	return protocol.Block{Kind: protocol.BlockExcerpt, Text: excerpt(text, 1024), Content: ref}, err
 }
 
 func (h *handler) resultRecord(ctx context.Context, row sessions.ItemRecord) (protocol.ResultRecord, error) {

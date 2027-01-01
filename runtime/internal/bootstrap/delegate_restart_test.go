@@ -191,14 +191,16 @@ func assertPartialRoundAfterCancellation(t *testing.T, artifact *protocol.Archiv
 func archivedToolResults(t *testing.T, artifact *protocol.Archive) []chat.ToolResult {
 	t.Helper()
 	var results []chat.ToolResult
-	for _, raw := range artifact.Messages {
-		var message chat.Message
-		if err := json.Unmarshal(raw.Payload, &message); err != nil {
-			t.Fatal(err)
-		}
-		for _, part := range message.Parts {
-			if part.ToolResult != nil {
-				results = append(results, *part.ToolResult)
+	for _, recorded := range artifact.Runs {
+		for _, raw := range recorded.Messages {
+			var message chat.Message
+			if err := json.Unmarshal(raw, &message); err != nil {
+				t.Fatal(err)
+			}
+			for _, part := range message.Parts {
+				if part.ToolResult != nil {
+					results = append(results, *part.ToolResult)
+				}
 			}
 		}
 	}

@@ -14,6 +14,35 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 )
 
+func TestHistoryPageStopsBeforeAnUnreadableEarlierItem(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("FLAME_HOME", home)
+	ctx := t.Context()
+	_, api, _ := openProtocolRuntime(t, newReplyStub("Latest reply"))
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+		SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home), Title: "Reopen history"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Opening"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	awaitBoundary(t, events, "completed reply")
+	execRuntimeSQL(t, home, `UPDATE session_inputs SET blocks='[]'`)
+
+	request := protocol.ListItemsRequest{SessionKey: session.Key(), ItemReadWindow: protocol.ItemReadWindow{ItemBytes: new(1)}}
+	page, err := api.query[*protocol.ItemPage](ctx, "items.list", request)
+	if err != nil || len(page.Data) != 1 || page.Data[0].Kind != protocol.ItemAssistant || page.NextCursor == "" {
+		t.Fatalf("reopen the latest reply: %+v, %v", page, err)
+	}
+	request.Cursor = page.NextCursor
+	if _, err := api.query[*protocol.ItemPage](ctx, "items.list", request); !errors.Is(err, protocol.ErrInternal) {
+		t.Fatalf("read the damaged opening: %v", err)
+	}
+}
+
 func TestSessionSnapshotReopensHistoryWithinAnItemWindow(t *testing.T) {
 	workspace := t.TempDir()
 	t.Setenv("FLAME_HOME", workspace)
@@ -215,7 +244,7 @@ func TestSessionSnapshotKeepsQueuedInputsWithTheirRun(t *testing.T) {
 	gate, release := context.WithCancel(ctx)
 	defer release()
 	model := &materialWindowModel{reply: newReplyStub("answer"), holding: make(chan struct{}), release: gate.Done()}
-	_, api, _ := openProtocolRuntime(t, model)
+	host, api, _ := openProtocolRuntime(t, model)
 	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home)}})
 	if err != nil {
 		t.Fatal(err)
@@ -233,7 +262,16 @@ func TestSessionSnapshotKeepsQueuedInputsWithTheirRun(t *testing.T) {
 	model.holdNext.Store(true)
 	active, events := start("next")
 	waitForSignal(t, model.holding, "live model call")
-	steer := steerRequest(t, ctx, api, session.Key(), active.RunID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "use the new context"}})
+	endpoint := host.Endpoint()
+	upload := protocol.Upload{Scope: endpoint.Scope(ctx), Key: fixtureCommandKey("queued-photo"), Purpose: protocol.ContentAttachment, MediaType: "image/png", Data: []byte("photo")}
+	staged, _, err := endpoint.StageContent(ctx, upload, upload.Key, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	steer := steerRequest(t, ctx, api, session.Key(), active.RunID, []protocol.InputBlock{
+		{Kind: protocol.InputText, Text: "use the new context"},
+		{Kind: protocol.InputImage, Ref: staged.Value.Ref, SHA256: staged.Value.SHA256, Alt: "photo"},
+	})
 	queued, err := api.command[*protocol.Delivery](ctx, "runs.steer", steer)
 	if err != nil {
 		t.Fatal(err)
@@ -246,15 +284,29 @@ func TestSessionSnapshotKeepsQueuedInputsWithTheirRun(t *testing.T) {
 		}
 		return view
 	}
-	if inputs := read(active.RunID).Items.Inputs; len(inputs) != 1 || inputs[0].Delivery.UserItemID != queued.UserItemID {
+	inputs := read(active.RunID).Items.Inputs
+	if len(inputs) != 1 || inputs[0].Delivery.UserItemID != queued.UserItemID {
 		t.Fatalf("active tree lost the queued input %s: %+v", queued.UserItemID, inputs)
 	}
+	if len(inputs[0].Blocks) != 2 || inputs[0].Blocks[1].Content == nil {
+		t.Fatalf("queued attachment missing: %+v", inputs[0].Blocks)
+	}
+	ref := inputs[0].Blocks[1].Content.Ref
+	checkPhoto := func() {
+		t.Helper()
+		photo, err := endpoint.ReadContent(ctx, ref)
+		if err != nil || string(photo.Data) != "photo" {
+			t.Fatalf("read queued photo: %q, %v", photo.Data, err)
+		}
+	}
+	checkPhoto()
 	previous := read(earlier.RunID)
 	if previous.Info.ActiveRootID != active.RunID || len(previous.Items.Inputs) != 0 {
 		t.Errorf("earlier tree shows active root %q and %d unrelated inputs", previous.Info.ActiveRootID, len(previous.Items.Inputs))
 	}
 	release()
 	awaitBoundary(t, events, "steered turn")
+	checkPhoto()
 }
 
 type materialWindowModel struct {

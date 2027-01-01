@@ -55,6 +55,8 @@ type DecisionStamp struct {
 	ProposalDigest string             `json:"proposalDigest,omitempty"`
 }
 
+// Item is immutable. BodyView, InputAdmission, Question and ToolCall borrow
+// its contents. Copy mutable data before passing it to a writer.
 type Item struct {
 	decision DecisionStamp
 	identity ItemIdentity
@@ -81,17 +83,17 @@ func (i Item) InputAdmission() (UserMessageBody, bool) {
 	if !ok || body.Origin == UserInputSteer {
 		return UserMessageBody{}, false
 	}
-	return body.Clone(), true
+	return body, true
 }
 
 func NewUserMessage(id ItemIdentity, origin UserInputOrigin, content []ContentBlock) (Item, error) {
-	return RestoreItem(ItemSnapshot{Identity: id, Status: ItemCompleted, Body: UserMessageBody{Origin: origin, Content: content}})
+	return RestoreItem(ItemSnapshot{Identity: id, Status: ItemCompleted, Body: UserMessageBody{Origin: origin, Content: CloneContent(content)}})
 }
 
 func NewAgentMessage(id ItemIdentity, phase MessagePhase, content []ContentBlock) (Item, error) {
 	return RestoreItem(ItemSnapshot{
 		Identity: id, Status: ItemCompleted,
-		Body: AgentMessageBody{Phase: phase, Content: content},
+		Body: AgentMessageBody{Phase: phase, Content: CloneContent(content)},
 	})
 }
 
@@ -114,7 +116,7 @@ func NewIncompleteReasoning(id ItemIdentity, text string) (Item, error) {
 }
 
 func NewQuestion(id ItemIdentity, question Question) (Item, error) {
-	return RestoreItem(ItemSnapshot{Identity: id, Status: ItemRunning, Body: QuestionBody{Question: question}})
+	return RestoreItem(ItemSnapshot{Identity: id, Status: ItemRunning, Body: QuestionBody{Question: question.Clone()}})
 }
 
 func (d DecisionStamp) questionStatus() ItemStatus {
@@ -138,10 +140,11 @@ func NewToolCall(id ItemIdentity, invocation ToolInvocation) (Item, error) {
 func NewCompaction(id ItemIdentity, summary conversation.Compaction) (Item, error) {
 	return RestoreItem(ItemSnapshot{
 		Identity: id, Status: ItemCompleted,
-		Body: CompactionBody{summary},
+		Body: CompactionBody{summary.Clone()},
 	})
 }
 
+// RestoreItem takes ownership of the decoded snapshot.
 func RestoreItem(snapshot ItemSnapshot) (Item, error) {
 	switch snapshot.Body.(type) {
 	case nil:
@@ -151,27 +154,23 @@ func RestoreItem(snapshot ItemSnapshot) (Item, error) {
 		return Item{}, errors.New("transcript: item body must be a value variant")
 	}
 	snapshot.Identity.OccurredAt = snapshot.Identity.OccurredAt.UTC()
-	item := Item{decision: snapshot.Decision, identity: snapshot.Identity, status: snapshot.Status, body: snapshot.Body.clone()}
+	item := Item{decision: snapshot.Decision, identity: snapshot.Identity, status: snapshot.Status, body: snapshot.Body}
 	if err := item.validate(); err != nil {
 		return Item{}, err
 	}
 	return item, nil
 }
 
-func (i Item) Snapshot() ItemSnapshot {
-	return ItemSnapshot{Decision: i.decision, Identity: i.identity, Status: i.status, Body: i.Body()}
-}
-
 func (i Item) Fork(sessionID identity.SessionID, runID identity.RunID, itemID identity.ItemID) (Item, error) {
 	if i.status == ItemRunning {
 		return Item{}, errors.New("transcript: only a terminal item can be forked")
 	}
-	snapshot := i.Snapshot()
-	snapshot.Decision.SegmentID = identity.SegmentID{}
-	snapshot.Identity.SessionID = sessionID
-	snapshot.Identity.RunID = runID
-	snapshot.Identity.ItemID = itemID
-	return RestoreItem(snapshot)
+	i.identity.SessionID, i.identity.RunID, i.identity.ItemID = sessionID, runID, itemID
+	if err := i.identity.Validate(); err != nil {
+		return Item{}, err
+	}
+	i.decision.SegmentID = identity.SegmentID{}
+	return i, nil
 }
 
 func (i Item) CompleteToolCall(
@@ -324,7 +323,7 @@ func (i Item) settleToolCall(
 	}
 	var blob *ToolResultBlob
 	if offload != nil {
-		invocation.Offload = &offload.Ref
+		invocation.Offload = new(offload.Ref)
 		body := ToolResultBlob{ID: offload.Ref.ID, SessionID: i.SessionID(), Body: offload.Body, CreatedAt: finishedAt.UTC()}
 		if err := body.Validate(); err != nil {
 			return Replacement{}, err
@@ -335,6 +334,9 @@ func (i Item) settleToolCall(
 	// the original proposal and records any approved replacement in its decision.
 	if call.Approval != nil {
 		invocation.Input = call.Invocation.Input
+	}
+	if invocation.Result != nil {
+		invocation.Result = new(*invocation.Result)
 	}
 	call.Invocation = invocation
 	call.FinishedAt = finishedAt.UTC()
@@ -414,7 +416,7 @@ func (i Item) Status() ItemStatus            { return i.status }
 func (i Item) OccurredAt() time.Time         { return i.identity.OccurredAt }
 func (i Item) Kind() ItemKind                { return i.body.Kind() }
 
-func (i Item) Body() Body { return i.body.clone() }
+func (i Item) BodyView() Body { return i.body }
 
 func (i Item) ToolFailure() (tool.Failure, bool) {
 	call, ok := i.body.(ToolCallBody)
@@ -426,18 +428,12 @@ func (i Item) ToolFailure() (tool.Failure, bool) {
 
 func (i Item) ToolCall() (ToolCallBody, bool) {
 	call, ok := i.body.(ToolCallBody)
-	if !ok {
-		return ToolCallBody{}, false
-	}
-	return call.cloned(), true
+	return call, ok
 }
 
 func (i Item) Question() (Question, bool) {
 	prompt, ok := i.body.(QuestionBody)
-	if !ok {
-		return Question{}, false
-	}
-	return prompt.Question.Clone(), true
+	return prompt.Question, ok
 }
 
 func (i Item) Equal(other Item) bool {

@@ -3133,14 +3133,28 @@ func (m MCPAuthorization) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (a ArchiveItem) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("id", a.ID),
+		nonEmptyText("runId", a.RunID),
+		requiredWhen(object.equals("kind", "user"), "body.delivery", object),
+		requiredWhen(object.equals("kind", "tool"), "invocation", object),
+		forbiddenWhen(object.equals("kind", "tool"), "body.result", object),
+		forbiddenWhen(object.equals("kind", "tool"), "body.structured", object),
+		forbiddenWhen(object.equals("kind", "tool"), "body.resultRef", object),
+		allowedValuesWhen(object.present("invocation"), "kind", object, []string{"tool"}),
+	)
+	return violations
+}
+
 func (a ArchiveRun) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		nonEmptyText("id", a.ID),
 		nonEmptyText("rootRunId", a.RootRunID),
 		requiredWhen(object.present("parentRunId"), "spawnedByItemId", object),
-		forbiddenWhen(object.present("parentRunId"), "openingItemId", object),
-		forbiddenWhen(object.present("parentRunId"), "messageMark", object),
+		forbiddenWhen(object.present("parentRunId"), "messages", object),
 		requiredWhen(object.present("spawnedByItemId"), "parentRunId", object),
 	)
 	return violations
@@ -3601,31 +3615,19 @@ func (a ArchiveSession) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (a ArchiveItem) validateWire(object wireObject) []FieldError {
+func (a ArchiveInvocation) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("name", a.Name),
+	)
+	return violations
+}
+
+func (a ArchiveOffload) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		nonEmptyText("id", a.ID),
-		nonEmptyText("runId", a.RunID),
-		nonEmptyText("ordinal", a.Ordinal),
-		nonEmptyText("revision", a.Revision),
-	)
-	return violations
-}
-
-func (a ArchiveResult) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("itemId", a.ItemID),
-	)
-	return violations
-}
-
-func (m ModelMessage) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("index", m.Index),
-		nonEmptyText("role", m.Role),
-		nonEmptyText("rootRunId", m.RootRunID),
+		nonEmptyText("sha256", a.SHA256),
 	)
 	return violations
 }

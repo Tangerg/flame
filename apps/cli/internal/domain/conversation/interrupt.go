@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/question"
 )
@@ -90,7 +91,7 @@ func InterruptsEqual(left, right []Interrupt) bool {
 }
 
 func (t ReviewTarget) validate() error {
-	return errors.Join(protocol.ValidateRunID(t.RunID), protocol.ValidateItemID(t.ItemID))
+	return errors.Join(identity.ValidateRun(t.RunID), identity.ValidateItem(t.ItemID))
 }
 
 func (a Approval) Heading() string { return a.Title }

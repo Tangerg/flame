@@ -26,7 +26,7 @@ const itemKindSQL = `CASE h.kind
     END`
 
 func itemRecordSQL(columns string) string {
-	return `SELECT h.seq,h.revision,s.history_id,` + columns + `,
+	return `SELECT ` + columns + `,h.seq,h.revision,s.history_id,
     COALESCE(i.seq,0),COALESCE(i.accepted_at,0),r.updated_at,r.outcome,` + inputEvidence + `,
     (SELECT json_group_array(child.run_id ORDER BY child.seq) FROM runs child
      WHERE child.parent_run_id=h.run_id AND child.spawned_by_item_id=h.item_id)
@@ -94,6 +94,10 @@ func (t *TranscriptStore) walkItems(ctx context.Context, columns string, f sessi
 	if !f.SessionID.IsZero() {
 		query += " AND h.session_id=? AND s.history_id=?"
 		args = append(args, f.SessionID, f.HistoryID)
+	}
+	if !f.ItemID.IsZero() {
+		query += " AND h.item_id=?"
+		args = append(args, f.ItemID)
 	}
 	if f.Beyond > 0 {
 		query += " AND h.seq>?"
@@ -174,35 +178,34 @@ func (t *TranscriptStore) walkItems(ctx context.Context, columns string, f sessi
 		if count == limit {
 			return last, nil
 		}
-		row, err := readItemRecord(rows)
+		row, err := t.readItemRecord(ctx, rows)
 		if err != nil {
 			return sessions.ItemPosition{}, err
 		}
-		accepted, err := visit(row)
+		step, err := visit(row)
 		if err != nil {
 			return sessions.ItemPosition{}, err
 		}
-		if !accepted {
-			if count == 0 {
-				return sessions.ItemPosition{}, sessions.ErrItemExceedsWindow
-			}
+		switch step {
+		case sessions.LeaveItem:
 			return last, nil
+		case sessions.TakeLastItem:
+			limit = count + 1
 		}
 		last = row.Position
 	}
 	return sessions.ItemPosition{}, rows.Err()
 }
 
-func readItemRecord(row scanRow) (sessions.ItemRecord, error) {
+func (t *TranscriptStore) readItemRecord(ctx context.Context, row scanRow) (sessions.ItemRecord, error) {
 	var out sessions.ItemRecord
 	var stored storedTranscriptRow
 	var input sessions.InputRecord
 	var accepted, updated int64
 	var children string
-	values := []any{&out.Position.Ordinal, &out.Revision, &out.HistoryID}
-	values = append(values, stored.fields()...)
-	values = append(values, &stored.displayBody, &input.Sequence, &accepted, &updated, &input.Outcome, &input.Evidence, &children)
-	if err := row.Scan(values...); err != nil {
+	values := append(stored.itemFields(), &stored.displayBody, &out.Position.Ordinal, &out.Revision, &out.HistoryID,
+		&input.Sequence, &accepted, &updated, &input.Outcome, &input.Evidence, &children)
+	if err := t.db.scanInputBody(ctx, row, &stored.ItemID, &stored.input, values...); err != nil {
 		return out, fmt.Errorf("persistence: scan item record %q: %w", stored.ItemID, err)
 	}
 	item, err := stored.restore()
@@ -218,7 +221,7 @@ func readItemRecord(row scanRow) (sessions.ItemRecord, error) {
 		}
 		input.RootRunID = item.RunID()
 		input.ItemID = item.ID()
-		input.Body = transcript.UserMessageBody{Origin: stored.inputOrigin, Content: *stored.inputBlocks}
+		input.Body = stored.input
 		input.AcceptedAt = time.Unix(0, accepted).UTC()
 		input.AppliedAt = item.OccurredAt()
 		input.RootUpdatedAt = time.Unix(0, updated).UTC()

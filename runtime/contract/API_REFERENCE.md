@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.d542f98269ba537db959526e3c03bab31728a0d080de9adb48249ca59f141d2d` · 136 methods
+Protocol `flame.rpc.6dab547ff0714b995ff5e0e6aaeac5b58abaa509bda9e0776c62e227eec1f1ee` · 136 methods
 
 ## Methods
 
@@ -703,14 +703,11 @@ TypeScript validator from this single registry projection.
 | `ArchiveSession` | `inheritedThrough` | `maxLength(256)` |
 | `ArchiveItem` | `id` | `nonEmpty` |
 | `ArchiveItem` | `runId` | `nonEmpty` |
-| `ArchiveItem` | `ordinal` | `nonEmpty` |
-| `ArchiveItem` | `revision` | `nonEmpty` |
 | `ArchiveRun` | `id` | `nonEmpty` |
 | `ArchiveRun` | `rootRunId` | `nonEmpty` |
-| `ArchiveResult` | `itemId` | `nonEmpty` |
-| `ModelMessage` | `index` | `nonEmpty` |
-| `ModelMessage` | `role` | `nonEmpty` |
-| `ModelMessage` | `rootRunId` | `nonEmpty` |
+| `ArchiveInvocation` | `name` | `nonEmpty` |
+| `ArchiveOffload` | `id` | `nonEmpty` |
+| `ArchiveOffload` | `sha256` | `nonEmpty` |
 | `ArchiveBlob` | `sha256` | `nonEmpty` |
 | `ArchiveBlob` | `bytes` | `nonEmpty` |
 | `ArchiveBlob` | `mediaType` | `nonEmpty` |
@@ -1403,6 +1400,8 @@ enforced by a validator — a frame-local check cannot see the whole system.
   - maintained by: `content.stage`, `commands.get`, `commands.retire`
 - **`run_receipts_identify_the_admitted_history`** — Run command receipts retain the Session, History, Run and any admitted input Item even after removal. Restoring the same IDs in a new history cannot transfer an earlier admission.
   - maintained by: `runs.start`, `sessions.compact`, `runs.steer`, `runs.respond`, `runs.cancel`, `commands.get`, `history.restore`, `history.rollback`
+- **`admission_retains_each_attachment`** — Each attachment of an admitted input remains readable after upload expiry, before and after Item publication, even if another attachment is damaged. Removing the Run or replacing the history retires those references.
+  - maintained by: `runs.start`, `runs.steer`, `runs.respond`, `inputs.get`, `items.get`, `content.read`, `history.rollback`, `sessions.delete`, `history.restore`
 - **`requested_compaction_is_a_run`** — A compaction that someone asks for opens a Run of its own. Its summary and its end commit together. When it is stopped or fails, the conversation stays as it was.
   - maintained by: `sessions.compact`, `sessions.watch`, `runs.get`, `runs.cancel`
 - **`receipt_verification_is_independent_of_disclosure`** — The original provider alone can prove a dispatched command. A withdrawn installation or a host checking another component can attest the decision without obtaining its body or permission to dispatch.

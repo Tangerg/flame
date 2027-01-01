@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
-	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 var (
@@ -83,7 +83,7 @@ func checkQueued(key string, prompt authoring.Prompt) error {
 	if (prompt.Opening != nil) != (key == string(prompt.ID)) {
 		return errors.New("prompt waits in the queue of another session")
 	}
-	return errors.Join(protocol.ValidateSessionID(key), prompt.Validate())
+	return errors.Join(identity.ValidateSession(key), prompt.Validate())
 }
 
 func (q *Queue) View(key string) QueueView {

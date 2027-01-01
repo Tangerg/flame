@@ -179,13 +179,15 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 		t.Fatalf("exported archive present = %t, %v", exported != nil, err)
 	}
 	var applied []string
-	for _, encoded := range exported.Messages {
-		var message chat.Message
-		if err := json.Unmarshal(encoded.Payload, &message); err != nil {
-			t.Fatal(err)
-		}
-		if message.Role == chat.RoleUser && slices.Contains(expectedInputs, message.Text()) {
-			applied = append(applied, message.Text())
+	for _, recorded := range exported.Runs {
+		for _, encoded := range recorded.Messages {
+			var message chat.Message
+			if err := json.Unmarshal(encoded, &message); err != nil {
+				t.Fatal(err)
+			}
+			if message.Role == chat.RoleUser && slices.Contains(expectedInputs, message.Text()) {
+				applied = append(applied, message.Text())
+			}
 		}
 	}
 	if !slices.Equal(applied, expectedInputs) {

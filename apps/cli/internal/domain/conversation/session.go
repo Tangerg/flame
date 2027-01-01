@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -113,7 +114,7 @@ type UpdateSession struct {
 }
 
 func (u UpdateSession) Validate() error {
-	if err := protocol.ValidateSessionID(u.SessionID); err != nil {
+	if err := identity.ValidateSession(u.SessionID); err != nil {
 		return fmt.Errorf("session update: %w", err)
 	}
 	if u.Title == nil && u.Workspace == nil {
@@ -138,11 +139,11 @@ type ForkSession struct {
 }
 
 func (f ForkSession) Validate() error {
-	if err := protocol.ValidateSessionID(f.SessionID); err != nil {
+	if err := identity.ValidateSession(f.SessionID); err != nil {
 		return fmt.Errorf("session fork: %w", err)
 	}
 	if f.FromRunID != "" {
-		if err := protocol.ValidateRunID(f.FromRunID); err != nil {
+		if err := identity.ValidateRun(f.FromRunID); err != nil {
 			return fmt.Errorf("session fork: %w", err)
 		}
 	}
@@ -164,7 +165,7 @@ func (c Card) Deletion() DeleteSession {
 }
 
 func (d DeleteSession) Validate() error {
-	if err := protocol.ValidateSessionID(d.SessionID); err != nil {
+	if err := identity.ValidateSession(d.SessionID); err != nil {
 		return fmt.Errorf("delete session: %w", err)
 	}
 	if d.Version == "" || d.HistoryID == "" {

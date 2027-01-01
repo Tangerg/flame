@@ -246,7 +246,10 @@ func TestHistoryRestoresTheModelContextAtEachBoundary(t *testing.T) {
 	}
 	// A plausible position in the archive can still be in this Run's future.
 	covered := summary.CoveredMessages
-	summary.CoveredMessages = len(archive.Messages)
+	summary.CoveredMessages = 0
+	for _, recorded := range archive.Runs {
+		summary.CoveredMessages += len(recorded.Messages)
+	}
 	if _, err := previewArchive(ctx, host.Endpoint(), *archive, session.WorkspaceID); !errors.Is(err, protocol.ErrArchiveInvalid) {
 		t.Fatalf("summary covering later turns: %v", err)
 	}

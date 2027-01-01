@@ -15,7 +15,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
-func restoreArchiveRun(sessionID identity.SessionID, in protocol.ArchiveRun) (sessions.HistoryRun, error) {
+func restoreArchiveRun(sessionID identity.SessionID, in protocol.ArchiveRun, through int) (sessions.HistoryRun, error) {
 	var empty sessions.HistoryRun
 	id, err := identity.ParseRun(in.ID)
 	if err != nil {
@@ -39,12 +39,11 @@ func restoreArchiveRun(sessionID identity.SessionID, in protocol.ArchiveRun) (se
 	}
 	var mark run.MessageMark
 	if lineage.IsRoot() {
-		n, err := archiveNumber(in.MessageMark)
-		if err != nil {
-			return empty, errors.New("invalid conversation position")
+		if in.Messages == nil {
+			return empty, errors.New("missing conversation")
 		}
-		mark = run.MessageMarkAt(int(n))
-	} else if in.MessageMark != "" || in.OpeningItemID != "" || len(in.RequiredFeatures) > 0 {
+		mark = run.MessageMarkAt(through)
+	} else if len(in.RequiredFeatures) > 0 {
 		return empty, errors.New("invalid child run")
 	}
 	selection, err := selectionFromWire(in.Model)
@@ -92,7 +91,8 @@ func restoreArchiveRun(sessionID identity.SessionID, in protocol.ArchiveRun) (se
 		return empty, err
 	}
 	restored := sessions.HistoryRun{Run: value, Usage: usage}
-	check, err := archiveRun(restored, in.OpeningItemID)
+	in.Messages = nil // Already decoded and checked in conversation order.
+	check, err := archiveRun(restored)
 	if err != nil || !equivalentJSON(check, in) {
 		return empty, errors.New("inconsistent run evidence")
 	}

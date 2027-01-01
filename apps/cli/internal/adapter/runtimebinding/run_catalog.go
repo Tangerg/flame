@@ -5,12 +5,13 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func (c *Connection) GetRun(ctx context.Context, target protocol.GetRunRequest) (*protocol.RunDetail, error) {
-	if err := protocol.ValidateRunID(target.RunID); err != nil {
+	if err := identity.ValidateRun(target.RunID); err != nil {
 		return nil, fmt.Errorf("get run: %w", err)
 	}
 	value, err := c.client.GetRun(ctx, target)

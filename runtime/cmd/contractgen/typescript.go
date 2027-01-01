@@ -11,6 +11,7 @@ import (
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/sdk/go/duration"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/wiregen"
@@ -222,7 +223,7 @@ func (t *tsEmitter) protocolVersion(revision string) {
 	t.line("export const MAXIMUM_PROVIDER_IDENTITY_CHARACTERS = %d;", flamemodel.MaximumProviderIdentityCharacters)
 	t.line("export const MAXIMUM_MODEL_IDENTITY_CHARACTERS = %d;", flamemodel.MaximumIdentityCharacters)
 	t.line("export const MAXIMUM_REASONING_EFFORT_IDENTITY_CHARACTERS = %d;", flamemodel.MaximumReasoningEffortCharacters)
-	t.line("export const MAXIMUM_RESOURCE_IDENTITY_CHARACTERS = %d;", protocol.MaximumResourceIdentityCharacters)
+	t.line("export const MAXIMUM_RESOURCE_IDENTITY_CHARACTERS = %d;", identity.MaximumResourceCharacters)
 	t.line("")
 	t.line("// Public framing of one opaque Schedule resource identity.")
 	t.line("")

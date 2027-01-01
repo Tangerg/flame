@@ -52,7 +52,7 @@ func (s HistorySnapshot) validateHistory() error {
 			return fmt.Errorf("snapshot child run %q: %w", r.ID(), err)
 		}
 	}
-	return s.ValidateToolResults()
+	return s.validateToolResults()
 }
 
 func (s HistorySnapshot) validateRuns() (map[identity.RunID]*HistoryRun, error) {
@@ -106,7 +106,7 @@ func (s HistorySnapshot) validateItems(runs map[identity.RunID]*HistoryRun) (map
 			return nil, fmt.Errorf("snapshot item %q references unknown run %q", item.ID(), item.RunID())
 		}
 		if item.Kind() == transcript.Compaction {
-			if limit, root := owner.MessageMark().Count(); root && item.Body().(transcript.CompactionBody).CoveredMessages > limit {
+			if limit, root := owner.MessageMark().Count(); root && item.BodyView().(transcript.CompactionBody).CoveredMessages > limit {
 				return nil, fmt.Errorf("summary %q reaches past its run", item.ID())
 			}
 		}

@@ -174,7 +174,7 @@ func TestSessionHistoryKeepsAdmissionOrderWhenTheClockMovesBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	kept, err := api.exportArchive(ctx, session.ID)
-	if err != nil || len(kept.Runs) != 1 || kept.Runs[0].ID != first || len(kept.Items) != 2 || len(kept.Messages) != 2 {
+	if err != nil || len(kept.Runs) != 1 || kept.Runs[0].ID != first || len(kept.Items) != 2 || len(kept.Runs[0].Messages) != 2 {
 		t.Fatalf("rollback did not preserve just the first exchange: %v", err)
 	}
 }

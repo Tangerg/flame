@@ -148,12 +148,12 @@ func (s *SessionStores) ReadForkMaterial(ctx context.Context, spec sessions.Fork
 		if material.Runs, err = s.runs.historyThrough(ctx, id, last); err != nil {
 			return err
 		}
-		if material.Items, material.ToolResults, err = s.transcript.forkTranscript(ctx, id, last); err != nil {
-			return err
-		}
 		if material.Inputs, err = s.listInputs(ctx, inputSelect+` AND i.seq IN (
    SELECT input.seq FROM runs owner JOIN session_inputs input ON input.run_id=owner.run_id
    WHERE owner.session_id = ? AND owner.seq <= ?)`, id, id, last); err != nil {
+			return err
+		}
+		if material.Items, material.ToolResults, err = s.transcript.forkTranscript(ctx, id, last, material.Inputs); err != nil {
 			return err
 		}
 		material.PlanBoundaries, err = s.plan.listBoundaries(ctx, id, last)

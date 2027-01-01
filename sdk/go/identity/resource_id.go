@@ -10,10 +10,6 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
-type value struct {
-	text string
-}
-
 func requireConstructed(kind, text string) error {
 	if text == "" {
 		return fmt.Errorf("%s identity is empty", kind)
@@ -87,7 +83,11 @@ func (id ID[K]) Validate() error {
 func (id ID[K]) MarshalText() ([]byte, error) { return []byte(id.text), nil }
 
 func (id *ID[K]) UnmarshalText(text []byte) error {
-	parsed, err := parseOptionalID[K](string(text))
+	return id.set(string(text))
+}
+
+func (id *ID[K]) set(text string) error {
+	parsed, err := parseOptionalID[K](text)
 	if err != nil {
 		return err
 	}
@@ -103,7 +103,7 @@ func (id *ID[K]) Scan(source any) error {
 		*id = ID[K]{}
 		return nil
 	case string:
-		return id.UnmarshalText([]byte(stored))
+		return id.set(stored)
 	case []byte:
 		return id.UnmarshalText(stored)
 	default:
@@ -114,6 +114,7 @@ func (id *ID[K]) Scan(source any) error {
 
 func ValidateSession(text string) error { _, err := ParseSession(text); return err }
 func ValidateRun(text string) error     { _, err := ParseRun(text); return err }
+func ValidateItem(text string) error    { _, err := ParseItem(text); return err }
 
 // Both expressions apply to one value. This keeps the canonical spelling
 // and the nonzero requirement portable across Go and JSON Schema.
@@ -130,7 +131,7 @@ func InstallationIDPatterns() []string {
 	return patterns
 }
 
-type InstallationID struct{ value }
+type InstallationID struct{ text string }
 
 func ParseInstallation(text string) (InstallationID, error) {
 	for _, expression := range installationIDPatterns {
@@ -138,7 +139,7 @@ func ParseInstallation(text string) (InstallationID, error) {
 			return InstallationID{}, errors.New("installation identity must be a canonical nonzero UUID")
 		}
 	}
-	return InstallationID{value: value{text: text}}, nil
+	return InstallationID{text: text}, nil
 }
 
 func ParseHostInstallation(id frame.InstallationID) (InstallationID, error) {

@@ -7,7 +7,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 // PendingAnswers were sent to a waiting Run. They name the requests, which only
@@ -41,7 +41,7 @@ func (g givenAnswer) answer() conversation.Answer {
 }
 
 func checkAnswers(sessionID string, answers PendingAnswers) error {
-	problems := []error{protocol.ValidateSessionID(sessionID), answers.Command.Validate(), protocol.ValidateRunID(answers.RunID)}
+	problems := []error{identity.ValidateSession(sessionID), answers.Command.Validate(), identity.ValidateRun(answers.RunID)}
 	if answers.Condition == "" || len(answers.Given) == 0 {
 		problems = append(problems, errors.New("answers lack the requests that they were given to"))
 	}

@@ -379,6 +379,12 @@ func currentSchema() []string {
 		`CREATE INDEX IF NOT EXISTS idx_inputs_run ON session_inputs(run_id)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_run_opening ON session_inputs(run_id) WHERE origin='` + string(transcript.UserInputOpening) + `'`,
 		`CREATE INDEX IF NOT EXISTS idx_input_call ON session_inputs(applied_call_id) WHERE applied_call_id IS NOT NULL`,
+		`CREATE TABLE IF NOT EXISTS input_media (
+            item_id TEXT NOT NULL REFERENCES session_inputs(item_id) ON DELETE CASCADE,
+            part INTEGER NOT NULL CHECK(part>=0),
+            data BLOB NOT NULL,
+            PRIMARY KEY (item_id,part)
+        )`,
 		`CREATE TABLE IF NOT EXISTS history_items (
             revision INTEGER NOT NULL DEFAULT 1,
 			seq         INTEGER PRIMARY KEY AUTOINCREMENT,

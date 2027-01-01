@@ -56,15 +56,18 @@ func (h *handler) itemWindow(count, bytes *int) (itemWindow, error) {
 
 // Even a one-byte window must advance, so its first item always gets in.
 func (w *itemWindow) consume(ctx context.Context) sessions.ItemConsumer {
-	return func(row sessions.ItemRecord) (bool, error) {
-		if w.remaining <= 0 {
-			return false, nil
-		}
+	return func(row sessions.ItemRecord) (sessions.ItemStep, error) {
 		item, size, err := w.present(ctx, row)
 		if err != nil || size > w.remaining && len(w.items) > 0 {
-			return false, err
+			return sessions.LeaveItem, err
 		}
-		return true, w.place(ctx, item, size)
+		if err := w.place(ctx, item, size); err != nil {
+			return sessions.LeaveItem, err
+		}
+		if w.remaining <= 0 {
+			return sessions.TakeLastItem, nil
+		}
+		return sessions.TakeItem, nil
 	}
 }
 
@@ -92,7 +95,7 @@ func (w *itemWindow) place(ctx context.Context, item protocol.Item, size int) er
 		if err != nil {
 			return err
 		}
-		ref, err := w.handler.itemReference(ctx, item.SessionKey, item.ID, completeBodyPart, protocol.Content{Purpose: protocol.ContentResult, MediaType: "application/json"}, data)
+		ref, err := w.handler.itemReference(ctx, itemSource{SessionKey: item.SessionKey, ItemID: item.ID, Field: completeBody}, protocol.Content{Purpose: protocol.ContentResult, MediaType: "application/json"}, data)
 		if err != nil {
 			return err
 		}
@@ -125,8 +128,7 @@ func wirePageError(err error) error {
 	}
 	if errors.Is(err, pagination.ErrInvalidCursorMaterial) ||
 		errors.Is(err, pagination.ErrCursorTooLarge) ||
-		errors.Is(err, pagination.ErrInvalidLimit) ||
-		errors.Is(err, sessions.ErrItemExceedsWindow) {
+		errors.Is(err, pagination.ErrInvalidLimit) {
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
 	}
 	return err
@@ -259,13 +261,13 @@ func (h *handler) ListItemResults(ctx context.Context, in protocol.ListResultsRe
 		return nil, err
 	}
 	results := make([]protocol.ResultRecord, 0, limit)
-	next, err := h.Queries.Items(ctx, f, position, limit, func(row sessions.ItemRecord) (bool, error) {
+	next, err := h.Queries.Items(ctx, f, position, limit, func(row sessions.ItemRecord) (sessions.ItemStep, error) {
 		record, err := h.resultRecord(ctx, row)
 		if err != nil {
-			return false, err
+			return sessions.LeaveItem, err
 		}
 		results = append(results, record)
-		return true, nil
+		return sessions.TakeItem, nil
 	})
 	if err != nil {
 		return nil, wireItemScopeError(wirePageError(err))

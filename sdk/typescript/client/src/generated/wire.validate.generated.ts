@@ -36,8 +36,9 @@ export type WireTypeName =
   | "ArchiveBlob"
   | "ArchiveCitations"
   | "ArchiveCompaction"
+  | "ArchiveInvocation"
   | "ArchiveItem"
-  | "ArchiveResult"
+  | "ArchiveOffload"
   | "ArchiveRun"
   | "ArchiveSession"
   | "Asker"
@@ -263,7 +264,6 @@ export type WireTypeName =
   | "ModelCallState"
   | "ModelCapabilities"
   | "ModelInfo"
-  | "ModelMessage"
   | "ModelRole"
   | "ModelUse"
   | "Money"
@@ -707,15 +707,13 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     blobs: array(ref(() => CHECKS.ArchiveBlob)),
     exportedAt: text(),
     format: allOf([text(), pattern("^flame\\.session$")]),
-    inputs: array(ref(() => CHECKS.InputRecord)),
     items: array(ref(() => CHECKS.ArchiveItem)),
-    messages: array(ref(() => CHECKS.ModelMessage)),
     plan: ref(() => CHECKS.Plan),
     revision: allOf([text(), minLength(1)]),
     runs: array(ref(() => CHECKS.ArchiveRun)),
     session: ref(() => CHECKS.ArchiveSession),
-    toolResults: array(ref(() => CHECKS.ArchiveResult)),
-  }, ["blobs", "exportedAt", "format", "inputs", "items", "messages", "revision", "runs", "session", "toolResults"]),
+    unappliedInputs: array(ref(() => CHECKS.InputRecord)),
+  }, ["blobs", "exportedAt", "format", "items", "revision", "runs", "session", "unappliedInputs"]),
   ArchiveBlob: object({
     bytes: allOf([text(), minLength(1)]),
     data: text(),
@@ -730,27 +728,59 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     coveredMessages: integer(),
     replay: array(anything()),
   }, ["coveredMessages"]),
-  ArchiveItem: object({
-    body: ref(() => CHECKS.ItemBody),
-    citations: array(ref(() => CHECKS.ArchiveCitations)),
-    compaction: ref(() => CHECKS.ArchiveCompaction),
-    createdAt: text(),
-    finishedAt: text(),
-    id: allOf([text(), minLength(1)]),
-    kind: ref(() => CHECKS.ItemKind),
-    ordinal: allOf([text(), minLength(1)]),
-    revision: allOf([text(), minLength(1)]),
-    runId: allOf([text(), minLength(1)]),
-    state: ref(() => CHECKS.ItemState),
-  }, ["body", "createdAt", "finishedAt", "id", "kind", "ordinal", "revision", "runId", "state"]),
-  ArchiveResult: object({
-    bodySha: text(),
-    invocation: anything(),
-    itemId: allOf([text(), minLength(1)]),
-    modelOnlySha: text(),
+  ArchiveInvocation: object({
+    durationNs: text(),
+    name: allOf([text(), minLength(1)]),
+    offload: ref(() => CHECKS.ArchiveOffload),
     output: anything(),
-    tool: ref(() => CHECKS.ToolID),
-  }, ["invocation", "itemId", "tool"]),
+    rejected: text(),
+  }, ["name"]),
+  ArchiveItem: allOf([
+    object({
+      body: ref(() => CHECKS.ItemBody),
+      citations: array(ref(() => CHECKS.ArchiveCitations)),
+      compaction: ref(() => CHECKS.ArchiveCompaction),
+      createdAt: text(),
+      finishedAt: text(),
+      id: allOf([text(), minLength(1)]),
+      invocation: ref(() => CHECKS.ArchiveInvocation),
+      kind: ref(() => CHECKS.ItemKind),
+      runId: allOf([text(), minLength(1)]),
+      state: ref(() => CHECKS.ItemState),
+    }, ["body", "createdAt", "finishedAt", "id", "kind", "runId", "state"]),
+    ifThen(
+      fields({
+        kind: literal("user"),
+      }, ["kind"]),
+      fields({
+        body: fields({}, ["delivery"]),
+      }, ["body"]),
+    ),
+    ifThen(
+      fields({
+        kind: literal("tool"),
+      }, ["kind"]),
+      fields({
+        body: fields({
+          result: absent(),
+          resultRef: absent(),
+          structured: absent(),
+        }, []),
+      }, ["invocation"]),
+    ),
+    ifThen(
+      fields({}, ["invocation"]),
+      fields({
+        kind: enumOf(["tool"]),
+      }, []),
+    ),
+  ]),
+  ArchiveOffload: object({
+    createdAt: text(),
+    id: allOf([text(), minLength(1)]),
+    modelOnly: flag(),
+    sha256: allOf([text(), minLength(1)]),
+  }, ["createdAt", "id", "modelOnly", "sha256"]),
   ArchiveRun: allOf([
     object({
       activeMs: text(),
@@ -758,9 +788,8 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       contextTokens: text(),
       endedAt: text(),
       id: allOf([text(), minLength(1)]),
-      messageMark: text(),
+      messages: array(anything()),
       model: ref(() => CHECKS.SessionModel),
-      openingItemId: text(),
       options: ref(() => CHECKS.RunSettings),
       outcome: ref(() => CHECKS.Outcome),
       parentRunId: text(),
@@ -773,8 +802,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ifThen(
       fields({}, ["parentRunId"]),
       fields({
-        messageMark: absent(),
-        openingItemId: absent(),
+        messages: absent(),
       }, ["spawnedByItemId"]),
     ),
     ifThen(
@@ -3084,12 +3112,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     pricing: array(ref(() => CHECKS.PriceBand)),
     provider: allOf([text(), minLength(1)]),
   }, ["capabilities", "default", "deprecated", "enabled", "limits", "model", "name", "pricing", "provider"]),
-  ModelMessage: object({
-    index: allOf([text(), minLength(1)]),
-    payload: anything(),
-    role: allOf([text(), minLength(1)]),
-    rootRunId: allOf([text(), minLength(1)]),
-  }, ["index", "payload", "role", "rootRunId"]),
   ModelRole: enumOf(["utility", "embedding"]),
   ModelUse: enumOf(["interaction", "utility", "independent"]),
   Money: object({

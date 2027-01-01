@@ -6,6 +6,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -52,7 +53,7 @@ func registerItemConditions(s *Shapes) {
 		{Field: "invocationIds", Kind: ConstraintNonEmptyItems},
 		{Field: "invocationIds", Kind: ConstraintMaxItems, Limit: pagination.MaximumPageSize},
 		{Field: "invocationIds", Kind: ConstraintIdentityItems},
-		{Field: "invocationIds", Kind: ConstraintMaxItemLength, Limit: protocol.MaximumResourceIdentityCharacters},
+		{Field: "invocationIds", Kind: ConstraintMaxItemLength, Limit: identity.MaximumResourceCharacters},
 	}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListResultsRequest](), Constraints: resourceIDs("sessionId", "historyId", "runId")})
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.ListResultsRequest](), Rules: []ConditionalRule{

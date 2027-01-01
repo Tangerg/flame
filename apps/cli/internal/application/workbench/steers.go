@@ -7,6 +7,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
@@ -72,7 +73,7 @@ func checkSteers(sessionID string, steers []Steer) error {
 				return errors.New("a refused instruction cannot have a user item")
 			}
 		default:
-			if err := protocol.ValidateItemID(steer.UserItemID); err != nil {
+			if err := identity.ValidateItem(steer.UserItemID); err != nil {
 				return err
 			}
 		}
