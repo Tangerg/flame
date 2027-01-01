@@ -11,6 +11,7 @@ import {
 } from "./session/historyActions";
 import { forkThroughRun } from "./session/forkSession";
 import { synchronizeRewrittenSessionView } from "./session/synchronizeRewrittenSessionView";
+import { refreshChangedSessions } from "./session/refreshChangedSessions";
 import { synchronizeMountedAgentSessions } from "./session/refreshSessionProjection";
 import { stepActiveAgentSession } from "./session/stepSession";
 import { cancelSessionRun, stopCurrentRootRun } from "./run/runCommands";
@@ -108,6 +109,7 @@ export function createAgentAccess(dependencies: AgentDependencies) {
     resendRunMessage: resendRunMessage.bind(undefined, dependencies),
     synchronizeRewrittenSessionView: synchronizeRewrittenSessionView.bind(undefined, dependencies),
     synchronizeMountedAgentSessions: synchronizeMountedAgentSessions.bind(undefined, dependencies),
+    refreshChangedSessions: refreshChangedSessions.bind(undefined, dependencies),
     stepActiveAgentSession: stepActiveAgentSession.bind(undefined, dependencies),
     cancelSessionRun: cancelSessionRun.bind(undefined, dependencies),
     stopCurrentRootRun: stopCurrentRootRun.bind(undefined, dependencies),

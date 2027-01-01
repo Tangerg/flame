@@ -124,6 +124,7 @@ import { PROJECT_HOME_VIEW } from "@/features/projects/public/projects";
 import { fileView } from "@/features/workspace/views";
 import { createWorkspaceEventsPlugin } from "@/features/workspace/events";
 import { DATA_PROVIDER } from "@/extensions/dataProvider";
+import { dataKey } from "@/extensions/dataQuery";
 import { contributionsTo } from "@/extensions/kernel";
 import { READY_HANDLER } from "@/extensions/lifecycle";
 import { contributeLayout } from "@/extensions/contributeHelpers";
@@ -755,7 +756,11 @@ function workspaceDataPlugin(
               request.recursive !== true
             ) {
               directoryQuery = queryClient.getQueryCache().find({
-                queryKey: [WORKSPACE_LIST_FILES_KEY, { ...request, cursor: undefined }, "pages"],
+                queryKey: dataKey(
+                  WORKSPACE_LIST_FILES_KEY,
+                  { ...request, cursor: undefined },
+                  "pages",
+                ),
                 exact: true,
               });
               const page = visualDirectoryState(directoryState, directoryPhase, request, signal);

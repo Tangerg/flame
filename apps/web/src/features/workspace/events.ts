@@ -4,7 +4,7 @@ import type { FlameClient } from "@flame/runtime-client";
 import { definePlugin } from "@/extensions/definePlugin";
 import { READY_HANDLER } from "@/extensions/lifecycle";
 import {
-  invalidateWorkspaceEvent,
+  refreshWorkspaceReadModels,
   replaceWorkspaceReadModels,
   replaceWorkspaceServerScope,
   retireWorkspaceReadModels,
@@ -39,7 +39,7 @@ export function createWorkspaceEventsPlugin(
             subscribeReadTargets: (update) => subscribeWorkspaceReadTargets(capabilities, update),
             subscribeRuntime: (reads, signal) =>
               subscribeRuntimeWorkspaceEvents(runtimeClient, reads, signal),
-            handleEvent: invalidateWorkspaceEvent.bind(null, agentAccess),
+            refreshChanged: refreshWorkspaceReadModels.bind(null, agentAccess),
             invalidateAll: replaceWorkspaceReadModels.bind(null, agentAccess),
             reportWatchFailure: (error) =>
               console.warn("[workspace-events] file observation failed:", error),

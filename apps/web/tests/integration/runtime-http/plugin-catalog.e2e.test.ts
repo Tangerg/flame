@@ -13,6 +13,7 @@ import { createSidecarClient, type FlameClient } from "@flame/runtime-client";
 import { HTTP_HEADERS, type PluginInstallation } from "@flame/runtime-client/wire";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { DATA_PROVIDER } from "@/extensions/dataProvider";
+import { dataKey } from "@/extensions/dataQuery";
 import { definePlugin } from "@/extensions/definePlugin";
 import { contributionsTo } from "@/extensions/kernel";
 import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
@@ -106,7 +107,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       installed,
       async closeCatalog() {
         await stopKernel(host);
-        queryClient.removeQueries({ queryKey: [PACKAGES_KEY] });
+        queryClient.removeQueries({ queryKey: dataKey(PACKAGES_KEY) });
         await installed.dispose();
         workspace.dispose();
         web.dispose();
@@ -525,7 +526,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
     const providers = contributionsTo(DATA_PROVIDER);
     const packageProvider = () => providers.get().find(({ key }) => key === PACKAGES_KEY);
     const options = {
-      queryKey: [PACKAGES_KEY],
+      queryKey: dataKey(PACKAGES_KEY),
       queryFn: ({ signal }: { signal: AbortSignal }) => {
         const current = packageProvider();
         if (!current) throw new Error("the Runtime package provider was removed");

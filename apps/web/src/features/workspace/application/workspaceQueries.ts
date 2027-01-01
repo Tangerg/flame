@@ -5,11 +5,11 @@ import type { CapturedFile, DirectoryEntry } from "@flame/component-sdk";
 import type { FileQuote } from "@/features/workspace/public/fileReference";
 import type { Files, Checkout, FileChange, Workspace } from "@flame/runtime-client/wire";
 import { useT, type Translate } from "@/lib/i18n/index";
-import { replaceCachedRead } from "@/lib/queryClient";
 import {
   createDataQuery,
   createPagedDataQuery,
   createParameterizedDataQuery,
+  refreshData,
 } from "@/extensions/dataQuery";
 export interface WorkspaceFolderSummary {
   id: string;
@@ -71,7 +71,10 @@ export const WORKSPACE_LIST_FILES_KEY = "list-files";
 export const WORKSPACE_READ_FILE_KEY = "read-file";
 
 export function refreshWorkspaceFileRead(path: string): Promise<void> {
-  return replaceCachedRead({ queryKey: [WORKSPACE_READ_FILE_KEY, { path }] });
+  return refreshData<WorkspaceReadFileQuery>(
+    WORKSPACE_READ_FILE_KEY,
+    (read) => read?.path === path,
+  );
 }
 
 const useFolders = createDataQuery<WorkspaceFolderSummary[]>(WORKSPACE_FOLDERS_KEY);
@@ -116,10 +119,10 @@ export function useWorkspaceFileChanges(workspaceId: string | undefined) {
 }
 
 export function refreshWorkspaceFileChanges(workspaceId: string): Promise<void> {
-  return replaceCachedRead({
-    queryKey: [WORKSPACE_FILES_CHANGED_KEY, { workspaceId }],
-    exact: true,
-  });
+  return refreshData<WorkspaceFileChangesQuery>(
+    WORKSPACE_FILES_CHANGED_KEY,
+    (read) => read?.workspaceId === workspaceId,
+  );
 }
 
 export const useWorkspaceListFiles = createParameterizedDataQuery<

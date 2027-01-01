@@ -51,10 +51,12 @@ export function registerProviderDataProviders(
 ): void {
   ctx.add(DATA_PROVIDER, {
     key: MODELS_KEY,
+    follows: ["models"],
     fetcher: (_params, signal) => readModelCatalog(runtimeClient(), signal),
   });
   ctx.add(DATA_PROVIDER, {
     key: PROVIDERS_KEY,
+    follows: ["models"],
     fetcher: async (_params, signal) => {
       const client = runtimeClient();
       const providers = await client.providers

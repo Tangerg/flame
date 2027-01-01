@@ -30,7 +30,7 @@ import {
   AGENT_SESSIONS_KEY,
   AGENT_SESSION_SUMMARY_KEY,
   type AgentSessionSummary,
-} from "@/features/agent/public/session";
+} from "@/features/agent/application/session/sessionQueries";
 import commandMenu from "@/features/command/menu/index";
 import shortcuts from "@/features/command/shortcuts/index";
 import { useCommandMenuStore } from "@/features/command/menu/application/commandMenuState";
@@ -49,8 +49,9 @@ import {
   WORKSPACE_FOLDERS_KEY,
   WORKSPACE_LIST_FILES_KEY,
   type WorkspaceFolderSummary,
-} from "@/features/workspace/public/queries";
+} from "@/features/workspace/application/workspaceQueries";
 import { DATA_PROVIDER, requiredParams } from "@/extensions/dataProvider";
+import { dataKey } from "@/extensions/dataQuery";
 import { SESSION_ACTION } from "@/features/navigation/public/sessionActions";
 import { definePlugin } from "@/extensions/definePlugin";
 import type { AnyPlugin } from "dougong";
@@ -338,8 +339,8 @@ export class VisualShellSessions {
   private replace(row: AgentSessionSummary) {
     const next = { ...row, version: "visual_" + ++this.version };
     this.byId.set(next.id, next);
-    queryClient.setQueryData([AGENT_SESSIONS_KEY], this.rows);
-    queryClient.setQueryData([AGENT_SESSION_SUMMARY_KEY, next.id], next);
+    queryClient.setQueryData(dataKey(AGENT_SESSIONS_KEY), this.rows);
+    queryClient.setQueryData(dataKey(AGENT_SESSION_SUMMARY_KEY, next.id), next);
     return this.catalog.find(({ session }) => session.id === next.id)!;
   }
 }
@@ -579,8 +580,8 @@ export async function installVisualShellFixture(
 ): Promise<void> {
   const { state } = sessions;
   queryClient.clear();
-  queryClient.setQueryDefaults([WORKSPACE_FOLDERS_KEY], { retry: false });
-  queryClient.setQueryDefaults([AGENT_SESSIONS_KEY], { retry: false });
+  queryClient.setQueryDefaults(dataKey(WORKSPACE_FOLDERS_KEY), { retry: false });
+  queryClient.setQueryDefaults(dataKey(AGENT_SESSIONS_KEY), { retry: false });
 
   installVisualRuntimeServiceStatusPort(visual);
   visual.projection.store.setState({ capabilities: VISUAL_CAPABILITIES });

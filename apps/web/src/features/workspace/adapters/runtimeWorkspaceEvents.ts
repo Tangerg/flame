@@ -1,14 +1,8 @@
 import type { CatalogEvent, FlameClient } from "@flame/runtime-client";
-
+import { OBSERVED_CATALOGS, type CatalogChange } from "@/extensions/catalogs";
 import type { WorkspaceReadTarget } from "@/features/workspace/application/workspaceEventLoop";
-import {
-  type WorkspaceInvalidationEvent,
-  workspaceCatalogTopics,
-} from "@/features/workspace/domain/eventInvalidation";
 
-async function* invalidations(
-  events: AsyncIterable<CatalogEvent>,
-): AsyncIterable<WorkspaceInvalidationEvent> {
+async function* changesOf(events: AsyncIterable<CatalogEvent>): AsyncIterable<CatalogChange> {
   for await (const event of events) {
     const changed = event.invalidate;
     const scopes = changed ? [changed.topic] : event.resync.topics;
@@ -28,9 +22,9 @@ export async function subscribeRuntimeWorkspaceEvents(
   runtimeClient: () => FlameClient,
   reads: readonly WorkspaceReadTarget[],
   signal: AbortSignal,
-): Promise<AsyncIterable<WorkspaceInvalidationEvent>> {
+): Promise<AsyncIterable<CatalogChange>> {
   const topics = [
-    ...workspaceCatalogTopics.map((name) => ({ name })),
+    ...OBSERVED_CATALOGS.map((name) => ({ name })),
     ...reads.map(({ workspaceId, paths }) => ({
       name: "workspace" as const,
       workspaceId,
@@ -38,5 +32,5 @@ export async function subscribeRuntimeWorkspaceEvents(
     })),
   ];
   const { events } = await runtimeClient().runtime.watch({ topics }, signal);
-  return invalidations(events);
+  return changesOf(events);
 }

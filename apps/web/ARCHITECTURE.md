@@ -59,10 +59,11 @@ process in place: views keep their last answer, reads pause and commands wait
 until it answers again. Another process replaces what belongs to the first.
 A read is current only from the first `runtime.watch` acknowledgement of its
 connection, and that acknowledgement also releases the paused reads.
-[Workspace events](src/features/workspace/events.ts) refresh Session, Project,
-workspace and policy queries for writes by any client. A command receipt can
-select the created resource or settle its own action. Refetching the catalog
-from that receipt would cancel reads already started by the observation.
+[Workspace events](src/features/workspace/events.ts) carry the changes of every
+[observed catalog](src/extensions/catalogs.ts), whichever client wrote them, to
+the reads that follow it. A command receipt can select the created resource or
+settle its own action. Refetching the catalog from that receipt would cancel
+reads already started by the observation.
 On a new connection, invalidate the old reads before releasing the new ones.
 The [connection](src/features/connection/adapters/runtimeConnection.ts) keeps
 one [stream socket](../../sdk/typescript/client/README.md) for the window and
@@ -207,14 +208,18 @@ memory. A folder visit has its own temporary reader outside the Session.
 
 ## Queries and extensions
 
-- Register each read with its feature. Include the source in the cache identity
-  and retire reads with their provider. Follow SDK pagination for complete
-  lists. Workspace events invalidate affected reads, which then fetch current
-  state from Runtime. Plugin settings and view registration share one read
-  per catalog change. Taking a plugin out of the window affects only local
-  presentation. A plugin dialog keeps the installation version that
-  the person reviewed. Only its own command receipts advance the steps of
-  that task. A concurrent change requires a new review.
+- Register each read with its feature. There it names the
+  [catalogs it follows](src/extensions/dataProvider.ts) and which parameters a
+  change affects, so no feature knows the reads of another.
+  [Shared queries](src/extensions/dataQuery.ts) alone decide under which key an
+  answer is kept, and fetch current state from Runtime after a change. Include
+  the source in the cache identity and retire reads with their provider. Follow
+  SDK pagination for complete lists.
+- Plugin settings and view registration share one read per catalog change.
+  Taking a plugin out of the window affects only local presentation. A plugin
+  dialog keeps the installation version that the person reviewed. Only its own
+  command receipts advance the steps of that task. A concurrent change
+  requires a new review.
 - Register resources with the Dougong lifetime as they are acquired. A package
   attempt owns its views, themes and event iterator together. Join the old
   installation before starting another. All work of a contribution scope ends

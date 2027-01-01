@@ -37,6 +37,7 @@ export function registerProjectDataProviders(
 ): void {
   ctx.add(DATA_PROVIDER, {
     key: PROJECTS_KEY,
+    follows: ["projects"],
     fetcher: (_params, signal) => readRuntimeProjectSummaries(runtimeClient(), signal),
   });
 }

@@ -17,12 +17,18 @@ import {
   type WorkspaceReadFileQuery,
   type WorkspaceFolderSummary,
 } from "@/features/workspace/application/workspaceQueries";
+import {
+  isFileAffected,
+  isListingAffected,
+  isWorkspaceAffected,
+} from "@/features/workspace/domain/changedFiles";
 export function registerWorkspaceDataProviders(
   ctx: Contributor,
   runtimeClient: () => FlameClient,
 ): void {
   ctx.add(DATA_PROVIDER, {
     key: WORKSPACE_FOLDERS_KEY,
+    follows: ["workspaces"],
     fetcher: async (_params, signal): Promise<WorkspaceFolderSummary[]> => {
       const folders = await runtimeClient().workspaces.list({}, signal).autoPagingToArray();
       const labels = distinctPathSuffixes(
@@ -42,6 +48,8 @@ export function registerWorkspaceDataProviders(
   });
   ctx.add(DATA_PROVIDER, {
     key: WORKSPACE_CHECKOUT_KEY,
+    follows: ["workspace"],
+    isAffected: isWorkspaceAffected,
     fetcher: async (params, signal) => {
       const { workspaceId } = requiredParams<WorkspaceCheckoutQuery>(
         WORKSPACE_CHECKOUT_KEY,
@@ -53,6 +61,8 @@ export function registerWorkspaceDataProviders(
   });
   ctx.add(DATA_PROVIDER, {
     key: WORKSPACE_FILES_CHANGED_KEY,
+    follows: ["workspace"],
+    isAffected: isWorkspaceAffected,
     fetcher: async (params, signal) => {
       const { workspaceId } = requiredParams<WorkspaceFileChangesQuery>(
         WORKSPACE_FILES_CHANGED_KEY,
@@ -64,6 +74,8 @@ export function registerWorkspaceDataProviders(
   });
   ctx.add(DATA_PROVIDER, {
     key: WORKSPACE_LIST_FILES_KEY,
+    follows: ["workspace"],
+    isAffected: isListingAffected,
     fetcher: async (params, signal) => {
       const { workspaceId, cwd, ...query } = requiredParams<WorkspaceListFilesQuery>(
         WORKSPACE_LIST_FILES_KEY,
@@ -84,6 +96,8 @@ export function registerWorkspaceDataProviders(
   });
   ctx.add(DATA_PROVIDER, {
     key: WORKSPACE_READ_FILE_KEY,
+    follows: ["workspace"],
+    isAffected: isFileAffected,
     fetcher: async (params, signal): Promise<WorkspaceFileContent> => {
       const { workspaceId, cwd, path, startLine } = requiredParams<WorkspaceReadFileQuery>(
         WORKSPACE_READ_FILE_KEY,

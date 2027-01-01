@@ -5,7 +5,9 @@ import {
   type Query,
   type UseQueryResult,
 } from "@tanstack/react-query";
-import { queryClient } from "@/lib/queryClient";
+import type { TopicName } from "@flame/runtime-client/wire";
+import { queryClient, replaceCachedRead } from "@/lib/queryClient";
+import type { CatalogChange, ObservedCatalog } from "./catalogs";
 import { DATA_PROVIDER } from "./dataProvider";
 import { contributionsTo } from "./kernel";
 import { contributionsByKey, lookupExtensionByKey } from "@/extensions/selectors/extensions";
@@ -62,10 +64,57 @@ function trackProviders(): void {
 
 trackProviders();
 
+/**
+ * Under what an answer is kept: the key of its provider, then what it was asked with. Whatever is
+ * done to one of these is done to all that go on from it.
+ */
+export function dataKey(key: string, ...params: unknown[]): readonly unknown[] {
+  return [key, ...params];
+}
+
+/** Reads again what a provider has answered, or only where `matches` accepts the parameters. */
+export function refreshData<P>(
+  key: string,
+  matches?: (params: P | undefined) => boolean,
+): Promise<void> {
+  return replaceCachedRead({
+    queryKey: dataKey(key),
+    predicate: matches && (({ queryKey }) => matches(queryKey[1] as P | undefined)),
+  });
+}
+
+function* followersOf(topics: readonly TopicName[]) {
+  for (const { value } of contributionsByKey(contributionsTo(DATA_PROVIDER).get()).values()) {
+    if (value.follows?.some((catalog) => topics.includes(catalog))) yield value;
+  }
+}
+
+/** Reads again what a change concerns. */
+export function refreshChangedData(change: CatalogChange): void {
+  for (const provider of followersOf(change.topics)) {
+    void refreshData(
+      provider.key,
+      (params) => params === undefined || (provider.isAffected?.(params, change) ?? true),
+    );
+  }
+}
+
+/** The parameters of every answer on the page that follows a catalog. */
+export function paramsInUse(catalog: ObservedCatalog): unknown[] {
+  const keys = new Set<unknown>(Array.from(followersOf([catalog]), ({ key }) => key));
+  return queryClient
+    .getQueryCache()
+    .getAll()
+    .flatMap((query) => {
+      const [key, params] = query.queryKey;
+      return params !== undefined && keys.has(key) && query.isActive() ? [params] : [];
+    });
+}
+
 export function createDataQuery<T>(key: string): () => UseQueryResult<T> {
   return () =>
     useQuery({
-      queryKey: [key],
+      queryKey: dataKey(key),
       queryFn: ({ signal }) => loadData<T, void>(key, undefined, signal),
       ...STATIC_QUERY_OPTIONS,
     });
@@ -73,7 +122,7 @@ export function createDataQuery<T>(key: string): () => UseQueryResult<T> {
 
 export function parameterizedQuery<P, T>(key: string, params: P | undefined) {
   return queryOptions({
-    queryKey: [key, params],
+    queryKey: dataKey(key, params),
     queryFn: ({ signal }) => loadData<T, P>(key, params, signal),
     enabled: params !== undefined,
     ...STATIC_QUERY_OPTIONS,
@@ -108,7 +157,7 @@ export function createPagedDataQuery<P extends { cursor?: string }, T extends { 
 ) {
   return (params: P | undefined, subscribed = true) =>
     useInfiniteQuery({
-      queryKey: [key, params, "pages"],
+      queryKey: dataKey(key, params, "pages"),
       initialPageParam: undefined as string | undefined,
       queryFn: ({ pageParam, signal }) =>
         loadData<T, P>(

@@ -1,34 +1,23 @@
 import type { RuntimeAccess } from "@/features/connection/public/runtime";
+import { paramsInUse, refreshChangedData } from "@/extensions/dataQuery";
 import { workspaceFilePath } from "@/lib/path";
-
-import { queryClient, replaceCachedRead } from "@/lib/queryClient";
-import {
-  WORKSPACE_CHECKOUT_KEY,
-  WORKSPACE_LIST_FILES_KEY,
-  WORKSPACE_READ_FILE_KEY,
-  WORKSPACE_FILES_CHANGED_KEY,
-} from "@/features/workspace/application/workspaceQueries";
+import { queryClient } from "@/lib/queryClient";
 import type { WorkspaceReadTarget } from "@/features/workspace/application/workspaceEventLoop";
 
-const observedReads = new Set([
-  WORKSPACE_READ_FILE_KEY,
-  WORKSPACE_LIST_FILES_KEY,
-  WORKSPACE_FILES_CHANGED_KEY,
-  WORKSPACE_CHECKOUT_KEY,
-]);
+interface FilesInUse {
+  workspaceId: string;
+  cwd?: string;
+  path?: string;
+}
 
 function workspaceReadTargets(): WorkspaceReadTarget[] {
   const scopes = new Map<string, Set<string>>();
-  for (const query of queryClient.getQueryCache().getAll()) {
-    const [key, value] = query.queryKey;
-    if (typeof key !== "string" || !observedReads.has(key) || !query.isActive()) continue;
-    const params = value as { workspaceId: string; cwd?: string; path?: string } | undefined;
-    if (!params?.workspaceId) continue;
-    const paths = scopes.get(params.workspaceId) ?? new Set<string>();
-    const relative = workspaceFilePath(params.cwd, params.path ?? "");
+  for (const { workspaceId, cwd, path = "" } of paramsInUse("workspace") as FilesInUse[]) {
+    const paths = scopes.get(workspaceId) ?? new Set<string>();
+    const relative = workspaceFilePath(cwd, path);
     if (relative.startsWith("/") || relative.split("/").includes("..")) continue;
     paths.add(relative || ".");
-    scopes.set(params.workspaceId, paths);
+    scopes.set(workspaceId, paths);
   }
   return [...scopes]
     .sort(([a], [b]) => a.localeCompare(b))
@@ -59,9 +48,7 @@ export function subscribeWorkspaceReadTargets(
 export function installWorkspaceFocusRefresh(): () => void {
   const refresh = () => {
     if (document.visibilityState === "hidden") return;
-    void replaceCachedRead({
-      predicate: (query) => observedReads.has(query.queryKey[0] as string),
-    });
+    refreshChangedData({ topics: ["workspace"] });
   };
   window.addEventListener("focus", refresh);
   document.addEventListener("visibilitychange", refresh);

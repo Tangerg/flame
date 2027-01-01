@@ -49,6 +49,7 @@ export function registerPendingInputDataProvider(
 ): void {
   ctx.add(DATA_PROVIDER, {
     key: PENDING_RUN_INPUTS_KEY,
+    follows: ["requests"],
     fetcher: async (_params, signal): Promise<PendingRunInputRead> => {
       const { generation, value: pending } = await readWithin(
         connectionGeneration,
@@ -97,10 +98,12 @@ export function registerApprovalPolicyDataProviders(
     (await readWithin(connectionGeneration, "approval_read", () => read(runtimeClient()))).value;
   ctx.add(DATA_PROVIDER, {
     key: APPROVAL_MODE_KEY,
+    follows: ["policy"],
     fetcher: (_params, signal) => readPolicy((client) => client.approval.getMode(signal)),
   });
   ctx.add(DATA_PROVIDER, {
     key: SESSION_APPROVAL_MODE_KEY,
+    follows: ["policy"],
     fetcher: (params, signal) =>
       readPolicy((client) =>
         client.approval.getSessionMode(
@@ -111,6 +114,7 @@ export function registerApprovalPolicyDataProviders(
   });
   ctx.add(DATA_PROVIDER, {
     key: APPROVAL_RULES_KEY,
+    follows: ["policy"],
     fetcher: (params, signal) =>
       readPolicy((client) =>
         client.rules

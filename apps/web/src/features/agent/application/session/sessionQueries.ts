@@ -5,9 +5,11 @@ import type { SessionStatus } from "@/foundation/protocolValues.generated";
 import {
   createDataQuery,
   createParameterizedDataQuery,
+  dataKey,
   parameterizedQuery,
+  refreshData,
 } from "@/extensions/dataQuery";
-import { queryClient, replaceCachedRead } from "@/lib/queryClient";
+import { queryClient } from "@/lib/queryClient";
 import type { AgentRunOutcome } from "@/features/agent/public/sessionView";
 interface AgentSessionWorkspace {
   id?: string;
@@ -56,37 +58,34 @@ export const useAgentSessionSummary = createParameterizedDataQuery<
 >(AGENT_SESSION_SUMMARY_KEY);
 
 export function knownAgentSessions(): readonly AgentSessionSummary[] {
-  return queryClient.getQueryData<AgentSessionSummary[]>([AGENT_SESSIONS_KEY]) ?? [];
+  return queryClient.getQueryData<AgentSessionSummary[]>(dataKey(AGENT_SESSIONS_KEY)) ?? [];
 }
 
 /** A creation receipt already describes its Session, so the page need not read it again. */
 export function rememberAgentSession(session: AgentSessionSummary): void {
-  queryClient.setQueryData([AGENT_SESSION_SUMMARY_KEY, session.id], session);
+  queryClient.setQueryData(dataKey(AGENT_SESSION_SUMMARY_KEY, session.id), session);
 }
 
 /** Reads the named Sessions again, or the whole catalog where nothing tells which have changed. */
 export async function invalidateAgentSessions(sessionIds?: readonly string[]): Promise<void> {
-  const catalog = queryClient.getQueryState([AGENT_SESSIONS_KEY]);
+  const catalog = queryClient.getQueryState(dataKey(AGENT_SESSIONS_KEY));
   const isCurrent =
     catalog?.status === "success" && catalog.fetchStatus === "idle" && !catalog.isInvalidated;
   const changed = sessionIds?.length ? new Set(sessionIds) : undefined;
   await Promise.all([
-    replaceCachedRead({
-      predicate: ({ queryKey: [key, sessionId] }) =>
-        key === AGENT_SESSION_SUMMARY_KEY &&
-        (!changed || (typeof sessionId === "string" && changed.has(sessionId))),
-    }),
-    ...(changed && isCurrent ? Array.from(changed, refreshInCatalog) : [readCatalogAgain()]),
+    refreshData<string>(
+      AGENT_SESSION_SUMMARY_KEY,
+      changed && ((id) => id !== undefined && changed.has(id)),
+    ),
+    ...(changed && isCurrent
+      ? Array.from(changed, refreshInCatalog)
+      : [refreshData(AGENT_SESSIONS_KEY)]),
   ]);
 }
 
-function readCatalogAgain(): Promise<void> {
-  return replaceCachedRead({ queryKey: [AGENT_SESSIONS_KEY] });
-}
-
 async function refreshInCatalog(id: string): Promise<void> {
-  // Reading the whole catalog again also stops these reads, whose keys begin with its own.
-  const queryKey = [AGENT_SESSIONS_KEY, id];
+  // Reading the whole catalog again also stops these reads, whose keys go on from its own.
+  const queryKey = dataKey(AGENT_SESSIONS_KEY, id);
   void queryClient.cancelQueries({ queryKey });
   try {
     const session = await queryClient.fetchQuery({
@@ -95,13 +94,13 @@ async function refreshInCatalog(id: string): Promise<void> {
       staleTime: 0,
       gcTime: 0,
     });
-    queryClient.setQueryData<AgentSessionSummary[]>([AGENT_SESSIONS_KEY], (sessions) => {
+    queryClient.setQueryData<AgentSessionSummary[]>(dataKey(AGENT_SESSIONS_KEY), (sessions) => {
       const others = sessions?.filter((other) => other.id !== id);
       return session ? others?.concat(session).sort(inCatalogOrder) : others;
     });
   } catch (error) {
     // What stopped this read brings a later one.
-    if (!(error instanceof CancelledError)) await readCatalogAgain();
+    if (!(error instanceof CancelledError)) await refreshData(AGENT_SESSIONS_KEY);
   }
 }
 
