@@ -39,7 +39,7 @@ export function MarkdownBlock({
       {code ? (
         // A plugin may draw a fence with a note on it.
         <MarkdownFence
-          code={code}
+          node={node as Element}
           stream={stream}
           start={code.data?.meta ? lineStart(node) : undefined}
         />

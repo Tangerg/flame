@@ -1,7 +1,6 @@
 import type { Element, Nodes, Root } from "hast";
 import type { Root as Source } from "mdast";
 import { defaultUrlTransform } from "react-markdown";
-import rehypeKatex from "rehype-katex";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
@@ -72,18 +71,6 @@ function rehypeFrom() {
   };
 }
 
-/** Draws the formulas. One that is a block of its own keeps its place. */
-function rehypeMath() {
-  const draw = rehypeKatex({ strict: false });
-  return (tree: Root, file: VFile) => {
-    const places = tree.children.map(({ position }) => position);
-    draw(tree, file);
-    for (const [index, node] of tree.children.entries()) {
-      node.position ??= places[index];
-    }
-  };
-}
-
 /** Reads a text in two steps: what it says, and the elements that show it. */
 export function markdownProcessor({ prefix, dataTables, t }: MarkdownSetting) {
   const syntax = unified()
@@ -109,7 +96,6 @@ export function markdownProcessor({ prefix, dataTables, t }: MarkdownSetting) {
     .use(rehypeFootnoteLabels, prefix)
     .use(rehypeFileRefs)
     .use(rehypeTypesetting)
-    .use(rehypeMath)
     .freeze();
   return {
     read: (file: VFile) => syntax.runSync(syntax.parse(file), file) as Source,

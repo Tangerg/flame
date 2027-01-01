@@ -5,6 +5,7 @@ import {
 } from "@/features/chat/public/assistantBlocks";
 import { RendererFallback, useRendererChoice } from "@/features/plugins/public/renderers";
 import type { BlockStatus, AssistantTextSource } from "@/features/agent/public/contentBlock";
+import { FORMULA_CLASS } from "./remarkFormulas";
 import type { RenderFences } from "./streamMarkdown";
 import type { Element, RootContent } from "hast";
 import { type Components, type ExtraProps } from "react-markdown";
@@ -43,12 +44,12 @@ import {
 } from "@/features/workspace/public/FileRefLink";
 import { parseWorkspaceFileHref } from "@/features/agent/public/fileRefs";
 import { MarkdownImage } from "@/features/chat/message/ui/markdown/MarkdownImage";
-import { MarkdownMath } from "@/features/chat/message/ui/markdown/MarkdownMath";
+import { BlockFormula, InlineFormula } from "@/features/chat/message/ui/markdown/MarkdownMath";
 import { MermaidBlock } from "@/features/chat/message/ui/markdown/MermaidBlock";
 import { SvgArtifact } from "@/features/chat/message/ui/markdown/SvgArtifact";
 import { artifactMargin } from "@/ui/atoms/artifact-frame";
 import { notCopied } from "@/ui/atoms/excerpt";
-import { StreamText } from "@/ui/atoms/stream-text";
+import { bornAt, StreamText } from "@/ui/atoms/stream-text";
 import type { RevealedText } from "@/ui/atoms/stream-reveal";
 
 const styles = stylex.create({
@@ -191,16 +192,12 @@ function ArrivingText({ text, offset }: { text: string; offset: number }) {
   return <StreamText text={text} offset={offset} arrivals={arrivals} together={inTable} />;
 }
 
-function MarkdownSpan({ className, node, ...props }: ComponentProps<"span"> & ExtraProps) {
+function MarkdownSpan({ node, ...props }: ComponentProps<"span"> & ExtraProps) {
   const offset = node?.properties.dataStreamOffset;
   if (typeof offset === "number" && typeof props.children === "string") {
     return <ArrivingText text={props.children} offset={offset} />;
   }
-  return className?.split(/\s+/).includes("katex-display") ? (
-    <MarkdownMath className={className} {...props} />
-  ) : (
-    <span className={className} {...props} />
-  );
+  return <span {...props} />;
 }
 
 function MarkdownParagraph({ children, className }: ComponentProps<"p">) {
@@ -275,11 +272,14 @@ interface FenceProps {
   language: string;
   code: string;
   stream?: ComponentProps<typeof CodeArtifact>["stream"];
+  /** When it came, if it came as a whole and is still coming in. */
+  born?: number;
 }
 
-function CodeFence({ language, code, stream }: FenceProps) {
+function CodeFence({ language, code, stream, born }: FenceProps) {
   if (language === "mermaid") return <MermaidBlock code={code} isWriting={!!stream} />;
   if (stream) return <CodeArtifact lang={language} code={code} stream={stream} />;
+  if (language === "math") return <BlockFormula source={code} born={born} />;
   if (language === "svg" || (MARKUP.has(language) && SVG_SOURCE.test(code))) {
     return <SvgArtifact code={code} lang={language} />;
   }
@@ -316,25 +316,27 @@ export function fenceText({ children: [text] }: Element): string {
 
 /** A fence, and the stream that it comes with while it is written. */
 export function MarkdownFence({
-  code,
+  node,
   stream,
   start,
 }: {
-  code: Element;
+  node: Element;
   stream?: BlockStream;
   /** Where a fence begins that a plugin may draw. */
   start?: number;
 }) {
-  const { properties, position } = code;
-  const language = FENCE_LANGUAGE.exec(String(properties.className))?.[1]?.toLowerCase();
+  const code = fenceCode(node)!;
+  const place = node.position!;
+  const language = FENCE_LANGUAGE.exec(String(code.properties.className))?.[1]?.toLowerCase();
   // A list can hold fences that are complete before the one that is written.
-  const isWritten = stream?.codeStart !== undefined && position!.end.offset! >= stream.codeStart;
+  const isWritten = stream?.codeStart !== undefined && place.end.offset! >= stream.codeStart;
   const written = isWritten ? stream : undefined;
   const fence = {
     code: written?.code ?? fenceText(code),
     stream: written && { arrivals: written.arrivals, offset: written.codeStart! },
+    born: stream && bornAt(stream.arrivals, place.start.offset!),
   };
-  if (!language) return <CodeArtifact lang="text" {...fence} />;
+  if (!language) return <CodeArtifact lang="text" code={fence.code} stream={fence.stream} />;
   return start === undefined ? (
     <CodeFence language={language} {...fence} />
   ) : (
@@ -344,11 +346,20 @@ export function MarkdownFence({
 
 function MarkdownPre({ children, node }: ComponentProps<"pre"> & ExtraProps) {
   const stream = use(MarkdownStream);
-  const code = fenceCode(node);
-  return code ? <MarkdownFence code={code} stream={stream} /> : <>{children}</>;
+  return node && fenceCode(node) ? <MarkdownFence node={node} stream={stream} /> : <>{children}</>;
 }
 
-function MarkdownCode({ node: _node, ...props }: ComponentProps<"code"> & ExtraProps) {
+function ArrivingFormula({ source, offset }: { source: string; offset: number }) {
+  const stream = use(MarkdownStream);
+  return <InlineFormula source={source} born={stream && bornAt(stream.arrivals, offset)} />;
+}
+
+function MarkdownCode({ node, ...props }: ComponentProps<"code"> & ExtraProps) {
+  if (props.className?.includes(FORMULA_CLASS)) {
+    return (
+      <ArrivingFormula source={String(props.children)} offset={node!.position!.start.offset!} />
+    );
+  }
   return <InlineCode {...props} />;
 }
 

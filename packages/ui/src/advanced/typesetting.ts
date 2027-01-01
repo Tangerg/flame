@@ -61,7 +61,7 @@ export function rehypeTypesetting() {
           properties.dataKeep = "";
         }
       }
-      if (tagName === "pre" || tagName === "code" || tagName === "math") {
+      if (tagName === "pre" || tagName === "code") {
         return "skip";
       }
       if (node.type !== "text" || index === undefined || !parent) return;

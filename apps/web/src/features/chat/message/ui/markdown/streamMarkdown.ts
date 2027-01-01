@@ -1,5 +1,6 @@
 import { markdownFences, openBodyEnd, type Fence } from "./markdownFences";
 import type { Element, Root } from "hast";
+import { FORMULA_CLASS } from "./remarkFormulas";
 import { rewriteTextNodes } from "./rewriteTextNodes";
 
 interface MarkdownTail {
@@ -133,7 +134,8 @@ export function streamingMarkdown(source: string): MarkdownTail {
 export function markArrivals(tree: Root, first: number, source: string) {
   rewriteTextNodes(
     tree,
-    (node) => node.tagName === "pre" || node.tagName === "math" || node.tagName === "svg",
+    ({ tagName, properties }) =>
+      tagName === "pre" || String(properties.className).includes(FORMULA_CLASS),
     (value, parent, node) => {
       const inline = parent.type === "element" && parent.tagName === "code";
       // Inline code has a position on the enclosing element, including its backticks.

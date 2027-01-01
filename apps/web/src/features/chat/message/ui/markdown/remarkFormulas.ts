@@ -13,6 +13,9 @@ declare module "micromark-util-types" {
   }
 }
 
+/** What tells the code of a formula from other code. */
+export const FORMULA_CLASS = "language-math";
+
 const DOLLAR = 36;
 const BACKSLASH = 92;
 
