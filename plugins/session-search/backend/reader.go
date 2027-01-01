@@ -58,10 +58,7 @@ func (r reader) each(ctx context.Context, query history.Query, length int, show 
 		if err != nil {
 			return "", err
 		}
-		if match.Message.Author == protocol.ItemAssistant {
-			text = history.Plain(text)
-		}
-		excerpt, found := history.Excerpt(text, query.Words, length)
+		excerpt, found := history.Excerpt(match.Message.Visible(text), query.Words, length)
 		show(match, excerpt, found)
 	}
 	return page.NextCursor, nil

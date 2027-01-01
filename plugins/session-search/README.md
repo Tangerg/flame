@@ -21,7 +21,10 @@ Paging preserves each session's match count.
 on either side supplies `earlier_message_id` or `later_message_id`. Use it
 as `message_id` to continue, even when one long answer fills the page.
 
-The search covers what people and the agent wrote in finished Runs. Thinking,
+The search covers what people and the agent wrote in finished Runs.
+It matches user text as entered and the visible words of Markdown replies.
+Link labels are searchable. Hidden destinations stay in the original message,
+which `sessions_read` returns with the Markdown intact. Thinking,
 tool calls and their results, attached files and subagents are left out. So is a
 message longer than one response can carry.
 

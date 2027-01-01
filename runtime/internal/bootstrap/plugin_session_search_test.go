@@ -98,6 +98,7 @@ func TestEarlierSessionsAreFoundByWhatWasSaid(t *testing.T) {
 			SessionID string `json:"session_id"`
 			MessageID string `json:"message_id"`
 			Count     int    `json:"matching_messages"`
+			Excerpt   string `json:"excerpt"`
 		} `json:"matches"`
 		NextCursor string `json:"next_cursor"`
 	}
@@ -171,6 +172,21 @@ func TestEarlierSessionsAreFoundByWhatWasSaid(t *testing.T) {
 	_, earlier := search(map[string]any{"query": "thursday", "session_id": release.ID, "limit": 1, "cursor": newest.NextCursor})
 	if len(earlier.Matches) != 1 || earlier.Matches[0].MessageID != here.Matches[0].MessageID || earlier.Matches[0].Count != 2 || earlier.NextCursor != "" {
 		t.Fatalf("earlier matching message: %+v", earlier)
+	}
+
+	guide := open("Handbook", cfg.defaultWorkspacePath)
+	const answer = "Open the [field**guide**](https://example.invalid/hiddendestination)."
+	say(guide, "Where are the instructions?", answer)
+	found("instructions", "Handbook")
+	if hidden, _ := search(map[string]any{"query": "hiddendestination"}); len(hidden) != 0 {
+		t.Errorf("a hidden link destination matched %v", hidden)
+	}
+	visible, match := search(map[string]any{"query": "fieldguide"})
+	if !slices.Equal(visible, []string{guide.ID}) || match.Matches[0].Excerpt != "Open the fieldguide." {
+		t.Fatalf("visible label: %+v", match)
+	}
+	if full := around(guide.ID, match.Matches[0].MessageID); len(full.Messages) != 2 || full.Messages[1].Text != answer {
+		t.Fatalf("the original message changed: %+v", full)
 	}
 
 	long := open("Long", cfg.defaultWorkspacePath)

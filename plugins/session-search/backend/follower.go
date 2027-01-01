@@ -217,11 +217,12 @@ func (f *follower) said(ctx context.Context, key protocol.SessionKey, after int6
 			if ordinal <= after {
 				return said, nil
 			}
-			if finished[item.RunID] {
-				said = append(said, history.Said{
-					Message: history.Message{ItemID: item.ID, Ordinal: ordinal, Author: item.Kind, SentAt: item.CreatedAt},
-					Text:    messageText(item),
-				})
+			if !finished[item.RunID] {
+				continue
+			}
+			message := history.Message{ItemID: item.ID, Ordinal: ordinal, Author: item.Kind, SentAt: item.CreatedAt}
+			if visible := message.Visible(messageText(item)); strings.TrimSpace(visible) != "" {
+				said = append(said, history.Said{Message: message, VisibleText: visible})
 			}
 		}
 		if err := pages.Advance(page.NextCursor); err != nil {

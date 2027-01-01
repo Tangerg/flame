@@ -41,7 +41,7 @@ var schema = []string{
 		UNIQUE (session_id, ordinal)
 	)`,
 	`CREATE VIRTUAL TABLE IF NOT EXISTS message_words
-		USING fts5(words, content='', contentless_delete=1, tokenize='unicode61 remove_diacritics 2')`,
+		USING fts5(visible, content='', contentless_delete=1, tokenize='unicode61 remove_diacritics 2')`,
 	`CREATE TRIGGER IF NOT EXISTS forget_message_words AFTER DELETE ON messages
 		BEGIN DELETE FROM message_words WHERE rowid=OLD.id; END`,
 }
@@ -68,10 +68,10 @@ type Message struct {
 	SentAt  time.Time
 }
 
-// Said is a message with its text.
+// Said pairs a message with the text searchable in an excerpt.
 type Said struct {
 	Message
-	Text string
+	VisibleText string
 }
 
 // Index opens its database without Frame's wrapper, whose statements can't use
@@ -163,7 +163,7 @@ func (x *Index) Keep(ctx context.Context, session Session, said []Said) error {
 			if err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, `INSERT INTO message_words(rowid, words) VALUES(?,?)`, id, apart(message.Text)); err != nil {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO message_words(rowid, visible) VALUES(?,?)`, id, apart(message.VisibleText)); err != nil {
 				return err
 			}
 		}

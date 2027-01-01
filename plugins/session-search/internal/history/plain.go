@@ -3,6 +3,7 @@ package history
 import (
 	"strings"
 
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
@@ -11,8 +12,12 @@ import (
 
 var markdown = goldmark.New(goldmark.WithExtensions(extension.GFM)).Parser()
 
-// Plain is what a reader sees of a Markdown text.
-func Plain(content string) string {
+// Visible is the same text for indexing and showing a match. Only replies
+// are Markdown. A person's message is already plain text.
+func (m Message) Visible(content string) string {
+	if m.Author != protocol.ItemAssistant {
+		return content
+	}
 	source := []byte(content)
 	var seen strings.Builder
 	_ = ast.Walk(markdown.Parse(text.NewReader(source)), func(node ast.Node, entering bool) (ast.WalkStatus, error) {
