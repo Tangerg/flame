@@ -200,7 +200,6 @@
   "goal.summary.paused": "Pausiert",
   "goal.summary.blocked": "Stagniert",
   "goal.summary.completing": "Wird abgeschlossen",
-  "goal.reason.stoppedByUser": "Auf deine Anfrage pausiert.",
   "goal.reason.pursuitInterrupted": "Pausiert, nachdem Flame bei der Verfolgung unterbrochen wurde.",
   "goal.reason.runStartFailed": "Ein neuer Lauf konnte nicht gestartet werden.",
   "goal.reason.awaitingInput": "Wartet auf deine Antwort oder Genehmigung.",

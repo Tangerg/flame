@@ -199,7 +199,6 @@
   "goal.summary.paused": "일시중지됨",
   "goal.summary.blocked": "정체됨",
   "goal.summary.completing": "마무리 중",
-  "goal.reason.stoppedByUser": "요청에 따라 일시 중지되었습니다.",
   "goal.reason.pursuitInterrupted": "Flame의 진행이 중단되어 일시 중지되었습니다.",
   "goal.reason.runStartFailed": "새 실행을 시작할 수 없습니다.",
   "goal.reason.awaitingInput": "답변 또는 승인을 기다리고 있습니다.",

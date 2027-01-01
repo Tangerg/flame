@@ -243,7 +243,6 @@ export const en = {
   "goal.summary.paused": "Paused",
   "goal.summary.blocked": "Stalled",
   "goal.summary.completing": "Finishing",
-  "goal.reason.stoppedByUser": "Paused at your request.",
   "goal.reason.pursuitInterrupted": "Paused after Flame was interrupted while pursuing it.",
   "goal.reason.runStartFailed": "A new run couldn’t be started.",
   "goal.reason.awaitingInput": "Waiting for your answer or approval.",

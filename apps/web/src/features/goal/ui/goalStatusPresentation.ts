@@ -9,13 +9,13 @@ export const GOAL_STATUS_I18N = {
 } as const satisfies Record<GoalStatus, { label: string }>;
 
 const GOAL_REASON_I18N = {
-  stoppedByUser: "goal.reason.stoppedByUser",
+  stoppedByUser: null,
   pursuitInterrupted: "goal.reason.pursuitInterrupted",
   runStartFailed: "goal.reason.runStartFailed",
   awaitingInput: "goal.reason.awaitingInput",
   terminalOutcomeMissing: "goal.reason.terminalOutcomeMissing",
   blockedByModel: "goal.reason.blockedByModel",
-} as const satisfies Record<Exclude<GoalReason["code"], "runNotCompleted">, string>;
+} as const satisfies Record<Exclude<GoalReason["code"], "runNotCompleted">, string | null>;
 
 const GOAL_RUN_OUTCOME_I18N = {
   failed: "goal.reason.runNotCompleted.failed",
@@ -24,8 +24,11 @@ const GOAL_RUN_OUTCOME_I18N = {
   lost: "goal.reason.runNotCompleted.lost",
 } as const satisfies Record<Exclude<RunOutcomeType, "completed">, string>;
 
-/** The wire admits a runNotCompleted reason only with an unsuccessful outcome. */
-export function goalReasonLabel(reason: GoalReason): MessageKey {
+/**
+ * What a reason adds to the shown status, `null` when the person paused the goal themselves.
+ * The wire admits a runNotCompleted reason only with an unsuccessful outcome.
+ */
+export function goalReasonLabel(reason: GoalReason): MessageKey | null {
   if (reason.code !== "runNotCompleted") return GOAL_REASON_I18N[reason.code];
   const outcome = reason.runOutcome;
   if (outcome === undefined || outcome === "completed") {

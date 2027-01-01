@@ -502,6 +502,7 @@ export interface GoalEditorInput {
   registerOpen(open: () => void): () => void;
   save(objective: string): Promise<void>;
 }
+  /** The goal's menu opens the editor; only a dialog of its component shows. */
 
 export interface RootRunSettlement {
   readonly sessionId: string;

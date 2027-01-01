@@ -210,7 +210,6 @@
   "goal.summary.paused": "已暫停",
   "goal.summary.blocked": "已停滯",
   "goal.summary.completing": "收尾中",
-  "goal.reason.stoppedByUser": "已依你的要求暫停。",
   "goal.reason.pursuitInterrupted": "Flame 追求此目標時被中斷，已暫停。",
   "goal.reason.runStartFailed": "無法開始新一輪執行。",
   "goal.reason.awaitingInput": "正在等待你的回答或核准。",
