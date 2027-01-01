@@ -256,16 +256,19 @@ func TestAnMCPCallEndsUnfinishedWhenItsServerIsGoneBeforeTheAnswer(t *testing.T)
 }
 
 func TestStoppingARunEndsTheMCPCallThatWaitsForTheUser(t *testing.T) {
+	var isCancelled bool
 	ended := make(chan struct{})
 	runtime, _, _ := openTravelRuntime(t, hesitantAgency(func(context.Context) {}, func(ctx context.Context) {
-		if ctx.Err() != nil {
-			close(ended)
-		}
+		isCancelled = ctx.Err() != nil
+		close(ended)
 	}), nil)
 	runID := runtime.runText(runtime.travelSession("trip"), "Book a hotel.", fixtureCommandKey("book"))
 	runtime.pendingRequest(runID, protocol.RequestQuestion)
 	runtime.must(delivery.RunsCancel, cancelRequest(t, runtime.api, runID, ""), fixtureCommandKey("stop"))
-	waitForSignal(t, ended, "the server to see its call end")
+	waitForSignal(t, ended, "the question of the server to end")
+	if !isCancelled {
+		t.Fatal("the server got a reply to its question before it heard that its call is cancelled")
+	}
 }
 
 func TestAnMCPServerThatIsTurnedOffHearsThatItCannotAsk(t *testing.T) {

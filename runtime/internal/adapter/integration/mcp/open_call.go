@@ -41,7 +41,8 @@ type openCall struct {
 	err    error
 	// retire forgets the call.
 	retire func()
-	// notified closes once the server is being told that the call is cancelled.
+	// notified closes once the server was told that the call is cancelled, or
+	// could not be told.
 	notified chan struct{}
 	notify   func()
 }
@@ -249,12 +250,14 @@ func (o *openCall) awaitCancelNotice(question context.Context) {
 	}
 }
 
-// observeCancelNotice recognizes the notice that cancels an open call. The SDK
-// sends it with the values of the call's context after that has ended.
-func observeCancelNotice(request *http.Request) {
+// cancelledCall returns the open call that a request tells its server to cancel.
+// The SDK sends this notice with the values of the call's context after that has
+// ended.
+func cancelledCall(request *http.Request) *openCall {
 	if call, open := request.Context().Value(openCallKey{}).(*openCall); open && call.calling.Err() != nil {
-		call.notify()
+		return call
 	}
+	return nil
 }
 
 // askingCall finds the call that a request belongs to. The request does not tell,
