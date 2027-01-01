@@ -26,6 +26,9 @@ type process struct {
 	exited chan struct{}
 	code   int
 
+	// A terminal reply must not change the deadline of a paste in progress.
+	writeMu sync.Mutex
+
 	closing  sync.Once
 	closeErr error
 }
@@ -70,6 +73,8 @@ func (p *process) write(input []byte, patience time.Duration) error {
 	if len(input) == 0 {
 		return nil
 	}
+	p.writeMu.Lock()
+	defer p.writeMu.Unlock()
 	if err := p.device.SetWriteDeadline(time.Now().Add(patience)); err != nil {
 		return err
 	}
