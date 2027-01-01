@@ -96,7 +96,7 @@ func (c *QueryCoordinator) ExportTrajectory(
 		if records > MaximumTrajectoryExportRecords || bytes > MaximumTrajectoryExportBytes {
 			return ErrExportTooLarge
 		}
-		if err := c.sessions.ExportRunsAndCalls(ctx, id, children, dst); err != nil {
+		if err := c.sessions.ExportRunsAndCalls(ctx, id, children, CallExchange.forCaller(ctx), dst); err != nil {
 			return err
 		}
 		return c.transcript.TraceItems(ctx, TrajectoryFilter{SessionID: id, HistoryID: historyID, IncludeChildren: children}, dst)

@@ -1,12 +1,14 @@
 package bootstrap
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -139,6 +141,63 @@ func TestProtocolSessionUsageKeepsCompleteProviderModelIdentities(t *testing.T) 
 	query.From, query.Until = nil, &now
 	if excluded := report(query); excluded.Totals != (protocol.UsageSummary{}) || len(excluded.Data) != 0 {
 		t.Fatalf("exclusive upper bound: %+v", excluded)
+	}
+}
+
+func TestModelCallReadsOnlyTheRequestedPartOfTheExchange(t *testing.T) {
+	for _, damaged := range []string{"request", "response"} {
+		t.Run(damaged, func(t *testing.T) {
+			ctx := t.Context()
+			home := t.TempDir()
+			t.Setenv("FLAME_HOME", home)
+			host, api, _ := openProtocolRuntime(t, newReplyStub("model answer"))
+			session, err := api.command[*protocol.SessionInfo](ctx, delivery.SessionsCreate, protocol.CreateSessionRequest{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			run, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "read this line"}}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			awaitBoundary(t, events, "answered")
+			calls := api.modelCalls(t, session.Key(), run.RunID)
+			if len(calls) != 1 || calls[0].Request == nil || calls[0].Response == nil {
+				t.Fatalf("recorded exchange = %+v", calls)
+			}
+			call := calls[0]
+			get := protocol.GetModelCallRequest{SessionKey: session.Key(), CallID: call.ID}
+			intact, broken := call.Response, call.Request
+			if damaged == "response" {
+				intact, broken = call.Request, call.Response
+			}
+			// SQLite admits duplicate names. The journal decoder rejects them.
+			execRuntimeSQL(t, home, `UPDATE model_calls SET `+damaged+`='{"messages":[],"messages":[]}'`)
+			endpoint := host.Endpoint()
+			content, err := endpoint.ReadContent(ctx, intact.Ref)
+			if err != nil || protocol.ContentDigest(content.Data) != intact.SHA256 {
+				t.Errorf("intact content after %s was damaged: %s, %v", damaged, content.Data, err)
+			}
+			if _, err := endpoint.ReadContent(ctx, broken.Ref); err == nil {
+				t.Error("read damaged content")
+			}
+			if _, err := api.query[*protocol.ModelCall](ctx, delivery.ModelCallsGet, get); err == nil {
+				t.Error("presented a damaged exchange as complete")
+			}
+			delegated := operation.WithActor(ctx, delegateActor("00000000-0000-0000-0000-000000000001"))
+			summary, err := api.query[*protocol.ModelCall](delegated, delivery.ModelCallsGet, get)
+			if err != nil || summary.ID != call.ID || summary.Request != nil || summary.Response != nil || summary.Failure != "" {
+				t.Errorf("delegated call summary = %+v, %v", summary, err)
+			}
+			if _, err := endpoint.ReadContent(delegated, intact.Ref); !errors.Is(err, protocol.ErrContentGone) {
+				t.Errorf("delegated content = %v", err)
+			}
+			if damaged == "response" {
+				estimate, err := api.query[*protocol.SessionContext](ctx, delivery.SessionsContext, protocol.GetSessionRequest{SessionID: session.ID})
+				if err != nil || len(estimate.Parts) == 0 {
+					t.Errorf("context from intact request = %+v, %v", estimate, err)
+				}
+			}
+		})
 	}
 }
 

@@ -8,7 +8,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -30,8 +29,8 @@ type exchangeSource struct {
 
 type exchangeReference func(context.Context, exchangeSource, []byte) (*protocol.Content, error)
 
-func referExchange(ctx context.Context, source exchangeSource, exchange modelcall.Exchange, reference exchangeReference) (*protocol.Content, error) {
-	data, err := exchangeBody(exchange, source.Response)
+func referExchange(ctx context.Context, source exchangeSource, call sessions.ModelCall, reference exchangeReference) (*protocol.Content, error) {
+	data, err := exchangeBody(call, source.Response)
 	if err != nil {
 		return nil, err
 	}
@@ -46,7 +45,7 @@ type exchangeMessage struct {
 // Only conversation text and portable generation settings may leave the
 // journal. System prompts, credentials in provider options, tool data, opaque
 // metadata and private reasoning stay behind this boundary.
-func exchangeBody(exchange modelcall.Exchange, response bool) ([]byte, error) {
+func exchangeBody(call sessions.ModelCall, response bool) ([]byte, error) {
 	visible := func(source chat.Message) exchangeMessage {
 		out := exchangeMessage{Role: source.Role}
 		if source.Role == chat.RoleAssistant || source.Role == chat.RoleUser {
@@ -59,9 +58,9 @@ func exchangeBody(exchange modelcall.Exchange, response bool) ([]byte, error) {
 		return out
 	}
 	if response {
-		var body chat.Response
-		if err := json.Unmarshal([]byte(exchange.Response.String()), &body); err != nil {
-			return nil, err
+		body := call.Response
+		if body == nil {
+			return nil, protocol.ErrContentGone
 		}
 		var out struct {
 			Message      *exchangeMessage  `json:"message,omitzero"`
@@ -73,9 +72,9 @@ func exchangeBody(exchange modelcall.Exchange, response bool) ([]byte, error) {
 		}
 		return json.Marshal(out, json.Deterministic(true))
 	}
-	var body chat.Request
-	if err := json.Unmarshal([]byte(exchange.Request.String()), &body); err != nil {
-		return nil, err
+	body := call.Request
+	if body == nil {
+		return nil, protocol.ErrContentGone
 	}
 	var out struct {
 		Messages []exchangeMessage `json:"messages"`
@@ -108,14 +107,18 @@ func (h *handler) readExchangeContent(ctx context.Context, ref string) (operatio
 	if err != nil {
 		return empty, protocol.ErrContentGone
 	}
-	call, found, err := h.Queries.ModelCall(ctx, id, source.HistoryID, source.CallID)
+	view := sessions.CallRequest
+	if source.Response {
+		view = sessions.CallResponse
+	}
+	call, found, err := h.Queries.ModelCall(ctx, id, source.HistoryID, source.CallID, view)
 	if errors.Is(err, session.ErrNotFound) || errors.Is(err, sessions.ErrHistoryChanged) || err == nil && !found {
 		return empty, protocol.ErrContentGone
 	}
 	if err != nil {
 		return empty, err
 	}
-	data, err := exchangeBody(call.Exchange, source.Response)
+	data, err := exchangeBody(call, source.Response)
 	if err != nil {
 		return empty, err
 	}

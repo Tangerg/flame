@@ -3,6 +3,7 @@ package persistence
 import (
 	"context"
 	"database/sql"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"time"
@@ -13,7 +14,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/instant"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 )
 
@@ -153,27 +153,39 @@ func (db *database) abandonModelCalls(ctx context.Context, at time.Time, reason,
 	return nil
 }
 
-const selectModelCall = `SELECT id,kind,use,origin,provider,model,reasoning_effort,
+func selectModelCall(view sessions.CallView) string {
+	failure, request, response := "''", "NULL", "NULL"
+	if view == sessions.CallExchange {
+		failure = "failure"
+	}
+	if view == sessions.CallRequest || view == sessions.CallExchange {
+		request = "CASE WHEN kind='" + string(modelcall.Chat) + "' THEN request END"
+	}
+	if view == sessions.CallResponse || view == sessions.CallExchange {
+		response = "CASE WHEN kind='" + string(modelcall.Chat) + "' THEN response END"
+	}
+	return `SELECT id,kind,use,origin,provider,model,reasoning_effort,
      session_id,run_id,project_id,
-     started_at,finished_at,first_output_ns,failure,state,served_model,
+     started_at,finished_at,first_output_ns,` + failure + `,state,served_model,
      input_tokens,output_tokens,reasoning_tokens,cache_read_tokens,cache_write_tokens,
-     cost_nano_usd,request,response FROM visible_model_calls m`
+     cost_nano_usd,` + request + `,` + response + ` FROM visible_model_calls m`
+}
 
-func (s *ModelCallStore) Get(ctx context.Context, sessionID identity.SessionID, id string) (sessions.ModelCall, bool, error) {
-	return s.find(ctx, `session_id=? AND id=?`, sessionID, id)
+func (s *ModelCallStore) Get(ctx context.Context, sessionID identity.SessionID, id string, view sessions.CallView) (sessions.ModelCall, bool, error) {
+	return s.find(ctx, view, `session_id=? AND id=?`, sessionID, id)
 }
 
 // LastInteraction is the last request of the Session's own Runs whose size is
 // known. A Session that has no answer yet gives the one it is waiting for.
 func (s *ModelCallStore) LastInteraction(ctx context.Context, sessionID identity.SessionID) (sessions.ModelCall, bool, error) {
-	return s.find(ctx, `seq = (SELECT seq FROM visible_model_calls WHERE session_id = ? AND use = ?
+	return s.find(ctx, sessions.CallRequest, `seq = (SELECT seq FROM visible_model_calls WHERE session_id = ? AND use = ? AND kind = ?
 		AND run_id IN (SELECT run_id FROM runs WHERE `+rootRunPredicate+`)
-		ORDER BY input_tokens IS NULL, seq DESC LIMIT 1)`, sessionID, flamemodel.Interaction)
+		ORDER BY input_tokens IS NULL, seq DESC LIMIT 1)`, sessionID, flamemodel.Interaction, modelcall.Chat)
 }
 
-func (s *ModelCallStore) find(ctx context.Context, selection string, args ...any) (sessions.ModelCall, bool, error) {
+func (s *ModelCallStore) find(ctx context.Context, view sessions.CallView, selection string, args ...any) (sessions.ModelCall, bool, error) {
 	return scopedPair(ctx, s.db.read, func(ctx context.Context) (sessions.ModelCall, bool, error) {
-		call, err := scanModelCall(s.db.connection(ctx).QueryRowContext(ctx, selectModelCall+` WHERE `+selection, args...))
+		call, err := scanModelCall(s.db.connection(ctx).QueryRowContext(ctx, selectModelCall(view)+` WHERE `+selection, args...))
 		if errors.Is(err, sql.ErrNoRows) {
 			return sessions.ModelCall{}, false, nil
 		}
@@ -213,12 +225,17 @@ func scanModelCall(row scanRow) (sessions.ModelCall, error) {
 	if err := call.Validate(); err != nil {
 		return sessions.ModelCall{}, fmt.Errorf("persistence: model call %q: %w", call.ID, err)
 	}
-	call.Exchange.Request, err = framevalue.ParseJSON(request)
-	if err == nil && response != nil {
-		call.Exchange.Response, err = framevalue.ParseJSON(response)
+	if request != nil {
+		call.Request = new(chat.Request)
+		if err := json.Unmarshal(request, call.Request); err != nil {
+			return sessions.ModelCall{}, fmt.Errorf("persistence: model call %q request: %w", call.ID, err)
+		}
 	}
-	if err != nil {
-		return sessions.ModelCall{}, fmt.Errorf("persistence: read the exchange of model call %q: %w", call.ID, err)
+	if response != nil {
+		call.Response = new(chat.Response)
+		if err := json.Unmarshal(response, call.Response); err != nil {
+			return sessions.ModelCall{}, fmt.Errorf("persistence: model call %q response: %w", call.ID, err)
+		}
 	}
 	return call, nil
 }
