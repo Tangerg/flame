@@ -147,7 +147,7 @@ func assistantMediaBlock(value *media.Media) transcript.ContentBlock {
 }
 
 func (r *reducer) admitToolStart(e ToolCallStarted) error {
-	if err := ValidateInvocation(e.CallID); err != nil {
+	if err := validateInvocation(e.CallID); err != nil {
 		return err
 	}
 	switch {

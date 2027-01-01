@@ -74,7 +74,7 @@ func (a ApprovalPrompt) Validate() error {
 	if !a.Tool.Ref.CalledAs(a.Name) {
 		return errors.New("runs: approval names another tool than its source")
 	}
-	if err := ValidateInvocation(a.CallID); err != nil {
+	if err := validateInvocation(a.CallID); err != nil {
 		return fmt.Errorf("runs: approval: %w", err)
 	}
 	if a.InputSchema == "" {

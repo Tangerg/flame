@@ -73,15 +73,11 @@ func (i *interactionSession) unknownToolCalls(inspection scoperun.TreeInspection
 			if !found {
 				continue
 			}
-			id, err := toolInvocationID(invocation)
-			if err != nil {
-				return nil, err
-			}
 			settlement, err := interaction.DecodeToolSettlement(invocation.ToolCall(), pending.Outcome)
 			if err != nil {
 				return nil, err
 			}
-			reasons[id.String()] = settlement.Diagnostic
+			reasons[toolInvocationID(invocation)] = settlement.Diagnostic
 		}
 	}
 	return reasons, nil

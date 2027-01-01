@@ -38,7 +38,7 @@ func refuseCall(arguments tool.Arguments, reason string) preparedCall {
 // prepare returns the call to run, the input it needs first, or the decision
 // that refuses it. An error is a fault that kept the call from being decided.
 func (o *observedInteractionTool) prepare(ctx context.Context, bound toolcontract.Invocation, call toolDispatch) (preparedCall, error) {
-	callID, arguments := call.id.String(), call.proposed
+	callID, arguments := call.id, call.proposed
 	admission := toolcontract.Admission{IdempotencyKey: bound.IdempotencyKey()}
 	if continued, ok := bound.Continuation(); ok {
 		return o.resumePreparedTool(callID, continued, admission)

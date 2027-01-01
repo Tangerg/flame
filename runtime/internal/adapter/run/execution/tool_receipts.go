@@ -33,12 +33,9 @@ func (i *interactionSession) retainedToolReceipt(request scoperun.EffectRequest)
 	if err != nil || !found {
 		return toolCallCapture{}, nil, err
 	}
-	identity, err := toolInvocationID(invocation)
-	if err != nil {
-		return toolCallCapture{}, nil, err
-	}
+	identity := toolInvocationID(invocation)
 	i.state.mu.Lock()
-	metadata, retained := i.state.toolMetadata[identity.String()]
+	metadata, retained := i.state.toolMetadata[identity]
 	deployments := i.state.deployments
 	i.state.mu.Unlock()
 	if !retained || metadata.Receipt == nil {

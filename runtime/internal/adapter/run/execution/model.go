@@ -197,10 +197,6 @@ func (i *interactionModel) begin(
 	if selected.Source() != prepared.Source {
 		return modelDispatch{}, modeladapter.SelectionFailure(selected.Selection(), models.ErrProviderChanged)
 	}
-	callID, err := modelInvocationID(invocation)
-	if err != nil {
-		return modelDispatch{}, err
-	}
 	memberID, runID := i.session.state.member(process)
 	if runID.IsZero() {
 		return modelDispatch{}, fmt.Errorf("execution: model process %s has no product owner", process)
@@ -213,7 +209,7 @@ func (i *interactionModel) begin(
 			return modelDispatch{}, fmt.Errorf("execution: commit prepared context compaction: %w", err)
 		}
 	}
-	started := runs.ModelCallStarted{CallID: callID.String()}
+	started := runs.ModelCallStarted{CallID: modelInvocationID(invocation)}
 	if process == i.session.rootID {
 		started.Opening = invocation.sequence == 1
 		started.Inputs, err = i.session.dispatchInputs(ctx, dispatched.Steers())

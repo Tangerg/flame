@@ -85,8 +85,8 @@ func (t toolCallCapture) validate() error {
 	if !t.ProcessID.Valid() || t.Start.ModelCallSequence == 0 || t.Start.SourceCallID == "" {
 		return errors.New("execution: invalid tool metadata attribution")
 	}
-	identity, err := logicalToolCallID(t.ProcessID, t.Start.ModelCallSequence, t.Start.ToolCallIndex)
-	if err != nil || identity.String() != t.Start.CallID {
+	identity := logicalToolCallID(t.ProcessID, t.Start.ModelCallSequence, t.Start.ToolCallIndex)
+	if identity != t.Start.CallID {
 		return errors.New("execution: tool metadata logical identity changed")
 	}
 	if t.Receipt != nil {
@@ -177,12 +177,9 @@ func (i *interactionSession) settledStart(call settledCall) (runs.ToolCallStarte
 	if call.delegate != nil {
 		return call.delegate.start, nil, nil
 	}
-	identity, err := call.identity()
-	if err != nil {
-		return runs.ToolCallStarted{}, nil, err
-	}
+	identity := call.identity()
 	i.state.mu.Lock()
-	metadata, started := i.state.toolMetadata[identity.String()]
+	metadata, started := i.state.toolMetadata[identity]
 	i.state.mu.Unlock()
 	if started {
 		if metadata.ProcessID != call.process {
@@ -195,7 +192,7 @@ func (i *interactionSession) settledStart(call settledCall) (runs.ToolCallStarte
 		return runs.ToolCallStarted{}, nil, fmt.Errorf("execution: successful tool call %q never started", proposed.ID)
 	}
 	start := runs.ToolCallStarted{
-		CallID: identity.String(), SourceCallID: proposed.ID, ModelCallSequence: call.sequence,
+		CallID: identity, SourceCallID: proposed.ID, ModelCallSequence: call.sequence,
 		ToolCallIndex: call.entry.ToolCallIndex, ToolName: proposed.Name, Input: transcript.RejectedInput(proposed.Arguments),
 	}
 	layer, found := i.state.deployments.layers[call.program]

@@ -108,7 +108,7 @@ func (c ExecutionContinuation) Validate() error {
 	if err := c.Session.ID().Validate(); err != nil {
 		return fmt.Errorf("runs: execution continuation: %w", err)
 	}
-	if err := ValidateExecutor(c.ExecutorID); err != nil {
+	if err := validateExecutor(c.ExecutorID); err != nil {
 		return fmt.Errorf("runs: execution continuation: %w", err)
 	}
 	if len(c.Members) == 0 {

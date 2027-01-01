@@ -146,10 +146,7 @@ func (b runBindings) restoreDelegate(
 	if err != nil {
 		return fmt.Errorf("decode delegate input: %w", err)
 	}
-	pending, err := newDelegateCall(child.ID, attribution.ModelCallSequence(), attribution.ToolCallIndex(), call, arguments)
-	if err != nil {
-		return err
-	}
+	pending := newDelegateCall(child.ID, attribution.ModelCallSequence(), attribution.ToolCallIndex(), call, arguments)
 	owner := interactionMember(parent.ID)
 	for _, drained := range members[owner].DrainedTools {
 		if drained.CallID != pending.start.CallID {

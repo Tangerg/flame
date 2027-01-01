@@ -70,21 +70,17 @@ func (b runBindings) forgetCalls(parent scoperun.ProcessID) {
 
 // The child Run owns what it changed, so the call that started it has no effect
 // of its own.
-func newDelegateCall(child scoperun.ProcessID, sequence uint64, index uint32, call chat.ToolCall, arguments tool.Arguments) (*delegateCall, error) {
+func newDelegateCall(child scoperun.ProcessID, sequence uint64, index uint32, call chat.ToolCall, arguments tool.Arguments) *delegateCall {
 	parent, _ := child.Parent()
-	id, err := logicalToolCallID(parent, sequence, index)
-	if err != nil {
-		return nil, err
-	}
 	return &delegateCall{
 		child: child,
 		start: runs.ToolCallStarted{
-			CallID: id.String(), ModelCallSequence: sequence,
+			CallID: logicalToolCallID(parent, sequence, index), ModelCallSequence: sequence,
 			ToolCallIndex: index, SourceCallID: call.ID,
 			Tool: delegateTool, ToolName: call.Name, Title: builtin.DelegateTask.Title(),
 			Input: transcript.AdmittedInput(arguments), Effect: toolcontract.EffectSafe,
 		},
-	}, nil
+	}
 }
 
 func (i *interactionSession) registerDelegateCalls(
@@ -114,10 +110,7 @@ func (i *interactionSession) registerDelegateCalls(
 		if err != nil {
 			return err
 		}
-		pending, err := newDelegateCall(child, invocation.sequence, uint32(index), call, arguments)
-		if err != nil {
-			return err
-		}
+		pending := newDelegateCall(child, invocation.sequence, uint32(index), call, arguments)
 		pending.launch = &childLaunch{program: target.Ref()}
 		i.state.mu.Lock()
 		i.state.bindings.calls[child] = pending

@@ -112,7 +112,7 @@ func (t ToolInvocationCommit) Validate() error {
 }
 
 func (t ToolAttempt) Validate() error {
-	if err := ValidateInvocation(t.CallID); err != nil {
+	if err := validateInvocation(t.CallID); err != nil {
 		return fmt.Errorf("tool invocation: %w", err)
 	}
 	if err := validateToolCallSource(t.SourceCallID, t.Effect); err != nil {

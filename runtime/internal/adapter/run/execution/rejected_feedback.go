@@ -22,11 +22,7 @@ func (i *interactionSession) commitRejectedToolFeedback(ctx context.Context, pre
 			process: preparation.effect.Process, program: preparation.program, sequence: preparation.sequence - 1,
 			entry: interaction.ResultEntry{ToolCallIndex: uint32(index), Call: proposed, Disposition: interaction.ResultRejected},
 		}
-		identity, err := call.identity()
-		if err != nil {
-			return err
-		}
-		published, err := i.executionTrees.ResultPublished(ctx, i.start.SessionID, identity.String())
+		published, err := i.executionTrees.ResultPublished(ctx, i.start.SessionID, call.identity())
 		if err != nil {
 			return err
 		}

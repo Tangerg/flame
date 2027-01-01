@@ -101,7 +101,7 @@ func (p Pending) requireRoot(expectedRootRunID identity.RunID) error {
 }
 
 func (p Pending) validatedMembers() (map[scoperun.ProcessID]identity.RunID, error) {
-	if err := ValidateExecutor(p.ExecutorID); err != nil {
+	if err := validateExecutor(p.ExecutorID); err != nil {
 		return nil, fmt.Errorf("pending: %w", err)
 	}
 	switch {
@@ -173,7 +173,7 @@ func (a ApprovalReview) validate() error {
 	if !a.Cause.Valid() {
 		return fmt.Errorf("unknown cause %q", a.Cause)
 	}
-	if err := ValidateInvocation(a.ToolCallID); err != nil {
+	if err := validateInvocation(a.ToolCallID); err != nil {
 		return err
 	}
 	if a.InputSchema == "" {
@@ -222,5 +222,5 @@ func (d DrainedTool) validate() error {
 	if err := d.ItemID.Validate(); err != nil {
 		return err
 	}
-	return ValidateInvocation(d.CallID)
+	return validateInvocation(d.CallID)
 }

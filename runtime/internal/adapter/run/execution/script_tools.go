@@ -2,7 +2,6 @@ package execution
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"fmt"
@@ -10,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
@@ -26,7 +24,7 @@ import (
 // except that it cannot pause for input. A call that would ask for approval
 // runs only when the user approved the script and no hook asks for this call.
 type scriptTools struct {
-	callID   runs.InvocationID
+	callID   string
 	memberID scoperun.ProcessID
 	targets  []*observedInteractionTool
 	approved bool
@@ -73,12 +71,9 @@ func (s scriptTools) Call(ctx context.Context, index int, call codemode.Call) (t
 		settled.Settlement = codemode.Settlement{Status: builtin.ScriptCallFailed, Message: "invalid arguments: " + run.Diagnostic(err)}
 		return settled, nil
 	}
-	id, err := scriptCallID(s.callID, index)
-	if err != nil {
-		return toolset.ScriptToolCall{}, err
-	}
-	ctx = operation.Adopt(ctx, id.String(), extension.Model, callerID("member", s.memberID.String()))
-	admitted, err := target.admit(ctx, id.String(), arguments, toolcontract.Admission{})
+	id := scriptCallID(s.callID, index)
+	ctx = operation.Adopt(ctx, id, extension.Model, callerID("member", s.memberID.String()))
+	admitted, err := target.admit(ctx, id, arguments, toolcontract.Admission{})
 	if err != nil {
 		admitted.call = preparedCall{arguments: arguments, failure: neverRan(ctx, err)}
 	}
@@ -140,9 +135,4 @@ func scriptSuccess(output toolcontract.Output) codemode.Settlement {
 		return codemode.Settlement{Status: builtin.ScriptCallFailed, Message: "the call ended, but a script cannot read its result: " + run.Diagnostic(err)}
 	}
 	return codemode.Settlement{Status: builtin.ScriptCallSucceeded, Value: value}
-}
-
-func scriptCallID(caller runs.InvocationID, index int) (runs.InvocationID, error) {
-	digest := sha256.Sum256([]byte(caller.String()))
-	return parsedInvocationID(scriptCallNamespace, digest[:], uint64(index))
 }
