@@ -138,7 +138,10 @@ export function OutputLine({
   return (
     <div
       {...readerLineProps(index)}
+      data-copyable=""
       style={{
+        // WebKit paints a selected block from edge to edge, a flex item only as far as its words.
+        display: "flex",
         minHeight: "1lh",
         whiteSpace: wrapped ? "pre-wrap" : "pre",
         overflowWrap: wrapped ? "anywhere" : undefined,
