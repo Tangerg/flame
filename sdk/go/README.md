@@ -156,7 +156,11 @@ reads report `protocol.ErrContentGone` for an unavailable reference.
 - Match a Tool by its `ToolID`: `InstallationID` and `Name` for a Tool of a plugin,
   `Server` and `Name` for one of an MCP server. The name that the model calls it
   by can carry a suffix.
-  Treat unknown Tool output as opaque.
+  Treat unknown Tool output as opaque. In a Session archive, an
+  `ArchiveResult` with no `Output` has no recorded result. Decode a present
+  `Output` as Scope's `tool.Output`. Its `Details` can hold any JSON value,
+  including a JSON string or null. Its `Content` holds text or media.
+  The empty output `{}` records a Tool that returned no content.
 - Answer a question with one `question.Value` for each field, in their order.
   An empty one skips a field that is not required. `question.Accept` checks
   the values as Runtime does. `DecisionDecline` answers none of it.

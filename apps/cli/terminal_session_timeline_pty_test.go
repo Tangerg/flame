@@ -90,7 +90,11 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 			// The child shares the next root's opening timestamp but belongs to the first tree.
 			artifact.Runs = append(artifact.Runs, protocol.ArchiveRun{ID: childID, SpawnedByItemID: spawnItem, ParentRunID: id, RootRunID: id, Model: selection, Outcome: outcome, StartedAt: closedAt, EndedAt: closedAt})
 			appendItem(spawnItem, id, protocol.ItemTool, openedAt, closedAt, protocol.ItemBody{Type: protocol.BodyTool, Tool: &tool, Target: &name, Arguments: []byte("{}"), ChildIDs: []string{childID}, Effects: []protocol.Effect{}, Result: []protocol.Block{{Kind: protocol.BlockText, Text: "Finished"}}})
-			artifact.ToolResults = []protocol.ArchiveResult{{ItemID: spawnItem, Tool: tool, Invocation: []byte(`{"name":"delegate_task","arguments":{},"durationNs":"1000000000"}`), Result: []byte(`"Finished"`)}}
+			artifact.ToolResults = []protocol.ArchiveResult{{
+				ItemID: spawnItem, Tool: tool,
+				Invocation: []byte(`{"name":"delegate_task","arguments":{},"durationNs":"1000000000"}`),
+				Output:     []byte(`{"content":[{"kind":"text","text":"Finished"}]}`),
+			}}
 			appendItem("item_timeline_first_answer", id, protocol.ItemAssistant, closedAt, closedAt, protocol.ItemBody{Type: protocol.BodyMessage, Phase: protocol.MessagePhaseFinalAnswer, Blocks: []protocol.Block{{Kind: protocol.BlockText, Text: firstAnswer}}})
 		}
 		if index == 1 {

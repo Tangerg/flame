@@ -300,7 +300,7 @@ func (o *observedInteractionTool) presentOutput(output toolcontract.Output, fail
 	if err != nil {
 		return projectedToolResult{}, err
 	}
-	projection.presentation.Result = result
+	projection.presentation.Result = &result
 	if failure != nil {
 		// Scope settles a failure from Failure.Output, so the projection goes there.
 		projection.failure, err = toolcontract.NewFailure(toolcontract.FailureConfig{

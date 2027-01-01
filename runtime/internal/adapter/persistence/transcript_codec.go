@@ -1,7 +1,6 @@
 package persistence
 
 import (
-	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"time"
@@ -49,7 +48,7 @@ type toolInvocationPayload struct {
 	Name          string          `json:"name"`
 	Title         string          `json:"title,omitempty"`
 	Arguments     *tool.Arguments `json:"arguments,omitzero"`
-	Result        jsontext.Value  `json:"result,omitzero"`
+	Result        *tool.Result    `json:"result,omitzero"`
 }
 
 type toolFailurePayload struct {
@@ -158,20 +157,17 @@ func (p transcriptItemPayload) toolCall() (transcript.ToolCallBody, error) {
 }
 
 func newToolInvocationPayload(invocation transcript.ToolInvocation) toolInvocationPayload {
-	payload := toolInvocationPayload{Identity: invocation.Tool, Name: invocation.Name, Title: invocation.Title}
+	payload := toolInvocationPayload{Identity: invocation.Tool, Name: invocation.Name, Title: invocation.Title, Result: invocation.Result}
 	if rejected, ok := invocation.Input.Rejected(); ok {
 		payload.ArgumentsText = rejected
 	} else {
 		payload.Arguments = new(invocation.Input.Arguments())
 	}
-	if invocation.Result != nil {
-		payload.Result = jsontext.Value(invocation.Result.Canonical())
-	}
 	return payload
 }
 
 func (p toolInvocationPayload) invocation() (transcript.ToolInvocation, error) {
-	invocation := transcript.ToolInvocation{Tool: p.Identity, Name: p.Name, Title: p.Title}
+	invocation := transcript.ToolInvocation{Tool: p.Identity, Name: p.Name, Title: p.Title, Result: p.Result}
 	switch {
 	case p.Arguments != nil && p.ArgumentsText == "":
 		invocation.Input = transcript.AdmittedInput(*p.Arguments)
@@ -179,13 +175,6 @@ func (p toolInvocationPayload) invocation() (transcript.ToolInvocation, error) {
 		invocation.Input = transcript.RejectedInput(p.ArgumentsText)
 	default:
 		return transcript.ToolInvocation{}, errors.New("tool invocation requires either arguments or rejected arguments text")
-	}
-	if len(p.Result) > 0 {
-		result, err := tool.ParseResult(p.Result)
-		if err != nil {
-			return transcript.ToolInvocation{}, fmt.Errorf("tool result: %w", err)
-		}
-		invocation.Result = &result
 	}
 	return invocation, nil
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 const storedTranscriptColumns = `h.session_id, h.run_id, h.item_id, h.occurred_at, h.payload, COALESCE(i.origin, ''), i.blocks, COALESCE(b.id, ''), COALESCE(b.model_only, 0)`
@@ -76,7 +77,7 @@ func (s *storedTranscriptRow) snapshot() (transcript.ItemSnapshot, error) {
 		if err := ref.ValidateResult(call.Invocation.Result); err != nil {
 			return transcript.ItemSnapshot{}, fmt.Errorf("persistence: history item %q preview: %w", s.ItemID, err)
 		}
-		result, err := tool.NewResult(s.displayBody.String)
+		result, err := tool.TakeResult(toolcontract.NewTextOutput(s.displayBody.String))
 		if err != nil {
 			return transcript.ItemSnapshot{}, fmt.Errorf("persistence: history item %q body: %w", s.ItemID, err)
 		}

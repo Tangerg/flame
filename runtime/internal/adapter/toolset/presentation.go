@@ -68,37 +68,29 @@ func projection[Source, Result any](render func(Source) (Result, error)) Present
 			if err != nil {
 				return tool.Result{}, err
 			}
-			return tool.NewResult(value)
+			encoded, err := json.Marshal(value)
+			if err != nil {
+				return tool.Result{}, err
+			}
+			return tool.TakeResult(toolcontract.Output{Details: encoded})
 		},
 	}
 }
 
 // Present preserves text verbatim. Only the producer can declare structured
 // output, even when the text itself happens to be a JSON document.
-func Present(ref tool.Ref, output toolcontract.Output) (*tool.Result, error) {
-	if len(output.Details) == 0 && len(output.Content) == 0 {
-		return nil, nil
-	}
-	result, err := presentResult(ref, output)
-	if err != nil {
-		return nil, err
-	}
-	return &result, nil
-}
-
-func presentResult(ref tool.Ref, output toolcontract.Output) (tool.Result, error) {
+func Present(ref tool.Ref, output toolcontract.Output) (tool.Result, error) {
 	if len(output.Details) != 0 {
 		if name, ok := ref.BuiltIn(); ok {
 			if contract, ok := resultContractFor(name); ok && contract.project != nil {
 				return contract.project(output.Details)
 			}
 		}
-		return tool.ParseResult(output.Details)
+		output.Content = nil
+	} else if text, ok := output.Text(); ok {
+		return tool.TakeResult(toolcontract.NewTextOutput(text))
 	}
-	if text, ok := output.Text(); ok {
-		return tool.NewResult(text)
-	}
-	return tool.NewResult(output)
+	return tool.TakeResult(output.Clone())
 }
 
 func presentCommand(raw builtinadapter.ShellPage) (builtin.CommandResult, error) {

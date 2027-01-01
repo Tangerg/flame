@@ -786,9 +786,14 @@ a receipt alone never keeps removed content readable.
 
 ## Workspace and installed Tools
 
-Tool producers declare structured output explicitly. Text in a transcript
-remains text even if it is valid JSON. A command records its output page
-separately from the text sent to the model. For `glob` and `grep`, the
+Tool producers declare structured output explicitly. A JSON string, a JSON
+null and an object that describes a media block all stay structured. Text
+stays text even when it contains JSON. In an archive, `toolResults[].output`
+holds either `details` (the JSON value) or `content` (Scope content blocks).
+An empty output (`{}`) records a call that returned no content. Omission
+means there was no recorded result.
+
+A command records its output page separately from the text sent to the model. For `glob` and `grep`, the
 recorded `SearchResult.complete` says whether the search finished.
 `total` counts the matches found, including those beyond the display limit.
 It is a lower bound when the search skipped files or stopped early.

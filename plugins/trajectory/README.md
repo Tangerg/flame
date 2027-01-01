@@ -45,6 +45,9 @@ describes size limits and busy-Session refusals. The
 [Markdown renderer](backend/markdown.go) reads ranges of one captured
 portable JSON archive. It renders complete text in place of offloaded
 previews and preserves model-only text alongside the recorded result.
+A recorded `output` distinguishes JSON in `details` from text or media in
+`content`. The renderer also distinguishes a call that returned no content
+from one with no recorded result.
 Runtime verifies the complete output before returning it. Removing the
 renderer leaves portable JSON available.
 

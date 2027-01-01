@@ -245,13 +245,6 @@ const (
 	textMediaType     = "text/plain; charset=utf-8"
 )
 
-func toolResultBytes(result tool.Result) ([]byte, string) {
-	if result.IsText() {
-		return []byte(result.Any().(string)), textMediaType
-	}
-	return []byte(result.Canonical()), "application/json"
-}
-
 // resultPartBytes is empty for media that a Tool only points to.
 func resultPartBytes(part content.Block) ([]byte, string) {
 	if part.Media == nil {
@@ -269,7 +262,8 @@ func excerpt(data []byte, limit int) string {
 }
 
 func (p itemProjection) resultContent(ctx context.Context, key protocol.SessionKey, id string, result tool.Result) ([]protocol.Block, jsontext.Value, *protocol.Content, error) {
-	if parts := result.Content(); parts != nil {
+	output := result.Output()
+	if parts := output.Content; len(parts) != 0 {
 		blocks := make([]protocol.Block, len(parts))
 		for index, part := range parts {
 			var err error
@@ -279,15 +273,11 @@ func (p itemProjection) resultContent(ctx context.Context, key protocol.SessionK
 		}
 		return blocks, nil, nil, nil
 	}
-	data, mediaType := toolResultBytes(result)
-	if result.IsText() {
-		block, err := p.resultText(ctx, key, id, toolResultPart, data)
-		return []protocol.Block{block}, nil, nil, err
-	}
+	data := output.Details
 	if len(data) <= inlineResultBytes {
 		return []protocol.Block{}, jsontext.Value(data), nil, nil
 	}
-	ref, err := p.reference(ctx, key, id, toolResultPart, protocol.Content{Purpose: protocol.ContentResult, MediaType: mediaType}, data)
+	ref, err := p.reference(ctx, key, id, structuredResultPart, protocol.Content{Purpose: protocol.ContentResult, MediaType: "application/json"}, data)
 	return []protocol.Block{}, nil, ref, err
 }
 

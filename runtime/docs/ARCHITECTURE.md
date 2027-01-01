@@ -71,6 +71,9 @@ call has one.
   sent and never answered.
 
 `items.results` pages successful Tool calls by finish time and Item ID.
+A Tool that returned no content has a result with an empty list of blocks.
+Structured JSON, including null and strings, stays in `structured` or in
+the referenced JSON document.
 A fork copies the visible Item. Only the Session with the completed invocation
 contributes a result, so a copy never counts as a second execution.
 `items.resultOrigins` uses that same rule to locate successful calls by

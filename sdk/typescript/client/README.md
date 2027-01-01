@@ -163,6 +163,11 @@ result, `decodeToolResult("SearchResult", value)` checks the wire contract
 before projecting numbers. A search with `complete: false` can only report a
 lower bound, even when no paths remain in its queue.
 
+In a Session archive, omission of `output` means there is no recorded result.
+An empty `output` object means the Tool returned no content. Other outputs
+hold `details` (any JSON value, including null and strings) or `content`
+(Scope text and media blocks).
+
 When a plugin has recorded the invocation IDs supplied by Runtime,
 `client.items.resultOrigins({ invocationIds, includeChildren })` returns
 `origins` keyed by ID. Each entry identifies the original Session, history,

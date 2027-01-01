@@ -95,5 +95,5 @@ func (h *handler) InspectTool(ctx context.Context, in protocol.InspectToolReques
 	case err != nil:
 		return nil, wireWorkspaceError(err)
 	}
-	return &protocol.Diagnostic{Tool: in.Tool, Output: jsontext.Value(result.Canonical()), ObservedAt: time.Now().UTC()}, nil
+	return &protocol.Diagnostic{Tool: in.Tool, Output: result, ObservedAt: time.Now().UTC()}, nil
 }

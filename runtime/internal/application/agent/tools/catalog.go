@@ -5,6 +5,7 @@ package tools
 import (
 	"cmp"
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"slices"
@@ -25,7 +26,7 @@ var (
 type source interface {
 	Catalog(ctx context.Context, sessionID identity.SessionID, root session.Workspace) ([]tool.Tool, error)
 	Offers(offered tool.Identity) bool
-	InvokeDiagnostic(ctx context.Context, root session.Workspace, ref tool.Ref, arguments tool.Arguments) (tool.Result, error)
+	InvokeDiagnostic(ctx context.Context, root session.Workspace, ref tool.Ref, arguments tool.Arguments) (jsontext.Value, error)
 }
 
 type switches interface {
@@ -76,9 +77,9 @@ func (c *Catalog) SetEnabled(ctx context.Context, offered tool.Identity, enabled
 	return nil
 }
 
-func (c *Catalog) Invoke(ctx context.Context, root session.Workspace, ref tool.Ref, arguments tool.Arguments) (tool.Result, error) {
+func (c *Catalog) Invoke(ctx context.Context, root session.Workspace, ref tool.Ref, arguments tool.Arguments) (jsontext.Value, error) {
 	if !ref.Diagnostic() {
-		return tool.Result{}, ErrDiagnosticForbidden
+		return nil, ErrDiagnosticForbidden
 	}
 	return c.source.InvokeDiagnostic(ctx, root, ref, arguments)
 }

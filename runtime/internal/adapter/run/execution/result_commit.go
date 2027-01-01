@@ -151,7 +151,7 @@ func (i *interactionSession) toolResult(call settledCall) (string, runs.ToolResu
 		if err != nil {
 			return "", runs.ToolResultCommitted{}, err
 		}
-		presentation = &runs.ToolPresentation{Result: result}
+		presentation = &runs.ToolPresentation{Result: &result}
 	}
 	published := *presentation
 	if failure := call.failure(); failure != nil {

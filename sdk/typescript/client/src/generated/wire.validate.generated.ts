@@ -748,9 +748,9 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     invocation: anything(),
     itemId: allOf([text(), minLength(1)]),
     modelOnlySha: text(),
-    result: anything(),
+    output: anything(),
     tool: ref(() => CHECKS.ToolID),
-  }, ["invocation", "itemId", "result", "tool"]),
+  }, ["invocation", "itemId", "tool"]),
   ArchiveRun: allOf([
     object({
       activeMs: text(),
