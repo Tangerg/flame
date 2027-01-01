@@ -1,14 +1,13 @@
-import { useLayoutEffect, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { i18n } from "@pierre/diffs";
 import { WorkerPoolContextProvider } from "@pierre/diffs/react";
-import { bundledLanguages } from "shiki/langs";
 import workerSource from "@pierre/diffs/worker/worker-portable.js?raw";
-import { CodeHighlightProvider, type CodeSourceProps } from "@flame/ui";
+import { CodeHighlightProvider } from "@flame/ui";
 import { localeToBcp47, useLocale, useT } from "@/lib/i18n";
 import { CODE_RENDERING } from "./pierreAppearance";
-import { PierreCode } from "./PierreCode";
 import { PierreDiff } from "./PierreDiff";
 import { PierreReview } from "./PierreReview";
+import { SyntaxWorker } from "./syntax";
 
 const poolOptions = {
   // Blob workers inherit the page CSP, which grants worker-src blob: but no Wasm.
@@ -22,15 +21,11 @@ const poolOptions = {
   },
 };
 
-function HighlightedCodeSource({ language, ...props }: CodeSourceProps) {
-  // A fence label can be arbitrary. Pierre expects a registered grammar ID.
-  const grammar = Object.hasOwn(bundledLanguages, language) ? language : "text";
-  return <PierreCode {...props} language={grammar} />;
-}
-
 export function CodeHighlighting({ children }: { children: ReactNode }) {
   const locale = useLocale();
   const t = useT();
+  const [syntax] = useState(() => new SyntaxWorker());
+  useEffect(() => () => syntax.close(), [syntax]);
   // Pierre keeps one module-wide catalog for every reader it renders.
   useLayoutEffect(() => {
     i18n.set({
@@ -45,7 +40,7 @@ export function CodeHighlighting({ children }: { children: ReactNode }) {
   }, [locale, t]);
   return (
     <WorkerPoolContextProvider poolOptions={poolOptions} highlighterOptions={CODE_RENDERING}>
-      <CodeHighlightProvider code={HighlightedCodeSource} diff={PierreDiff} review={PierreReview}>
+      <CodeHighlightProvider openSyntax={syntax.open} diff={PierreDiff} review={PierreReview}>
         {children}
       </CodeHighlightProvider>
     </WorkerPoolContextProvider>

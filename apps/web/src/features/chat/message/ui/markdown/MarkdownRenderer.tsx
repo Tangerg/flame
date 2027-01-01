@@ -1,90 +1,35 @@
-import { memo, useId, useMemo } from "react";
-import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
-import rehypeKatex from "rehype-katex";
+import { useId } from "react";
+import type { ProseProps } from "@flame/ui";
 import /* @flame-lazy:math-styles */ "katex/dist/katex.min.css";
-import { remarkSyntax } from "./remarkSyntax";
-import { remarkTableColumns } from "./remarkTableColumns";
-import { remarkDataTables } from "./remarkDataTables";
-import { MarkdownStream, markdownComponents, type AssistantMarkdown } from "./markdownComponents";
-import { rehypeAssistantFences, rehypeStreamText, streamingMarkdown } from "./streamMarkdown";
+import { useT } from "@/lib/i18n/index";
 import type { RevealedText } from "@/ui/atoms/stream-reveal";
-import type { PluggableList } from "unified";
+import { useVisibleTextMaterial } from "../messageVisibleMaterial";
 import { ReplyWait } from "../ReplyWait";
 import { MarkdownProse } from "./MarkdownProse";
-import { rehypeFileRefs } from "./rehypeFileRefs";
-import { isInlineImage } from "@/lib/inlineImage";
-import {
-  isMarkdownFragment,
-  rehypeFootnoteLabels,
-  rehypeTypesetting,
-  remarkCallouts,
-  type ProseProps,
-} from "@flame/ui";
-import { useVisibleTextMaterial } from "../messageVisibleMaterial";
-import { useT } from "@/lib/i18n/index";
+import { useMarkdown } from "./readMarkdown";
 
-const markdownUrlTransform: NonNullable<
-  React.ComponentProps<typeof ReactMarkdown>["urlTransform"]
-> = (value, _key, node) =>
-  (node.tagName === "img" && isInlineImage(value)) ||
-  (node.tagName === "a" && isMarkdownFragment(value))
-    ? value
-    : defaultUrlTransform(value);
-
-export const MarkdownRenderer = memo(function MarkdownRenderer({
-  text,
+export function MarkdownRenderer({
+  view,
   scale,
-  arrivals = [],
-  pending = false,
-  render,
+  pending,
+  isAnswer,
 }: {
-  text: string;
+  view: RevealedText;
   scale: ProseProps["scale"];
-  arrivals?: RevealedText["arrivals"];
-  pending?: boolean;
-  render?: AssistantMarkdown;
+  /** More of the text is to come. */
+  pending: boolean;
+  /** Written by the model, not by a person. */
+  isAnswer: boolean;
 }) {
   const t = useT();
-  const footnotePrefix = `user-content-${useId()}-`;
-  const first = arrivals[0]?.start;
-  const { markdown, codeStart } = pending ? streamingMarkdown(text) : { markdown: text };
-  useVisibleTextMaterial(!pending && first === undefined);
-  const hasFences = !!render?.blocks.size;
-  const rehypePlugins = useMemo<PluggableList>(() => {
-    const labels: [typeof rehypeFootnoteLabels, string] = [rehypeFootnoteLabels, footnotePrefix];
-    const plugins: PluggableList = [labels, rehypeFileRefs, rehypeTypesetting, rehypeKatex];
-    if (hasFences) plugins.push(rehypeAssistantFences);
-    if (first !== undefined) plugins.push([rehypeStreamText, first, text]);
-    return plugins;
-  }, [footnotePrefix, first, text, hasFences]);
-
+  const prefix = `user-content-${useId()}-`;
+  const blocks = useMarkdown({ view, pending, prefix, dataTables: isAnswer, t });
+  useVisibleTextMaterial(!pending && view.arrivals.length === 0);
   // A table header or a fence may arrive well before anything we can draw.
-  if (pending && render && text && !markdown.trim()) return <ReplyWait waiting />;
+  if (pending && isAnswer && view.text && blocks.length === 0) return <ReplyWait waiting />;
   return (
-    <MarkdownProse text={text} scale={scale} pending={pending}>
-      <MarkdownStream value={{ view: { text, arrivals }, codeStart, render }}>
-        <ReactMarkdown
-          remarkPlugins={[
-            [remarkTableColumns, { pending }],
-            ...remarkSyntax,
-            [remarkDataTables, render ? { pending } : false],
-            remarkCallouts,
-          ]}
-          remarkRehypeOptions={{
-            clobberPrefix: footnotePrefix,
-            footnoteLabel: t("message.markdown.footnotes"),
-            footnoteBackLabel: (index, reuse) =>
-              t("message.markdown.backReference", {
-                reference: `${index + 1}${reuse > 1 ? `-${reuse}` : ""}`,
-              }),
-          }}
-          rehypePlugins={rehypePlugins}
-          components={markdownComponents}
-          urlTransform={markdownUrlTransform}
-        >
-          {markdown}
-        </ReactMarkdown>
-      </MarkdownStream>
+    <MarkdownProse text={view.text} scale={scale} pending={pending}>
+      {blocks}
     </MarkdownProse>
   );
-});
+}

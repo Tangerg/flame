@@ -1,7 +1,8 @@
 import { Maximize } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import {
-  useCallback,
+  createContext,
+  use,
   useId,
   useLayoutEffect,
   useRef,
@@ -11,7 +12,6 @@ import {
   type RefObject,
 } from "react";
 import { Button } from "../basic/button";
-import { useContentVisible } from "../content-visibility";
 import { CopyButton } from "../basic/copy-button";
 import { Icon } from "../basic/font-scale";
 import { LightboxDialog } from "./lightbox-dialog";
@@ -20,16 +20,12 @@ import { Prose } from "../basic/prose";
 import { ProseTable } from "../basic/prose-table";
 import { reading } from "./reading.stylex";
 import { ScrollFrame } from "../basic/scroll-frame";
-import { hasScrollRange, useScrollReach } from "../scroll-reach";
+import { FREE, trackColumnFit } from "./table-columns";
+import { FITS, trackTable } from "./table-room";
 import {
   handleTableKeyDown,
-  headerActionInset,
-  numericColumnWidth,
   restoreTablePosition,
   tablePosition,
-  trackTableRoom,
-  trackTableScroll,
-  type RowRange,
   type TablePosition,
 } from "./table-viewport";
 import { color, fontSize, motion, prose, room, space } from "../tokens.stylex";
@@ -56,10 +52,7 @@ const styles = stylex.create({
       ":is([data-wide])": `max(100% + 2 * var(--table-bleed, 0px), (100% + ${reading.width}) / 2 - ${room.wideMargin})`,
     },
     minWidth: 0,
-    minHeight: "var(--table-min-height, 0px)",
     maxHeight: "min(36rem, 80dvh)",
-    containerName: "table-reader",
-    containerType: "inline-size",
   },
   actions: {
     display: "flex",
@@ -69,12 +62,6 @@ const styles = stylex.create({
     transitionProperty: "opacity",
     transitionDuration: motion.fast,
     transitionTimingFunction: motion.easeOut,
-    marginBlockStart: {
-      ":is([data-table-actions] > *)": "var(--table-actions-offset)",
-    },
-    marginInlineEnd: {
-      ":is([data-table-actions] > *)": "var(--table-action-inset)",
-    },
     // Without room in the heading they hang in the gap above the table.
     translate: {
       ":is(:not([data-clipped], [data-table-actions]) > *)":
@@ -105,8 +92,6 @@ const styles = stylex.create({
     fontVariantNumeric: "tabular-nums",
   },
   viewport: {
-    containerType: "inline-size",
-    "--table-column-limit": "clamp(12em, 100cqi - 18em, 40ch)",
     alignSelf: "stretch",
     minWidth: 0,
     minHeight: 0,
@@ -115,7 +100,7 @@ const styles = stylex.create({
     clipPath: "inset(0)",
     overscrollBehaviorX: {
       default: "auto",
-      ":is([data-column-range])": "contain",
+      ":is([data-scrolls-across])": "contain",
     },
   },
   preview: {
@@ -125,106 +110,20 @@ const styles = stylex.create({
   },
 });
 
-interface ColumnFit {
-  /** The first column names the rows and leaves room for the others beside it. */
-  pinned: boolean;
-  /** A whole number of the others takes up that room. */
-  whole: boolean;
-}
-
-const FREE: ColumnFit = { pinned: false, whole: false };
-
-function useColumnFit(
-  tableRef: RefObject<HTMLTableElement | null>,
-  children: ReactNode,
-  enabled = true,
-): ColumnFit {
-  const [fit, setFit] = useState(FREE);
-  useLayoutEffect(() => {
-    const settle = ({ pinned, whole }: ColumnFit) =>
-      setFit((prev) =>
-        prev.pinned === pinned && prev.whole === whole
-          ? prev
-          : { pinned, whole },
-      );
-    const table = tableRef.current;
-    const frame = table?.parentElement;
-    const port = frame?.closest<HTMLElement>('[role="region"]');
-    const columns = Array.from(table?.tHead?.rows[0]?.cells ?? []);
-    const first = columns[0];
-    if (
-      !enabled ||
-      !table ||
-      !frame ||
-      !port ||
-      !first ||
-      columns.length < 3 ||
-      // Don't leave links or a whole column behind the row labels.
-      table.querySelector("a, button, input, [tabindex]")
-    ) {
-      settle(FREE);
-      return;
-    }
-    // Use sizes from before distributing spare space. Reusing the widened
-    // values would keep a scrollbar after the table fits again.
-    const natural = table.offsetWidth;
-    const values = columns.slice(1);
-    const unit = hasScrollRange(natural, port.clientWidth)
-      ? numericColumnWidth(values)
-      : 0;
-    const release = () => frame.style.removeProperty("--table-value-width");
-    const measure = () => {
-      const width = port.clientWidth;
-      const label = first.offsetWidth;
-      const available = width - label;
-      const fits =
-        hasScrollRange(unit ? natural : table.offsetWidth, width) &&
-        label > 0 &&
-        label <= Math.round(width / 3) &&
-        (unit
-          ? unit <= available
-          : columns.every((cell) => cell.offsetWidth <= available));
-      if (!fits) {
-        release();
-        settle(FREE);
-        return;
-      }
-      if (unit) {
-        // Preserve fractional space. Rounding both widths independently
-        // can make WebKit snap the first column a pixel past the edge.
-        const exactWidth =
-          parseFloat(getComputedStyle(port).width) -
-          parseFloat(getComputedStyle(first).width);
-        const step = exactWidth / Math.floor(available / unit);
-        frame.style.setProperty("--table-value-width", step + "px");
-      }
-      // A mixed-width table must be free to reveal any part of a cell.
-      const step = width / Math.round(width / label);
-      const whole =
-        unit > 0 ||
-        columns.every((cell) => Math.abs(cell.offsetWidth - step) < 1);
-      settle({ pinned: true, whole });
-    };
-    measure();
-    const resize = new ResizeObserver(measure);
-    resize.observe(port);
-    for (const cell of columns) resize.observe(cell);
-    return () => {
-      resize.disconnect();
-      release();
-    };
-  }, [enabled, tableRef, children]);
-  return fit;
-}
+/** What the preview shows. As a child it would have its button drawn again with every row. */
+const RowsContext = createContext<ReactNode>(null);
 
 function TablePreview({
   tableRef,
-  children,
 }: {
   tableRef: RefObject<HTMLTableElement | null>;
-  children: ReactNode;
 }) {
-  const { pinned } = useColumnFit(tableRef, children);
+  const rows = use(RowsContext);
+  const [{ pinned }, setFit] = useState(FREE);
+  useLayoutEffect(
+    () => trackColumnFit(tableRef.current!, setFit),
+    [tableRef, rows],
+  );
   return (
     <Prose
       scale="message"
@@ -232,14 +131,11 @@ function TablePreview({
       {...stylex.props(styles.preview)}
     >
       <ProseTable ref={tableRef} pinnedHeader pinnedColumn={pinned}>
-        {children}
+        {rows}
       </ProseTable>
     </Prose>
   );
 }
-
-const isSameRange = (from: RowRange | null, to: RowRange | null) =>
-  from?.count === to?.count && from?.range === to?.range;
 
 export interface TableReaderProps {
   children: ReactNode;
@@ -278,47 +174,34 @@ export function TableReader({
   copy,
   Preview,
 }: TableReaderProps) {
-  const visible = useContentVisible();
+  const frameRef = useRef<HTMLDivElement>(null);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLTableElement>(null);
+  const tracked = useRef<ReturnType<typeof trackTable>>(null);
+  const [{ share, fit, rows }, setLayout] = useState(FITS);
   const [direction, setDirection] = useState<"ltr" | "rtl">("ltr");
-  // The table resolves the header's first strong character. Both viewports
-  // must start at that edge even in a message written the other way.
   useLayoutEffect(() => {
-    setDirection(tableRef.current?.matches(":dir(rtl)") ? "rtl" : "ltr");
+    // The table resolves the header's first strong character. Both viewports
+    // must start at that edge even in a message written the other way.
+    setDirection(tableRef.current!.matches(":dir(rtl)") ? "rtl" : "ltr");
+    tracked.current?.refresh();
   }, [children]);
+  useLayoutEffect(() => {
+    const table = trackTable(
+      {
+        frame: frameRef.current!,
+        actions: actionsRef.current!,
+        viewport: viewportRef.current!,
+        table: tableRef.current!,
+      },
+      (change) => setLayout((last) => ({ ...last, ...change })),
+    );
+    tracked.current = table;
+    return table.stop;
+  }, []);
   const { write } = copy;
-  const [shown, setShown] = useState<RowRange | null>(null);
-  const track = useCallback(
-    (node: HTMLElement) => {
-      const width = trackTableRoom(node);
-      const rows = trackTableScroll(
-        node,
-        (next) => {
-          setShown((prev) => (isSameRange(prev, next) ? prev : next));
-        },
-        direction === "rtl" ? -1 : 1,
-      );
-      return {
-        measure() {
-          width.measure();
-          rows.measure();
-        },
-        disconnect() {
-          width.disconnect();
-          rows.disconnect();
-        },
-      };
-    },
-    [direction],
-  );
-  const {
-    props: scroll,
-    horizontal,
-    vertical,
-  } = useScrollReach(visible ? track : undefined, "content");
-  const reachable = scroll.tabIndex === 0;
-  const fit = useColumnFit(tableRef, children, visible && horizontal);
-  const rows = vertical ? shown : null;
+  const reachable = share.across < 1 || share.down < 1;
   const rowCountId = useId();
   const expandLabel = reachable ? labels.viewFull : labels.expand;
   const [preview, setPreview] = useState<"closed" | "open" | "navigated">(
@@ -328,72 +211,6 @@ export function TableReader({
   const expandRef = useRef<HTMLButtonElement>(null);
   const previewTableRef = useRef<HTMLTableElement>(null);
   const pendingPreview = useRef<TablePosition | null>(null);
-  const frameRef = useRef<HTMLDivElement>(null);
-  const actionsRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const root = frameRef.current;
-    const actions = actionsRef.current;
-    const table = tableRef.current;
-    if (!visible || !root || !actions || !table) return;
-    const measure = () => {
-      const head = table.querySelector(":scope > thead");
-      const cell = table.querySelector(":scope > tbody > tr > :is(td, th)");
-      const toolbar = actions.getBoundingClientRect();
-      const header = head?.getBoundingClientRect();
-      const style = getComputedStyle(root);
-      // Overlay only empty space in the last heading. Moving the buttons
-      // must not change the width of any column.
-      const inset =
-        !reachable && header && header.height >= toolbar.height
-          ? headerActionInset(table, style.direction, toolbar.width)
-          : undefined;
-      root.toggleAttribute("data-table-actions", inset !== undefined);
-      if (inset !== undefined && header) {
-        root.style.setProperty("--table-action-inset", `${inset}px`);
-        root.style.setProperty(
-          "--table-actions-offset",
-          `${(header.height - toolbar.height) / 2}px`,
-        );
-      }
-      // Keep one body line visible below the sticky header in a short reading viewport.
-      let height =
-        (header?.height ?? 0) +
-        (reachable ? toolbar.height + parseFloat(style.rowGap) : 0);
-      if (cell) {
-        const line = getComputedStyle(cell);
-        height +=
-          parseFloat(line.lineHeight) +
-          parseFloat(line.paddingBlockStart) +
-          parseFloat(line.paddingBlockEnd);
-      }
-      root.style.setProperty("--table-min-height", `${height}px`);
-    };
-    measure();
-    // Moving the toolbar changes the observed frame height.
-    let frame: number | undefined;
-    const resize = new ResizeObserver(() => {
-      if (frame !== undefined) return;
-      frame = requestAnimationFrame(() => {
-        frame = undefined;
-        measure();
-      });
-    });
-    resize.observe(root);
-    resize.observe(actions);
-    // The table resizes with its header and rows, so streamed cells are measured after
-    // layout instead of on every render.
-    resize.observe(table);
-    const end = table.tHead?.rows.item(0)?.lastElementChild;
-    if (end) resize.observe(end);
-    return () => {
-      resize.disconnect();
-      if (frame !== undefined) cancelAnimationFrame(frame);
-      delete root.dataset.tableActions;
-      root.style.removeProperty("--table-min-height");
-      root.style.removeProperty("--table-action-inset");
-      root.style.removeProperty("--table-actions-offset");
-    };
-  }, [visible, reachable]);
 
   function handlePreviewOpenChange(open: boolean) {
     pendingPreview.current = open ? tablePosition(tableRef.current) : null;
@@ -408,9 +225,7 @@ export function TableReader({
     restoreTablePosition(viewport, previewTableRef.current, opening);
   }
 
-  const previewContent = (
-    <TablePreview tableRef={previewTableRef}>{children}</TablePreview>
-  );
+  const previewContent = <TablePreview tableRef={previewTableRef} />;
 
   return (
     <div
@@ -440,59 +255,61 @@ export function TableReader({
             </bdi>
           </span>
         )}
-        <LightboxDialog
-          open={previewOpen}
-          onOpenChange={handlePreviewOpenChange}
-          onKeyDown={(event) =>
-            handleTableKeyDown(event, previewTableRef.current)
-          }
-          prepareDocument={preparePreview}
-          finalFocus={preview !== "navigated"}
-          title={labels.preview}
-          kind="document"
-          edgeToEdge
-          closeLabel={labels.close}
-          contentLabel={labels.content}
-          contentDirection={direction}
-          renderEntry={(trigger) =>
-            trigger && (
-              <Tooltip disabled={reachable}>
-                {trigger}
-                <Tooltip.Content>{expandLabel}</Tooltip.Content>
-              </Tooltip>
-            )
-          }
-          trigger={
-            <Button
-              ref={expandRef}
-              aria-expanded={previewOpen}
-              aria-haspopup="dialog"
-              aria-label={expandLabel}
-              variant="ghost"
-              size="sm"
-              isIconOnly={!reachable}
-            >
-              <Icon glyph={Maximize} />
-              {reachable && expandLabel}
-            </Button>
-          }
-        >
-          {Preview ? (
-            <Preview
-              navigation={{
-                origin: expandRef,
-                onOpen: () => {
-                  pendingPreview.current = null;
-                  setPreview("navigated");
-                },
-              }}
-            >
-              {previewContent}
-            </Preview>
-          ) : (
-            previewContent
-          )}
-        </LightboxDialog>
+        <RowsContext value={children}>
+          <LightboxDialog
+            open={previewOpen}
+            onOpenChange={handlePreviewOpenChange}
+            onKeyDown={(event) =>
+              handleTableKeyDown(event, previewTableRef.current)
+            }
+            prepareDocument={preparePreview}
+            finalFocus={preview !== "navigated"}
+            title={labels.preview}
+            kind="document"
+            edgeToEdge
+            closeLabel={labels.close}
+            contentLabel={labels.content}
+            contentDirection={direction}
+            renderEntry={(trigger) =>
+              trigger && (
+                <Tooltip disabled={reachable}>
+                  {trigger}
+                  <Tooltip.Content>{expandLabel}</Tooltip.Content>
+                </Tooltip>
+              )
+            }
+            trigger={
+              <Button
+                ref={expandRef}
+                aria-expanded={previewOpen}
+                aria-haspopup="dialog"
+                aria-label={expandLabel}
+                variant="ghost"
+                size="sm"
+                isIconOnly={!reachable}
+              >
+                <Icon glyph={Maximize} />
+                {reachable && expandLabel}
+              </Button>
+            }
+          >
+            {Preview ? (
+              <Preview
+                navigation={{
+                  origin: expandRef,
+                  onOpen: () => {
+                    pendingPreview.current = null;
+                    setPreview("navigated");
+                  },
+                }}
+              >
+                {previewContent}
+              </Preview>
+            ) : (
+              previewContent
+            )}
+          </LightboxDialog>
+        </RowsContext>
         <CopyButton
           material={copy.material}
           label={copy.label}
@@ -505,22 +322,20 @@ export function TableReader({
         />
       </div>
       <ScrollFrame
-        {...scroll}
+        ref={viewportRef}
         dir={direction}
+        label={labels.content}
         pinnedHeader
         pinnedStart={fit.pinned}
         wholeColumns={fit.whole}
-        reach={{ horizontal, vertical }}
+        share={share}
         endRoom={CELL_INSET}
         contentElement={
           <ProseTable ref={tableRef} pinnedHeader pinnedColumn={fit.pinned} />
         }
         data-slot="table-reader-viewport"
         {...stylex.props(styles.viewport)}
-        role={reachable ? "region" : undefined}
-        aria-label={reachable ? labels.content : undefined}
         aria-describedby={rows ? rowCountId : undefined}
-        data-column-range={horizontal ? "" : undefined}
         data-whole-columns={fit.whole ? "" : undefined}
         data-focus-inset={reachable ? "" : undefined}
         onKeyDown={(event) => handleTableKeyDown(event, tableRef.current)}

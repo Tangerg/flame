@@ -1,5 +1,6 @@
 export const ko: Record<string, string> = {
   "output.caption": "출력",
+  "output.command": "명령",
   "output.actions": "출력 작업",
   "output.firstPart": "출력의 앞부분만 표시",
   "output.laterPart": "출력의 뒷부분",

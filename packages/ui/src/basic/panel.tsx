@@ -176,7 +176,6 @@ const styles = stylex.create({
     margin: 0,
     color: color.muted,
     maxWidth: "60ch",
-    textWrap: "pretty",
   },
   title: {
     margin: 0,

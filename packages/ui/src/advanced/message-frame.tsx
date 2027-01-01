@@ -21,7 +21,6 @@ const styles = stylex.create({
   },
   sent: {
     alignItems: "flex-end",
-    containerType: "inline-size",
     "::before": {
       marginInlineEnd: `calc(-1 * ${space.s2_5})`,
       translate: `0 ${space.s2}`,
@@ -52,7 +51,7 @@ export function MessageFrame({
       tabIndex={-1}
       {...props}
       data-slot="message-frame"
-      data-approach={sent ? undefined : ""}
+      data-approach={sent ? undefined : "text"}
       className={clsx(
         stylex.props(
           focusBar.pane,

@@ -1,3 +1,24 @@
+/* A scroll position moves these, so they have to compute. */
+@property --frame-before {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --frame-after {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --frame-above {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --frame-below {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
 /* What is pinned is never covered, so a control in it is not scrolled clear of it. */
 [data-pinned-header]
   > table

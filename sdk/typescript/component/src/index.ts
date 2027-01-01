@@ -459,13 +459,6 @@ export interface TranscriptSearchInput {
   readonly scrollport: HTMLElement;
   readonly messageSelector: string;
   readonly closeLabel: string;
-  readonly literalSource: {
-    linesAt(element: Element): readonly Element[] | undefined;
-    subscribe(changed: () => void): () => void;
-    styleHighlights(
-      rules: Readonly<Record<string, string>>,
-    ): (ranges: readonly Range[]) => void;
-  };
   presentationOf(element: Element): "assistive" | "action" | undefined;
   isDiagramText(element: Element): element is SVGTextElement;
   requestComplete(hasSearchAnchor?: () => boolean): () => void;

@@ -22,14 +22,6 @@ export function readerLineProps(index: number) {
   return { [LINE]: index };
 }
 
-export function markReaderLine(element: Element, index: number): void {
-  element.setAttribute(LINE, String(index));
-}
-
-export function presentedReaderLines(content: Element): Element[] {
-  return Array.from(content.querySelectorAll(`[${LINE}]`));
-}
-
 function lineIndex(line: Element): number {
   return Number(line.getAttribute(LINE));
 }
@@ -236,27 +228,26 @@ function lineAt(content: Element, node: Node): HTMLElement | null {
   return line && content.contains(line) ? line : null;
 }
 
-// A boundary between lines sits at the source start, end, or the next line.
+// A boundary in no line stands before the next one, or at the end.
 function boundaryOffset(
   content: Element,
   text: string,
   node: Node,
   offset: number,
-): number | null {
-  const source =
-    node === content ||
-    (node.nodeType === Node.ELEMENT_NODE &&
-      (node as Element).hasAttribute(SOURCE));
-  if (!source) return null;
-  if (offset === 0) return 0;
-  if (offset === node.childNodes.length) return text.length;
-  const next = node.childNodes[offset];
-  if (!next || next.nodeType !== Node.ELEMENT_NODE) return null;
-  const element = next as Element;
-  const nextLine = element.matches(`[${LINE}]`)
-    ? element
-    : element.querySelector(`[${LINE}]`);
-  return nextLine ? sourceOffset(content, text, nextLine, 0) : null;
+): number {
+  // A reader can leave out the lines that stand before those in view.
+  const isSource =
+    node === content || (node instanceof Element && node.hasAttribute(SOURCE));
+  if (isSource && offset === 0) return 0;
+  const rest = content.ownerDocument.createRange();
+  rest.setStart(node, offset);
+  rest.setEnd(content, content.childNodes.length);
+  for (const line of content.querySelectorAll(`[${LINE}]`)) {
+    if (rest.comparePoint(line, 0) >= 0) {
+      return lineOffset(content, text, line, line, 0);
+    }
+  }
+  return text.length;
 }
 
 function lineOffset(
@@ -268,12 +259,8 @@ function lineOffset(
 ): number {
   const index = lineIndex(line);
   const lines = text.split("\n");
-  if (
-    !Number.isInteger(index) ||
-    index < 0 ||
-    index >= lines.length ||
-    line.textContent !== lines[index]
-  ) {
+  // Some readers put the break into its line.
+  if (line.textContent.replace(/\n$/, "") !== lines[index]) {
     throw new Error("reader line does not match its presented source");
   }
   const prefix = content.ownerDocument.createRange();
@@ -292,7 +279,7 @@ function sourceOffset(
   text: string,
   node: Node,
   offset: number,
-): number | null {
+): number {
   const line = lineAt(content, node);
   return line
     ? lineOffset(content, text, line, node, offset)
@@ -310,8 +297,9 @@ function selectsWholeContent(range: Range, content: Element): boolean {
 
 /**
  * The selected part of a marked reader, as offsets in its text. Marked virtual
- * lines contain exactly their presented text. DOM UTF-16 offsets therefore address
- * the same source, including styled spans, Unicode and blank lines.
+ * lines contain exactly their presented text, with or without their break. DOM
+ * UTF-16 offsets therefore address the same source, including styled spans,
+ * Unicode and blank lines.
  */
 export function selectedSourceRange(
   content: Element,
@@ -328,17 +316,18 @@ export function selectedSourceRange(
     range.startOffset,
   );
   const end = sourceOffset(content, text, range.endContainer, range.endOffset);
-  if (start === null || end === null || start > end) {
+  if (start > end) {
     throw new Error("reader selection does not map to its presented source");
   }
   return [start, end];
 }
 
+/** Copies the selected part of `text` and returns it. */
 export function copyReaderSelection(
   event: ClipboardEvent<HTMLElement>,
   text: string,
   content: Element = event.currentTarget,
-): void {
+): string | undefined {
   const reader = event.currentTarget;
   if (
     event.defaultPrevented ||
@@ -349,6 +338,8 @@ export function copyReaderSelection(
   }
   const selected = selectedSourceRange(content, text);
   if (!selected) return;
+  const copied = text.slice(...selected);
   event.preventDefault();
-  event.clipboardData.setData("text/plain", text.slice(...selected));
+  event.clipboardData.setData("text/plain", copied);
+  return copied;
 }

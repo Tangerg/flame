@@ -21,7 +21,6 @@ import { useReadingPlace } from "./readingPlaces";
 
 const ms = stylex.create({
   start: { paddingBlockStart: space.s4 },
-  end: { height: "var(--composer-transcript-gap)" },
   // Its line reaches into the room above the first row.
   history: {
     position: "relative",
@@ -74,8 +73,7 @@ export function MessageStream({ rows, ctx, sessionId, historyId, hasEarlier }: P
       className={stylex.props(readingColumn.viewport).className}
       rows={rows}
       renderAll={renderAll}
-      // Let the gap below the final reply scroll away with the reply.
-      footer={<div aria-hidden="true" {...stylex.props(ms.end)} />}
+      endRoom="var(--composer-transcript-gap)"
       header={
         <>
           <div

@@ -34,7 +34,6 @@ import { Tooltip } from "../basic/tooltip";
 import { toneInk } from "../tone-ink";
 import { vocab } from "../vocabulary";
 
-const NARROW = "@container activity (width < 22rem)";
 const PLAIN = "@media (forced-colors: active)";
 
 export const activityLine = stylex.create({
@@ -81,8 +80,10 @@ export function hasOpenActivity(element: Element): boolean {
 }
 
 const passing = stylex.keyframes({
-  from: { backgroundPosition: "150% 0" },
-  to: { backgroundPosition: "-50% 0" },
+  from: {
+    transform: "translateX(calc(var(--activity-direction) * -200% / 3))",
+  },
+  to: { transform: "none" },
 });
 
 const styles = stylex.create({
@@ -90,17 +91,20 @@ const styles = stylex.create({
     display: "flex",
     minWidth: 0,
     alignItems: "center",
-    containerType: "inline-size",
-    containerName: "activity",
     "--activity-ink": { default: color.muted, ":hover": color.foreground },
     "--activity-detail": {
       default: color.foregroundFaint,
       ":hover": color.muted,
     },
+    "--activity-veil": {
+      default: `color-mix(in srgb, ${room.ground} 32%, transparent)`,
+      ":hover": "transparent",
+    },
   },
   current: {
     "--activity-ink": color.foreground,
     "--activity-detail": color.muted,
+    "--activity-veil": "transparent",
   },
   trigger: {
     display: "flex",
@@ -126,13 +130,16 @@ const styles = stylex.create({
     display: "flex",
     minWidth: 0,
     alignItems: "center",
-    flexWrap: { default: "nowrap", [NARROW]: "wrap" },
+    flexWrap: "wrap",
     gap: space.s2,
     rowGap: 0,
   },
+  // It gives way to the status down to this much, then the status goes below.
   subject: {
     display: "flex",
+    flex: "1 1 8rem",
     minWidth: 0,
+    maxWidth: "max-content",
     alignItems: "center",
     gap: space.s2,
   },
@@ -143,29 +150,36 @@ const styles = stylex.create({
     width: "max-content",
     flexWrap: "nowrap",
   },
-  // One light runs over all the words.
   active: {
-    "--activity-detail": { default: "transparent", [PLAIN]: "CanvasText" },
-    [room.folderInk]: "var(--activity-detail)",
-    color: { default: "transparent", [PLAIN]: "CanvasText" },
-    backgroundImage: {
-      default: `linear-gradient(90deg, var(--activity-ink) 35%, ${color.foreground} 50%, var(--activity-ink) 65%)`,
-      [PLAIN]: "none",
-    },
-    backgroundSize: "200% 100%",
-    backgroundClip: "text",
-    animationName: passing,
-    animationDuration: "calc(2200ms * var(--motion-scale))",
-    animationTimingFunction: "linear",
-    animationIterationCount: "infinite",
-  },
-  activeStill: {
     "--activity-detail": color.foreground,
+    [room.folderInk]: color.foreground,
     color: color.foreground,
   },
+  // One light runs over all the words: the gap in a veil. Only the place of the veil changes, so
+  // that nothing is painted again.
+  light: {
+    "--activity-direction": { default: 1, ":dir(rtl)": -1 },
+    position: "relative",
+    overflow: "clip",
+    "::after": {
+      content: { default: '""', [PLAIN]: "none" },
+      position: "absolute",
+      insetBlock: 0,
+      insetInlineStart: 0,
+      width: "300%",
+      pointerEvents: "none",
+      backgroundImage:
+        "linear-gradient(90deg, var(--activity-veil) 40%, transparent, var(--activity-veil) 60%)",
+      animationName: passing,
+      animationDuration: "calc(2200ms * var(--motion-scale))",
+      animationTimingFunction: "linear",
+      animationIterationCount: "infinite",
+    },
+  },
+  lightAtRest: { "::after": { animationPlayState: "paused" } },
   phrase: { display: "flex", minWidth: 0, maxWidth: "100%" },
-  // A share of the line. The words themselves are as wide as what they say.
-  verb: { flexShrink: 0, maxWidth: "60cqi" },
+  // A line that is too narrow loses its end first, as a sentence does.
+  verb: { flexShrink: 0 },
   detail: { color: "var(--activity-detail)", lineHeight: leading.snug },
   full: { width: "100%" },
   status: {
@@ -183,8 +197,9 @@ const styles = stylex.create({
   note: {
     minWidth: 0,
     flex: "1 1 0",
+    // Nothing of it on a line that is less than 21rem wide.
+    maxWidth: "clamp(0px, (100% - 21rem) * 999, 100%)",
     color: color.foregroundFaint,
-    display: { default: "block", [NARROW]: "none" },
   },
   side: {
     display: "flex",
@@ -369,7 +384,7 @@ function useWriting(line: string, words: Words) {
 
 // Lines that take over from one another keep the light moving evenly.
 function inStep(words: HTMLElement | null) {
-  for (const light of words?.getAnimations() ?? []) {
+  for (const light of words?.getAnimations({ subtree: true }) ?? []) {
     light.startTime = 0;
   }
 }
@@ -383,22 +398,23 @@ function LineWords({
   wrap,
   pathRef,
 }: Words & { wrap?: boolean; pathRef?: Ref<HTMLSpanElement> }) {
-  const still = useMotionDisabled();
+  const isLit = !useMotionDisabled() && active;
   const isSeen = useContentVisible();
   return (
     <>
       <span
-        ref={active && !still && isSeen ? inStep : undefined}
+        ref={isLit && isSeen ? inStep : undefined}
         data-active={active || undefined}
         {...stylex.props(
           styles.subject,
-          active && (still ? styles.activeStill : styles.active),
-          !isSeen && vocab.paused,
+          active && styles.active,
+          isLit && styles.light,
+          isLit && !isSeen && styles.lightAtRest,
         )}
       >
         <span
           data-slot="activity-label"
-          {...stylex.props(styles.phrase, !!detail && styles.verb)}
+          {...stylex.props(styles.phrase, styles.verb)}
         >
           <ActivityText value={label} styles={styles.full} wrap={wrap} />
         </span>

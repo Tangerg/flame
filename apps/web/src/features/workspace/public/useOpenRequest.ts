@@ -1,16 +1,16 @@
 import { useMemo } from "react";
-import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
+import { useTranscriptActions } from "@/ui/agent/transcript-reader";
 import { useShowTranscript } from "./useShowTranscript";
 
 /** Shows a request where it is answered, whoever asks. */
 export function useOpenRequest() {
   const showTranscript = useShowTranscript();
-  const [, setReveal] = useTranscriptReveal();
+  const transcript = useTranscriptActions();
   return useMemo(() => {
-    if (!setReveal) return undefined;
+    if (!transcript) return undefined;
     return ({ sessionId, itemId }: { sessionId: string; itemId: string }) => {
-      setReveal({ kind: "request", sessionId, itemId });
+      transcript.setReveal({ kind: "request", sessionId, itemId });
       showTranscript(sessionId);
     };
-  }, [setReveal, showTranscript]);
+  }, [transcript, showTranscript]);
 }

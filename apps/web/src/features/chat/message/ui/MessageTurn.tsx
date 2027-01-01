@@ -57,12 +57,7 @@ export function MessageTurn({
     (runOwner.kind === "unassigned"
       ? !message.steer
       : props.isRunning && runOwner.status === "running") &&
-    (!next ||
-      (next.role === "assistant" &&
-        next.runId === message.runId &&
-        next.blocks.every(
-          (block) => block.kind === "text" && block.status === "running" && !block.text,
-        )));
+    !next;
   const taken = message.createdAt === undefined ? undefined : Date.parse(message.createdAt);
   // A message to a Run at work is read once the step before it is over.
   const readSince = message.steer && previous?.finishedAt;

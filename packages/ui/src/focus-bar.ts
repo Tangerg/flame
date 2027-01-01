@@ -43,6 +43,8 @@ export const focusBar = stylex.create({
 export const focusBarAlong = stylex.create({
   self: { ":focus-visible": { "::before": along } },
   passages: {
-    ':has([data-reading-focus="passage"]:focus-visible)': { "::before": along },
+    ':focus-within:has([data-reading-focus="passage"]:focus-visible)': {
+      "::before": along,
+    },
   },
 });

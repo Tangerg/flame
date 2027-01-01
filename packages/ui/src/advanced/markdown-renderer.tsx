@@ -213,7 +213,7 @@ const document: Components = {
   a: MarkdownLink,
   img: MarkdownImage,
   pre: MarkdownCode,
-  code: ({ children }) => <InlineCode>{children}</InlineCode>,
+  code: ({ node: _node, ...props }) => <InlineCode {...props} />,
   kbd: ({ children }) => <Kbd>{children}</Kbd>,
   li(props) {
     const task = props.className?.includes("task-list-item")

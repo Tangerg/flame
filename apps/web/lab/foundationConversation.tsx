@@ -40,12 +40,6 @@ import type { LabExampleProps, LabLocale } from "./story";
 const layout = stylex.create({
   reader: { display: "flex", flexDirection: "column", minWidth: 0, height: "min(23rem, 85dvh)" },
   notes: { paddingInline: space.s4 },
-  message: {
-    containerType: "inline-size",
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "flex-end",
-  },
 });
 const file = "riverside/2026-05/observations.md";
 type Copy = (typeof foundationMessages)[LabLocale];
@@ -281,56 +275,54 @@ export function SentMessageExample({ locale, variant, observe }: LabExampleProps
     requestAnimationFrame(() => edit.current?.focus());
   }
   return (
-    <div {...stylex.props(layout.message)}>
-      <SentMessage.Row
-        editing={draft !== undefined}
-        actions={
-          <MessageActions.Button
-            ref={edit}
-            icon={Pencil}
-            label={copy.editMessage}
-            onClick={() => {
-              setDraft(text);
-              observe("edit");
-            }}
-          />
+    <SentMessage.Row
+      editing={draft !== undefined}
+      actions={
+        <MessageActions.Button
+          ref={edit}
+          icon={Pencil}
+          label={copy.editMessage}
+          onClick={() => {
+            setDraft(text);
+            observe("edit");
+          }}
+        />
+      }
+    >
+      <SentMessage.Bubble
+        editor={
+          draft !== undefined && (
+            <div {...stylex.props(styles.stack)}>
+              <TextArea
+                autoFocus
+                rows={3}
+                aria-label={copy.editMessage}
+                value={draft}
+                onChange={(event) => setDraft(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" && !isImeKey(event.nativeEvent)) {
+                    event.preventDefault();
+                    close(false);
+                  }
+                }}
+              />
+              <div {...stylex.props(styles.row)}>
+                <Button variant="tertiary" size="sm" onClick={() => close(false)}>
+                  {copy.cancel}
+                </Button>
+                <Button size="sm" disabled={!draft.trim()} onClick={() => close(true)}>
+                  {copy.saveText}
+                </Button>
+              </div>
+            </div>
+          )
         }
       >
-        <SentMessage.Bubble
-          editor={
-            draft !== undefined && (
-              <div {...stylex.props(styles.stack)}>
-                <TextArea
-                  autoFocus
-                  rows={3}
-                  aria-label={copy.editMessage}
-                  value={draft}
-                  onChange={(event) => setDraft(event.currentTarget.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Escape" && !isImeKey(event.nativeEvent)) {
-                      event.preventDefault();
-                      close(false);
-                    }
-                  }}
-                />
-                <div {...stylex.props(styles.row)}>
-                  <Button variant="tertiary" size="sm" onClick={() => close(false)}>
-                    {copy.cancel}
-                  </Button>
-                  <Button size="sm" disabled={!draft.trim()} onClick={() => close(true)}>
-                    {copy.saveText}
-                  </Button>
-                </div>
-              </div>
-            )
-          }
-        >
-          <SentMessage.Body labels={foldLabels(copy)}>
-            <RecordBody>{text}</RecordBody>
-          </SentMessage.Body>
-        </SentMessage.Bubble>
-      </SentMessage.Row>
-    </div>
+        <SentMessage.Body labels={foldLabels(copy)}>
+          <RecordBody>{text}</RecordBody>
+        </SentMessage.Body>
+      </SentMessage.Bubble>
+    </SentMessage.Row>
   );
 }
 

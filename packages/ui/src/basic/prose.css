@@ -11,34 +11,30 @@
 :where([data-prose]) {
   --prose-space: calc(var(--fs-prose) / 4);
   --prose-measure: 40em;
+  --sentence-wrap: pretty;
   overflow-wrap: anywhere;
   font-variant-numeric: normal;
   line-height: var(--leading-prose);
-  text-wrap: pretty;
+  text-wrap: var(--sentence-wrap);
 }
 :where([data-prose][data-han]) {
   --prose-measure: none;
+  --sentence-wrap: wrap;
+  font-family: var(--font-reading-han);
 }
 /* A text within a record keeps to the size of the record. */
 :where([data-prose="record"]) {
   --fs-prose: var(--fs-ui-md);
   --leading-prose: var(--leading-body);
 }
-/* A message is short and one of many, so its lines, paragraphs and titles stand closer. */
+/* A message is short and one of many, so its lines, paragraphs and titles stand closer.
+   A full line keeps its break while the text after it arrives. */
 :where([data-prose="message"]) {
   --leading-prose: var(--leading-relaxed);
+  --sentence-wrap: stable;
 }
 :where([data-prose="message"][data-han]) {
   --leading-prose: var(--leading-relaxed-han);
-}
-/* Han lines break between any two characters; evening them out only pulls the edge in. */
-:where([data-prose][data-han], [data-prose][data-han] :is(p, li, blockquote)) {
-  font-family: var(--font-reading-han);
-  text-wrap: wrap;
-}
-/* A full line keeps its break while the text after it arrives. */
-:where([data-prose="message"], [data-prose="message"] :is(p, li, blockquote)) {
-  text-wrap: stable;
 }
 [data-trim="end"] {
   margin-inline-end: -0.5em;
@@ -60,7 +56,9 @@
   color: inherit;
   letter-spacing: inherit;
 }
-:where([data-prose], [data-prose] details) > :where(:not(:first-child)) {
+/* Without the place in front of `+ *` or `:first-child`, an element that comes or goes
+   has all of its parent or its whole neighbor styled again. */
+:where([data-prose] > *, [data-prose] details > *):where(:not(:first-child)) {
   margin-block-start: calc(var(--prose-space) * 4);
 }
 /* A block stands close to its title, and so does a title to the one above it. */
@@ -127,7 +125,6 @@
   margin-block-start: calc(var(--prose-space) * 7);
   font-size: round(calc(var(--fs-prose) * 1.125), 1px);
 }
-/* Without the place in front of `+ *`, an element that comes or goes has all of its parent styled again. */
 :where([data-prose] > *, [data-prose] details > *):where(
   [data-prose-level] + *
 ) {
@@ -186,8 +183,9 @@
 :where([data-prose], [data-prose] details) > :where(p + :is(ul, ol)) {
   margin-block-start: calc(var(--prose-space) * 2);
 }
-:where([data-prose], [data-prose] details)
-  > :where(:is(ul, ol):not(:last-child)) {
+:where([data-prose] > *, [data-prose] details > *):where(
+  :is(ul, ol):not(:last-child)
+) {
   margin-block-end: calc(var(--prose-space) * 4);
 }
 :where([data-prose]) :where(ul ul) {
@@ -309,10 +307,10 @@
   font-weight: var(--fw-semibold);
   line-height: var(--leading-snug);
 }
-[data-slot="callout"] > :not([data-slot="callout-title"]) {
+[data-callout] > :not([data-slot="callout-title"]) {
   margin-block: 0;
 }
-[data-slot="callout"] > :not([data-slot="callout-title"], :last-child) {
+[data-callout] > :not([data-slot="callout-title"], :last-child) {
   margin-block-end: calc(var(--prose-space) * 2);
 }
 [data-slot="callout"] li::marker {
@@ -401,10 +399,6 @@
 }
 :where([data-prose="message"]) > :where(hr) {
   margin-block: calc(var(--prose-space) * 6);
-}
-/* The title after a break already opens a section. */
-[data-prose="message"] > hr:has(+ [data-prose-level]) {
-  display: none;
 }
 :where([data-prose]) :where(strong, b) {
   color: var(--foreground-bright);

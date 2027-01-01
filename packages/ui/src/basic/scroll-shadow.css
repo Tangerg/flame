@@ -1,11 +1,22 @@
-/* Lengths that a scroll position moves, so they have to compute. */
-@property --scroll-shadow-start {
-  syntax: "<length>";
+/* Inherited, each change of these would restyle all that scrolls. */
+@property --scroll-shadow-size {
+  syntax: "*";
   inherits: false;
   initial-value: 0px;
 }
-@property --scroll-shadow-end {
-  syntax: "<length>";
+@property --scroll-shadow-end-size {
+  syntax: "*";
   inherits: false;
   initial-value: 0px;
+}
+/* A scroll position moves these, so they have to compute. */
+@property --scroll-shadow-start {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --scroll-shadow-end {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
 }

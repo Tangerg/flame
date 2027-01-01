@@ -213,9 +213,13 @@ Use three inks in code: the accent for keywords, its complement for names and
 green for strings. Leave the rest in the text color.
 
 A single dollar sign opens a formula only when it stands right before it and
-apart from the word before. Prices and shell variables stay text. While a
-diagram is written, show one line in its place and never its source. Open the
-drawing in place once it is complete.
+apart from the word before. Prices and shell variables stay text. Read the marks
+of LaTeX as well, since many models write them, and center a formula that has its
+lines to itself. Show what cannot be read as a formula the way it was written, as
+quiet code. Chinese follows an address without a space and puts a tilde between
+two numbers: end the address there, and strike text through only between two
+tildes. While a diagram is written, show one line in its place and never its
+source. Open the drawing in place once it is complete.
 
 Use a quieter heading scale in replies than in standalone documents.
 Keep list markers, checked tasks, quote rules and inline code neutral.
@@ -252,7 +256,9 @@ viewport. Go directly to a more distant or unmeasured reply. A paused reader
 returns to the same position after inspecting another surface. Keep the main
 conversation in place when opening a child.
 
-Smooth reveal keeps words together. Typewriter advances by grapheme. Keep
+Smooth reveal keeps words together. Typewriter advances by grapheme. Bring in a
+link, a formula and the head of a table whole, and hold a mark until it is clear
+what it opens. Never take back or change what a reader has already seen. Keep
 punctuation attached across stream boundaries, settle the final burst promptly
 and show corrections or reduced-motion updates immediately. Fade in the
 actual text everywhere, including code and tables. Fade a cell's text
@@ -315,7 +321,10 @@ started itself opens from there and leads back there. List the subagents of a
 Session newest first, each with the beginning of what it came to.
 
 Copy a settled message from its source. A block action copies only that block.
-A selection copies visible text. Follow the [UI selection rules](../../packages/ui/README.md#interaction-and-appearance).
+A selection copies and quotes an answer as it reads, with the numbers of its
+lists, the boxes of its tasks and the table's columns. A formula is taken whole,
+as TeX. Code keeps its own lines. Words from inside one item stand alone. Follow
+the [UI selection rules](../../packages/ui/README.md#interaction-and-appearance).
 Check cross-message selection in the native WebKit host. Controls, gutters
 and paragraph gaps must stay clear. Keep actions reachable by keyboard and
 touch without shifting adjacent text. Editing or regenerating waits for the

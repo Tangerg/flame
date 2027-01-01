@@ -1,56 +1,24 @@
-import { presentedCodeIn, readingTextPresentation } from "@flame/ui";
+import { readExcerpt } from "@/ui/atoms/excerpt";
 
-// Selection inserts whitespace between cells, paragraphs and code lines.
-// Keep those boundaries, but join inline formatting within a word.
-const BLOCK = "br,p,li,pre,td,th,h1,h2,h3,h4,h5,h6";
 const phrase = (quote: string) => quote.trim().replace(/\s+/gu, " ");
 
-function passageText(message: HTMLElement, selection?: StaticRange) {
-  const code = presentedCodeIn(message);
-  const runs: { node: Text; offset: number; at: number }[] = [];
+/** The words of a message with single spaces between them, and where each of them stands. */
+function wordsOf(message: HTMLElement, selected?: Range) {
+  const words: { node: Node; offset: number; at: number }[] = [];
   let text = "";
-  let separate = false;
-  let start: number | undefined;
-
-  function visit(node: Node, codeLine = false) {
-    if (node instanceof Text) {
-      let end = 0;
-      for (const word of node.data.matchAll(/\S+/gu)) {
-        if (text && (separate || word.index > end)) text += " ";
-        separate = false;
-        end = word.index + word[0].length;
-        if (
-          node === selection?.startContainer &&
-          start === undefined &&
-          selection.startOffset < end
-        )
-          start = text.length + Math.max(0, selection.startOffset - word.index);
-        if (!selection) runs.push({ node, offset: word.index, at: text.length });
-        text += word[0];
-      }
-      if (end < node.length) separate = true;
-      if (node === selection?.startContainer) start ??= text.length;
-      return;
+  let isApart = false;
+  for (const { text: letters, node, offset = 0 } of readExcerpt(message, selected)) {
+    let end = 0;
+    for (const { 0: word, index } of letters.matchAll(/\S+/gu)) {
+      if (text && (isApart || index > end)) text += " ";
+      isApart = false;
+      end = index + word.length;
+      if (node) words.push({ node, offset: offset + index, at: text.length });
+      text += word;
     }
-    if (
-      !(node instanceof Element) ||
-      readingTextPresentation(node) ||
-      node.matches("style,script,[hidden],[inert]")
-    )
-      return;
-    const block = codeLine || node.matches(BLOCK);
-    if (block) separate = true;
-    const lines = code.linesAt(node);
-    for (const child of lines ?? node.childNodes) {
-      if (node === selection?.startContainer && child === node.childNodes[selection.startOffset])
-        start = text.length;
-      visit(child, !!lines);
-    }
-    if (block) separate = true;
+    if (end < letters.length) isApart = true;
   }
-  visit(message);
-  if (start !== undefined && text[start] === " ") start++;
-  return { text, runs, start };
+  return { text, words };
 }
 
 function* offsets(text: string, wanted: string) {
@@ -59,14 +27,16 @@ function* offsets(text: string, wanted: string) {
   for (let at = text.indexOf(wanted); at !== -1; at = text.indexOf(wanted, at + 1)) yield at;
 }
 
+/** Tells which one of the same words in a message a selection holds. */
 export function quoteOccurrence(message: HTMLElement, quote: string, selection: StaticRange) {
-  const { text, start } = passageText(message, selection);
-  if (start === undefined) return;
-  let number = 0;
-  for (const at of offsets(text, phrase(quote))) {
+  const before = message.ownerDocument.createRange();
+  before.setStart(message, 0);
+  before.setEnd(selection.startContainer, selection.startOffset);
+  const start = wordsOf(message, before).text.length;
+  let number = 1;
+  for (const at of offsets(wordsOf(message).text, phrase(quote))) {
+    if (at >= start) return number;
     number++;
-    if (at === start) return number;
-    if (at > start) return;
   }
 }
 
@@ -75,17 +45,25 @@ export function quotedRange(
   quote: string,
   occurrence = 1,
 ): Range | undefined {
-  const { text, runs } = passageText(message);
+  const { text, words } = wordsOf(message);
   const wanted = phrase(quote);
   for (const at of offsets(text, wanted)) {
     if (--occurrence !== 0) continue;
     const end = at + wanted.length;
-    const first = runs.findLast((run) => run.at <= at);
-    const last = runs.findLast((run) => run.at < end);
-    if (!first || !last || first.node.getRootNode() !== last.node.getRootNode()) return;
+    const first = words.findLast((word) => word.at <= at);
+    const last = words.findLast((word) => word.at < end);
+    if (!first || !last) return;
     const range = message.ownerDocument.createRange();
-    range.setStart(first.node, first.offset + at - first.at);
-    range.setEnd(last.node, last.offset + end - last.at);
+    if (first.node instanceof Text) {
+      range.setStart(first.node, first.offset + at - first.at);
+    } else {
+      range.setStartBefore(first.node);
+    }
+    if (last.node instanceof Text) {
+      range.setEnd(last.node, last.offset + end - last.at);
+    } else {
+      range.setEndAfter(last.node);
+    }
     return range;
   }
 }

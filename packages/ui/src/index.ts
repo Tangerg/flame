@@ -2,13 +2,14 @@
 export { focusBar } from "./focus-bar";
 export { formatBytes } from "./byte-size";
 export {
+  clipboardCode,
   copyText,
   useCopy,
   ClipboardReceiptProvider,
   type CopyReceipt,
 } from "./clipboard";
 export { useCodeWrap, type CodeActionLabels } from "./code-actions";
-export { codeSyntaxColors } from "./code-syntax";
+export { codeInk } from "./code-syntax.stylex";
 export { ContentVisibility, useContentVisible } from "./content-visibility";
 export {
   dayKey,
@@ -34,7 +35,6 @@ export {
 export { useNow } from "./now";
 export {
   copyReaderSelection,
-  markReaderLine,
   markReaderSource,
   readerLineProps,
   readerSourceProps,
@@ -359,6 +359,7 @@ export {
   type ChoiceMenuProps,
   type ChoiceMenuOption,
 } from "./advanced/choice-menu";
+export type { ArrivingCode } from "./advanced/code-lines";
 export {
   CodeActions,
   CodeBlock,
@@ -672,10 +673,7 @@ export {
   ReadingSurface,
   type ReadingSurfaceProps,
 } from "./advanced/reading-surface";
-export {
-  presentedCodeIn,
-  readingTextPresentation,
-} from "./advanced/reading-text";
+export { readingTextPresentation } from "./advanced/reading-text";
 export {
   Readout,
   type ReadoutValue,
@@ -766,17 +764,19 @@ export {
 } from "./advanced/source-details";
 export {
   CodeHighlightProvider,
-  type CodeSourceComponent,
-  type CodeSourceProps,
   type DiffLineRange,
   type DiffSourceComponent,
   type DiffSourceProps,
+  type OpenSyntax,
   type ReviewNotePlace,
   type ReviewPosition,
   type ReviewReader,
   type ReviewSourceComponent,
   type ReviewSourceFile,
   type ReviewSourceProps,
+  type SyntaxKind,
+  type SyntaxPart,
+  type SyntaxReading,
 } from "./advanced/source-renderers";
 export { SplitButton, type SplitButtonProps } from "./advanced/split-button";
 export {

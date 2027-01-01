@@ -3,22 +3,32 @@ import { cancelFrame, frame } from "motion";
 import { useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { useMotionScale } from "@/lib/appearance";
+import { currentText, type LiveText } from "@/lib/liveText";
 
 const CHARACTERS_PER_SECOND = 110;
 const BUFFER_SECONDS = 0.4;
 const RATE_RESPONSE = 5;
 const FINISH_MS = 260;
+/** Nothing more is expected for the last word once no text has come for so long. */
+const REST_MS = 500;
 /** Duration shared by the reveal animation and the retention of its arrival offsets. */
 export const FADE_MS = 210;
-const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
-const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
-const CLOSING = /^[\p{Pe}\p{Pf}、。，．！？：；…,.!?:;％%]/u;
-const WORD = /^[\p{L}\p{N}\p{M}_'’]/u;
+/** A place where a text may end while it comes, and the letters a reader sees on the way there. */
+export interface Stop {
+  end: number;
+  letters: number;
+}
 
-/** Controls whether adjacent letters arrive individually or as a word. */
-export type StreamUnit = "letter" | "word";
-type UnitChoice = StreamUnit | ((candidate: string) => StreamUnit);
+/** Whether more of a text comes, has not come for a while, or has all come. */
+export type TextState = "coming" | "resting" | "complete";
+
+/**
+ * Names the stops of a text behind FROM. It ends before what may still turn into something else,
+ * so that nothing a reader has seen is taken back.
+ */
+export type StopReader = (source: string, from: number, state: TextState) => Generator<Stop, void>;
+
 /** UTF-16 start offset and reveal time on the local animation clock. */
 export interface Arrival {
   start: number;
@@ -36,110 +46,108 @@ function plain(text: string): RevealedText {
   return { text, arrivals: noArrivals };
 }
 
-/** Keep source offsets in UTF-16 for Markdown, but charge the clock per grapheme. */
+/** As much of a text as its stops let stand, behind FROM. */
+function lastStop(stops: Iterable<Stop>, from: number): number {
+  let last = from;
+  for (const { end } of stops) {
+    last = end;
+  }
+  return last;
+}
+
+/** Lets a text come into view at an even pace. */
 export class StreamPacer {
   view: RevealedText;
   private rate = CHARACTERS_PER_SECOND;
   private credit = 0;
   private finishBy = 0;
-  private ends: number[] = [];
-  private consumed = 0;
+  private stops?: Generator<Stop, void>;
+  private next?: Stop | void;
+  private text: string | LiveText;
   private source: string;
-  private live: boolean;
 
-  constructor(text: string, live: boolean) {
-    this.view = plain(text);
-    this.source = text;
-    this.live = live;
+  /** Begins with what has come of the text as far as READS lets it stand, or with nothing. */
+  constructor(text: string | LiveText, reads?: StopReader) {
+    this.text = text;
+    this.source = currentText(text);
+    const end = this.live && reads ? lastStop(reads(this.source, 0, "coming"), 0) : undefined;
+    this.view = plain(reads ? this.source.slice(0, end) : "");
   }
 
-  get receivedText() {
-    return this.source;
+  private get live() {
+    return typeof this.text !== "string";
   }
 
-  receive(text: string, live: boolean, now: number, animate = true, through = 0) {
-    const append = animate && (this.live || this.finishBy > 0) && text.startsWith(this.source);
-    if (!append) {
+  /** Whether more of the text has come than it was told of, as when nobody showed it. */
+  get isBehind() {
+    return currentText(this.text) !== this.source;
+  }
+
+  /** Whether there is something to do in the next frame. A word that is not whole needs none. */
+  get isMoving() {
+    return !!this.next || this.view.arrivals.length > 0;
+  }
+
+  receive(
+    text: string | LiveText,
+    reads: StopReader,
+    now: number,
+    isPaced = true,
+    state: TextState = typeof text === "string" ? "complete" : "coming",
+  ) {
+    const source = currentText(text);
+    const goesOn = (this.live || this.finishBy > 0) && source.startsWith(this.source);
+    const shown = goesOn ? this.view.text.length : 0;
+    const stops = reads(source, shown, state);
+    if (goesOn && isPaced) {
+      if (state !== "complete") this.finishBy = 0;
+      else if (this.live) this.finishBy = now + FINISH_MS;
+      this.stops = stops;
+      this.next = stops.next().value;
+    } else {
+      const text = source.slice(0, state === "complete" ? undefined : lastStop(stops, shown));
       if (this.view.text !== text || this.view.arrivals.length) this.view = plain(text);
       this.credit = 0;
       this.rate = CHARACTERS_PER_SECOND;
       this.finishBy = 0;
-    } else if (live) {
-      this.finishBy = 0;
-    } else if (this.live) {
-      this.finishBy = now + FINISH_MS;
+      this.next = undefined;
     }
-    this.live = live;
-    this.source = text;
-    this.ends = [];
-    this.consumed = 0;
-    if (this.view.text.length < through) this.view = plain(text.slice(0, through));
-    const start = this.view.text.length;
-    if (start === text.length) return;
-    for (const { index, segment } of graphemes.segment(text.slice(start))) {
-      this.ends.push(start + index + segment.length);
-    }
+    this.text = text;
+    this.source = source;
   }
 
-  private boundary(end: number): boolean {
-    const previous = String.fromCodePoint(
-      this.source.codePointAt(this.ends[end - 2] ?? this.view.text.length)!,
-    );
-    if (/\s/u.test(previous)) return true;
-    const next = this.source.codePointAt(this.ends[end - 1]!);
-    // The next chunk may continue a word or supply punctuation for this CJK character.
-    if (next === undefined) return !this.live || !WORD.test(previous);
-    const following = String.fromCodePoint(next);
-    if (CLOSING.test(following)) return false;
-    return (
-      CJK.test(previous) || CJK.test(following) || !WORD.test(previous) || !WORD.test(following)
-    );
-  }
-
-  advance(now: number, deltaMs: number, unit: UnitChoice, duration: number): boolean {
-    const backlog = this.ends.length - this.consumed;
+  /** Shows what the time since the last frame has paid for. */
+  advance(now: number, deltaMs: number, duration: number) {
+    const { text, arrivals } = this.view;
+    const backlog = this.source.length - text.length;
     const dt = deltaMs / 1000;
     const target = Math.max(0.4 * CHARACTERS_PER_SECOND, backlog / BUFFER_SECONDS);
     this.rate += (target - this.rate) * Math.min(1, dt * RATE_RESPONSE);
-    this.credit = Math.min(backlog, this.credit + this.rate * dt);
+    this.credit += this.rate * dt;
     if (this.finishBy) {
       const left = this.finishBy - now;
       this.credit = Math.max(this.credit, left <= 0 ? backlog : (backlog * deltaMs) / left);
     }
-    const limit = this.consumed + Math.min(backlog, Math.floor(this.credit));
-    let next = limit;
-    if (next > this.consumed) {
-      const step =
-        typeof unit === "function" ? unit(this.source.slice(0, this.ends[next - 1])) : unit;
-      if (step === "word") {
-        while (next > this.consumed && !this.boundary(next)) {
-          next--;
-        }
-      }
+    let end = text.length;
+    // A word comes with its first letter. The others are paid for before the next one.
+    while (this.next && this.credit > 0) {
+      ({ end } = this.next);
+      this.credit -= this.next.letters;
+      this.next = this.stops?.next().value;
     }
-    if (next > this.consumed) {
-      const { text, arrivals } = this.view;
+    if (!this.next) this.credit = 0;
+    if (end > text.length) {
       this.view = {
-        text: this.source.slice(0, this.ends[next - 1]),
+        text: this.source.slice(0, end),
         arrivals: [
           ...arrivals.filter((run) => now - run.at < duration),
           { start: text.length, at: now },
         ],
       };
-      this.credit -= next - this.consumed;
-      this.consumed = next;
+    } else if (arrivals.length && now - arrivals.at(-1)!.at >= duration) {
+      this.view = plain(text);
     }
-    const queued = limit < this.ends.length;
-    if (this.consumed === this.ends.length) {
-      this.ends.length = 0;
-      this.consumed = 0;
-      this.credit = 0;
-    }
-    const last = this.view.arrivals.at(-1);
-    if (last && now - last.at >= duration) this.view = plain(this.view.text);
-    if (!this.live && this.view.text === this.source) this.finishBy = 0;
-    // A partial word needs more input, not an idle animation loop.
-    return queued || this.view.arrivals.length > 0;
+    if (!this.live && end === this.source.length) this.finishBy = 0;
   }
 }
 
@@ -155,52 +163,67 @@ function watchActivity(changed: () => void) {
 }
 
 /** Shows the words of one frame, and asks for the next while more of them wait. */
-function stepOf(
-  pacer: StreamPacer,
-  unit: UnitChoice,
-  duration: number,
-  show: (view: RevealedText) => void,
-) {
+function stepOf(pacer: StreamPacer, duration: number, show: (view: RevealedText) => void) {
   function step({ timestamp, delta }: { timestamp: number; delta: number }) {
     const previous = pacer.view;
-    const pending = pacer.advance(timestamp, delta, unit, duration);
+    pacer.advance(timestamp, delta, duration);
     // Commit this frame before the list measures it. A deferred commit can
     // add another line inside ResizeObserver and leave the tail a frame behind.
     if (previous !== pacer.view) flushSync(() => show(pacer.view));
-    if (pending) frame.update(step);
+    if (pacer.isMoving) frame.update(step);
   }
   return step;
 }
 
-const inactive = () => false;
-const active = () => !document.hidden && document.hasFocus();
+type Activity = "active" | "inactive" | "hidden";
+const windowActivity = (): Activity =>
+  document.hidden ? "hidden" : document.hasFocus() ? "active" : "inactive";
+const resting = (): Activity => "inactive";
 const idle = () => () => {};
 
-/** Paces prose while keeping the source through a mounted renderer immediately available. */
+/** Paces a text that is being written, by the stops that READS names. */
 export function useStreamReveal(
-  text: string,
-  live: boolean,
-  unit: UnitChoice,
+  text: string | LiveText,
+  reads: StopReader,
   pacer: StreamPacer,
-  through = 0,
-) {
+): RevealedText {
   const visible = useContentVisible();
   const scale = useMotionScale();
   const [view, setView] = useState(pacer.view);
+  const live = typeof text !== "string";
+  const arriving = live || view.text !== text || view.arrivals.length > 0;
+  const activity = useSyncExternalStore(
+    arriving ? watchActivity : idle,
+    arriving ? windowActivity : resting,
+  );
   // WebKit can suspend animation frames while the transport keeps delivering text.
-  const pacing = visible && scale > 0 && (live || view.text !== text || view.arrivals.length > 0);
-  const animate = useSyncExternalStore(pacing ? watchActivity : idle, pacing ? active : inactive);
+  const animate = visible && scale > 0 && activity === "active";
+  // What nobody sees come is shown once somebody does.
+  const waits = live && (!visible || activity === "hidden");
 
-  const tick = useMemo(() => stepOf(pacer, unit, FADE_MS * scale, setView), [pacer, unit, scale]);
+  const tick = useMemo(() => stepOf(pacer, FADE_MS * scale, setView), [pacer, scale]);
 
   useLayoutEffect(() => () => cancelFrame(tick), [tick, animate]);
   useLayoutEffect(() => {
-    pacer.receive(text, live, performance.now(), animate, through);
+    if (waits) return;
+    let rest: number | undefined;
+    function receive(isPaced: boolean, state?: TextState) {
+      const shown = pacer.view;
+      pacer.receive(text, reads, performance.now(), isPaced, state);
+      if (pacer.view !== shown) setView(pacer.view);
+      if (pacer.isMoving) frame.update(tick);
+      clearTimeout(rest);
+      if (live && !state) rest = window.setTimeout(receive, REST_MS, animate, "resting");
+    }
+    // The pacer of a row that moved has gone on since this one was drawn.
     setView(pacer.view);
-    if (pacer.view.text !== text || pacer.view.arrivals.length) frame.update(tick);
-  }, [pacer, text, live, animate, tick, through]);
+    receive(animate && !pacer.isBehind);
+    const stop = typeof text === "string" ? undefined : text.subscribe(() => receive(animate));
+    return () => {
+      stop?.();
+      clearTimeout(rest);
+    };
+  }, [pacer, text, live, reads, waits, animate, tick]);
 
-  // A renderer already has the new fence body. Expose the corresponding
-  // Markdown in this commit instead of parsing the previous prefix first.
-  return view.text.length < through ? plain(text.slice(0, through)) : view;
+  return view;
 }

@@ -59,7 +59,6 @@ const styles = stylex.create({
     lineHeight: leading.body,
     color: color.muted,
     overflowWrap: "break-word",
-    textWrap: "pretty",
   },
   centeredSub: { maxWidth: "min(100%,27em)", textWrap: "balance" },
   action: {
@@ -108,6 +107,7 @@ export function EmptyState({
         <div
           {...stylex.props(
             SUB_TYPE[size],
+            vocab.sentence,
             styles.sub,
             centered && styles.centeredSub,
           )}

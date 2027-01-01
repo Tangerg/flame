@@ -24,7 +24,7 @@ import { color, space, type } from "../tokens.stylex";
 const styles = stylex.create({
   form: { display: "contents" },
   header: { gap: space.s1 },
-  description: { margin: 0, color: color.muted, textWrap: "pretty" },
+  description: { margin: 0, color: color.muted },
   body: { marginBlockStart: space.s4, color: color.foreground },
   secondary: { "--ghost-hang": 1, marginInlineEnd: "auto" },
   actions: {

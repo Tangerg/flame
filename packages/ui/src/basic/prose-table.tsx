@@ -43,6 +43,9 @@ const VALUE =
   /^[-+−±~≈<>≤≥]?\s*[$¥€£]?\d[\d,\u202f\u00a0]*(?:\.\d+)?\s*(?:[%×]|[a-zA-Z]{1,3}|\p{Script=Han}{1,3})?$/u;
 const TIME = /^\d{1,2}:\d{2}(?::\d{2})?$/;
 const WORDLESS = /^[^\p{L}\p{N}]*$/u;
+const HAN = /\p{Script=Han}/gu;
+/** A few lines of a narrow column. A Han letter takes the room of two others. */
+const PHRASE = 64;
 
 type ProseCellProps<Tag extends "td" | "th"> = ComponentPropsWithRef<Tag> & {
   /** Whether it holds a value, which stays on one line. Its text decides when this is unset. */
@@ -61,6 +64,7 @@ export function ProseCell({ numeric, ...props }: ProseCellProps<"td">) {
       {...props}
       data-numeric={mark(numeric ?? (isMissing || VALUE.test(text)))}
       data-words={mark(/\s/.test(text))}
+      data-phrase={mark(text.length + (text.match(HAN)?.length ?? 0) <= PHRASE)}
     />
   );
 }

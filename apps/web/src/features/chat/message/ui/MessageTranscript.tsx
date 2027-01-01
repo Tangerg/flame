@@ -36,6 +36,8 @@ import {
 } from "@/features/chat/public/tools/rendering";
 import { changesByMessage, type TurnChange } from "@/features/chat/message/application/turnChanges";
 import { markdownStreamId } from "./markdown/MarkdownMessage";
+import { wordStops } from "./markdown/markdownStops";
+import type { RenderFences } from "./markdown/streamMarkdown";
 import type { UnitSeam } from "@/features/chat/message/application/renderUnitRhythm";
 import { foldsSteps, rowSeam, type RowSteps } from "./BlockRenderer";
 import { SearchableSteps, TranscriptReaders } from "./TranscriptReaders";
@@ -54,7 +56,8 @@ interface Props {
   isRunning: boolean;
   listRef?: Ref<ReadingListHandle>;
   header?: ReactNode;
-  footer?: ReactNode;
+  /** Stays free below the last row. */
+  endRoom: string;
   renderAll?: boolean;
   initialEndLayoutReady?: boolean;
   initialPlace?: ReadingPlace;
@@ -216,17 +219,14 @@ const TranscriptTurn = memo(function TranscriptTurn({
   );
 });
 
-// Mounted readers have already received this text in their layout effects.
-// An offscreen reader should open at the latest snapshot, without replaying
-// the output that arrived while it was outside the list's window.
-function snapshotStreams(rows: readonly TranscriptRow[], streams = new Map<string, StreamPacer>()) {
+// A text that has begun out of sight has its first words there once it is scrolled to.
+function noteStreams(rows: readonly TranscriptRow[], streams = new Map<string, StreamPacer>()) {
   for (const row of rows) {
     if (row.runOwner.kind === "owned" && row.runOwner.status === "finished") continue;
     for (const block of row.message.blocks) {
       if (block.kind !== "text" || block.status !== "running") continue;
       const id = markdownStreamId(block.itemId, block.assistant);
-      if (id && streams.get(id)?.receivedText !== block.text)
-        streams.set(id, new StreamPacer(block.text, true));
+      if (id && !streams.has(id)) streams.set(id, new StreamPacer(block.text, wordStops));
     }
   }
   return streams;
@@ -240,7 +240,7 @@ export function MessageTranscript({
   isRunning,
   listRef,
   header,
-  footer,
+  endRoom,
   renderAll,
   initialEndLayoutReady,
   initialPlace,
@@ -289,15 +289,18 @@ export function MessageTranscript({
     [ctx, sessionId, isRunning, standaloneToolResult, folds.setOpen],
   );
   const [readers] = useState(() => ({
-    streams: snapshotStreams(rows),
-    fences: new Map<string, object>(),
+    streams: noteStreams(rows),
+    fences: new Map<string, RenderFences>(),
     expandedPrompts: new Set<string>(),
   }));
   const { streams } = readers;
   useEffect(() => {
     // An offscreen row can finish without mounting its final text reader.
-    if (isRunning) snapshotStreams(rows, streams);
-    else streams.clear();
+    if (isRunning) {
+      noteStreams(rows, streams);
+    } else {
+      streams.clear();
+    }
   }, [isRunning, rows, streams]);
   const followChanged = useCallback(
     (reader: ReadingListHandle, atEnd: boolean | undefined) => {
@@ -318,7 +321,7 @@ export function MessageTranscript({
             keyExtractor={itemKey}
             label={t("chat.conversation")}
             header={header}
-            footer={footer}
+            endRoom={endRoom}
             renderAll={renderAll}
             initialEndLayoutReady={initialEndLayoutReady}
             initialPlace={initialPlace}

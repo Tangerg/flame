@@ -6,16 +6,13 @@ import {
   type Row,
 } from "@flame/component-sdk/recorded-result";
 
-type ResultContent =
-  | {
-      kind: "rows";
-      label: string;
-      rows: Row[];
-      continues?: boolean;
-      notice?: string;
-      emptyMessage?: string;
-    }
-  | { kind: "output"; text: string };
+interface ResultContent {
+  label: string;
+  rows: Row[];
+  continues?: boolean;
+  notice?: string;
+  emptyMessage?: string;
+}
 
 function record(value: unknown): Record<string, unknown> {
   return isJSONObject(value) ? value : {};
@@ -98,10 +95,8 @@ type Renderer = (
 ) => ResultContent;
 
 function resultRows(source: string, t: Translate): ResultContent {
-  return { kind: "rows", label: t("caption.result"), rows: sourceRows(source) };
+  return { label: t("caption.result"), rows: sourceRows(source) };
 }
-
-const outputRenderer: Renderer = (source) => ({ kind: "output", text: source });
 
 const sourceRenderer: Renderer = (source, _tool, t) => resultRows(source, t);
 
@@ -113,7 +108,6 @@ function skillDocumentRenderer(
     const page = skillPage(tool.result, "content");
     const rows = rowsOf(page?.content ?? source);
     return {
-      kind: "rows",
       label: t(label),
       rows: page ? skillPageRows(page, rows) : rows,
       continues: page?.next_cursor !== undefined,
@@ -124,7 +118,6 @@ function skillDocumentRenderer(
 const listSkills: Renderer = (source, tool, t) => {
   const page = skillPage(tool.result, "skills");
   return {
-    kind: "rows",
     label: t("caption.skills"),
     rows: page
       ? skillPageRows(
@@ -142,11 +135,7 @@ const listSkills: Renderer = (source, tool, t) => {
 };
 
 const RENDERERS: Readonly<Record<string, Renderer>> = {
-  shell: outputRenderer,
-  "shape-command": outputRenderer,
-  "read-shell-output": outputRenderer,
   "ask-user": (source, _tool, t) => ({
-    kind: "rows",
     label: t("caption.answer"),
     rows: proseRows(source),
   }),
@@ -158,7 +147,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
   "search-tools": (source, tool, t) => {
     const { message } = record(tool.result);
     return typeof message === "string" && message
-      ? { kind: "rows", label: t("caption.results"), rows: proseRows(message) }
+      ? { label: t("caption.results"), rows: proseRows(message) }
       : resultRows(source, t);
   },
   "read-tool-result": sourceRenderer,
@@ -177,8 +166,7 @@ export function resultContent(
     ? RENDERERS[renderer]!
     : sourceRenderer;
   const source = recordedResultText(tool.result);
-  const content = render(source, tool, t);
-  return content.kind === "output" ? content : { ...content, source };
+  return { ...render(source, tool, t), source };
 }
 
 const SCRIPT_CALL_STATUSES = new Set([
@@ -197,11 +185,7 @@ function scriptContent(
   t: Translate,
 ): ResultContent {
   if (typeof result.output !== "string" || !Array.isArray(result.calls)) {
-    return {
-      kind: "rows",
-      label: t("caption.result"),
-      rows: sourceRows(source),
-    };
+    return resultRows(source, t);
   }
   const status = text(result.status);
   const entries: unknown[] = result.calls;
@@ -239,7 +223,6 @@ function scriptContent(
     .filter((part) => part !== "")
     .join(" · ");
   return {
-    kind: "rows",
     label: t("caption.script"),
     notice:
       [

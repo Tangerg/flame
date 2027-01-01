@@ -85,20 +85,22 @@ function useMessageEdit(sessionId: string, { message, runOwner }: TranscriptRow)
 // Pointer focus has no keyboard position to keep, and a focused row would
 // stop the transcript from following the stream.
 function useStreamFocusReclaim(column: RefObject<HTMLDivElement | null>) {
-  const lastFocused = useRef<Element | null>(null);
-  useEffect(() => {
+  const removals = useRef<MutationObserver | null>(null);
+  function forget() {
+    removals.current?.disconnect();
+    removals.current = null;
+  }
+  function remember({ target }: FocusEvent<HTMLDivElement> | KeyboardEvent<HTMLDivElement>) {
+    forget();
     const node = column.current;
-    const prior = lastFocused.current;
-    if (!node || !prior) return;
-    const doc = node.ownerDocument;
-    if (doc.activeElement !== doc.body) return;
-    lastFocused.current = null;
-    if (!prior.isConnected) node.focus({ preventScroll: true });
-  });
-  function remember(event: FocusEvent<HTMLDivElement> | KeyboardEvent<HTMLDivElement>) {
-    const { target } = event;
-    lastFocused.current =
-      target instanceof Element && target.matches(":focus-visible") ? target : null;
+    if (!node || !(target instanceof Element && target.matches(":focus-visible"))) return;
+    removals.current = new MutationObserver(() => {
+      const { activeElement, body } = node.ownerDocument;
+      if (activeElement !== body) return;
+      forget();
+      if (!target.isConnected) node.focus({ preventScroll: true });
+    });
+    removals.current.observe(node, { childList: true, subtree: true });
   }
   return {
     onFocusCapture: remember,
@@ -107,7 +109,7 @@ function useStreamFocusReclaim(column: RefObject<HTMLDivElement | null>) {
       if (event.key === "Enter" || event.key === " ") remember(event);
     },
     onBlurCapture: (event: FocusEvent<HTMLDivElement>) => {
-      if (event.relatedTarget) lastFocused.current = null;
+      if (event.relatedTarget) forget();
     },
   };
 }

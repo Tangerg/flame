@@ -15,7 +15,7 @@ import { controlStyles } from "../control.styles";
 import { Icon } from "../basic/font-scale";
 import { ScrollFrame } from "../basic/scroll-frame";
 import { frame } from "../basic/scroll-frame.stylex";
-import { ScrollRegion } from "../basic/scroll-region";
+import { useFocusInView } from "../basic/scroll-region";
 import {
   color,
   layout,
@@ -45,8 +45,9 @@ const styles = stylex.create({
   viewport: {
     containerName: "table",
     containerType: "inline-size",
-    paddingBlockStart: 0,
-    paddingBlockEnd: frame.railRoom,
+    minWidth: 0,
+    maxWidth: "100%",
+    overscrollBehavior: "contain auto",
     // WebKit can paint past overflow at a fractional sticky-header edge.
     clipPath: "inset(0)",
   },
@@ -326,19 +327,20 @@ function TableRoot({
   children,
 }: TableProps) {
   const { scroller, onScroll } = useViewPlace<HTMLDivElement>(label);
+  useFocusInView(scroller);
   return (
     <div {...stylex.props(styles.root, bleed && styles.bleed)} style={style}>
       <ScrollFrame
         ref={scroller}
         onScroll={onScroll}
+        label={label}
         pinnedHeader
         pinnedStart
-        render={
-          <ScrollRegion
-            label={label}
-            styles={[styles.viewport, layout === "controls" && styles.controls]}
-          />
-        }
+        railBelow
+        {...stylex.props(
+          styles.viewport,
+          layout === "controls" && styles.controls,
+        )}
         contentElement={
           <table
             data-slot="table"

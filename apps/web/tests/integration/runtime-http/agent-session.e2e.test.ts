@@ -261,11 +261,18 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     const { store } = web.agent.projection;
     const live = Promise.withResolvers<void>();
     const retired = Promise.withResolvers<void>();
+    const lookForText = () => {
+      const { previews, view } = store.getState().sessions[sessionId]!;
+      const preview = previews.find(({ text }) => text.read() === textChunks.join(""));
+      if (preview && view.runsById.get(preview.runId)?.status === "running") live.resolve();
+    };
     const unsubscribe = store.subscribe(({ sessions }) => {
       const entry = sessions[sessionId];
       if (!entry) return;
-      const preview = entry.previews.find(({ text }) => text === textChunks.join(""));
-      if (preview && entry.view.runsById.get(preview.runId)?.status === "running") live.resolve();
+      lookForText();
+      for (const { text } of entry.previews) {
+        text.subscribe(lookForText);
+      }
       if (
         entry.previews.length === 0 &&
         [...entry.view.runsById.values()].some((run) => run.status === "finished")

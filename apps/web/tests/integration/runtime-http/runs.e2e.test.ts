@@ -169,7 +169,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
 
   it("projects only the captured result and refuses to retarget its reads", async () => {
     const installed = await fixture.packageNamed("flame.tool-results");
-    const entry = installed.release.components.find((value) => value.id === "shell")!;
+    const entry = installed.release.components.find((value) => value.id === "read-tool-result")!;
     const { started } = await launchShell("E2E_APPROVAL print a short tool result.");
     const items = await fixture.client.items.list(runKey(started)).autoPagingToArray();
     const result = items.find((item) => item.kind === "tool" && !!item.finishedAt);

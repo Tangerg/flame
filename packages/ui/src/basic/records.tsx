@@ -176,7 +176,6 @@ const styles = stylex.create({
     overflowWrap: "anywhere",
     lineHeight: leading.body,
     maxWidth: "75ch",
-    textWrapStyle: "pretty",
   },
   quotation: { color: color.muted },
   // A reading can live inside Markdown. Prose definition lists indent

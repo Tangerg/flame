@@ -1,5 +1,5 @@
 import type { Block, Delivery, Item } from "@flame/runtime-client/wire";
-import type { ContentBlock, BlockStatus } from "@/features/agent/public/contentBlock";
+import type { ContentBlock, WrittenStatus } from "@/features/agent/public/contentBlock";
 import {
   EMPTY_AGENT_SESSION_VIEW,
   type AgentSessionView,
@@ -14,7 +14,7 @@ function messageBlocks(
   blocks: Block[],
   media: RecordedMedia,
   itemId: string,
-  status: BlockStatus,
+  status: WrittenStatus,
   assistant?: Item,
 ): ContentBlock[] {
   return blocks.map((block, index): ContentBlock => {
@@ -114,8 +114,7 @@ export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): Age
   }
   for (const item of snapshot.items) {
     const { body, runId, id: itemId } = item;
-    const status =
-      item.state === "open" ? "running" : item.state === "settled" ? "complete" : "incomplete";
+    const status = item.state === "settled" ? "complete" : "incomplete";
     switch (body.type) {
       case "message": {
         const blocks = messageBlocks(

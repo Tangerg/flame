@@ -125,6 +125,45 @@ archives receive fresh ordinals.
 The [HTTP suite](tests/integration/runtime-http/) exercises lost responses,
 rewrites, interruption and recovery against disposable Runtime processes.
 
+## Rendering
+
+The React Compiler [compiles](../../sdk/typescript/build/README.md#react-components)
+the app, the shared UI and the components of plugins, so what a component computes
+is kept until something that it reads has changed. Leave that work to it and
+repair the rest where it begins. Measure before and after.
+
+- Cache nothing by hand to save work. A `useMemo` or `useCallback` that stays
+  keeps an identity: for an effect that depends on it, for an instance that
+  outlives a render, or for a library that compares it.
+- Make each row of a list a component of its own, whose props are plain values or
+  records that keep their identity. The elements of a `map` are all new
+  whenever its list changes.
+- Keep state beside what draws it. Hand out state and commands in two contexts, so
+  that a control which only acts is not drawn along with every change.
+- Pass what changes with every word as a prop. When the value of a context changes,
+  React searches everything below it for readers, finished paragraphs as well.
+- Read what changes in place in an effect or through `useSyncExternalStore`.
+  While rendering, a method is asked once for each object.
+
+An answer that is being written would draw the conversation again with every
+word if its text went through the state above it. Its block holds a
+[`LiveText`](src/lib/liveText.ts) instead, and only the part that shows the words
+listens to it. The [Markdown reader](src/features/chat/message/ui/markdown/readMarkdown.tsx)
+keeps what is finished, whole blocks as well as the items and rows of one that
+goes on, and parses the open end alone. Code is
+[read in a worker](src/lib/highlight/syntax.ts), which goes on from the last line
+that was complete, so it has its colors while it is written. The last words of a
+long answer must take no more time than its first ones.
+
+Half of a link or a formula is not yet what it will be. The
+[stops](src/features/chat/message/ui/markdown/markdownStops.ts) name the places
+where an unfinished text may end for a moment, so nothing that a reader has seen
+turns into something else. The [reveal](src/ui/atoms/stream-reveal.ts) only keeps
+the pace between them.
+
+The [shared UI](../../packages/ui/README.md#add-a-component) has the rules for
+styles, measurements and motion.
+
 ## Navigation and persistence
 
 The URL selects the Session, main view, Dock location and Settings pane.

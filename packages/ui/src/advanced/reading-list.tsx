@@ -19,6 +19,7 @@ import { clsx } from "clsx";
 import { useContentVisible } from "../content-visibility";
 import { focusBar } from "../focus-bar";
 import { isImeKey } from "../keyboard";
+import { onResize } from "../resize";
 import {
   changesSize,
   readingViewport,
@@ -32,6 +33,8 @@ import {
   scrollReaderWithLocalArrow,
 } from "../reader-selection";
 import { scrollWithHorizontalArrow } from "../basic/scroll-region";
+import { scrollShadow } from "../basic/scroll-shadow";
+import { layout } from "../tokens.stylex";
 
 export interface ReadingState {
   readonly list: ReadingListHandle;
@@ -193,48 +196,39 @@ function useInitialEndPlacement({
   };
 }
 
-function useScrollEdges(list: ReadingListHandle | null, visible: boolean) {
-  useLayoutEffect(() => {
-    if (!list || !visible) return;
-    const viewport = list.getScrollableNode();
-    if (!viewport) return;
-    const publishEdges = () => {
-      const remaining = viewport.scrollHeight - viewport.clientHeight;
-      const top = viewport.scrollTop;
-      // Fractional offsets and rubber-band overscroll aren't hidden content.
-      viewport.toggleAttribute("data-scroll-before", remaining > 1 && top > 1);
-      viewport.toggleAttribute(
-        "data-scroll-after",
-        remaining - Math.max(0, top) > 1,
-      );
-    };
-    const observer = new ResizeObserver(publishEdges);
-    observer.observe(viewport);
+// Tells of what moves the end of a list, once it has settled. A disclosure and the scroll
+// that reveals it can move the end in opposite directions during a single layout.
+function onEndMoves(
+  list: ReadingListHandle,
+  viewport: HTMLElement,
+  tell: () => void,
+): () => void {
+  let frame = 0;
+  const schedule = () => {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      tell();
+    });
+  };
+  const { listen } = list.getState();
+  const stops = [
     // Legend resizes the content inside its row observer. Observing that parent
     // again creates a resize loop for each frame of an expanding message.
-    let frame = 0;
-    const schedule = () => {
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        publishEdges();
-      });
-    };
-    const { listen } = list.getState();
-    const stopSize = listen("totalSize", schedule);
-    const stopSpace = listen("anchoredEndSpaceSize", schedule);
-    publishEdges();
-    viewport.addEventListener("scroll", publishEdges, { passive: true });
-    return () => {
-      stopSize();
-      stopSpace();
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      viewport.removeEventListener("scroll", publishEdges);
-      viewport.removeAttribute("data-scroll-before");
-      viewport.removeAttribute("data-scroll-after");
-    };
-  }, [list, visible]);
+    onResize([viewport], schedule),
+    listen("totalSize", schedule),
+    listen("footerSize", schedule),
+    listen("anchoredEndSpaceSize", schedule),
+    listen("isAtEnd", schedule),
+  ];
+  viewport.addEventListener("scroll", schedule, { passive: true });
+  return () => {
+    for (const stop of stops) {
+      stop();
+    }
+    viewport.removeEventListener("scroll", schedule);
+    cancelAnimationFrame(frame);
+  };
 }
 
 function focusedControlBounds(
@@ -551,6 +545,7 @@ export function ReadingList<T>({
   renderItem,
   label,
   footer,
+  endRoom,
   header,
   ref,
   wrapped = true,
@@ -571,6 +566,8 @@ export function ReadingList<T>({
   renderItem(item: T, index: number): ReactNode;
   label: string;
   footer?: ReactNode;
+  // Stays free below all of it. A reader with nothing else left to see is at the end.
+  endRoom?: string;
   header?: ReactNode;
   ref?: Ref<ReadingListHandle>;
   // Rows that do not wrap keep their own width, and the list scrolls sideways too.
@@ -632,7 +629,6 @@ export function ReadingList<T>({
   });
   const waitingForInitialEnd = initialEnd.waiting;
   const releaseInitialEnd = initialEnd.release;
-  useScrollEdges(list, visible);
   useEndHeldThroughLayout(list);
   const foldingRows = useRef<ResizeObserver | null>(null);
   const measureRow = useCallback((row: HTMLElement | null) => {
@@ -677,13 +673,29 @@ export function ReadingList<T>({
     observer.observe(root.current, { childList: true, subtree: true });
     return () => observer.disconnect();
   }, [focused, releaseFocus]);
+  const wheelTurned = useEffectEvent(() => {
+    releaseInitialEnd();
+    stay();
+    retainFocusVisibility.current = false;
+  });
+  useLayoutEffect(() => {
+    const node = root.current!;
+    // Around each scroll of its own, Legend has a listener that can stop the wheel.
+    // Browsers go through the whole list when the only one comes or goes, so one stays.
+    const options = { capture: true, passive: false };
+    node.addEventListener("wheel", wheelTurned, options);
+    return () => node.removeEventListener("wheel", wheelTurned, options);
+  }, []);
   const publish = useEffectEvent(
     (value: ReadingListHandle, atEnd: boolean | undefined) =>
       onFollowChange?.(value, atEnd),
   );
+  const roomBelow = useRef<HTMLDivElement>(null);
   const isAtEnd = useEffectEvent((value: ReadingListHandle) => {
-    const state = value.getState();
-    return state.isAtEnd || (!!space && state.distanceFromEnd <= blank.current);
+    const { isAtEnd, distanceFromEnd } = value.getState();
+    if (isAtEnd) return true;
+    const room = roomBelow.current?.offsetHeight ?? 0;
+    return distanceFromEnd <= room + (space ? blank.current : 0);
   });
   const bind = useCallback(
     (value: ReadingListHandle | null) => {
@@ -705,31 +717,10 @@ export function ReadingList<T>({
       publish(list, true);
       return;
     }
-    publish(list, isAtEnd(list));
-    // A disclosure and the scroll that reveals it can move the edge in
-    // opposite directions during a single layout. Publish the settled edge.
-    let frame: number | undefined;
-    const settle = () => {
-      if (frame !== undefined) return;
-      frame = requestAnimationFrame(() => {
-        frame = undefined;
-        publish(list, isAtEnd(list));
-      });
-    };
-    const { listen } = list.getState();
-    const viewport = list.getScrollableNode();
-    const stops = [
-      listen("isAtEnd", settle),
-      listen("anchoredEndSpaceSize", settle),
-    ];
-    viewport?.addEventListener("scroll", settle, { passive: true });
-    return () => {
-      for (const stop of stops) {
-        stop();
-      }
-      viewport?.removeEventListener("scroll", settle);
-      if (frame !== undefined) cancelAnimationFrame(frame);
-    };
+    const tell = () => publish(list, isAtEnd(list));
+    tell();
+    const viewport = readingViewport(list);
+    if (viewport) return onEndMoves(list, viewport, tell);
   }, [list, waitingForInitialEnd, following]);
   useLayoutEffect(() => {
     if (!list || !visible) return;
@@ -924,6 +915,10 @@ export function ReadingList<T>({
     restoring.transition?.skipTransition();
     setWindowed(({ generation, anchor }) => ({ generation, anchor }));
   };
+  const fades = scrollShadow({
+    size: layout.readingFade,
+    endSize: `max(${layout.readingFade}, var(--reading-end-overlap))`,
+  });
   return (
     <div
       ref={root}
@@ -932,11 +927,6 @@ export function ReadingList<T>({
       data-unwrapped={wrapped ? undefined : ""}
       {...stylex.props(focusBar.surface)}
       onFocusCapture={waitingForInitialEnd ? releaseInitialEnd : undefined}
-      onWheelCapture={() => {
-        releaseInitialEnd();
-        stay();
-        retainFocusVisibility.current = false;
-      }}
       onInputCapture={() => {
         retainFocusVisibility.current = true;
       }}
@@ -970,6 +960,7 @@ export function ReadingList<T>({
         }}
         className={clsx(
           "reading-viewport",
+          fades.className,
           stylex.props(focusBar.pane).className,
           className,
         )}
@@ -994,13 +985,27 @@ export function ReadingList<T>({
         initialScrollIndex={windowed.anchor ?? undefined}
         alwaysRender={alwaysRender}
         style={{
+          ...fades.style,
           width: "100%",
           height: "100%",
           minHeight: 0,
           flex: 1,
         }}
         ListHeaderComponent={header ? <>{header}</> : undefined}
-        ListFooterComponent={footer ? <>{footer}</> : undefined}
+        ListFooterComponent={
+          footer || endRoom ? (
+            <>
+              {footer}
+              {endRoom && (
+                <div
+                  ref={roomBelow}
+                  aria-hidden="true"
+                  style={{ height: endRoom }}
+                />
+              )}
+            </>
+          ) : undefined
+        }
         renderItem={({ item, index }) => {
           const key = keyExtractor(item);
           return (

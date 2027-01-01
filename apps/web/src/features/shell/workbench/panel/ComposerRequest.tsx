@@ -15,7 +15,7 @@ import { useNotifications } from "@/features/notifications/public/notifier";
 import { openWorkspaceSubagentRun } from "@/features/workspace/public/navigation";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useT } from "@/lib/i18n/index";
-import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
+import { useTranscriptActions, useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import { useStepResize } from "@/ui/atoms/use-step-resize";
 import { useContentVisible } from "@/ui/index";
 import { useReadingKeys } from "./useReadingKeys";
@@ -92,7 +92,8 @@ export function ComposerRequest({
   const composer = useComposer();
   const visible = useContentVisible();
   const { messages } = useNotifications();
-  const [reveal, setReveal] = useTranscriptReveal();
+  const reveal = useTranscriptReveal();
+  const transcript = useTranscriptActions();
   const wanted = reveal?.kind === "request" ? reveal : undefined;
   const [picked, setPicked] = useState(wanted?.itemId);
   if (wanted && wanted.itemId !== picked) setPicked(wanted.itemId);
@@ -112,8 +113,8 @@ export function ComposerRequest({
     } else {
       messages.notify("info", t("taskOverview.requestUnavailable"));
     }
-    setReveal?.((current) => (current === wanted ? null : current));
-  }, [visible, wanted, request, setReveal, messages, t]);
+    transcript?.setReveal((current) => (current === wanted ? null : current));
+  }, [visible, wanted, request, transcript, messages, t]);
 
   // The next request takes over the focus, and after the last one the draft does.
   useLayoutEffect(() => {

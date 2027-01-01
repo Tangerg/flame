@@ -1,28 +1,21 @@
 import * as token from "@flame/ui/tokens.stylex";
 import { ChevronDown, ChevronUp } from "@flame/icons/react";
-import {
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-} from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import {
   Button,
   CodeFrame,
   copyReaderSelection,
   Icon,
-  isImeKey,
   readerSourceProps,
   readingViewport,
   type ReadingListHandle,
-  scrollReaderWithForeignSelection,
-  scrollWithHorizontalArrow,
+  ScrollFrame,
   selectAllInReader,
   trackHorizontalScroll,
   useCodeWrap,
 } from "@flame/ui";
-import type { CapturedToolResult, Translate } from "@flame/component-sdk";
+import type { Translate } from "@flame/component-sdk";
+import type { CommandOutputPage } from "@flame/runtime-client/wire";
 import { frameInset } from "./frame";
 import {
   OutputActions,
@@ -35,7 +28,7 @@ import {
   outputSource,
   outputText,
 } from "./output-lines";
-import { plainText, type TerminalLine, terminalLines } from "./terminal-text";
+import { plainText, type TerminalLine } from "./terminal-text";
 import { useReaderTranslator } from "./translate";
 
 const PREVIEW_LINES = 9;
@@ -57,10 +50,9 @@ const head: CSSProperties = {
   paddingInline: `${frameInset} ${token.space.s1_5}`,
 };
 
-type OutputPage = NonNullable<CapturedToolResult["outputPage"]>;
+const NOTHING: readonly TerminalLine[] = [];
 
-function pageNotice(page: OutputPage | undefined, t: Translate) {
-  if (!page) return undefined;
+function pageNotices(page: CommandOutputPage, t: Translate): string[] {
   const notices = [];
   if (page.offset > 0) {
     notices.push(t("output.laterPart"));
@@ -70,49 +62,24 @@ function pageNotice(page: OutputPage | undefined, t: Translate) {
   if (page.dropped) notices.push(t("output.incomplete"));
   if (page.status === "still running") notices.push(t("output.running"));
   if (page.problem) notices.push(page.problem);
-  return notices.join(" · ") || undefined;
+  return notices;
 }
 
-/** A command as it was typed, then what it wrote. */
-export function RecordedOutput({
-  text,
+/** A command as it was typed, then what it wrote. More lines can come in while it runs. */
+export function CommandOutput({
   command,
+  written,
   page,
   locale,
 }: {
-  text: string;
   command?: string;
-  page?: OutputPage;
+  /** Undefined until there is something to show, empty for a command that ended without a word. */
+  written: readonly TerminalLine[] | undefined;
+  /** Which part of the output this is. */
+  page?: CommandOutputPage;
   locale: string;
 }) {
   const t = useReaderTranslator(locale);
-  const notice = pageNotice(page, t);
-  const lines = useMemo(() => terminalLines(text), [text]);
-  return lines.length === 0 ? (
-    <CodeFrame>
-      <div style={{ ...head, flexDirection: "column", gap: 0 }}>
-        {command && <OutputCommand text={command} />}
-        <span style={{ ...quiet, ...outputHead }}>
-          {[t("output.empty"), notice].filter(Boolean).join(" · ")}
-        </span>
-      </div>
-    </CodeFrame>
-  ) : (
-    <RecordedLines lines={lines} command={command} notice={notice} t={t} />
-  );
-}
-
-function RecordedLines({
-  lines,
-  command,
-  notice,
-  t,
-}: {
-  lines: readonly TerminalLine[];
-  command?: string;
-  notice?: string;
-  t: Translate;
-}) {
   const wrapped = useCodeWrap();
   const [expanded, setExpanded] = useState(false);
   // Find exists only inside the expanded reader, and leaves with it.
@@ -127,16 +94,26 @@ function RecordedLines({
     }
     readingViewport(reader.current)?.focus({ preventScroll: true });
   }, [expanded]);
+  const lines = written ?? NOTHING;
   const hidden = Math.max(0, lines.length - PREVIEW_LINES);
+  const isEmpty = lines.length === 0;
+  const notice = [
+    ...(written && isEmpty ? [t("output.empty")] : []),
+    ...(page ? pageNotices(page, t) : []),
+  ].join(" · ");
+  const caption = isEmpty && notice ? notice : t("output.caption");
   return (
     <CodeFrame>
       <div style={head}>
         {command ? (
-          <OutputCommand text={command} />
+          <OutputCommand text={command} t={t} />
         ) : (
-          <span style={{ ...quiet, ...outputHead }}>{t("output.caption")}</span>
+          <span style={{ ...quiet, ...outputHead }}>{caption}</span>
         )}
-        <span style={{ flexShrink: 0 }}>
+        {/* It holds its place, so that the first line does not wrap the command anew. */}
+        <span
+          style={{ flexShrink: 0, visibility: isEmpty ? "hidden" : undefined }}
+        >
           <OutputActions lines={lines} quiet t={t}>
             {expanded && (
               <OutputFind search={search} onSearch={setSearch} t={t} />
@@ -183,24 +160,26 @@ function RecordedLines({
             minHeight: 0,
             height: wrapped
               ? undefined
-              : `calc(${lines.length}lh + ${frameInset} + 2 * ${token.edge.focusInset})`,
+              : `calc(${lines.length}lh + ${frameInset})`,
             maxHeight: READER_HEIGHT_LIMIT,
           }}
         >
           <OutputLines
             reader={reader}
             lines={lines}
-            inset={`calc(${frameInset} - ${token.edge.focusInset})`}
-            footer={<div style={{ height: frameInset }} />}
+            inset={frameInset}
+            endRoom={frameInset}
             search={search}
             onSearch={setSearch}
             t={t}
           />
         </div>
       ) : (
-        <LastLines lines={lines.slice(hidden)} wrapped={wrapped} t={t} />
+        !isEmpty && (
+          <LastLines lines={lines.slice(hidden)} wrapped={wrapped} t={t} />
+        )
       )}
-      {notice && (
+      {notice && (command || !isEmpty) && (
         <div
           style={{
             ...quiet,
@@ -229,7 +208,7 @@ function LastLines({
   const text = plainText(lines);
   useLayoutEffect(() => {
     if (viewport.current) {
-      return trackHorizontalScroll(viewport.current).disconnect;
+      return trackHorizontalScroll(viewport.current);
     }
   }, [text]);
   useLayoutEffect(() => {
@@ -238,29 +217,17 @@ function LastLines({
     if (wrapped && node) node.scrollTop = node.scrollHeight;
   }, [wrapped, text]);
   return (
-    <div
+    <ScrollFrame
       ref={viewport}
-      role="region"
-      aria-label={t("output.preview")}
-      tabIndex={0}
+      label={t("output.preview")}
+      focusMode="always"
       {...readerSourceProps}
       {...outputSource}
-      onKeyDown={(event) => {
-        selectAllInReader(event);
-        if (event.cancelable && !isImeKey(event.nativeEvent)) {
-          scrollWithHorizontalArrow(event);
-        }
-        scrollReaderWithForeignSelection(event, "both", "nearest");
-      }}
+      onKeyDown={(event) => selectAllInReader(event)}
       onCopy={(event) => copyReaderSelection(event, text)}
       style={{
         ...outputText,
-        position: "relative",
-        display: "flex",
-        flexDirection: "column",
-        minHeight: 0,
         maxHeight: wrapped ? READER_HEIGHT_LIMIT : undefined,
-        overflowX: "auto",
         overscrollBehaviorX: "contain",
         paddingBlockEnd: frameInset,
       }}
@@ -274,6 +241,6 @@ function LastLines({
           wrapped={wrapped}
         />
       ))}
-    </div>
+    </ScrollFrame>
   );
 }

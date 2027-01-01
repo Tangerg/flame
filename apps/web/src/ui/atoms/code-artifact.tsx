@@ -1,10 +1,19 @@
 import * as stylex from "@stylexjs/stylex";
-import { useEffect, useState, type ReactNode, type Ref } from "react";
-import { ARTIFACT_SURFACE, CodeActions, CodeBody, CodeCaption, CodeFrame } from "@flame/ui";
+import { useLayoutEffect, useState, type ReactNode, type Ref } from "react";
+import {
+  ARTIFACT_SURFACE,
+  CodeActions,
+  CodeBody,
+  CodeCaption,
+  CodeFrame,
+  onResize,
+  type ArrivingCode,
+} from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { edge, prose, space } from "@flame/ui/tokens.stylex";
 import { artifactFrame } from "@/ui/atoms/artifact-frame";
 import { useCodeActionLabels } from "@/ui/atoms/codeActionLabels";
+import { copiedAsCode, notCopied } from "@/ui/atoms/excerpt";
 import { StreamText } from "@/ui/atoms/stream-text";
 import type { RevealedText } from "@/ui/atoms/stream-reveal";
 interface Props {
@@ -15,7 +24,8 @@ interface Props {
   copyable?: boolean;
   ref?: Ref<HTMLDivElement>;
   sourceBodyRef?: Ref<HTMLDivElement>;
-  stream?: { view: RevealedText; offset: number };
+  /** What is coming in while it is written, and where in the text the code begins. */
+  stream?: { arrivals: RevealedText["arrivals"]; offset: number };
 }
 
 const previewButtonFocus = 'button[data-message-image-preview-trigger="true"]:focus-visible';
@@ -23,20 +33,7 @@ const previewFocus = `:has(> ${previewButtonFocus})`;
 
 const styles = stylex.create({
   embedded: { marginBlock: 0 },
-  outputFrame: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    marginBlock: `calc(${prose.step} * 3)`,
-  },
-  outputBody: {
-    paddingBlockStart: `calc(${space.s3} - var(--focus-inset-edge))`,
-    paddingBlockEnd: `calc(${space.s3} - var(--focus-inset-edge))`,
-  },
-  outputActions: {
-    flexShrink: 0,
-    paddingBlock: space.s2,
-    paddingInlineEnd: space.s2,
-  },
+  output: { marginBlock: `calc(${prose.step} * 3)` },
   previewBody: {
     display: "grid",
     minHeight: 0,
@@ -55,36 +52,46 @@ const styles = stylex.create({
     [`${previewFocus} > ${previewButtonFocus}`]: { outline: "none" },
   },
   compact: { maxHeight: "calc(var(--spacing) * 60)" },
-  stream: {
-    display: "block",
-    // The highlighted lines that replace it start as far below the edge.
-    paddingBlock: "var(--diffs-gap-block, 8px)",
-    whiteSpace: "inherit",
-  },
 });
 
 // A capped block would otherwise stream its newest lines below its fold.
 // The reader releases the tail by scrolling away from it.
 function useStreamTail(live: boolean) {
   const [body, setBody] = useState<HTMLDivElement | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const content = body?.firstElementChild;
     if (!live || !body || !content) return;
     let pinned = true;
-    const observer = new ResizeObserver(() => {
+    const follow = () => {
       if (pinned) body.scrollTop = body.scrollHeight;
-    });
+    };
     const release = () => {
       pinned = body.scrollHeight - body.clientHeight - body.scrollTop <= 1;
     };
-    observer.observe(content);
+    const stop = onResize([content], () => follow);
     body.addEventListener("scroll", release, { passive: true });
     return () => {
-      observer.disconnect();
+      stop();
       body.removeEventListener("scroll", release);
+      // The last line comes in with the end.
+      follow();
     };
   }, [live, body]);
   return setBody;
+}
+
+/** The words of the code that are still coming in. */
+function arrivingCode({
+  arrivals,
+  offset,
+}: NonNullable<Props["stream"]>): ArrivingCode | undefined {
+  const [first] = arrivals;
+  return (
+    first && {
+      from: first.start - offset,
+      draw: (text, at) => <StreamText text={text} offset={offset + at} arrivals={arrivals} />,
+    }
+  );
 }
 
 export function CodeArtifact({
@@ -102,6 +109,13 @@ export function CodeArtifact({
   const followTail = useStreamTail(stream !== undefined);
   const isPreview = preview !== undefined;
   const plainOutput = !isPreview && (lang === "text" || lang === "plaintext" || lang === "txt");
+  const commands = {
+    ...notCopied,
+    // Code that goes on is still the code that was copied.
+    code: () => code,
+    copyable,
+    labels: plainOutput ? { ...labels, copy: t("message.code.copyText") } : labels,
+  };
   const body = isPreview ? (
     <div data-slot="code-preview-body" data-focus-inset="" {...stylex.props(styles.previewBody)}>
       {preview}
@@ -111,15 +125,10 @@ export function CodeArtifact({
       ref={stream ? followTail : sourceBodyRef}
       label={scrollLabel ?? t(plainOutput ? "message.code.textContent" : "message.code.content")}
       language={plainOutput ? "text" : lang === "svg" ? "xml" : lang}
-      styles={[scrollLabel !== undefined && styles.compact, plainOutput && styles.outputBody]}
+      arriving={stream && arrivingCode(stream)}
+      styles={scrollLabel !== undefined && styles.compact}
     >
-      {stream ? (
-        <code {...stylex.props(styles.stream)}>
-          <StreamText text={code} offset={stream.offset} view={stream.view} />
-        </code>
-      ) : (
-        code
-      )}
+      {code}
     </CodeBody>
   );
   return (
@@ -131,40 +140,18 @@ export function CodeArtifact({
       tabIndex={-1}
       aria-busy={stream ? true : undefined}
       data-variant={isPreview ? "preview" : "code"}
-      data-markdown-copy="code-block"
-      data-markdown-copy-text={code}
+      // A preview does not show its source.
+      {...copiedAsCode(isPreview ? code : undefined)}
       styles={[
         artifactFrame.frame,
         !isPreview && ARTIFACT_SURFACE.source,
-        plainOutput && styles.outputFrame,
+        plainOutput && styles.output,
         scrollLabel !== undefined && styles.embedded,
       ]}
+      actions={plainOutput && <CodeActions {...commands} />}
     >
-      {plainOutput ? (
-        <>
-          {body}
-          <CodeActions
-            code={code}
-            labels={{ ...labels, copy: t("message.code.copyText") }}
-            copyable={copyable}
-            quiet
-            data-markdown-copy="exclude"
-            className={stylex.props(styles.outputActions).className}
-          />
-        </>
-      ) : (
-        <>
-          <CodeCaption
-            data-markdown-copy="exclude"
-            language={lang}
-            code={code}
-            labels={labels}
-            wrappable={!isPreview}
-            copyable={copyable}
-          />
-          {body}
-        </>
-      )}
+      {!plainOutput && <CodeCaption {...commands} language={lang} wrappable={!isPreview} />}
+      {body}
     </CodeFrame>
   );
 }

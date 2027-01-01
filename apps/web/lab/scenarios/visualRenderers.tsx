@@ -18,7 +18,6 @@ import declaration from "../../../../plugins/tool-results/package/io.github.tang
 import webDeclaration from "../../../../plugins/web/package/io.github.tangerg.flame/declaration.json";
 import genuiDeclaration from "../../../../plugins/genui/package/io.github.tangerg.flame/declaration.json";
 import plansDeclaration from "../../../../plugins/plans/package/io.github.tangerg.flame/declaration.json";
-import type { ResultShape } from "@flame/runtime-client/wire";
 import { visualComponentProps } from "./installedComponentProps";
 const released = import.meta.glob<Record<string, PluginComponent | ComponentDefinition>>(
   "../../../../plugins/{tool-results,web,plans,genui}/package/**/components/component.js",
@@ -85,10 +84,10 @@ export async function visualRenderers(runtimeClient: () => FlameClient, genui = 
           continue;
         }
         if (entry.placement !== "toolResultRenderer") continue;
-        const selector =
-          "shape" in declared
-            ? { kind: "resultShape" as const, shape: declared.shape as ResultShape }
-            : { kind: declared.kind as "builtInTool" | "pluginTool", name: declared.name };
+        const selector = {
+          kind: declared.kind as "builtInTool" | "pluginTool",
+          name: declared.name,
+        };
         const Result = ({
           toolResult,
           fallback,

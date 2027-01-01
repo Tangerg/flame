@@ -67,8 +67,8 @@ function Search({
   const { registerCommand, sessionId } = context;
   const highlightId = useId();
   const highlights = useMemo(
-    () => new SearchHighlights(highlightId, reader.literalSource),
-    [highlightId, reader.literalSource],
+    () => new SearchHighlights(highlightId),
+    [highlightId],
   );
   const { scrollport, requestComplete } = reader;
   const finder = useFindBar({ captureFocusReturn: context.captureFocusReturn });

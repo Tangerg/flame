@@ -2,7 +2,6 @@ import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef, type ReactNode, type Ref } from "react";
 import { actionVisibility } from "../action-visibility";
 import { ScrollFrame } from "../basic/scroll-frame";
-import { frame } from "../basic/scroll-frame.stylex";
 import { radius, room, space } from "../tokens.stylex";
 import { trackReadingWidth } from "./reading-width";
 import { reading } from "./reading.stylex";
@@ -29,7 +28,6 @@ const styles = stylex.create({
   stage: {
     maxHeight: "min(36rem, 70dvh)",
     overscrollBehavior: "contain auto",
-    paddingBlockEnd: frame.railRoom,
   },
 });
 
@@ -66,12 +64,12 @@ export function FigureFrame({
     <div
       ref={own}
       data-slot="figure-frame"
-      data-approach=""
+      data-approach="text"
       {...stylex.props(styles.frame, isDrawn && styles.drawn(width))}
     >
       {actions && (
         <span
-          data-on-approach=""
+          data-on-approach="text"
           {...stylex.props(styles.actions, actionVisibility.shown)}
         >
           {actions}
@@ -84,6 +82,7 @@ export function FigureFrame({
         dir="ltr"
         data-slot="figure-stage"
         data-focus-inset=""
+        railBelow
         className={stylex.props(styles.stage).className}
       >
         {children}

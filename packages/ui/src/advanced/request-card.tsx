@@ -35,6 +35,7 @@ import {
   type,
   weight,
 } from "../tokens.stylex";
+import { vocab } from "../vocabulary";
 
 const styles = stylex.create({
   card: {
@@ -69,7 +70,6 @@ const styles = stylex.create({
     minWidth: 0,
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
-    textWrap: "pretty",
   },
   note: { flexShrink: 0, color: color.muted, fontWeight: weight.regular },
   toggle: {
@@ -298,7 +298,7 @@ export function RequestCard({
   const escape = isFoldable ? (isOpen ? fold : undefined) : onEscape;
   const headline = (
     <>
-      <span id={title} {...stylex.props(styles.words)}>
+      <span id={title} {...stylex.props(styles.words, vocab.sentence)}>
         {question}
       </span>
       {note && <span {...stylex.props(styles.note, type.uiSm)}>{note}</span>}
@@ -394,12 +394,7 @@ export function RequestCard({
             )}
             {children && (
               <ScrollFrame
-                contentElement={
-                  <div
-                    {...stylex.props(styles.subject)}
-                    style={{ minWidth: 0 }}
-                  />
-                }
+                contentElement={<div {...stylex.props(styles.subject)} />}
                 {...stylex.props(styles.scroller)}
               >
                 <WholeCodeContext value>

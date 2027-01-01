@@ -8,6 +8,7 @@ export function unfold(element: HTMLElement) {
   element.animate(
     {
       height: ["0px", style.height],
+      minHeight: ["0px", style.minHeight],
       paddingBlock: ["0px", style.paddingBlock],
       marginBlockStart: [
         `${-(parseFloat(rowGap) || 0)}px`,

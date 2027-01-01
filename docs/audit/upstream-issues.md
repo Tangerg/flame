@@ -288,6 +288,27 @@ to the paths and sides of the comparison. Recheck the library with a chmod
 on the path above and a regular file replaced by a symlink when its parser
 accepts file identity separately from the patch.
 
+## Legend List wheel listeners
+
+The web list of `@legendapp/list` 3.10.0 replaces its passive `wheel` listener with
+one that can stop the wheel whenever it begins to scroll by itself, and puts the
+passive one back a second after that. It needs to stop the wheel only while it runs
+an animated scroll, but does this for instant scrolls as well, such as those that
+keep a reader at the end.
+
+WebKit keeps the kinds of wheel listeners around an element in its style. Each
+exchange therefore styles the whole list again, which takes 45 ms with 7,000
+elements. Opening or closing the Dock beside such a conversation took 80 to 105 ms
+and takes 30 to 60 ms without the exchange. Chrome goes through the list to
+update its hit testing.
+
+[`ReadingList`](../../packages/ui/src/advanced/reading-list.tsx) keeps a listener
+of this kind of its own, so that the exchange changes nothing. The first turn of a
+wheel then waits for the page, which adds 7 ms in Chrome.
+
+Make that listener passive when Legend keeps one listener, or exchanges it for
+animated scrolls alone.
+
 ## Oolong line breaks in Chinese prose
 
 Oolong UI v0.48.0 prefers spaces when wrapping a line, then falls back to

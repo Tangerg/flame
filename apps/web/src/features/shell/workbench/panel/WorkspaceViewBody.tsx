@@ -173,7 +173,7 @@ export function WorkspaceViewBody({
   onClose,
   ref,
 }: Props) {
-  const scroll = useScrollReach().props;
+  const scroll = useScrollReach();
   const element = useRef<HTMLDivElement>(null);
   const visible = useContentVisible();
   const store = useRuntimeProcess()?.storeNamespace;

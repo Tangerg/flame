@@ -3,16 +3,16 @@ import { clsx as cn } from "clsx";
 import { WrapText } from "@flame/icons/react";
 import {
   use,
-  useImperativeHandle,
   useLayoutEffect,
   useRef,
   type ComponentPropsWithRef,
   type ComponentPropsWithoutRef,
-  type ReactElement,
+  type ReactNode,
   type Ref,
 } from "react";
 import { actionVisibility } from "../action-visibility";
 import { ARTIFACT_SURFACE } from "./artifact-surface";
+import { clipboardCode } from "../clipboard";
 import {
   setCodeWrap,
   useCodeWrap,
@@ -20,22 +20,22 @@ import {
   type CodeActionLabels,
 } from "../code-actions";
 import { CopyButton } from "../basic/copy-button";
-import { presentCodeContent } from "./reading-text";
-import { selectAllInReader } from "../reader-selection";
+import { copyReaderSelection, selectAllInReader } from "../reader-selection";
 import { trackHorizontalScroll } from "../basic/scroll-region";
 import { ScrollFrame } from "../basic/scroll-frame";
+import { useSharedRef } from "../shared-ref";
+import { CodeLines, type ArrivingCode } from "./code-lines";
 import {
   literalSourceStyles,
-  useCodeSource,
   useDiffSource,
-  type CodeSourceProps,
   type DiffSourceProps,
 } from "./source-renderers";
 import {
   color,
   font,
+  layout,
   leading,
-  motion,
+  radius,
   space,
   type,
   weight,
@@ -47,9 +47,11 @@ import { vocab } from "../vocabulary";
 
 // The border keeps scrolling glyphs outside the inset focus perimeter.
 const SOURCE_EDGE = "var(--focus-inset-edge)";
+const OPENS_FRAME = ":is([data-slot='code-frame'] > :first-child > *)";
 
 const styles = stylex.create({
   frame: {
+    position: "relative",
     display: "flex",
     flexDirection: "column",
     minWidth: 0,
@@ -93,22 +95,35 @@ const styles = stylex.create({
     maxWidth: "100%",
     marginInlineStart: "auto",
   },
+  // Centered on the first line, which can reach beneath them.
+  corner: {
+    position: "absolute",
+    zIndex: 1,
+    insetBlockStart: `calc(${space.s3} + (1lh - ${layout.controlHeightSm}) / 2)`,
+    insetInlineEnd: space.s2,
+    borderRadius: radius.button,
+    lineHeight: leading.relaxed,
+  },
   code: {
-    "--diffs-gap-block": "0px",
     margin: 0,
     flex: "1 1 auto",
     minHeight: 0,
     minWidth: 0,
     maxWidth: "100%",
-    overflow: "auto",
     overscrollBehavior: "contain auto",
     borderWidth: SOURCE_EDGE,
     borderStyle: "solid",
     borderColor: "transparent",
     whiteSpace: "pre",
     paddingInline: `calc(${space.s4} - ${SOURCE_EDGE})`,
-    paddingBlockStart: 0,
-    paddingBlockEnd: `calc(${space.s4} - ${SOURCE_EDGE})`,
+    paddingBlockStart: {
+      default: 0,
+      [OPENS_FRAME]: `calc(${space.s3} - ${SOURCE_EDGE})`,
+    },
+    paddingBlockEnd: {
+      default: `calc(${space.s4} - ${SOURCE_EDGE})`,
+      [OPENS_FRAME]: `calc(${space.s3} - ${SOURCE_EDGE})`,
+    },
     fontFamily: font.mono,
     fontVariantLigatures: "none",
     lineHeight: leading.relaxed,
@@ -126,11 +141,14 @@ const styles = stylex.create({
  */
 export function CodeFrame({
   children,
+  actions,
   bounded = false,
   className,
   styles: extra,
   ...props
 }: Omit<ComponentPropsWithRef<"div">, "style"> & {
+  /** Commands over its corner, shown on approach, for source without a caption. */
+  actions?: ReactNode;
   /** Scrolls what does not fit the height that source may have here. */
   bounded?: boolean;
   styles?: stylex.StyleXArray<stylex.StyleXStyles | null | false>;
@@ -144,12 +162,25 @@ export function CodeFrame({
   return (
     <div
       data-slot="code-frame"
-      data-approach=""
+      data-approach="text"
       {...props}
       {...styled}
       className={cn(styled.className, className)}
     >
       {children}
+      {actions && (
+        <span
+          data-on-approach="text"
+          {...stylex.props(
+            vocab.ground,
+            type.code,
+            styles.corner,
+            actionVisibility.shown,
+          )}
+        >
+          {actions}
+        </span>
+      )}
     </div>
   );
 }
@@ -164,7 +195,7 @@ export function CodeWrapButton({
   if (use(WholeCodeContext)) return null;
   return (
     <span
-      data-on-approach=""
+      data-on-approach="text"
       {...stylex.props(vocab.line, !wrapped && actionVisibility.shown)}
     >
       <Tooltip>
@@ -209,7 +240,7 @@ export function CodeActions({
   const styled = stylex.props(styles.actions, quiet && actionVisibility.shown);
   return (
     <span
-      data-on-approach=""
+      data-on-approach="text"
       {...props}
       {...styled}
       className={cn(styled.className, className)}
@@ -262,63 +293,64 @@ export function CodeBody({
   children,
   label,
   language = "text",
-  lineRange,
+  firstLine,
+  arriving,
   styles: extra,
   ref,
 }: {
-  children: string | ReactElement;
+  children: string;
   label: string;
   language?: string;
-  lineRange?: CodeSourceProps["lineRange"];
+  /** The number of its first line. Without it no line is numbered. */
+  firstLine?: number;
+  /** The end of source that is still being written. */
+  arriving?: ArrivingCode;
   styles?: stylex.StyleXArray<stylex.StyleXStyles | null | false>;
   ref?: Ref<HTMLDivElement>;
 }) {
   const wrapped = useCodeWrap();
-  const Source = useCodeSource();
-  const selectionContentRef = useRef<Element | null>(null);
+  const source = useRef<HTMLElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
-  useImperativeHandle(ref, () => viewport.current!, []);
   useLayoutEffect(() => {
     const body = viewport.current;
     if (wrapped || !body) return;
-    return trackHorizontalScroll(body).disconnect;
+    return trackHorizontalScroll(body);
   }, [wrapped]);
   return (
     <ScrollFrame
-      ref={viewport}
+      ref={useSharedRef(viewport, ref)}
       dir="ltr"
-      role="region"
-      aria-label={label}
-      tabIndex={0}
+      label={label}
+      focusMode="always"
       data-slot="code-body"
       data-focus-inset=""
       data-wrap={wrapped}
-      onKeyDown={(event) => {
-        selectAllInReader(
-          event,
-          selectionContentRef.current ?? event.currentTarget,
-        );
+      onKeyDown={(event) => selectAllInReader(event, source.current!)}
+      onCopy={(event) => {
+        const copied = copyReaderSelection(event, children, source.current!);
+        if (copied === children) {
+          event.clipboardData.setData(
+            "text/html",
+            clipboardCode(copied).outerHTML,
+          );
+        }
       }}
       {...stylex.props(
         styles.code,
-        lineRange && styles.numbered,
+        firstLine !== undefined && styles.numbered,
         type.code,
         wrapped && literalSourceStyles.wrapped,
         extra,
       )}
     >
-      {typeof children === "string" ? (
-        <Source
-          source={children}
-          language={language}
-          lineRange={lineRange}
-          wrapped={wrapped}
-          selectionContentRef={selectionContentRef}
-          onContentRendered={presentCodeContent}
-        />
-      ) : (
-        children
-      )}
+      <CodeLines
+        ref={source}
+        source={children}
+        language={language}
+        firstLine={firstLine}
+        wrapped={wrapped}
+        arriving={arriving}
+      />
     </ScrollFrame>
   );
 }
@@ -344,13 +376,14 @@ export function CodeBlock({
   labels: CodeActionLabels;
   sourceBodyRef?: Ref<HTMLDivElement>;
 }) {
+  const name = caption ?? language;
   return (
-    <CodeFrame bounded styles={ARTIFACT_SURFACE.source}>
-      <CodeCaption
-        language={caption ?? language}
-        code={children}
-        labels={labels}
-      />
+    <CodeFrame
+      bounded
+      actions={!name && <CodeActions code={children} labels={labels} />}
+      styles={ARTIFACT_SURFACE.source}
+    >
+      {name && <CodeCaption language={name} code={children} labels={labels} />}
       <CodeBody ref={sourceBodyRef} label={label} language={language || "text"}>
         {children}
       </CodeBody>

@@ -4,29 +4,19 @@ import { FileIcon } from "./file-icon";
 import { color, space, weight } from "../tokens.stylex";
 import { vocab } from "../vocabulary";
 
-const NARROW = "@container files (width < 17rem)";
-
-export const fileNameFrame = stylex.create({
-  container: {
-    display: "flex",
-    flex: "1 1 0",
-    minWidth: 0,
-    containerName: "files",
-    containerType: "inline-size",
-  },
-});
-
 const styles = stylex.create({
   result: {
+    display: "flex",
+    flex: "1 1 0",
     alignItems: "flex-start",
     gap: space.s1_5,
+    minWidth: 0,
   },
   root: {
     display: "flex",
     flex: 1,
-    flexDirection: { default: "row", [NARROW]: "column" },
-    alignItems: { default: "baseline", [NARROW]: "stretch" },
-    columnGap: space.s2,
+    alignItems: "baseline",
+    gap: space.s2,
     minWidth: 0,
   },
   name: { flexShrink: 0, maxWidth: "100%" },
@@ -35,7 +25,6 @@ const styles = stylex.create({
     color: color.muted,
     fontSize: "0.925em",
     fontWeight: weight.regular,
-    textAlign: "left",
   },
 });
 
@@ -46,7 +35,7 @@ export function splitPath(path: string) {
 
 /**
  * Names a file, then says where it is. The folder gives way first and keeps its
- * end, the part nearest the file. A narrow `files` container puts it below.
+ * end, the part nearest the file.
  */
 export function FileName({
   path,
@@ -72,10 +61,9 @@ export function FileName({
         <span
           data-file-path-part=""
           aria-hidden="true"
-          dir="rtl"
-          {...stylex.props(styles.folder, vocab.truncate)}
+          {...stylex.props(styles.folder, vocab.truncateStart)}
         >
-          <bdi dir="ltr">{location}</bdi>
+          {location}
         </span>
       )}
     </span>
@@ -87,10 +75,7 @@ export function FileResult({
   type,
 }: Pick<ComponentProps<typeof FileIcon>, "path" | "type">) {
   return (
-    <span
-      title={path}
-      {...stylex.props(fileNameFrame.container, styles.result)}
-    >
+    <span title={path} {...stylex.props(styles.result)}>
       <span {...stylex.props(vocab.firstLine)}>
         <FileIcon path={path} type={type} />
       </span>

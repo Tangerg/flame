@@ -34,9 +34,6 @@ const tc = stylex.create({
   details: { marginBlockStart: space.s2 },
   approval: { flexShrink: 0, whiteSpace: "nowrap" },
   meta: { whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" },
-  secondaryMeta: {
-    display: { default: "none", "@container (min-width: 24rem)": "inline" },
-  },
   status: {
     display: "flex",
     flexShrink: 0,
@@ -131,7 +128,7 @@ function ToolMeta({ items }: { items: ToolMetaItem[] }) {
         <span
           key={item.id}
           data-tone={item.tone}
-          {...stylex.props(tc.meta, item.tone === "danger" ? vocab.danger : tc.secondaryMeta)}
+          {...stylex.props(tc.meta, item.tone === "danger" && vocab.danger)}
         >
           {item.label}
         </span>

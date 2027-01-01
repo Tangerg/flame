@@ -1,16 +1,5 @@
-/* What scrolls out of a reading list fades. Scroll edges and a button over the end change
-   these; inherited, each change would restyle every row. Untyped, because typed lengths
-   compound native WebKit page zoom. */
-@property --reading-fade-start {
-  syntax: "*";
-  inherits: false;
-  initial-value: 0px;
-}
-@property --reading-fade-end {
-  syntax: "*";
-  inherits: false;
-  initial-value: 0px;
-}
+/* Changes with the button over the end; inherited, it would restyle every row. Untyped,
+   because typed lengths compound native WebKit page zoom. */
 @property --reading-end-overlap {
   syntax: "*";
   inherits: false;
@@ -26,24 +15,6 @@
   /* Keyboard focus stays clear of the button without masking the rows beside it. */
   scroll-padding-block: var(--layout-reading-fade)
     calc(var(--layout-reading-fade) + var(--reading-end-overlap));
-}
-.reading-viewport[data-scroll-before] {
-  --reading-fade-start: var(--layout-reading-fade);
-}
-.reading-viewport[data-scroll-after] {
-  --reading-fade-end: max(
-    var(--layout-reading-fade),
-    var(--reading-end-overlap)
-  );
-}
-.reading-viewport:is([data-scroll-before], [data-scroll-after]) {
-  mask-image: linear-gradient(
-    to bottom,
-    transparent,
-    #000 var(--reading-fade-start),
-    #000 calc(100% - var(--reading-fade-end)),
-    transparent 100%
-  );
 }
 [data-slot="reading-list"] {
   position: relative;
@@ -68,7 +39,7 @@
 
 /* Legend can retain an inline min-width measured while a hidden list returns.
    Rows must still wrap to the current viewport when it narrows. */
-:is(.reading-list-content > *):has([data-reading-key]) {
+:is(.reading-list-content > *):has(> * > [data-reading-key]) {
   min-inline-size: 0 !important;
 }
 /* Legend paint-contains each row, which clips card edges and focus rings at

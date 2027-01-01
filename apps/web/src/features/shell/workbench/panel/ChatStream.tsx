@@ -37,9 +37,9 @@ import {
   useMarkdownPending,
 } from "@/features/chat/public/message/rendering";
 import {
-  useSearchAnchor,
-  useTranscriptReveal,
+  useTranscriptActions,
   useTranscriptReader,
+  useTranscriptReveal,
 } from "@/ui/agent/transcript-reader";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
@@ -92,10 +92,10 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   const visible = useContentVisible();
   const notificationLayer = useAgentNotificationLayer();
   const { messages } = useNotifications();
-  const [reveal, setReveal] = useTranscriptReveal();
+  const reveal = useTranscriptReveal();
+  const transcript = useTranscriptActions();
   const reader = useTranscriptReader();
   const scrollbarRoom = useScrollbarRoom(reader?.list);
-  const hasSearchAnchor = useSearchAnchor();
   // Explicit navigation must not race the first placement.
   const list = reader?.atEnd === undefined ? undefined : reader.list;
   // The virtual list measures shrinking rows a frame later than growing ones.
@@ -139,7 +139,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   });
 
   useEffect(() => {
-    if (!visible || !wanted || !setReveal) return;
+    if (!visible || !wanted || !transcript) return;
     const isCurrentOutcome = root.runId === wanted.runId && root.status === "finished";
     if (!outcomeRowKey && !isCurrentOutcome) return;
     if (outcomeRowKey && !list) return;
@@ -147,7 +147,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
     const attempt = new AbortController();
     const settle = (shown: boolean) => {
       if (attempt.signal.aborted) return;
-      setReveal((current) => (current === wanted ? null : current));
+      transcript.setReveal((current) => (current === wanted ? null : current));
       if (!shown) messages.notify("info", t("agent.runOutcome.sourceUnavailable"));
       if (shown && isCurrentOutcome && root.ordinal) markRunOutcomeRead(sessionId, root.ordinal);
     };
@@ -170,7 +170,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   }, [
     visible,
     wanted,
-    setReveal,
+    transcript,
     list,
     outcomeRowKey,
     messages,
@@ -249,7 +249,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
         ref={transcriptRef}
         reader={list ?? null}
         widthKey={fullWidth}
-        isHeld={hasSearchAnchor}
+        isHeld={transcript?.hasSearchAnchor}
         {...stylex.props(sh.paneAnchored)}
       >
         <ChatErrorBoundary resetKey={sessionId} label={`session:${sessionId}`}>
