@@ -24,6 +24,13 @@ func ToolFailure(effect toolcontract.Effect, err error) error {
 	return endedFailure(err)
 }
 
+func inputFailure(err error) error {
+	if rejection, public := toolcontract.ClassifyInputRejection(err); public {
+		return toolFailure(toolcontract.FailureKindRejected, rejection.Message(), err)
+	}
+	return endedFailure(err)
+}
+
 func endedFailure(err error) error {
 	if _, known := toolcontract.ClassifyFailure(err); known {
 		return err

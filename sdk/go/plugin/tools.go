@@ -131,7 +131,7 @@ func (s toolServer) call(ctx context.Context, id string, call ToolCall) (ToolRes
 	}
 	ctx, invocation, err := served.prepare(ctx, id, call)
 	if err != nil {
-		return servedResult(toolcontract.Result{}, endedFailure(err))
+		return servedResult(toolcontract.Result{}, inputFailure(err))
 	}
 	if served.command() {
 		return s.callCommand(ctx, served, invocation)
@@ -206,9 +206,6 @@ func (t Tool) prepare(ctx context.Context, id string, call ToolCall) (context.Co
 		return ctx, toolcontract.Invocation{}, err
 	}
 	invocation, err := t.binding.Contract().Prepare(toolcontract.Request{Name: call.Name, Arguments: string(call.Arguments)}, toolcontract.Admission{IdempotencyKey: toolcontract.IdempotencyKey(id)})
-	if rejection, public := toolcontract.ClassifyInputRejection(err); public {
-		err = toolFailure(toolcontract.FailureKindRejected, rejection.Message(), err)
-	}
 	return ctx, invocation, err
 }
 

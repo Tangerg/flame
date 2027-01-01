@@ -14,7 +14,6 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/jsonschema"
-	"github.com/Tangerg/scope/jsonschema/jsoncodec"
 )
 
 // ToolConfig is what a Tool is called. The model chooses it by Name and
@@ -140,36 +139,23 @@ type commandTool[P, R any] struct {
 
 func (t modelTool[P, R]) Definition() toolcontract.Definition { return t.definition }
 
-func (t modelTool[P, R]) InputValidator() func([]byte) error {
-	validate := t.signature.InputValidator()
-	if t.input == nil {
-		return validate
-	}
-	return func(arguments []byte) error {
+func (t modelTool[P, R]) decode(invocation toolcontract.Invocation) (P, error) {
+	arguments := []byte(invocation.Arguments())
+	if t.input != nil {
 		wire, err := t.input.toWire(arguments)
 		if err != nil {
-			return err
+			var zero P
+			return zero, err
 		}
-		return validate(wire)
+		arguments = wire
 	}
-}
-
-func (t modelTool[P, R]) decode(invocation toolcontract.Invocation) (P, error) {
-	if t.input == nil {
-		return t.signature.Decode(invocation)
-	}
-	wire, err := t.input.toWire([]byte(invocation.Arguments()))
-	if err != nil {
-		var zero P
-		return zero, err
-	}
-	return jsoncodec.Unmarshal[P](wire)
+	return t.signature.Decode(arguments)
 }
 
 func (t queryTool[P, R]) Call(ctx context.Context, invocation toolcontract.Invocation) (toolcontract.Result, error) {
 	input, err := t.decode(invocation)
 	if err != nil {
-		return toolcontract.Result{}, ToolFailure(toolcontract.EffectSafe, err)
+		return toolcontract.Result{}, inputFailure(err)
 	}
 	result, err := t.result(t.query(ctx, input))
 	return result, ToolFailure(toolcontract.EffectSafe, err)
@@ -178,7 +164,7 @@ func (t queryTool[P, R]) Call(ctx context.Context, invocation toolcontract.Invoc
 func (t commandTool[P, R]) Call(ctx context.Context, invocation toolcontract.Invocation) (toolcontract.Result, error) {
 	input, err := t.decode(invocation)
 	if err != nil {
-		return toolcontract.Result{}, err
+		return toolcontract.Result{}, inputFailure(err)
 	}
 	original, err := framevalue.ParseJSON([]byte(invocation.Arguments()))
 	if err != nil {
