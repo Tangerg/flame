@@ -119,7 +119,7 @@ func (l *library) read(ctx context.Context, input wire.ReadInput) (wire.Document
 		if input.Page != 0 {
 			return wire.DocumentRead{}, errReadSelection
 		}
-		excerpt, found := input.Range.Excerpt(text)
+		excerpt, found := input.Range.Excerpt(knowledge.IndexPages(pages))
 		if !found {
 			return wire.DocumentRead{}, errReadSelection
 		}

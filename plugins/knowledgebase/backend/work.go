@@ -101,17 +101,28 @@ func (s *store) prepareWork(ctx context.Context, input wire.WorkAccept, document
 	if count >= 256 {
 		return empty, knowledge.ErrCapacity
 	}
+	claims := make([]claimRecord, 0, len(input.Claims))
 	seen := map[string]bool{}
 	for _, ref := range input.Claims {
 		if seen[ref.ID] {
 			return empty, errWorkInvalid
 		}
 		seen[ref.ID] = true
-		claim, err := s.readClaim(ctx, wire.ClaimReadInput{Project: input.Project, ID: ref.ID})
+		claim, _, err := s.selectClaim(ctx, input.Project, ref.ID, 0)
 		if err != nil {
 			return empty, err
 		}
-		if claim.State != wire.ClaimCurrent || claim.Revision != ref.Revision {
+		if claim.revision != ref.Revision {
+			return empty, knowledge.ErrRevisionConflict
+		}
+		claims = append(claims, claim)
+	}
+	views, err := s.reviewClaims(ctx, input.Project, claims, false)
+	if err != nil {
+		return empty, err
+	}
+	for _, claim := range views {
+		if claim.State != wire.ClaimCurrent {
 			return empty, knowledge.ErrRevisionConflict
 		}
 	}
@@ -161,23 +172,29 @@ func (l *library) readWork(ctx context.Context, input wire.WorkRead) (wire.WorkV
 		return wire.WorkView{}, err
 	}
 
-	view.Claims = make([]wire.ClaimRead, 0, len(saved.Claims))
 	var hidden bool
 	err = l.store.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
+		claims := make([]claimRecord, 0, len(saved.Claims))
 		for _, ref := range saved.Claims {
-			exact, err := l.store.readClaim(ctx, wire.ClaimReadInput{Project: input.Project, ID: ref.ID, Revision: ref.Revision})
+			exact, latest, err := l.store.selectClaim(ctx, input.Project, ref.ID, ref.Revision)
 			if err != nil {
 				return err
 			}
-			var head int64
-			if err := l.store.db.Executor(ctx).QueryRowContext(ctx, `SELECT MAX(revision) FROM research_claims WHERE project=? AND id=?`, input.Project, ref.ID).Scan(&head); err != nil {
-				return err
-			}
-			if exact.State != wire.ClaimCurrent || head != ref.Revision {
+			if !latest {
 				view.State = "recheck"
 			}
-			hidden = hidden || exact.State == wire.ClaimUnavailable
-			view.Claims = append(view.Claims, exact)
+			claims = append(claims, exact)
+		}
+		reviewed, err := l.store.reviewClaims(ctx, input.Project, claims, true)
+		if err != nil {
+			return err
+		}
+		view.Claims = reviewed
+		for _, claim := range reviewed {
+			if claim.State != wire.ClaimCurrent {
+				view.State = "recheck"
+			}
+			hidden = hidden || claim.State == wire.ClaimUnavailable
 		}
 		return nil
 	})

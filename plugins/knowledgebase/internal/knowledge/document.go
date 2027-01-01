@@ -314,6 +314,8 @@ func (d Entry) WithText(text string) (Document, error) {
 	return Document{entry: d, text: text}, nil
 }
 
+func (d Document) Revision() int64 { return d.entry.source.Revision }
+
 func (d Document) Header() Header { return d.entry.Header() }
 
 func (d Document) Content() Content { return Content{Metadata: d.entry.source.Metadata, Text: d.text} }

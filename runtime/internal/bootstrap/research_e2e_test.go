@@ -260,6 +260,27 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		t.Fatalf("source update did not preserve original evidence and localize recheck: limit=%+v metric=%+v", limit, metric)
 	}
 
+	checkSummaries := func(wantLimit, wantMetric testsupport.KnowledgebaseClaimSummaryState) {
+		t.Helper()
+		result := study.call(testsupport.KnowledgebaseListClaimsV1Method, map[string]any{"project": study.project}, "")
+		var claims testsupport.KnowledgebaseListClaimsV1Output
+		if err := json.Unmarshal(result.Output, &claims); err != nil {
+			t.Fatal(err)
+		}
+		if len(claims) != 2 || claims[0].Id != "limit" || claims[0].State != wantLimit ||
+			claims[1].Id != "metric" || claims[1].State != wantMetric {
+			t.Fatalf("unexpected claim states: %s", result.Output)
+		}
+		for _, summary := range claims {
+			detail := read(summary.Id)
+			if string(summary.State) != string(detail.State) || (summary.Statement == nil) != (detail.Statement == nil) ||
+				summary.Statement != nil && *summary.Statement != *detail.Statement {
+				t.Fatalf("claim summary and evidence disagree: %+v %+v", summary, detail)
+			}
+		}
+	}
+	checkSummaries("recheck", "current")
+
 	inaccessible := study.refusal(testsupport.KnowledgebaseReadV2Method, map[string]any{"project": study.project, "id": "other", "page": 1}, "")
 	if inaccessible.Code != "not_found" {
 		t.Fatalf("same-title material escaped the Project boundary: %+v", inaccessible)
@@ -291,4 +312,18 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		t.Fatalf("revoked historical page remained readable: %+v", oldLink)
 	}
 
+	study.call(testsupport.KnowledgebaseMoveV1Method, map[string]any{
+		"id": "limit", "project": study.otherProject, "targetProject": study.project, "expectedRevision": 3,
+	}, fixtureCommandKey("research-restore"))
+	checkSummaries("recheck", "current")
+	private := study.refusal(testsupport.KnowledgebaseReadV2Method, map[string]any{
+		"project": study.project, "id": "limit", "revision": 3, "page": 2,
+	}, "")
+	if private.Code != "not_found" {
+		t.Fatalf("restoring access exposed another Project's revision: %+v", private)
+	}
+	study.call(testsupport.KnowledgebaseMoveV1Method, map[string]any{
+		"id": "check", "project": study.project, "targetProject": study.otherProject, "expectedRevision": 1,
+	}, fixtureCommandKey("research-revoke-check"))
+	checkSummaries("unavailable", "unavailable")
 }
