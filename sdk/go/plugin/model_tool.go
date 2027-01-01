@@ -166,13 +166,9 @@ func (t commandTool[P, R]) Call(ctx context.Context, invocation toolcontract.Inv
 	if err != nil {
 		return toolcontract.Result{}, inputFailure(err)
 	}
-	original, err := framevalue.ParseJSON([]byte(invocation.Arguments()))
+	command, err := commandInvocation(invocation, t.command.Method)
 	if err != nil {
-		return toolcontract.Result{}, err
-	}
-	command, err := frame.NewCommandInvocation(string(invocation.IdempotencyKey()), t.command.Method, original)
-	if err != nil {
-		return toolcontract.Result{}, err
+		return toolcontract.Result{}, endedFailure(err)
 	}
 	return t.outcome(t.command.Execute(ctx, command, input))
 }
