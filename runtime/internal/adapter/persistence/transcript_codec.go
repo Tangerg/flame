@@ -102,10 +102,10 @@ func (s *storedTranscriptRow) decodePayload() (transcript.ItemSnapshot, error) {
 	snapshot := transcript.ItemSnapshot{Decision: p.Decision, Status: p.Status}
 	switch p.Kind {
 	case transcript.UserMessage:
-		if s.inputBlocks == nil {
+		if s.input.Content == nil {
 			return transcript.ItemSnapshot{}, errors.New("user item has no input admission")
 		}
-		snapshot.Body = transcript.UserMessageBody{Origin: s.inputOrigin, Content: *s.inputBlocks}
+		snapshot.Body = s.input
 	case transcript.AgentMessage:
 		snapshot.Body = transcript.AgentMessageBody{Phase: p.Phase, Content: p.Content}
 	case transcript.Reasoning:

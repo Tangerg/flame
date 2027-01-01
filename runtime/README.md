@@ -379,6 +379,8 @@ independent identities. Never reinterpret an old artifact as a new format.
   records when each input applied. An attachment reference reads from the
   original input before and after publication. Until the Item appears,
   `items.get` reports `item_not_committed` without reading the input body.
+  Each attachment is read by its block position. A damaged image prevents
+  reading the complete input but leaves its other attachments available.
   Removing the Run retires that input while the command key still identifies
   the original decision.
 - The `requests` of a Session view are everything that its waiting root needs,

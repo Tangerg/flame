@@ -79,3 +79,16 @@ func (c *QueryCoordinator) Input(ctx context.Context, sessionID identity.Session
 	}
 	return c.material.ReadInput(ctx, sessionID, historyID, itemID)
 }
+
+func (c *QueryCoordinator) InputAttachment(ctx context.Context, id identity.SessionID, history string, itemID identity.ItemID, part int) (transcript.ContentBlock, error) {
+	var block transcript.ContentBlock
+	err := c.readSnapshot(ctx, func(ctx context.Context) error {
+		if err := c.sessions.CheckHistory(ctx, id, history); err != nil {
+			return err
+		}
+		var err error
+		block, err = c.transcript.InputAttachment(ctx, id, itemID, part)
+		return err
+	})
+	return block, err
+}

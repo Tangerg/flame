@@ -1,6 +1,7 @@
 package persistence
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"time"
@@ -11,10 +12,10 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-const itemColumns = `h.session_id, h.run_id, h.item_id, h.occurred_at, h.payload, COALESCE(b.id, ''), COALESCE(b.model_only, 0)`
+const itemColumns = `h.session_id, h.run_id, h.occurred_at, h.payload, COALESCE(b.id, ''), COALESCE(b.model_only, 0)`
 const itemFrom = `FROM history_items AS h LEFT JOIN tool_result_blobs AS b ON b.item_id = h.item_id`
 
-const storedTranscriptColumns = itemColumns + `, COALESCE(i.origin, ''), i.blocks`
+const storedTranscriptColumns = `h.item_id, ` + inputColumns + `, ` + itemColumns
 
 // Model-only bodies accompany a structured result. Only exports and the
 // model's range reader consume that separate text.
@@ -31,8 +32,7 @@ type storedTranscriptRow struct {
 	OffloadID  string
 	ModelOnly  bool
 
-	inputOrigin transcript.UserInputOrigin
-	inputBlocks *[]transcript.ContentBlock
+	input       transcript.UserMessageBody
 	displayBody sql.NullString
 }
 
@@ -52,11 +52,7 @@ func newStoredTranscriptRow(item transcript.Item) (storedTranscriptRow, error) {
 }
 
 func (s *storedTranscriptRow) itemFields() []any {
-	return []any{&s.SessionID, &s.RunID, &s.ItemID, &s.OccurredAt, itemPayload.Into(&s.Payload), &s.OffloadID, &s.ModelOnly}
-}
-
-func (s *storedTranscriptRow) fields() []any {
-	return append(s.itemFields(), &s.inputOrigin, inputBlocks.OrNull().Into(&s.inputBlocks))
+	return []any{&s.SessionID, &s.RunID, &s.OccurredAt, itemPayload.Into(&s.Payload), &s.OffloadID, &s.ModelOnly}
 }
 
 func (s *storedTranscriptRow) snapshot() (transcript.ItemSnapshot, error) {
@@ -104,9 +100,9 @@ func (s *storedTranscriptRow) restore() (transcript.Item, error) {
 	return item, nil
 }
 
-func scanTranscriptItem(row scanRow) (transcript.Item, error) {
+func (t *TranscriptStore) scanTranscriptItem(ctx context.Context, row scanRow) (transcript.Item, error) {
 	var stored storedTranscriptRow
-	if err := row.Scan(append(stored.fields(), &stored.displayBody)...); err != nil {
+	if err := t.db.scanInputBody(ctx, row, &stored.ItemID, &stored.input, append(stored.itemFields(), &stored.displayBody)...); err != nil {
 		return transcript.Item{}, fmt.Errorf("persistence: read history item %q: %w", stored.ItemID, err)
 	}
 	return stored.restore()

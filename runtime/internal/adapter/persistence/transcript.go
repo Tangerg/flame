@@ -119,7 +119,7 @@ func (t *TranscriptStore) updateItem(ctx context.Context, item transcript.Item) 
 func (t *TranscriptStore) storedItem(ctx context.Context, itemID identity.ItemID) (transcript.Item, bool, error) {
 	var stored storedTranscriptRow
 	row := t.db.connection(ctx).QueryRowContext(ctx, `SELECT `+storedTranscriptColumns+` `+storedTranscriptFrom+` WHERE h.item_id = ?`, itemID)
-	err := row.Scan(stored.fields()...)
+	err := t.db.scanInputBody(ctx, row, &stored.ItemID, &stored.input, stored.itemFields()...)
 	if errors.Is(err, sql.ErrNoRows) {
 		return transcript.Item{}, false, nil
 	}
@@ -181,7 +181,7 @@ func (t *TranscriptStore) Item(ctx context.Context, itemID identity.ItemID) (tra
 		}
 		row := t.db.connection(ctx).QueryRowContext(ctx, `SELECT `+visibleTranscriptColumns+` `+storedTranscriptFrom+`
 		  WHERE h.item_id = ?`, itemID)
-		item, err := scanTranscriptItem(row)
+		item, err := t.scanTranscriptItem(ctx, row)
 		if errors.Is(err, sql.ErrNoRows) {
 			return transcript.Item{}, false, nil
 		}
@@ -204,7 +204,7 @@ func (t *TranscriptStore) ItemsByID(ctx context.Context, ids []identity.ItemID) 
 		items := make(map[identity.ItemID]transcript.Item, len(ids))
 		err := t.db.eachRow(ctx, `SELECT `+visibleTranscriptColumns+` `+storedTranscriptFrom+`
           WHERE h.item_id IN (SELECT value FROM json_each(?))`, []any{keys}, func(row scanRow) error {
-			item, err := scanTranscriptItem(row)
+			item, err := t.scanTranscriptItem(ctx, row)
 			if err != nil {
 				return err
 			}
@@ -234,14 +234,15 @@ func (t *TranscriptStore) forkTranscript(ctx context.Context, id identity.Sessio
 	admissions := indexForkInputs(inputs)
 	var items []transcript.Item
 	var bodies []transcript.ToolResultBlob
-	err := t.db.eachRow(ctx, `SELECT `+itemColumns+`, b.body, b.created_at_ns `+itemFrom+`
+	err := t.db.eachRow(ctx, `SELECT h.item_id, `+itemColumns+`, b.body, b.created_at_ns `+itemFrom+`
    WHERE h.seq IN (SELECT item.seq FROM runs r JOIN history_items item ON item.run_id=r.run_id
      WHERE r.session_id=? AND r.seq<=?)
    ORDER BY h.seq`, []any{id, through}, func(row scanRow) error {
 		var stored storedTranscriptRow
 		var body sql.NullString
 		var created sql.NullInt64
-		if err := row.Scan(append(stored.itemFields(), &body, &created)...); err != nil {
+		values := append([]any{&stored.ItemID}, stored.itemFields()...)
+		if err := row.Scan(append(values, &body, &created)...); err != nil {
 			return fmt.Errorf("persistence: read fork item %q: %w", stored.ItemID, err)
 		}
 		item, err := admissions.restore(stored)
@@ -277,7 +278,7 @@ func (t *TranscriptStore) listMatching(ctx context.Context, filter string, args 
 		defer rows.Close()
 		items := []transcript.Item{}
 		for rows.Next() {
-			item, err := scanTranscriptItem(rows)
+			item, err := t.scanTranscriptItem(ctx, rows)
 			if err != nil {
 				return nil, err
 			}

@@ -15,7 +15,57 @@ import (
 	"github.com/Tangerg/flame/sdk/go/sqljson"
 )
 
-var inputBlocks = sqljson.New[[]transcript.ContentBlock]("blocks")
+// Admission fixes block order. Its position gives each attachment a
+// stable address even if the input never reaches the transcript.
+type inputBlock struct {
+	Kind      transcript.ContentKind `json:"kind"`
+	Text      string                 `json:"text,omitempty"`
+	MediaType string                 `json:"mediaType,omitempty"`
+	Label     string                 `json:"label,omitempty"`
+	Name      string                 `json:"name,omitempty"`
+}
+
+func (b inputBlock) content(data []byte) transcript.ContentBlock {
+	return transcript.ContentBlock{
+		Kind: b.Kind, Text: b.Text, MediaType: b.MediaType, Label: b.Label, Name: b.Name, Bytes: data,
+	}
+}
+
+var inputBlocks = sqljson.New[[]inputBlock]("blocks")
+var selectedBlock = sqljson.New[inputBlock]("block")
+
+const inputColumns = `COALESCE(i.origin, ''), i.blocks`
+
+func (db *database) scanInputBody(ctx context.Context, row scanRow, id *identity.ItemID, body *transcript.UserMessageBody, more ...any) error {
+	var blocks *[]inputBlock
+	fields := []any{id, &body.Origin, inputBlocks.OrNull().Into(&blocks)}
+	if err := row.Scan(append(fields, more...)...); err != nil || blocks == nil {
+		return err
+	}
+	body.Content = make([]transcript.ContentBlock, len(*blocks))
+	var hasMedia bool
+	for i, b := range *blocks {
+		body.Content[i] = b.content(nil)
+		if b.Kind == transcript.ImageContent || b.Kind == transcript.AttachmentContent {
+			hasMedia = true
+		}
+	}
+	if !hasMedia {
+		return nil
+	}
+	return db.eachRow(ctx, `SELECT part,data FROM input_media WHERE item_id=?`, []any{*id}, func(row scanRow) error {
+		var part int
+		var data []byte
+		if err := row.Scan(&part, &data); err != nil {
+			return err
+		}
+		if part < 0 || part >= len(body.Content) {
+			return fmt.Errorf("input %q has no block %d", *id, part)
+		}
+		body.Content[part].Bytes = data
+		return nil
+	})
+}
 
 func (s *SessionStore) HistoryID(ctx context.Context, sessionID identity.SessionID) (string, error) {
 	return s.db.sessionHistoryID(ctx, sessionID)
@@ -43,14 +93,32 @@ func (s *SessionStore) CheckHistory(ctx context.Context, sessionID identity.Sess
 // An admission owns the original content for the lifetime of its Run. Its
 // position in the transcript is assigned separately, when the input applies.
 func (db *database) insertInput(ctx context.Context, sessionID identity.SessionID, input sessions.InputRecord) error {
+	blocks := make([]inputBlock, len(input.Body.Content))
+	for i, b := range input.Body.Content {
+		blocks[i] = inputBlock{
+			Kind: b.Kind, Text: b.Text, MediaType: b.MediaType, Label: b.Label, Name: b.Name,
+		}
+	}
 	_, err := db.connection(ctx).ExecContext(ctx, `INSERT INTO session_inputs(
 		session_id, run_id, item_id, origin, accepted_at, blocks, archived_observation
 	) VALUES (?, ?, ?, ?, ?, ?, nullif(?, ''))`, sessionID, input.RootRunID, input.ItemID,
-		input.Body.Origin, input.AcceptedAt.UnixNano(), inputBlocks.Of(input.Body.Content), input.Evidence)
+		input.Body.Origin, input.AcceptedAt.UnixNano(), inputBlocks.Of(blocks), input.Evidence)
 	if isUniqueViolation(err) {
 		return fmt.Errorf("%w: input %q: %w", transcript.ErrIdentityConflict, input.ItemID, err)
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	for part, b := range input.Body.Content {
+		if len(b.Bytes) == 0 {
+			continue
+		}
+		if _, err := db.connection(ctx).ExecContext(ctx, `INSERT INTO input_media(item_id,part,data) VALUES (?,?,?)`,
+			input.ItemID, part, b.Bytes); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Only the model call that carries the input can attest to its delivery.
@@ -63,6 +131,23 @@ func (t *TranscriptStore) HasInput(ctx context.Context, id identity.SessionID, i
 	err := t.db.connection(ctx).QueryRowContext(ctx,
 		`SELECT EXISTS(SELECT 1 FROM session_inputs WHERE session_id=? AND item_id=?)`, id, itemID).Scan(&present)
 	return present, err
+}
+
+func (t *TranscriptStore) InputAttachment(ctx context.Context, id identity.SessionID, itemID identity.ItemID, part int) (transcript.ContentBlock, error) {
+	const query = `SELECT i.blocks -> m.part, m.data
+		FROM session_inputs i JOIN input_media m ON m.item_id=i.item_id
+		WHERE i.session_id=? AND i.item_id=? AND m.part=?`
+	var block inputBlock
+	var data []byte
+	err := t.db.connection(ctx).QueryRowContext(ctx, query, id, itemID, part).Scan(selectedBlock.Into(&block), &data)
+	if errors.Is(err, sql.ErrNoRows) {
+		return transcript.ContentBlock{}, sessions.ErrInputUnavailable
+	}
+	if err != nil {
+		return transcript.ContentBlock{}, err
+	}
+	value := block.content(data)
+	return value, value.ValidateUserInput()
 }
 
 // RecordInputDispatch names the model call that carries inputs of a Run.
@@ -100,7 +185,7 @@ func (s *ExecutorCheckpointStore) InputsForDispatch(ctx context.Context, runID i
 		return nil, err
 	}
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]runs.AppliedUserInput, error) {
-		rows, err := s.db.connection(ctx).QueryContext(ctx, `SELECT i.item_id, i.origin, i.blocks
+		rows, err := s.db.connection(ctx).QueryContext(ctx, `SELECT i.item_id, `+inputColumns+`
 			FROM json_each(?) AS signal JOIN session_inputs i ON i.item_id=signal.value
 			WHERE i.run_id=? AND i.applied_call_id IS NULL AND i.origin IN (?,?)
 			ORDER BY signal.key`, ids, runID, transcript.UserInputSteer, transcript.UserInputResume)
@@ -111,7 +196,7 @@ func (s *ExecutorCheckpointStore) InputsForDispatch(ctx context.Context, runID i
 		inputs := make([]runs.AppliedUserInput, 0, len(order))
 		for rows.Next() {
 			var input runs.AppliedUserInput
-			if err := rows.Scan(&input.ItemID, &input.Body.Origin, inputBlocks.Into(&input.Body.Content)); err != nil {
+			if err := s.db.scanInputBody(ctx, rows, &input.ItemID, &input.Body); err != nil {
 				return nil, err
 			}
 			if err := input.Body.Validate(); err != nil {
@@ -129,7 +214,7 @@ func (s *ExecutorCheckpointStore) InputsForDispatch(ctx context.Context, runID i
 	})
 }
 
-const inputSelect = `SELECT i.seq,i.item_id,i.origin,i.accepted_at,i.blocks,r.run_id,r.outcome,r.updated_at,h.occurred_at,` + inputEvidence + `
+const inputSelect = `SELECT i.item_id, ` + inputColumns + `,i.seq,i.accepted_at,r.run_id,r.outcome,r.updated_at,h.occurred_at,` + inputEvidence + `
  FROM session_inputs i JOIN runs r ON r.run_id=i.run_id
  LEFT JOIN history_items h ON h.item_id=i.item_id AND h.session_id=i.session_id AND h.run_id=i.run_id
  WHERE i.session_id=? AND r.parent_run_id IS NULL`
@@ -142,7 +227,7 @@ func (s *SessionStores) ReadInput(ctx context.Context, id identity.SessionID, hi
 			return sessions.InputRecord{}, err
 		}
 		row := s.db.connection(ctx).QueryRowContext(ctx, inputSelect+" AND i.item_id=?", id, itemID)
-		input, err := scanInput(row)
+		input, err := s.db.scanInput(ctx, row)
 		if errors.Is(err, sql.ErrNoRows) {
 			return sessions.InputRecord{}, sessions.ErrInputUnavailable
 		}
@@ -168,7 +253,7 @@ func (s *SessionStores) listInputs(ctx context.Context, query string, args ...an
 	defer rows.Close()
 	var inputs []sessions.InputRecord
 	for rows.Next() {
-		input, err := scanInput(rows)
+		input, err := s.db.scanInput(ctx, rows)
 		if err != nil {
 			return nil, err
 		}
@@ -177,11 +262,11 @@ func (s *SessionStores) listInputs(ctx context.Context, query string, args ...an
 	return inputs, rows.Err()
 }
 
-func scanInput(row scanRow) (sessions.InputRecord, error) {
+func (db *database) scanInput(ctx context.Context, row scanRow) (sessions.InputRecord, error) {
 	var input sessions.InputRecord
 	var at, updated int64
 	var applied sql.NullInt64
-	if err := row.Scan(&input.Sequence, &input.ItemID, &input.Body.Origin, &at, inputBlocks.Into(&input.Body.Content),
+	if err := db.scanInputBody(ctx, row, &input.ItemID, &input.Body, &input.Sequence, &at,
 		&input.RootRunID, &input.Outcome, &updated, &applied, &input.Evidence); err != nil {
 		return sessions.InputRecord{}, err
 	}

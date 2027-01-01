@@ -137,7 +137,7 @@ func indexForkInputs(inputs []sessions.InputRecord) forkInputs {
 
 func (inputs forkInputs) restore(item storedTranscriptRow) (transcript.Item, error) {
 	if input := inputs[item.ItemID]; input != nil && input.RootRunID == item.RunID {
-		item.inputOrigin, item.inputBlocks = input.Body.Origin, &input.Body.Content
+		item.input = input.Body
 	}
 	return item.restore()
 }

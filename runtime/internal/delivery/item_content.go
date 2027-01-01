@@ -81,11 +81,11 @@ func (h *handler) readItemContent(ctx context.Context, ref string) (operation.St
 func (h *handler) loadItemContent(ctx context.Context, source itemSource, id identity.SessionID, itemID identity.ItemID) (operation.StagedContent, error) {
 	var empty operation.StagedContent
 	if source.Field == inputAttachment {
-		input, err := h.Queries.Input(ctx, id, source.HistoryID, itemID)
+		block, err := h.Queries.InputAttachment(ctx, id, source.HistoryID, itemID, source.Part)
 		if err != nil {
 			return empty, err
 		}
-		return source.attachment(input.Body.Content)
+		return attachmentContent(block)
 	}
 	item, found, err := h.Queries.Item(ctx, id, source.HistoryID, itemID)
 	if err != nil {
@@ -104,10 +104,12 @@ func (h *handler) loadItemContent(ctx context.Context, source itemSource, id ide
 		}
 	case agentAttachment:
 		message, _ := item.BodyView().(transcript.AgentMessageBody)
-		attachment, err := source.attachment(message.Content)
-		// The message is an immutable view. Input reads above already own their bytes.
-		attachment.Data = bytes.Clone(attachment.Data)
-		return attachment, err
+		if source.Part < 0 || source.Part >= len(message.Content) {
+			return empty, protocol.ErrContentGone
+		}
+		block := message.Content[source.Part]
+		block.Bytes = bytes.Clone(block.Bytes)
+		return attachmentContent(block)
 	case completeBody:
 		presented, err := h.items().publicItem(ctx, item)
 		if err != nil {
@@ -124,11 +126,7 @@ func (h *handler) loadItemContent(ctx context.Context, source itemSource, id ide
 	return value, nil
 }
 
-func (source itemSource) attachment(blocks []transcript.ContentBlock) (operation.StagedContent, error) {
-	if source.Part < 0 || source.Part >= len(blocks) {
-		return operation.StagedContent{}, protocol.ErrContentGone
-	}
-	block := blocks[source.Part]
+func attachmentContent(block transcript.ContentBlock) (operation.StagedContent, error) {
 	if block.Kind != transcript.ImageContent && block.Kind != transcript.AttachmentContent {
 		return operation.StagedContent{}, protocol.ErrContentGone
 	}
