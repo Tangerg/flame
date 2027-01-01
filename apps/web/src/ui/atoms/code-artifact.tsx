@@ -108,7 +108,8 @@ export function CodeArtifact({
   const plainOutput = !isPreview && (lang === "text" || lang === "plaintext" || lang === "txt");
   const commands = {
     ...notCopied,
-    code,
+    // Code that goes on is still the code that was copied.
+    code: () => code,
     copyable,
     labels: plainOutput ? { ...labels, copy: t("message.code.copyText") } : labels,
   };

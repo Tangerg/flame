@@ -1,6 +1,8 @@
 import { Maximize } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import {
+  createContext,
+  use,
   useId,
   useLayoutEffect,
   useRef,
@@ -108,17 +110,19 @@ const styles = stylex.create({
   },
 });
 
+/** What the preview shows. As a child it would have its button drawn again with every row. */
+const RowsContext = createContext<ReactNode>(null);
+
 function TablePreview({
   tableRef,
-  children,
 }: {
   tableRef: RefObject<HTMLTableElement | null>;
-  children: ReactNode;
 }) {
+  const rows = use(RowsContext);
   const [{ pinned }, setFit] = useState(FREE);
   useLayoutEffect(
     () => trackColumnFit(tableRef.current!, setFit),
-    [tableRef, children],
+    [tableRef, rows],
   );
   return (
     <Prose
@@ -127,7 +131,7 @@ function TablePreview({
       {...stylex.props(styles.preview)}
     >
       <ProseTable ref={tableRef} pinnedHeader pinnedColumn={pinned}>
-        {children}
+        {rows}
       </ProseTable>
     </Prose>
   );
@@ -221,9 +225,7 @@ export function TableReader({
     restoreTablePosition(viewport, previewTableRef.current, opening);
   }
 
-  const previewContent = (
-    <TablePreview tableRef={previewTableRef}>{children}</TablePreview>
-  );
+  const previewContent = <TablePreview tableRef={previewTableRef} />;
 
   return (
     <div
@@ -253,59 +255,61 @@ export function TableReader({
             </bdi>
           </span>
         )}
-        <LightboxDialog
-          open={previewOpen}
-          onOpenChange={handlePreviewOpenChange}
-          onKeyDown={(event) =>
-            handleTableKeyDown(event, previewTableRef.current)
-          }
-          prepareDocument={preparePreview}
-          finalFocus={preview !== "navigated"}
-          title={labels.preview}
-          kind="document"
-          edgeToEdge
-          closeLabel={labels.close}
-          contentLabel={labels.content}
-          contentDirection={direction}
-          renderEntry={(trigger) =>
-            trigger && (
-              <Tooltip disabled={reachable}>
-                {trigger}
-                <Tooltip.Content>{expandLabel}</Tooltip.Content>
-              </Tooltip>
-            )
-          }
-          trigger={
-            <Button
-              ref={expandRef}
-              aria-expanded={previewOpen}
-              aria-haspopup="dialog"
-              aria-label={expandLabel}
-              variant="ghost"
-              size="sm"
-              isIconOnly={!reachable}
-            >
-              <Icon glyph={Maximize} />
-              {reachable && expandLabel}
-            </Button>
-          }
-        >
-          {Preview ? (
-            <Preview
-              navigation={{
-                origin: expandRef,
-                onOpen: () => {
-                  pendingPreview.current = null;
-                  setPreview("navigated");
-                },
-              }}
-            >
-              {previewContent}
-            </Preview>
-          ) : (
-            previewContent
-          )}
-        </LightboxDialog>
+        <RowsContext value={children}>
+          <LightboxDialog
+            open={previewOpen}
+            onOpenChange={handlePreviewOpenChange}
+            onKeyDown={(event) =>
+              handleTableKeyDown(event, previewTableRef.current)
+            }
+            prepareDocument={preparePreview}
+            finalFocus={preview !== "navigated"}
+            title={labels.preview}
+            kind="document"
+            edgeToEdge
+            closeLabel={labels.close}
+            contentLabel={labels.content}
+            contentDirection={direction}
+            renderEntry={(trigger) =>
+              trigger && (
+                <Tooltip disabled={reachable}>
+                  {trigger}
+                  <Tooltip.Content>{expandLabel}</Tooltip.Content>
+                </Tooltip>
+              )
+            }
+            trigger={
+              <Button
+                ref={expandRef}
+                aria-expanded={previewOpen}
+                aria-haspopup="dialog"
+                aria-label={expandLabel}
+                variant="ghost"
+                size="sm"
+                isIconOnly={!reachable}
+              >
+                <Icon glyph={Maximize} />
+                {reachable && expandLabel}
+              </Button>
+            }
+          >
+            {Preview ? (
+              <Preview
+                navigation={{
+                  origin: expandRef,
+                  onOpen: () => {
+                    pendingPreview.current = null;
+                    setPreview("navigated");
+                  },
+                }}
+              >
+                {previewContent}
+              </Preview>
+            ) : (
+              previewContent
+            )}
+          </LightboxDialog>
+        </RowsContext>
         <CopyButton
           material={copy.material}
           label={copy.label}

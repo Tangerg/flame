@@ -168,7 +168,7 @@ function MarkdownTable({ children, node }: ComponentProps<"table"> & ExtraProps)
       copy={{
         label: t("message.table.copy"),
         copiedLabel: t("common.copied"),
-        material: node?.data?.source ?? "",
+        material: () => node?.data?.source ?? "",
         write: copyRichText,
       }}
       Preview={TablePreview}

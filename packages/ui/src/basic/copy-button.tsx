@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { Check, Copy } from "@flame/icons/react";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Announcement } from "./announcement";
 import { Button } from "./button";
 import { useCopy } from "../clipboard";
@@ -37,7 +37,6 @@ export function CopyButton({
   showLabel = false,
   placement,
   write,
-  ...props
 }: {
   /** Text that is still being written is read when it is copied. */
   material: string | (() => string);
@@ -47,7 +46,6 @@ export function CopyButton({
   showLabel?: boolean;
   placement?: Placement;
   write?: (material: string) => Promise<boolean>;
-  className?: string;
 }) {
   const copy = useCopy(material, label, write, "inline");
   const subject = typeof material === "string" ? material : undefined;
@@ -63,7 +61,14 @@ export function CopyButton({
     return () => window.clearTimeout(timer);
   }, [feedback]);
 
+  // A text that is being written changes in every frame, its button does not.
+  const latest = useRef({ copy, subject });
+  useLayoutEffect(() => {
+    latest.current = { copy, subject };
+  });
+
   async function handleCopy() {
+    const { copy, subject } = latest.current;
     setFeedback("pending");
     setFeedback((await copy()) ? { subject } : null);
   }
@@ -87,7 +92,6 @@ export function CopyButton({
     <>
       {showLabel ? (
         <Button
-          {...props}
           onClick={handleCopy}
           isPending={pending}
           variant="ghost"
@@ -98,7 +102,6 @@ export function CopyButton({
         </Button>
       ) : (
         <Tooltip.Button
-          {...props}
           placement={placement}
           hint={copied ? copiedLabel : label}
           aria-label={label}
