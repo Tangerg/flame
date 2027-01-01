@@ -64,8 +64,8 @@ func (f *follower) start(ctx context.Context) error {
 func (f *follower) changed(event protocol.CatalogEvent) {
 	f.mu.Lock()
 	f.changes++
-	if event.Invalidate != nil && event.Invalidate.Topic.SessionID != "" {
-		f.stale[event.Invalidate.Topic.SessionID] = f.changes
+	if id := event.SessionID(); id != "" {
+		f.stale[id] = f.changes
 	} else {
 		f.catalog = f.changes
 	}

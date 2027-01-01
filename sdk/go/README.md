@@ -116,6 +116,10 @@ reads report `protocol.ErrContentGone` for an unavailable reference.
   flow. Human-readable messages may change.
 - To pin or unpin a Session, use the preference version from the card you
   displayed. `ListSessions` and `WatchSession` both carry it in `Preferences.Version`.
+- On a Session catalog watch, use `CatalogEvent.SessionID()` to refresh the
+  affected Session. The topic repeats the subscription. The event's reference
+  can identify one Session even on a watch of the entire catalog. An empty ID
+  calls for a refresh of the subscribed scope.
 - A card's `LastRoot` carries the ID, ordinal and outcome together. Use
   `LastRootID()` for a command that needs only its ID. An inherited outcome
   belongs to the copied history of a fork.
