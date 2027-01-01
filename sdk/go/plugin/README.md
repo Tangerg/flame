@@ -223,8 +223,11 @@ that the backend's data may have changed. A query sends no such notification.
 Give the Tool a stable `Name`, a short action `Title` for people and a
 `Description` whose first line explains when to use it. The model
 sees arguments and results in snake_case. Published wire types keep their
-camelCase keys. Projection preserves map keys. Scope decodes the projected
-input and calls its `Validate` method, if present, before the handler runs.
+camelCase keys. Registration derives the model schema and the field names
+for each object together. Two fields of the same object cannot share a
+model name. Map keys and opaque JSON keep their spelling. Scope decodes
+the projected input and calls its `Validate` method, if present, before the
+handler runs.
 Numbers decoded into `any` keep their original spelling as `json.Number`.
 A result of Scope's type `tool.Output` reaches the model as the text and files
 it holds. `Prepared.Tools` and `ToolSummary` become the `tools` export.
