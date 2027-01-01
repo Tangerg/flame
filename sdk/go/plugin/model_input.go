@@ -6,9 +6,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	frame "github.com/Tangerg/frame/sdk/go"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
-	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 type ModelInputRequest struct {
@@ -23,9 +21,16 @@ func (r ModelInputRequest) Validate() error {
 	return r.Request.Validate()
 }
 
-var modelInputMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ModelInputRequest, chat.Request], frame.MethodConfig{Name: "flame.model-input/transform.v1", Kind: frame.Query, Target: extension.ScopeCall, Description: "Transform the model-visible request before its final capacity admission while preserving the captured route and Tool contracts."})
+// ModelInputResult replaces only the fields it supplies. The zero value
+// accepts the request unchanged. Runtime keeps the original tool catalog.
+type ModelInputResult struct {
+	Messages []chat.Message `json:"messages,omitzero" jsonschema:"minItems=1"`
+	Options  *chat.Options  `json:"options,omitzero"`
+}
 
-func ModelInputMethod() (frame.TypedMethod[ModelInputRequest, chat.Request], error) {
+var modelInputMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ModelInputRequest, ModelInputResult], frame.MethodConfig{Name: "flame.model-input/transform.v2", Kind: frame.Query, Target: extension.ScopeCall, Description: "Inspect the model request before final admission. Return only replacement messages or options. Omitted fields stay unchanged."})
+
+func ModelInputMethod() (frame.TypedMethod[ModelInputRequest, ModelInputResult], error) {
 	return modelInputMethod()
 }
 
@@ -33,41 +38,33 @@ func ModelInputContract() (*plugincontract.Capability, error) { return modelInpu
 
 var modelInputContract = plugincontract.DeclareCapability(plugincontract.CapabilityConfig{Reference: "flame.model-input.v1", Composition: plugincontract.Decoration, Scope: extension.ScopeCall}, modelInputMethod)
 
-func ValidateModelInput(original, transformed *chat.Request) error {
-	if original == nil || transformed == nil {
-		return errors.New("model input: original and transformed requests are required")
-	}
+// Apply shares the unchanged parts of the original request.
+func (r ModelInputResult) Apply(original *chat.Request) (*chat.Request, error) {
 	if err := original.Validate(); err != nil {
-		return err
+		return nil, err
 	}
-	if err := transformed.Validate(); err != nil {
-		return err
+	if r.Messages == nil && r.Options == nil {
+		return original, nil
 	}
-	if transformed.Options.Model != original.Options.Model || transformed.Options.ReasoningEffort != original.Options.ReasoningEffort {
-		return errors.New("model input: transformation cannot replace the captured model options")
+	next := *original
+	if r.Messages != nil {
+		next.Messages = r.Messages
 	}
-	contracts := func(request *chat.Request) (framevalue.JSON, error) {
-		return framevalue.EncodeJSON(struct {
-			Tools     []toolcontract.Definition `json:"tools,omitempty"`
-			Choice    *chat.ToolChoice          `json:"choice,omitzero"`
-			Discovery *chat.ToolDiscovery       `json:"discovery,omitzero"`
-		}{request.Tools, request.ToolChoice, request.Discovery})
+	if r.Options != nil {
+		if r.Options.Model != original.Options.Model || r.Options.ReasoningEffort != original.Options.ReasoningEffort {
+			return nil, errors.New("model input: transformation cannot replace the captured model options")
+		}
+		reserved, output := original.Options.MaxOutputTokens, r.Options.MaxOutputTokens
+		if (reserved == nil) != (output == nil) || (reserved != nil && *output > *reserved) {
+			return nil, errors.New("model input: transformation cannot increase or replace the original output envelope")
+		}
+		next.Options = *r.Options
 	}
-	before, err := contracts(original)
-	if err != nil {
-		return err
+	if err := next.Validate(); err != nil {
+		return nil, err
 	}
-	after, err := contracts(transformed)
-	if err != nil {
-		return err
+	if err := chat.ValidateContextReplacement(original.Messages, next.Messages, original.Discovery != nil); err != nil {
+		return nil, err
 	}
-	if before != after {
-		return errors.New("model input: transformation cannot replace tool contracts, discovery or choice")
-	}
-	reserved := original.Options.MaxOutputTokens
-	output := transformed.Options.MaxOutputTokens
-	if (reserved == nil) != (output == nil) || (reserved != nil && *output > *reserved) {
-		return errors.New("model input: transformation cannot increase or replace the original output envelope")
-	}
-	return chat.ValidateContextReplacement(original.Messages, transformed.Messages, original.Discovery != nil)
+	return &next, nil
 }

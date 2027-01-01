@@ -303,9 +303,12 @@ keeps both the response and the error.
 - `RunContextContract` contributes text to the Run a message starts.
   `RunContext.Standing` joins the instructions, `RunContext.Relevant` goes beside
   the message as reference data under the plugin's name.
-- `ModelInputContract` transforms the complete request in order. Output keeps the
-  model, reasoning, Tool definitions and output reservation; `ValidateModelInput`
-  checks it.
+- Each `ModelInputContract` contributor sees the complete request in order.
+  Return `ModelInputResult{}` to accept it unchanged, or supply replacement
+  messages, options, or both. `ModelInputResult.Apply` keeps the Tool catalog,
+  discovery and choice with Runtime. It checks replay records, the selected
+  model and reasoning effort, and the existing output allowance. A contributor
+  may reduce an existing allowance.
 - `ModelObserverContract` observes a model call without changing it.
 - `ToolProposalContract` may change a Tool call's arguments before approval and
   keeps its ID and name.

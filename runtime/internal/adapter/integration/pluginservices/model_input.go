@@ -34,16 +34,17 @@ func (c *CallComposition) PrepareInput(ctx context.Context, sources []plugin.Con
 	current := request
 	for _, source := range sources {
 		input := pluginsdk.ModelInputRequest{Selection: pluginsdk.ModelSelection{Provider: selection.Provider(), Model: selection.Model(), ReasoningEffort: selection.ReasoningEffort()}, Request: *current}
-		projected, err := callContribution(ctx, c.calls.backends, source, method, input)
+		result, err := callContribution(ctx, c.calls.backends, source, method, input)
 		if err != nil {
 			return nil, err
 		}
-		if err := pluginsdk.ValidateModelInput(current, &projected); err != nil {
+		projected, err := result.Apply(current)
+		if err != nil {
 			return nil, err
 		}
-		if slog.Default().Enabled(ctx, slog.LevelDebug) {
+		if projected != current && slog.Default().Enabled(ctx, slog.LevelDebug) {
 			before, beforeErr := modeladapter.DescribeRequest(current)
-			after, afterErr := modeladapter.DescribeRequest(&projected)
+			after, afterErr := modeladapter.DescribeRequest(projected)
 			if err := errors.Join(beforeErr, afterErr); err != nil {
 				slog.DebugContext(ctx, "model input diagnostics unavailable", telemetry.ContributionID(string(source.Contribution)), telemetry.Error(err))
 			} else {
@@ -57,7 +58,7 @@ func (c *CallComposition) PrepareInput(ctx context.Context, sources []plugin.Con
 					slog.Any("before.messages.sha256", before.MessagesDigest), slog.Any("after.messages.sha256", after.MessagesDigest))
 			}
 		}
-		current = &projected
+		current = projected
 	}
 	return current, nil
 }

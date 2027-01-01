@@ -102,5 +102,15 @@ func TestGuardrailsInstalledInputRefusesDispatchWithoutRewritingAuthoredHistory(
 	if protectedCalls.Load() != 0 || publicCalls.Load() != 0 || processedCalls.Load() == 0 {
 		t.Fatalf("provider admission: protected=%d original=%d transformed=%d", protectedCalls.Load(), publicCalls.Load(), processedCalls.Load())
 	}
+	clearPolicy := makeRequest(testsupport.GuardrailsReplacePolicyV1Method, testsupport.GuardrailsReplacePolicyV1Input{
+		ExpectedRevision: generatedNumber(t, "2"), Phrases: []string{},
+	})
+	r.mustPluginCall(clearPolicy, fixtureCommandKey("clear-policy"))
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Cleared policy"}}, fixtureCommandKey("session-cleared")).(*protocol.SessionInfo)
+	runID := r.runText(session.ID, protected, fixtureCommandKey("start-cleared"))
+	run := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
+	if run.Outcome == nil || run.Outcome.Kind != runoutcome.Completed || protectedCalls.Load() == 0 {
+		t.Fatalf("cleared policy did not admit the original input: %+v, calls=%d", run.Outcome, protectedCalls.Load())
+	}
 	r.awaitBackend(installed.ID, protocol.BackendRunning)
 }
