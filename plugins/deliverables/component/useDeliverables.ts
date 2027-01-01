@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useState,
@@ -11,6 +12,7 @@ import {
   useContextState,
   contributionTopic,
   observeRuntimeSnapshot,
+  snapshotWithdrawn,
   type WorkbenchContext,
 } from "@flame/component-sdk";
 import type { PageDirection } from "@flame/ui";
@@ -121,7 +123,11 @@ export function useDeliverables(context: WorkbenchContext, locale: string) {
     () => AbortSignal.any([context.signal, owner.signal]),
     [context.signal, owner],
   );
-  const { values, query, abort } = useProjections(context, operations, signal);
+  const { values, query, abort, withdraw } = useProjections(
+    context,
+    operations,
+    signal,
+  );
   const support = values[METHODS.catalog];
   const { catalog, error: catalogError } = readCatalog(support?.value);
   const archivePager = useMemo(
@@ -252,15 +258,25 @@ export function useDeliverables(context: WorkbenchContext, locale: string) {
   const refresh = useCallback(() => {
     if (!signal.aborted) setInvalidation({ source: signal });
   }, [signal]);
+  const observationFailed = useEffectEvent((error: unknown) => {
+    if (snapshotWithdrawn(error)) {
+      setInvalidation(undefined);
+      withdraw();
+      present(undefined);
+      archivePager.withdraw(error);
+      historyPager.withdraw(error);
+    }
+    fail(error);
+  });
   useEffect(
     () =>
       observeRuntimeSnapshot(
         context,
         { topics: [contributionTopic(context)] },
         refresh,
-        fail,
+        observationFailed,
       ),
-    [context, refresh, fail],
+    [context, refresh],
   );
   const current = invalidation?.source === signal ? invalidation : undefined;
   useEffect(() => {

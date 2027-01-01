@@ -85,8 +85,9 @@ project name helps distinguish Sessions with the same title. A request shows
 the approval target, first plan step or first question and question count.
 Open it to answer in its Session or child transcript.
 Open a Run to see its project, timing, model and failure details. An interrupted refresh
-keeps earlier entries that could not be checked and offers a retry. Sessions
-already read replace their previous results, including resolved issues.
+keeps earlier entries that could not be checked and offers a retry. Losing
+access removes the affected entries. Sessions already read replace their
+previous results, including resolved issues.
 
 Each project shows how many conclusions, PDF pages and deliverables need
 review and whether background work is paused. If one check fails, the

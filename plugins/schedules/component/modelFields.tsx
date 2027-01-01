@@ -4,6 +4,7 @@ import {
   failureText,
   modelKey,
   modelOptions,
+  snapshotWithdrawn,
   useRuntimeSnapshot,
   type Translate,
   type WorkbenchContext,
@@ -54,8 +55,9 @@ export function ModelFields({
       const failed = new Map(
         failures.map(({ provider, error }) => [provider, error]),
       );
-      const kept = previous?.models.filter(({ provider }) =>
-        failed.has(provider),
+      const kept = previous?.models.filter(
+        ({ provider }) =>
+          failed.has(provider) && !snapshotWithdrawn(failed.get(provider)),
       );
       return { models: [...models, ...(kept ?? [])], failed };
     },

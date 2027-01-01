@@ -1,4 +1,5 @@
 import {
+  snapshotWithdrawn,
   useRuntimeSnapshot,
   type WorkbenchContext,
 } from "@flame/component-sdk";
@@ -33,6 +34,7 @@ export function usePulls(
           return { pull: await operations.query(METHODS.pull, input, signal) };
         } catch (error) {
           signal.throwIfAborted();
+          if (snapshotWithdrawn(error)) return { error };
           return { pull: previous?.get(key)?.pull, error };
         }
       };

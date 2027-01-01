@@ -17,6 +17,7 @@ import { readComponentModule, openComponentRealm } from "./componentRealm";
 import { chmod, cp, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { observeRuntimeSnapshot } from "@flame/component-sdk";
 import { readInstalledViewReference } from "@flame/component-sdk/view-reference";
 import { createWorkspace } from "@/features/workspace/adapters/workspace";
 import { createBrowserHost } from "@/platform/browserHost";
@@ -491,6 +492,21 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       topics: [{ name: "contribution", source: other.source }, { name: "sessions" }],
     });
     const { events } = await watchCatalog(fixture.client, request);
+    const signal = new AbortController().signal;
+    const observe = (read: (signal: AbortSignal) => void) => {
+      const failed = Promise.withResolvers<unknown>();
+      const stop = observeRuntimeSnapshot(
+        { runtime: fixture.client, signal, track: (start) => start(signal) },
+        request,
+        read,
+        failed.resolve,
+      );
+      onTestFinished(stop);
+      return failed.promise;
+    };
+    const started = Promise.withResolvers<AbortSignal>();
+    const revoked = observe(started.resolve);
+    const reading = await within(started.promise, "initial contribution read");
     const disabled = await plugins.setEnabled({ ...installationTarget(provider), enabled: false });
     try {
       const failure = await within(
@@ -503,6 +519,17 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       await expect(
         fixture.client.runtime.watch(request, AbortSignal.timeout(5000)),
       ).rejects.toMatchObject({ data: { code: "topic_invalid" } });
+      await expect(within(revoked, "revoked contribution read")).resolves.toMatchObject({
+        data: { code: "forbidden" },
+      });
+      let reads = 0;
+      const rejected = observe(() => {
+        reads++;
+      });
+      await expect(within(rejected, "inactive contribution")).resolves.toMatchObject({
+        data: { code: "topic_invalid" },
+      });
+      expect({ canceled: reading.aborted, reads }).toEqual({ canceled: true, reads: 0 });
       await expect(plugins.release(releaseID(disabled))).resolves.toEqual(provider.release);
       const created = await sessions.create({ workspaceId: fixture.workspaceId });
       await expect(

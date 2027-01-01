@@ -1,3 +1,11 @@
+import { observeRuntimeSnapshot, snapshotWithdrawn } from "./observation";
+export {
+  SnapshotReads,
+  keepConnected,
+  watchRuntimeTopics,
+  observeRuntimeSnapshot,
+  snapshotWithdrawn,
+} from "./observation";
 import { failureText } from "./errorText";
 import type { ComponentLifetime } from "./operations";
 import type { Translate } from "./translate";
@@ -15,18 +23,13 @@ import {
   type ReactNode,
   type SetStateAction,
 } from "react";
-import {
-  reconnectPause,
-  RpcConnectionError,
-  RpcStreamError,
-  type FlameClient,
-  type FileComponentRuntime,
-  type FileSource,
-  type SessionRuntime,
-  type ToolResultRuntime,
-  type WorkbenchRuntime,
-  type WorkspaceRuntime,
-  type CatalogEvent,
+import type {
+  FileComponentRuntime,
+  FileSource,
+  SessionRuntime,
+  ToolResultRuntime,
+  WorkbenchRuntime,
+  WorkspaceRuntime,
 } from "@flame/runtime-client";
 import {
   type IconGlyph,
@@ -50,7 +53,6 @@ import type {
   Source,
   ComponentRef,
   ComponentResource,
-  WatchRuntimeRequest,
   Topic,
 } from "@flame/runtime-client/wire";
 export type {
@@ -744,6 +746,24 @@ export interface ComponentSource {
   readonly signal: AbortSignal;
 }
 
+/** Retained component state can serve another mount of the same installed source. */
+export function requireComponentSource(
+  source: ComponentSource,
+  context: ComponentSource,
+) {
+  source.signal.throwIfAborted();
+  context.signal.throwIfAborted();
+  const { component } = source;
+  if (
+    context.runtimeIdentity !== source.runtimeIdentity ||
+    context.component.installationId !== component.installationId ||
+    context.component.release !== component.release ||
+    context.component.componentId !== component.componentId
+  ) {
+    throw new Error("component state belongs to another installed source");
+  }
+}
+
 export interface ComponentDefinition<
   Input = unknown,
   Props = unknown,
@@ -876,115 +896,7 @@ export function contributionTopic(
   return { name: "contribution", source: context.binding };
 }
 
-type TopicSource = { runtime: Pick<FlameClient["runtime"], "watch"> };
-
-async function watchOnce(
-  runtime: TopicSource,
-  request: WatchRuntimeRequest,
-  signal: AbortSignal,
-  changed: (event?: CatalogEvent) => void,
-): Promise<void> {
-  const subscription = await runtime.runtime.watch(request, signal);
-  const events = subscription.events[Symbol.asyncIterator]();
-  try {
-    if (signal.aborted) return;
-    changed();
-    while (!signal.aborted) {
-      const event = await events.next();
-      if (signal.aborted) return;
-      if (event.done) {
-        throw new RpcConnectionError("Runtime observation ended unexpectedly");
-      }
-      changed(event.value);
-    }
-  } finally {
-    await events.return?.();
-  }
-}
-
-// Follows something that never ends of itself until the signal aborts. A lost
-// connection is reported and made again; any other failure rejects. Say that the
-// connection is live whenever it delivers, so that the next loss is met at once.
-export async function keepConnected(
-  connect: (live: () => void) => Promise<unknown>,
-  signal: AbortSignal,
-  lost?: () => void,
-): Promise<void> {
-  let failures = 0;
-  while (!signal.aborted) {
-    try {
-      await connect(() => {
-        failures = 0;
-      });
-    } catch (error) {
-      const reconnect =
-        signal.aborted ||
-        error instanceof RpcConnectionError ||
-        (error instanceof RpcStreamError && error.reconnect);
-      if (!reconnect) throw error;
-    }
-    if (signal.aborted) return;
-    lost?.();
-    await reconnectPause(failures++, signal);
-  }
-}
-
-// Calls changed once the subscription is live, so a reader catches up on what
-// happened before it subscribed, and again on every event of the subscribed
-// topics or a resync. That call has no event. A connection made again starts
-// over with such a call.
-export function watchRuntimeTopics(
-  runtime: TopicSource,
-  request: WatchRuntimeRequest,
-  signal: AbortSignal,
-  changed: (event?: CatalogEvent) => void,
-  lost?: () => void,
-): Promise<void> {
-  const captured = structuredClone(request);
-  return keepConnected(
-    (live) =>
-      watchOnce(runtime, captured, signal, (event) => {
-        live();
-        changed(event);
-      }),
-    signal,
-    lost,
-  );
-}
-
-// A readable catalog can still show a snapshot when live updates are unavailable.
-// Subscribe before the first read so a change during that read cannot be missed.
-export function observeRuntimeSnapshot(
-  context: ComponentLifetime & {
-    readonly runtime: TopicSource;
-  },
-  request: WatchRuntimeRequest,
-  read: (signal: AbortSignal, event?: CatalogEvent) => void,
-  failed: (error: unknown) => void,
-): () => void {
-  const controller = new AbortController();
-  const signal = AbortSignal.any([context.signal, controller.signal]);
-  let started = false;
-  const next = (event?: CatalogEvent) => {
-    started = true;
-    read(signal, event);
-  };
-  const readUnwatched = () => {
-    if (!started) next();
-  };
-  void context
-    .track(() =>
-      watchRuntimeTopics(context.runtime, request, signal, next, readUnwatched),
-    )
-    .catch((error) => {
-      if (signal.aborted) return;
-      readUnwatched();
-      failed(error);
-    });
-  return () => controller.abort();
-}
-
-// A new subject starts empty. Refreshes keep the last value of the same subject.
+// A new subject starts empty. Refreshes keep its last authorized value.
 // Finish each read before handling changes that arrived while it ran.
 // A hidden view holds no subscription and catches up when it is shown again.
 export function useRuntimeSnapshot<T>(
@@ -1019,6 +931,7 @@ export function useRuntimeSnapshot<T>(
         try {
           previous = await context.track(() => latest(signal, previous));
         } catch (error) {
+          if (snapshotWithdrawn(error)) previous = undefined;
           unread = error;
         }
         if (signal.aborted) return;
@@ -1047,11 +960,11 @@ export function useRuntimeSnapshot<T>(
     const topics = JSON.parse(watched) as Topic[];
     if (topics.length) {
       return observeRuntimeSnapshot(context, { topics }, begin, (error) =>
-        setState((current) => ({
-          loading: false,
-          ...current,
-          unwatched: error,
-        })),
+        setState((current) =>
+          snapshotWithdrawn(error)
+            ? { loading: false, unwatched: error }
+            : { loading: false, ...current, unwatched: error },
+        ),
       );
     }
     const once = new AbortController();

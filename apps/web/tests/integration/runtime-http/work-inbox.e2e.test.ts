@@ -1,4 +1,6 @@
+import { CursorPager } from "@flame/component-sdk";
 import { asRunId, asSessionId } from "@flame/runtime-client";
+import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { expect, it } from "vitest";
 import { readInboxBackground } from "../../../../../plugins/knowledgebase/component/projectChecks";
 import { readWorkInboxRuns } from "../../../../../plugins/knowledgebase/component/workInboxRuns";
@@ -202,6 +204,48 @@ it("keeps questions and new failures across inbox pages without duplicating copi
     stale: false,
   });
 }, 60_000);
+
+it("discards a project page and inbox entries when the Runtime no longer admits the reader", async () => {
+  const projects = await Promise.all([
+    fixture.client.projects.create({ name: "First review" }),
+    fixture.client.projects.create({ name: "Second review" }),
+  ]);
+  let authorized = true;
+  const reader = fixture.createRuntimeClient((input, init) => {
+    const headers = new Headers(init?.headers);
+    if (!authorized) headers.delete(HTTP_HEADERS.authorization);
+    return fetch(input, { ...init, headers });
+  });
+  const signal = new AbortController().signal;
+  const pages = new CursorPager(signal, (cursor, signal) =>
+    reader.projects.list({ cursor, limit: 1 }, signal),
+  );
+  try {
+    const background = await readInboxBackground(reader, projects, signal);
+    expect(background.values.size).toBe(projects.length);
+    await pages.refresh();
+    const first = pages.snapshot()?.value;
+    expect(first?.next).toBeTruthy();
+    await pages.move("next");
+    expect(pages.snapshot()?.cursors).toEqual([first?.next]);
+
+    authorized = false;
+    await pages.refresh();
+    expect(pages.snapshot()?.error).toMatchObject({ status: 401 });
+    expect(pages.snapshot()?.value).toBeUndefined();
+    expect(pages.snapshot()?.cursors).toEqual([]);
+    const refused = await readInboxBackground(reader, projects, signal, background);
+    expect(refused.failures.size).toBe(projects.length);
+    expect(refused.values.size).toBe(0);
+    await expect(readWorkInboxRuns(reader, signal)).rejects.toMatchObject({ status: 401 });
+
+    authorized = true;
+    await pages.refresh();
+    expect(pages.snapshot()?.value?.items).toEqual(first?.items);
+  } finally {
+    await reader.close();
+  }
+});
 
 it("keeps each project's last background status only until it can be checked again", async () => {
   const { client } = fixture;

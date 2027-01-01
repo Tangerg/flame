@@ -511,6 +511,64 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
     expect((await fixture.client.mcp.servers()).items).toEqual([]);
   }, 30_000);
 
+  it("removes a revoked MCP directory without dropping an unsaved draft", async () => {
+    const name = "http-e2e-withdrawn-settings";
+    const pending = Promise.withResolvers<AbortSignal>();
+    const release = Promise.withResolvers<void>();
+    let hold = false;
+    const client = fixture.createRuntimeClient(async (input, init) => {
+      const headers = new Headers(init?.headers);
+      const method = headers.get(HTTP_HEADERS.method);
+      if (method === "runtime.watch") headers.delete(HTTP_HEADERS.authorization);
+      const response = await fetch(input, { ...init, headers });
+      if (hold && method === "mcp.servers") {
+        pending.resolve(init!.signal!);
+        await release.promise;
+      }
+      return response;
+    });
+    const lifetime = new AbortController();
+    const context = settingsContext(client, lifetime.signal);
+    const settings = new MCPSettings(context);
+    const refused = Promise.withResolvers<unknown>();
+    const unsubscribe = settings.subscribe(() => {
+      const failure = settings.getSnapshot().observationFailure;
+      if (failure) refused.resolve(failure.error);
+    });
+    try {
+      await fixture.client.mcp.create({
+        name,
+        enabled: false,
+        connection: await fixture.stdio(),
+        handshakeMs: 30000,
+      });
+      const { version } = await readMCPServerTarget(fixture.client, name);
+      await displayServer(settings, context, { name, version });
+      hold = true;
+      settings.readServers(context);
+      const manual = await within(pending.promise, "a manual refresh with an authorized answer");
+      const draft = MCPServerEdit.of().with({ name: "unsaved" });
+      settings.edit(context, ADD, draft);
+      const stop = settings.observe(context);
+      try {
+        await expect(within(refused.promise, "MCP access refusal")).resolves.toMatchObject({
+          status: 401,
+        });
+        expect(manual.aborted).toBe(true);
+        expect(settings.getSnapshot().servers.data).toBeUndefined();
+        expect(settings.getSnapshot().drafts.get(ADD)).toBe(draft);
+      } finally {
+        stop();
+      }
+    } finally {
+      release.resolve();
+      unsubscribe();
+      lifetime.abort();
+      await client.close();
+      await deleteMCPServers(fixture.client, name);
+    }
+  });
+
   it("reads the latest MCP directory while live updates cannot be opened", async () => {
     const name = "http-e2e-during-subscription";
     const opening = Promise.withResolvers<void>();

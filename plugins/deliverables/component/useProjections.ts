@@ -1,5 +1,10 @@
 import { useCallback, useState } from "react";
-import { useContextState, type WorkbenchContext } from "@flame/component-sdk";
+import {
+  SnapshotReads,
+  snapshotWithdrawn,
+  useContextState,
+  type WorkbenchContext,
+} from "@flame/component-sdk";
 import { stringifyJSON } from "@frame/sdk/json";
 import type { MethodInputs, MethodOutputs } from "./methods.generated";
 import { METHODS } from "../contracts/methods";
@@ -61,68 +66,73 @@ export function useProjections(
   operations: DeliverableOperations,
   signal: AbortSignal,
 ) {
-  const [requests] = useState(() => new Map<ViewMethod, AbortController>());
+  const [requests] = useState(() => new SnapshotReads<ViewMethod>());
   const [projections, setProjections] = useContextState<Projections>(context);
 
   const query = useCallback(
-    async <K extends ViewMethod>(
+    <K extends ViewMethod>(
       method: K,
       input: MethodInputs[K],
     ): Promise<MethodOutputs[K] | undefined> => {
-      if (signal.aborted) return;
-      requests.get(method)?.abort();
-      const request = new AbortController();
-      requests.set(method, request);
-      const lifetime = AbortSignal.any([signal, request.signal]);
-      setProjections((previous) => {
-        const existing = previous ?? {};
-        const prior = existing[method] as Projection<K> | undefined;
-        const retain =
-          method === METHODS.catalog ||
-          method === METHODS.uploads ||
-          (PER_DOCUMENT.has(method) &&
-            prior &&
-            "id" in prior.input &&
-            "id" in input &&
-            prior.input.id === input.id) ||
-          (prior && stringifyJSON(prior.input) === stringifyJSON(input));
-        return {
-          ...existing,
-          [method]: {
-            input: retain && prior?.value ? prior.input : input,
-            value: retain ? prior?.value : undefined,
-            error: retain ? prior?.error : undefined,
-            loading: true,
-          },
-        };
-      });
-      const answer = await readWhole(operations, method, input, lifetime);
-      if (lifetime.aborted) return;
-      if ("value" in answer) {
-        const { value } = answer;
-        setProjections((previous) => ({
-          ...previous,
-          [method]: { input, value, loading: false },
-        }));
-        return value;
-      }
-      const { error, partial } = answer;
-      setProjections((previous) => ({
-        ...previous,
-        [method]: {
-          input: previous?.[method]?.input ?? input,
-          value: previous?.[method]?.value ?? partial,
-          loading: false,
-          error,
+      return requests.run(
+        method,
+        [signal],
+        (lifetime) => {
+          setProjections((previous) => {
+            const existing = previous ?? {};
+            const prior = existing[method] as Projection<K> | undefined;
+            const retain =
+              method === METHODS.catalog ||
+              method === METHODS.uploads ||
+              (PER_DOCUMENT.has(method) &&
+                prior &&
+                "id" in prior.input &&
+                "id" in input &&
+                prior.input.id === input.id) ||
+              (prior && stringifyJSON(prior.input) === stringifyJSON(input));
+            return {
+              ...existing,
+              [method]: {
+                input: retain && prior?.value ? prior.input : input,
+                value: retain ? prior?.value : undefined,
+                error: retain ? prior?.error : undefined,
+                loading: true,
+              },
+            };
+          });
+          return readWhole(operations, method, input, lifetime);
         },
-      }));
+        (answer) => {
+          if ("value" in answer) {
+            const { value } = answer;
+            setProjections((previous) => ({
+              ...previous,
+              [method]: { input, value, loading: false },
+            }));
+            return value;
+          }
+          const { error, partial } = answer;
+          setProjections((previous) => ({
+            ...previous,
+            [method]: {
+              input: previous?.[method]?.input ?? input,
+              value: snapshotWithdrawn(error)
+                ? undefined
+                : (previous?.[method]?.value ?? partial),
+              loading: false,
+              error,
+            },
+          }));
+        },
+      );
     },
     [operations, requests, setProjections, signal],
   );
-  const abort = useCallback(
-    (method: ViewMethod) => requests.get(method)?.abort(),
-    [requests],
-  );
 
-  return { values: projections ?? {}, query, abort };
+  function withdraw() {
+    requests.clear();
+    setProjections(undefined);
+  }
+
+  return { values: projections ?? {}, query, abort: requests.cancel, withdraw };
 }

@@ -3,6 +3,9 @@ import {
   isErrorType,
   type ComponentSource,
   observeRuntimeSnapshot,
+  requireComponentSource,
+  SnapshotReads,
+  snapshotWithdrawn,
 } from "@flame/component-sdk";
 import type {
   MCPServer,
@@ -88,7 +91,7 @@ const initial = (): SettingsState => ({
 export class MCPSettings {
   readonly #source: ComponentSource;
   readonly #listeners = new Set<() => void>();
-  readonly #reads = new Map<string, AbortController>();
+  readonly #reads = new SnapshotReads<string>();
   #snapshot = initial();
   #import?: CommandBatch;
   constructor(source: ComponentSource) {
@@ -97,9 +100,6 @@ export class MCPSettings {
     source.signal.addEventListener(
       "abort",
       () => {
-        for (const read of this.#reads.values()) {
-          read.abort();
-        }
         this.#reads.clear();
         this.#import = undefined;
         this.#snapshot = initial();
@@ -114,7 +114,7 @@ export class MCPSettings {
     return () => this.#listeners.delete(listener);
   };
   observe(context: SettingsContext) {
-    this.#assert(context);
+    requireComponentSource(this.#source, context);
     // What an earlier visit was told has been read.
     this.#snapshot = {
       ...this.#snapshot,
@@ -131,6 +131,15 @@ export class MCPSettings {
       { topics: [{ name: "mcp" }] },
       (signal) => this.refresh(context, signal),
       (error) => {
+        if (snapshotWithdrawn(error)) {
+          this.#reads.clear();
+          this.#snapshot = {
+            ...this.#snapshot,
+            servers: { phase: "failed", error },
+            launch: { phase: "failed", error },
+            authorizations: new Map(),
+          };
+        }
         this.#snapshot = { ...this.#snapshot, observationFailure: { error } };
         this.#publish();
       },
@@ -138,7 +147,7 @@ export class MCPSettings {
     return () => {
       stop();
       for (const server of this.#snapshot.authorizations.keys()) {
-        this.#reads.get(`authorization:${server}`)?.abort();
+        this.#reads.cancel(`authorization:${server}`);
       }
       this.#snapshot = { ...this.#snapshot, authorizations: new Map() };
     };
@@ -199,7 +208,7 @@ export class MCPSettings {
     );
   }
   edit(context: SettingsContext, key: string, draft: MCPServerEdit) {
-    this.#assert(context);
+    requireComponentSource(this.#source, context);
     this.#snapshot.probing.get(key)?.abort();
     this.#snapshot = {
       ...this.#snapshot,
@@ -209,7 +218,7 @@ export class MCPSettings {
     this.#publish();
   }
   discardDraft(context: SettingsContext, key: string) {
-    this.#assert(context);
+    requireComponentSource(this.#source, context);
     this.#snapshot.probing.get(key)?.abort();
     this.#removeDraft(key);
     this.#feedback(key);
@@ -221,7 +230,7 @@ export class MCPSettings {
     this.#publish();
   }
   save(context: SettingsContext, draft: MCPServerEdit) {
-    this.#assert(context);
+    requireComponentSource(this.#source, context);
     if (!draft.isValid) throw new Error("invalid MCP server draft");
     const key = draft.original ? serverKey(draft.original.name) : ADD;
     const accept = () => this.#removeDraft(key);
@@ -306,7 +315,7 @@ export class MCPSettings {
   }
 
   async test(context: SettingsContext, key: string, draft: MCPServerEdit) {
-    this.#assert(context);
+    requireComponentSource(this.#source, context);
     if (this.#isTaken(key)) return;
     const request = draft.toTest();
     if (!request) {
@@ -350,7 +359,7 @@ export class MCPSettings {
     }
   }
   setImportText(context: SettingsContext, text: string) {
-    this.#assert(context);
+    requireComponentSource(this.#source, context);
     if (this.#snapshot.commands.has(IMPORT)) return;
     this.#import = undefined;
     this.#snapshot = { ...this.#snapshot, importText: text };
@@ -361,7 +370,7 @@ export class MCPSettings {
     context: SettingsContext,
     choices: ReadonlyMap<string, LaunchSelection> = new Map(),
   ) {
-    this.#assert(context);
+    requireComponentSource(this.#source, context);
     this.#import ??= new CommandBatch(
       parseMcpImport(this.#snapshot.importText)
         .map((entry) => entry.draft(choices.get(entry.name)))
@@ -377,7 +386,7 @@ export class MCPSettings {
     return held.has(resource) || probing.has(resource);
   }
   recover(context: SettingsContext, key: string) {
-    this.#assert(context);
+    requireComponentSource(this.#source, context);
     const command = this.#snapshot.commands.get(key);
     if (command?.phase !== "unknown" || command.checking) {
       return Promise.resolve(false);
@@ -385,7 +394,7 @@ export class MCPSettings {
     return this.#run(context, key, { ...command, checking: true });
   }
   #start(context: SettingsContext, key: string, batch: CommandBatch) {
-    this.#assert(context);
+    requireComponentSource(this.#source, context);
     if (
       batch.complete ||
       [key, ...batch.remaining].some((resource) => this.#isTaken(resource))
@@ -478,6 +487,7 @@ export class MCPSettings {
       },
     );
   }
+
   #read<T>(
     context: SettingsContext,
     key: string,
@@ -493,44 +503,26 @@ export class MCPSettings {
     ) {
       return;
     }
-    this.#assert(context);
-    this.#reads.get(key)?.abort();
-    const controller = new AbortController();
-    this.#reads.set(key, controller);
-    const signal = AbortSignal.any([
-      parent,
-      context.signal,
-      this.#source.signal,
-      controller.signal,
-    ]);
-    accept({ phase: "loading", data: previous?.data });
-    this.#publish();
-    void context.track(async () => {
-      try {
-        const data = await execute(signal);
-        if (!signal.aborted) accept({ phase: "ready", data });
-      } catch (error) {
-        if (!signal.aborted) {
-          accept({ phase: "failed", data: previous?.data, error });
-        }
-      } finally {
-        if (this.#reads.get(key) === controller) this.#reads.delete(key);
-        if (!signal.aborted) this.#publish();
-      }
-    });
-  }
-  #assert(context: SettingsContext) {
-    this.#source.signal.throwIfAborted();
-    context.signal.throwIfAborted();
-    const component = context.component;
-    if (
-      context.runtimeIdentity !== this.#source.runtimeIdentity ||
-      component.installationId !== this.#source.component.installationId ||
-      component.release !== this.#source.component.release ||
-      component.componentId !== this.#source.component.componentId
-    ) {
-      throw new Error("mcp settings belong to another installed source");
-    }
+    requireComponentSource(this.#source, context);
+    void this.#reads.run(
+      key,
+      [parent, context.signal, this.#source.signal],
+      (signal) =>
+        context.track(async (): Promise<Read<T>> => {
+          accept({ phase: "loading", data: previous?.data });
+          this.#publish();
+          try {
+            return { phase: "ready", data: await execute(signal) };
+          } catch (error) {
+            const data = snapshotWithdrawn(error) ? undefined : previous?.data;
+            return { phase: "failed", data, error };
+          }
+        }),
+      (answer) => {
+        accept(answer);
+        this.#publish();
+      },
+    );
   }
   #command(key: string, value?: ActiveCommand) {
     const commands = new Map(this.#snapshot.commands);

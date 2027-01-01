@@ -53,7 +53,7 @@ The last argument is optional. Set `subject` to the identity of what the view
 can show, such as an account or period. Changing it clears the value and error
 immediately and the new read starts without a previous value. Set `refreshOn`
 when another input calls for a fresh read of that same subject, such as a
-change in sort order. A refresh keeps the previous value until the read succeeds.
+change in sort order. A refresh can keep the previous value for the same reader.
 
 ```tsx
 const reports = useRuntimeSnapshot(
@@ -65,7 +65,13 @@ const reports = useRuntimeSnapshot(
 );
 ```
 
-Keep showing the last value when a later read fails. `SnapshotStatus` uses
+Keep the last value on a temporary failure. A rejected caller, source or
+subscription scope ends access to the previous result. `useRuntimeSnapshot`
+and `CursorPager` discard that result and any continuation. Readers that
+assemble partial results should check `snapshotWithdrawn(error)` before
+reusing earlier data. Keep drafts and pending commands separate.
+
+`SnapshotStatus` uses
 `AsyncContent` from `@flame/ui` to show a placeholder on first load. If a read
 fails, it explains the error, flags any stale results and offers a retry.
 Pass a `placeholder` for a different loading shape or `null` for a quiet
@@ -226,7 +232,9 @@ through `context.interaction`. Use `context.message` for the original message.
   streams are never repeated: use their original key.
 - For state that must survive closing a view, `defineComponent(source => View)`
   creates a synchronous, I/O-free owner for the acquired component. Release
-  retained data when `source.signal` ends. Keep ordinary state in React.
+  retained data when `source.signal` ends. Before sharing that state with another
+  mount, call `requireComponentSource(source, context)`. Keep ordinary state
+  in React.
 - A project view closes when its reader goes to a Session. Keep a text they have
   not sent yet with `const [draft, setDraft, issue] = useKeptState(context, name, parse)`.
   The view captures the key and parser on mount. Opening a view never writes
@@ -238,11 +246,16 @@ through `context.interaction`. Use `context.message` for the original message.
   Render `<KeptStateNotice issues={[issue]} t={t} />` where the user works.
   A failed write stays in the open view. Retry checks for a different
   stored value before writing and leaves it alone if it has changed.
+- For independent reads that can supersede one another, `SnapshotReads.run`
+  publishes only the active answer for each key. Pass the signals of its
+  owners. Use `clear()` to cancel the group when access ends.
 - `useRuntimeSnapshot` covers a view's reads. If a change arrives during a
   read, the next read receives the last successful result as `previous`
   even before the view has rendered it. Outside React,
   `observeRuntimeSnapshot(context, request, read, failed)` subscribes before
-  reading and returns a disposer. If opening fails, it still requests a read.
+  reading and returns a disposer. An unavailable stream still permits an
+  initial read. A refused scope cancels the read signal before reporting the
+  failure. Discard protected data in the failure callback.
   Both observers subscribe again after a lost connection and read once more;
   any other subscription error is reported separately. Use `watchRuntimeTopics`
   when work requires a live subscription. Reconnection keeps the original

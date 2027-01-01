@@ -3,6 +3,7 @@ import {
   failureText,
   isErrorType,
   mutationSettlementIsUnknown,
+  snapshotWithdrawn,
   useContextState,
   useRuntimeSnapshot,
   type Translate,
@@ -78,7 +79,7 @@ async function readLists(
       return await read();
     } catch (error) {
       if (isOff(error)) throw error;
-      return { ...last, error } as T;
+      return { ...(snapshotWithdrawn(error) ? undefined : last), error };
     }
   };
   try {
