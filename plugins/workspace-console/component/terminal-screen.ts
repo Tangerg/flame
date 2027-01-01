@@ -240,7 +240,9 @@ function themeOf(element: HTMLElement) {
 export type TerminalScreen = {
   terminal: Terminal;
   search: SearchAddon;
-  fit: FitAddon;
+  setInput(label: string, isAccepted: boolean): void;
+  /** Takes the room that there is, and tells how many columns and rows it holds. */
+  fill(fontSize: number): { width: number; height: number } | undefined;
   dispose(): void;
 };
 
@@ -293,7 +295,21 @@ export function openScreen(
   return {
     terminal,
     search,
-    fit,
+    setInput(label, isAccepted) {
+      terminal.options.disableStdin = !isAccepted;
+      terminal.textarea?.setAttribute("aria-label", label);
+    },
+    fill(fontSize) {
+      const size = fit.proposeDimensions();
+      // The Dock can briefly lay out a retained pane at its collapsed width.
+      // Resizing to the addon's minimum would reflow the live terminal buffer.
+      if (!size || size.cols <= 2 || size.rows <= 1) return;
+      if (terminal.options.fontSize !== fontSize) {
+        terminal.options.fontSize = fontSize;
+      }
+      fit.fit();
+      return { width: terminal.cols, height: terminal.rows };
+    },
     dispose() {
       isDisposed = true;
       appearance.disconnect();

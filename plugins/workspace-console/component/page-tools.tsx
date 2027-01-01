@@ -14,7 +14,12 @@ import type { PageCapture, ScreenCapture } from "./snapshot";
 
 /** What can be done with the page on show. Each browser offers its own part of it. */
 export function PageTools({
-  triggers,
+  triggers: {
+    inspect: inspectRef,
+    diagnostics: diagnosticsRef,
+    selection: selectionRef,
+    screenshot: screenshotRef,
+  },
   external,
   find,
   inspect,
@@ -58,7 +63,7 @@ export function PageTools({
       {inspect && (
         <>
           <ToolStrip.Toggle
-            ref={triggers.inspect}
+            ref={inspectRef}
             icon={Crosshair}
             label={t("inspect")}
             pressed={inspect.isPicking}
@@ -66,7 +71,7 @@ export function PageTools({
           />
           <ToolStrip.Action
             icon={Bug}
-            ref={triggers.diagnostics}
+            ref={diagnosticsRef}
             label={t("diagnostics")}
             onClick={inspect.onDiagnose}
           />
@@ -74,14 +79,14 @@ export function PageTools({
       )}
       <ToolStrip.Action
         icon={TextSelect}
-        ref={triggers.selection}
+        ref={selectionRef}
         label={t("previewSelection")}
         onClick={onSelection}
       />
       {onScreenshot && (
         <ToolStrip.Action
           icon={Camera}
-          ref={triggers.screenshot}
+          ref={screenshotRef}
           label={t("screenshot")}
           onClick={onScreenshot}
         />

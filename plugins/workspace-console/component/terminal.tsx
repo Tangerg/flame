@@ -41,6 +41,7 @@ import {
   Tooltip,
   useContentVisible,
   useFindBar,
+  useFocusReturn,
 } from "@flame/ui";
 import { color } from "@flame/ui/tokens.stylex";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
@@ -87,7 +88,8 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
   const neighbor = tabs[index + 1] ?? tabs[index - 1];
   const title = (tab: Tab) => tab.name ?? t("terminal") + " " + tab.value;
   function add() {
-    const value = String(next.current++);
+    const value = String(next.current);
+    next.current += 1;
     setTabs((items) => [...items, { value, process: 1 }]);
     return value;
   }
@@ -260,11 +262,12 @@ function TerminalPane({
   const [query, setQuery] = useState("");
   const [found, setFound] = useState(true);
   const [selected, setSelected] = useState(false);
-  const snapshotTrigger = useRef<HTMLElement>(null);
+  const { openedFrom, finalFocus } = useFocusReturn();
   const [snapshot, setSnapshot] = useState<TerminalCapture>();
   const [stopping, setStopping] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [fontSize, setFontSize] = useState(13);
+  const [hasOutput, setHasOutput] = useState(false);
   const queued = useRef(0);
   const written = useRef(0);
   const initial = useRef(true);
@@ -281,22 +284,23 @@ function TerminalPane({
   const { state, send, open, close, dismissError } = useConsoleChannel(
     context,
     "terminal",
-    (message) => {
+    (message, answer) => {
       if (message.type === "output" && screen.current) {
         const seq = message.seq;
         if (seq <= queued.current) {
-          if (seq <= written.current) send({ type: "ack", seq });
+          if (seq <= written.current) answer({ type: "ack", seq });
           return;
         }
         if (seq !== queued.current + 1) {
           throw new Error("terminal output sequence was interrupted");
         }
         queued.current = seq;
+        if (seq === 1) setHasOutput(true);
         screen.current.terminal.write(
           Uint8Array.from(atob(message.data), (byte) => byte.charCodeAt(0)),
           () => {
             written.current = seq;
-            send({ type: "ack", seq });
+            answer({ type: "ack", seq });
           },
         );
       }
@@ -344,36 +348,21 @@ function TerminalPane({
     };
   }, [send, context, path, showFind]);
   useEffect(() => {
-    const terminal = screen.current?.terminal;
-    if (terminal) {
-      terminal.options.disableStdin = !ready;
-      terminal.textarea?.setAttribute("aria-label", inputLabel);
-    }
+    screen.current?.setInput(inputLabel, ready);
   }, [inputLabel, ready, context, path, send]);
   useEffect(() => {
     const element = holder.current;
     if (!element || !visible) return;
     const resize = () => {
-      if (!screen.current) return;
-      const { terminal, fit } = screen.current;
-      const size = fit.proposeDimensions();
-      // The Dock can briefly lay out a retained pane at its collapsed width.
-      // Resizing to the addon's minimum would reflow the live terminal buffer.
-      if (!size || size.cols <= 2 || size.rows <= 1) return;
-      if (terminal.options.fontSize !== fontSize) {
-        terminal.options.fontSize = fontSize;
-      }
-      fit.fit();
+      const size = screen.current?.fill(fontSize);
+      if (!size) return;
       if (initial.current) {
         initial.current = false;
-        open({ width: terminal.cols, height: terminal.rows });
+        open(size);
       }
       if (!ready) return;
-      const signature = terminal.cols + "x" + terminal.rows;
-      if (
-        lastSize.current !== signature &&
-        send({ type: "resize", width: terminal.cols, height: terminal.rows })
-      ) {
+      const signature = size.width + "x" + size.height;
+      if (lastSize.current !== signature && send({ type: "resize", ...size })) {
         lastSize.current = signature;
       }
     };
@@ -391,14 +380,13 @@ function TerminalPane({
     setFound(!value || !!match);
   }
   function reconnect() {
-    if (!screen.current) return;
-    const { terminal, fit } = screen.current;
-    fit.fit();
-    lastSize.current = terminal.cols + "x" + terminal.rows;
-    open({ width: terminal.cols, height: terminal.rows }, true);
+    const size = screen.current?.fill(fontSize);
+    if (!size) return;
+    lastSize.current = size.width + "x" + size.height;
+    open(size, true);
   }
   const connecting = !state || state.phase === "connecting";
-  const hasScreen = ready || queued.current > 0;
+  const hasScreen = ready || hasOutput;
   const detached = state?.phase === "detached";
   function capture(
     trigger: HTMLElement,
@@ -410,7 +398,7 @@ function TerminalPane({
       setFeedback(t("noContent"));
       return;
     }
-    snapshotTrigger.current = trigger;
+    openedFrom(trigger);
     setFeedback("");
     setSnapshot({
       kind: "terminal",
@@ -667,9 +655,9 @@ function TerminalPane({
       )}
       <Snapshot
         value={snapshot}
-        trigger={snapshotTrigger}
-        returnFocus={() =>
-          findInput.current ?? screen.current?.terminal.textarea
+        finalFocus={() =>
+          finalFocus() ||
+          (findInput.current ?? screen.current?.terminal.textarea ?? false)
         }
         dismiss={() => setSnapshot(undefined)}
         context={context}

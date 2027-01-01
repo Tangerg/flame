@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import {
   type BrowserPreview,
   type BrowserPreviewState,
@@ -18,7 +18,7 @@ export function useWebKit(
   const [preview, setPreview] = useContextState<BrowserPreview>(context);
   const [page, setPage] = useContextState<BrowserPreviewState>(context);
   const [error, setError] = useContextState<string>(context);
-  const [opening, setOpening] = useState(false);
+  const [opening, setOpening] = useContextState<boolean>(context);
   const create = context.workspaceFiles?.openBrowserPreview;
   useEffect(() => {
     listener.current = received;
@@ -45,8 +45,9 @@ export function useWebKit(
     active.current = attempt;
     setOpening(true);
     setError(undefined);
+    let browser: BrowserPreview;
     try {
-      const browser = await create(element, attempt.signal, (state) => {
+      browser = await create(element, attempt.signal, (state) => {
         if (attempt.signal.aborted) return;
         if ("closed" in state) {
           close();
@@ -59,15 +60,15 @@ export function useWebKit(
         }
         listener.current(state);
       });
-      if (!attempt.signal.aborted) setPreview(browser);
     } catch (err) {
-      if (!attempt.signal.aborted) {
-        close();
-        setError(failureText(err, t, t("unavailable")));
-      }
-    } finally {
-      if (active.current === attempt) setOpening(false);
+      if (attempt.signal.aborted) return;
+      close();
+      setError(failureText(err, t, t("unavailable")));
+      return;
     }
+    if (attempt.signal.aborted) return;
+    setPreview(browser);
+    setOpening(false);
   }
 
   const run = useCallback(
@@ -88,7 +89,7 @@ export function useWebKit(
     preview,
     page,
     error,
-    opening,
+    opening: opening === true,
     open,
     close,
     clearError: () => setError(undefined),
