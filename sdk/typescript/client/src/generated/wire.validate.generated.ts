@@ -208,6 +208,7 @@ export type WireTypeName =
   | "ListFilePathsRequest"
   | "ListFilesRequest"
   | "ListItemsRequest"
+  | "ListMCPResourcesRequest"
   | "ListMCPServersRequest"
   | "ListManagedSkillsRequest"
   | "ListModelsRequest"
@@ -239,6 +240,10 @@ export type WireTypeName =
   | "MCPAuthorizationState"
   | "MCPConnection"
   | "MCPConnectionWrite"
+  | "MCPResource"
+  | "MCPResourceContent"
+  | "MCPResourceContents"
+  | "MCPResources"
   | "MCPServer"
   | "MCPServerDraft"
   | "MCPServerState"
@@ -385,6 +390,7 @@ export type WireTypeName =
   | "PutRuleRequest"
   | "Range"
   | "ReadFileRequest"
+  | "ReadMCPResourceRequest"
   | "ReadMode"
   | "ReadPluginLocaleRequest"
   | "ReadinessState"
@@ -2429,6 +2435,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["historyId", "sessionId"]),
+  ListMCPResourcesRequest: object({
+    from: text(),
+    server: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
+  }, ["server"]),
   ListMCPServersRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
     limit: allOf([integer(), minimum("1"), maximum("500")]),
@@ -2760,6 +2770,47 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["args", "executable", "transport"]),
     ]),
   ]),
+  MCPResource: allOf([
+    object({
+      bytes: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
+      description: text(),
+      mediaType: text(),
+      name: text(),
+      title: text(),
+      uri: allOf([text(), minLength(1)]),
+      uriTemplate: allOf([text(), minLength(1)]),
+    }, ["name"]),
+    anyOf([fields({}, ["uri"]), fields({}, ["uriTemplate"])]),
+    ifThen(
+      fields({}, ["uriTemplate"]),
+      fields({
+        bytes: absent(),
+        uri: absent(),
+      }, []),
+    ),
+  ]),
+  MCPResourceContent: allOf([
+    object({
+      data: text(),
+      mediaType: allOf([text(), minLength(1)]),
+      text: text(),
+      uri: text(),
+    }, ["uri"]),
+    anyOf([fields({}, ["text"]), fields({}, ["data"])]),
+    ifThen(
+      fields({}, ["text"]),
+      fields({
+        data: absent(),
+      }, []),
+    ),
+  ]),
+  MCPResourceContents: object({
+    contents: array(ref(() => CHECKS.MCPResourceContent)),
+  }, ["contents"]),
+  MCPResources: object({
+    next: text(),
+    resources: array(ref(() => CHECKS.MCPResource)),
+  }, ["resources"]),
   MCPServer: allOf([
     object({
       connection: ref(() => CHECKS.MCPConnection),
@@ -3966,6 +4017,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, []),
     ),
   ]),
+  ReadMCPResourceRequest: object({
+    server: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
+    uri: allOf([text(), minLength(1)]),
+  }, ["server", "uri"]),
   ReadMode: enumOf(["text", "raw"]),
   ReadPluginLocaleRequest: object({
     installationId: allOf([text(), pattern("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"), pattern("[1-9a-f]")]),
@@ -5676,6 +5731,8 @@ const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "mcp.reconnect": ref(() => CHECKS.MCPServerTarget),
   "mcp.authorize": ref(() => CHECKS.MCPServerTarget),
   "mcp.authorization": ref(() => CHECKS.MCPAuthorizationRequest),
+  "mcp.resources": ref(() => CHECKS.ListMCPResourcesRequest),
+  "mcp.readResource": ref(() => CHECKS.ReadMCPResourceRequest),
   "host.openRealm": ref(() => CHECKS.OpenRealmRequest),
   "host.acquire": ref(() => CHECKS.AcquireComponentRequest),
   "host.seal": ref(() => CHECKS.SealRealmRequest),
@@ -5819,6 +5876,8 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "mcp.reconnect": ref(() => CHECKS.MCPServer),
   "mcp.authorize": ref(() => CHECKS.MCPAuthorization),
   "mcp.authorization": ref(() => CHECKS.MCPAuthDetail),
+  "mcp.resources": ref(() => CHECKS.MCPResources),
+  "mcp.readResource": ref(() => CHECKS.MCPResourceContents),
   "host.openRealm": ref(() => CHECKS.RealmOpened),
   "host.acquire": ref(() => CHECKS.Use),
   "host.seal": ref(() => CHECKS.RealmClosure),

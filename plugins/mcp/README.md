@@ -52,6 +52,11 @@ user to open a page instead, which Flame refuses. Use a managed credential for
 what the server needs. Runtime describes what happens
 [when the connection ends first](../../runtime/README.md#instructions-and-installed-packages).
 
+## Resources of a server
+
+The [MCP resources](../mcp-resources/README.md) plugin lets the agent read what a
+server offers besides its Tools, such as files and records.
+
 ## Directory and recovery
 
 A directory change carries the exact server name, expected revision, launch

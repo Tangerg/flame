@@ -22,7 +22,8 @@ func newConnections(ctx, lifetime context.Context, oauthSessions oauthSessionSto
 		return nil, errors.New("mcp: oauth session store is required")
 	}
 	c := &connections{lifetime: lifetime, oauthSessions: oauthSessions,
-		sessions: make(map[*sdk.ClientSession]*ownedSession), calls: make(map[*openCall]struct{})}
+		sessions: make(map[*sdk.ClientSession]*ownedSession),
+		calls:    make(map[*openCall]struct{}), readings: make(map[*sdk.ClientSession]int)}
 	c.client = newClient(c.toolListChanged, c.elicit)
 	if err := c.cancellationErr(ctx); err != nil {
 		return nil, err

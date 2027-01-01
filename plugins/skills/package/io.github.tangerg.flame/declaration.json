@@ -41,6 +41,23 @@
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "Skills",
       "material": "skills"
+    },
+    {
+      "id": "skill-commands",
+      "title": "Skill commands",
+      "localizedTitles": {
+        "zh": "技能命令",
+        "zh-TW": "技能命令",
+        "de": "Skill-Befehle",
+        "fr": "Commandes des Skills",
+        "es": "Comandos de Skills",
+        "ja": "スキルのコマンド",
+        "ko": "스킬 명령"
+      },
+      "scope": "client",
+      "placement": "composerToolbar",
+      "entry": "io.github.tangerg.flame/components/component.js",
+      "export": "SkillCommands"
     }
   ],
   "contributions": [

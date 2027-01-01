@@ -182,7 +182,7 @@ func (c *Cancellations) begin(
 	if !first {
 		return cancellation
 	}
-	c.segments.publications.publishRunMoved(sessionID, runID)
+	c.segments.publications.publishRunsMoved(sessionID, runID)
 	started := c.segments.tasks.Start(ctx, func(ctx context.Context) {
 		defer close(cancellation.settled)
 		err := c.cancel(ctx, runID, reason)
@@ -194,7 +194,7 @@ func (c *Cancellations) begin(
 		if err != nil {
 			slog.ErrorContext(ctx, "runs: cancellation failed", telemetry.RunID(runID), telemetry.Error(err))
 			cancellation.err = err
-			c.segments.publications.publishRunMoved(sessionID, runID)
+			c.segments.publications.publishRunsMoved(sessionID, runID)
 			failed()
 		}
 	})

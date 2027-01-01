@@ -74,7 +74,7 @@ func (s *segmentPump) publishCommitted(p routedProjection) {
 		pub.fileChanges(*p.fileChange)
 	}
 	if commit != nil && commit.EndsRun() {
-		pub.publishRunMoved(s.spec.SessionID, p.route.runID)
+		pub.publishRunsMoved(s.spec.SessionID, p.route.runID)
 		if commit.ChargesGoal() {
 			pub.publishGoalMoved(s.spec.SessionID)
 		}

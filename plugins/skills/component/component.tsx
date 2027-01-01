@@ -31,6 +31,8 @@ import { es } from "./locales/es";
 import { fr } from "./locales/fr";
 import { de } from "./locales/de";
 
+export { SkillCommands } from "./commands";
+
 const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 const LISTS = { available: Available, proposals: Proposals, library: Library };
 

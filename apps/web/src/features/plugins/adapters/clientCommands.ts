@@ -100,10 +100,14 @@ export function createComposerSlashCommandRegistration(
   const source = packageId(component.installationId);
   return ({ command, description, starter, run }) => {
     signal.throwIfAborted();
-    if (!/^\/[a-z][a-z0-9-]*$/.test(command) || !description.trim()) {
+    if (!/^\/[^\s/]+$/.test(command) || !description.trim()) {
       throw new Error("A composer command requires a slash name and a description.");
     }
-    const suggestion = { description: { text: description }, starter: starter === true };
+    const suggestion = {
+      command,
+      description: { text: description },
+      starter: starter === true,
+    };
     const contribution = lifetime.add(
       SLASH_COMMAND,
       run
@@ -118,7 +122,7 @@ export function createComposerSlashCommandRegistration(
             },
           }
         : suggestion,
-      { key: command },
+      { id: clientCommandId(component.installationId, component.componentId, command) },
     );
     const stop = () => {
       signal.removeEventListener("abort", stop);

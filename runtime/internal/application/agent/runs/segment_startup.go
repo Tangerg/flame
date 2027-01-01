@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
@@ -105,9 +107,9 @@ func (s *segmentStartup) activate(requestContext context.Context) error {
 		spec.staged.transfer()
 	}
 	s.markSegmentsStarted()
-	if spec.restoresSegments() {
-		s.segments.publications.publishRunMoved(spec.SessionID, spec.RunID)
-	}
+	// An observer cannot place the text of a Run that it does not know as running,
+	// so the Runs are announced before they can produce any.
+	s.segments.publications.publishRunsMoved(spec.SessionID, slices.Collect(maps.Keys(s.routes.byRunID))...)
 	if root, opened := spec.Opening.(rootOpening); opened {
 		s.segments.namer.NameSession(s.taskContext, Opened{
 			SessionID: spec.SessionID, RunID: spec.RunID, Workspace: spec.Workspace, UserText: root.OpeningUserText,

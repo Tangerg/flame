@@ -2,6 +2,8 @@ package runtimebinding
 
 import (
 	"context"
+	"slices"
+	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -25,6 +27,7 @@ func (c *Connection) Discover(ctx context.Context, workspaceID string) (protocol
 	if err := requireUniqueIdentities("list discovered skills", items, func(skill protocol.Skill) string { return skill.Name }); err != nil {
 		return protocol.Discovered{}, err
 	}
+	slices.SortFunc(items, func(a, b protocol.Skill) int { return strings.Compare(a.Name, b.Name) })
 	catalog.Data = items
 	return catalog, nil
 }

@@ -94,7 +94,6 @@ func (o *Openings) Compact(ctx context.Context, cmd CompactCommand) error {
 	}); err != nil {
 		return o.resolveOpeningError(ctx, sess.ID(), err)
 	}
-	o.segments.publications.publishRunMoved(sess.ID(), input.RunID)
 	return nil
 }
 

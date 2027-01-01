@@ -75,6 +75,8 @@ export const WIRE_SAMPLES: readonly WireSample[] = [
   { file: "skillProposal.json", shape: "SkillProposal" },
   { file: "mcpAuthorization.json", shape: "MCPAuthorization" },
   { file: "mcpServer.json", shape: "MCPServer" },
+  { file: "method.mcp.resources.resp.json", shape: "MCPResources" },
+  { file: "method.mcp.readResource.resp.json", shape: "MCPResourceContents" },
   { file: "method.hooks.list.resp.json", shape: "Hooks" },
   { file: "goal.json", shape: "Goal" },
   { file: "failureData.json", shape: "FailureData" },

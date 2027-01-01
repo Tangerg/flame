@@ -290,7 +290,6 @@ func (o *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 	if err != nil {
 		return StartResult{}, o.resolveOpeningError(ctx, sess.ID(), err)
 	}
-	o.segments.publications.publishRunMoved(sess.ID(), runID)
 	return StartResult{
 		RunID: runID,
 		Wait:  owner.waitRoot,

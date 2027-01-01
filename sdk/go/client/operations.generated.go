@@ -242,6 +242,12 @@ func (c *Client) AuthorizeMCPServer(ctx context.Context, request protocol.MCPSer
 func (c *Client) GetMCPAuthorization(ctx context.Context, request protocol.MCPAuthorizationRequest) (*protocol.MCPAuthDetail, error) {
 	return c.invoke[protocol.MCPAuthorizationRequest, *protocol.MCPAuthDetail](ctx, "mcp.authorization", request, protocol.CommandOptions{})
 }
+func (c *Client) ListMCPResources(ctx context.Context, request protocol.ListMCPResourcesRequest) (*protocol.MCPResources, error) {
+	return c.invoke[protocol.ListMCPResourcesRequest, *protocol.MCPResources](ctx, "mcp.resources", request, protocol.CommandOptions{})
+}
+func (c *Client) ReadMCPResource(ctx context.Context, request protocol.ReadMCPResourceRequest) (*protocol.MCPResourceContents, error) {
+	return c.invoke[protocol.ReadMCPResourceRequest, *protocol.MCPResourceContents](ctx, "mcp.readResource", request, protocol.CommandOptions{})
+}
 func (c *Client) OpenRealm(ctx context.Context, request protocol.OpenRealmRequest, options protocol.CommandOptions) (*protocol.RealmOpened, error) {
 	return c.invoke[protocol.OpenRealmRequest, *protocol.RealmOpened](ctx, "host.openRealm", request, options)
 }

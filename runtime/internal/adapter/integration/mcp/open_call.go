@@ -273,6 +273,8 @@ func (c *connections) askingCall(session *sdk.ClientSession) (*openCall, error) 
 		}
 	}
 	switch {
+	case c.readings[session] > 0:
+		return nil, errors.New("mcp: resources are being read, and the request does not say whether a call asks the user")
 	case len(running) == 1:
 		return running[0], nil
 	case len(running) == 0 && len(asking) == 1:

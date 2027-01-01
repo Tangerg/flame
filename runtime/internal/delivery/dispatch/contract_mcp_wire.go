@@ -36,6 +36,14 @@ func registerMCPConditions(s *Shapes) {
 		{When: whenPresent("server"), Required: []string{"version"}},
 		{When: whenPresent("draft"), Forbidden: []string{"server", "version"}},
 	}})
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.MCPResource](), Rules: []ConditionalRule{
+		{RequiredAny: []string{"uri", "uriTemplate"}},
+		{When: whenPresent("uriTemplate"), Forbidden: []string{"uri", "bytes"}},
+	}})
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.MCPResourceContent](), Rules: []ConditionalRule{
+		{RequiredAny: []string{"text", "data"}},
+		{When: whenPresent("text"), Forbidden: []string{"data"}},
+	}})
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.MCPAuthDetail](), Rules: []ConditionalRule{
 		{When: whenPresent("authorizationUrl"), AllowedValues: []AllowedValueSet{{Field: "attempt.state", Values: []string{string(protocol.MCPAuthorizationAuthorizing)}}}},
 	}})
@@ -60,6 +68,14 @@ func registerMCPValues(s *Shapes) {
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.MCPServerTarget](), Constraints: []FieldConstraint{server, version}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListMCPServersRequest](), Constraints: []FieldConstraint{server}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.TestMCPServerRequest](), Constraints: []FieldConstraint{server, version}})
+	nonEmpty[protocol.MCPResourceContent](s, "mediaType")
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.MCPResource](), Constraints: []FieldConstraint{
+		{Field: "uri", Kind: ConstraintNonEmpty}, {Field: "uriTemplate", Kind: ConstraintNonEmpty}, wideField("bytes"),
+	}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListMCPResourcesRequest](), Constraints: []FieldConstraint{server}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ReadMCPResourceRequest](), Constraints: []FieldConstraint{
+		server, {Field: "uri", Kind: ConstraintNonEmpty},
+	}})
 	maxHandshake := FieldConstraint{Field: "handshakeMs", Kind: ConstraintMaximum, Limit: duration.MaxMilliseconds}
 	positive := FieldConstraint{Field: "handshakeMs", Kind: ConstraintPositive}
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.MCPServerDraft](), Constraints: []FieldConstraint{name, positive, maxHandshake}})

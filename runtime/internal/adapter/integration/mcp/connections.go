@@ -123,6 +123,7 @@ type connections struct {
 	shutdownState *teardown
 	sessions      map[*sdk.ClientSession]*ownedSession
 	calls         map[*openCall]struct{}
+	readings      map[*sdk.ClientSession]int
 	retirements   map[*teardown]struct{}
 
 	oauthSessions oauthSessionStore

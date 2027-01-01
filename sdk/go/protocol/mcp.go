@@ -145,3 +145,43 @@ type MCPAuthDetail struct {
 type MCPAuthorizationRequest struct {
 	AttemptID string `json:"attemptId"`
 }
+
+// MCPResource is something that a server offers to read. Its URITemplate stands
+// for many of them, and a URI for one.
+type MCPResource struct {
+	URI         string `json:"uri,omitempty"`
+	URITemplate string `json:"uriTemplate,omitempty"`
+	Name        string `json:"name"`
+	Title       string `json:"title,omitempty"`
+	Description string `json:"description,omitempty"`
+	MediaType   string `json:"mediaType,omitempty"`
+	Bytes       string `json:"bytes,omitempty"`
+}
+
+// ListMCPResourcesRequest starts From the Next of an earlier part.
+type ListMCPResourcesRequest struct {
+	Server string `json:"server"`
+	From   string `json:"from,omitempty"`
+}
+
+// MCPResources is a part of what a server offers. The server decides how long a
+// part is and where the next one starts. The last part holds the templates.
+type MCPResources struct {
+	Resources []MCPResource `json:"resources"`
+	Next      string        `json:"next,omitempty"`
+}
+type ReadMCPResourceRequest struct {
+	Server string `json:"server"`
+	URI    string `json:"uri"`
+}
+
+// MCPResourceContent is one part of a resource. A directory can have many.
+type MCPResourceContent struct {
+	URI       string  `json:"uri"`
+	MediaType string  `json:"mediaType,omitempty"`
+	Text      *string `json:"text,omitzero"`
+	Data      []byte  `json:"data,omitzero"`
+}
+type MCPResourceContents struct {
+	Contents []MCPResourceContent `json:"contents"`
+}

@@ -96,6 +96,7 @@ var (
 	goalOperation                 = exclusiveSlot("goal change")
 	compactionOperation           = exclusiveSlot("compaction request")
 	skillOperation                = exclusiveSlot("skill request")
+	offeredSkillsOperation        = latestSlot()
 	mcpOperation                  = exclusiveSlot("MCP request")
 	mcpAuthorizationOperation     = exclusiveSlot("sign-in")
 	pluginViewsOperation          = latestSlot()

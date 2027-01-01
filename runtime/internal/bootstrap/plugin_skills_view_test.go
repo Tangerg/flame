@@ -115,17 +115,17 @@ func TestSkillReviewStaysWithItsOriginalProvider(t *testing.T) {
 		t.Fatalf("source switch merged independent proposals: %+v", originals)
 	}
 
-	if len(installed.Details.Components) != 1 {
+	if len(installed.Details.Components) == 0 {
 		t.Fatalf("Skills admission: %+v", installed.Selected)
 	}
-	component := installed.Details.Components[0]
-	resource := protocol.PluginAssetRequest{
-		ReleaseID:   selectedRelease(installed.PluginInstallation),
-		ComponentID: component.ID, Path: component.Entry,
-	}
-	r.requireComponentModule(resource)
-	if component.ContributionID != "" || component.Scope != "client" {
-		t.Fatal("the independent Skills view requires a live backend")
+	for _, component := range installed.Details.Components {
+		r.requireComponentModule(protocol.PluginAssetRequest{
+			ReleaseID:   selectedRelease(installed.PluginInstallation),
+			ComponentID: component.ID, Path: component.Entry,
+		})
+		if component.ContributionID != "" || component.Scope != "client" {
+			t.Fatalf("component %s requires a live backend", component.ID)
+		}
 	}
 	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable"))
 	r.mustFail(delivery.SkillsReview, reviewSkill(outstanding, protocol.SkillApprove), "approve-disabled-source", protocol.ErrPluginUnavailable)

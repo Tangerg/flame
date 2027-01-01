@@ -938,6 +938,10 @@ session. An answer that never left opens again in its form for you to submit.
   `deny` remembers a decision about all its calls.
 - `/plugin-restart <plugin>` starts the program of a plugin again. It takes the
   plugin's title, package name or installation ID.
+- `/<skill> <task>` asks the agent to follow a Skill that it can load in this
+  folder. The `/` menu and the command palette list those Skills by name and
+  complete a part of it. The message goes to the agent like any other, so it
+  also steers a running turn or waits in the queue. Commands keep their names.
 - `/skills <name>` reads the selected Skill document. `/utility default` uses the Runtime default
   and `/utility <provider/model>` selects an exact utility model.
 - `/feedback` selects the latest finished reply once. Repeating an unresolved

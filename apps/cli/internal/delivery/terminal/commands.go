@@ -18,8 +18,10 @@ type registeredCommand struct {
 	shortcut  string
 	category  string
 	arguments extensions.Arguments
-	run       func(string, func())
-	evaluate  func(*app) extensions.CommandAvailability
+	// run is nil for a name that means something to the agent, which reads it in
+	// the message.
+	run      func(string, func())
+	evaluate func(*app) extensions.CommandAvailability
 }
 
 func (r registeredCommand) availability(host *app) (availability extensions.CommandAvailability) {
@@ -56,6 +58,18 @@ func (c *commandCatalog) add(owner string, descriptor extensions.CommandDescript
 func (c *commandCatalog) lookup(identity string) (base.Command, bool) {
 	command, _, found := c.index.Lookup(identity)
 	return command, found
+}
+
+// forAgent reports that a message starting with the name goes to the agent.
+func (c *commandCatalog) forAgent(name string) bool {
+	_, command, found := c.index.Lookup(name)
+	return found && command.run == nil
+}
+
+// parse reads a draft that runs a command instead of going to the agent.
+func (c *commandCatalog) parse(draft string) (name, argument string, ok bool) {
+	name, argument, ok = parseSlashCommand(draft)
+	return name, argument, ok && !c.forAgent(name)
 }
 
 const (
@@ -241,6 +255,7 @@ func (a *app) registerCommands() {
 		}
 		a.extensions.registerCommands(&a.commands)
 		a.screens.plugins.registerViewCommands(a)
+		a.screens.skills.registerCommands(&a.commands)
 	})
 }
 
@@ -328,7 +343,7 @@ func (a *app) pendingDraft() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if _, _, command := parseSlashCommand(message.Text); command {
+	if _, _, command := a.commands.parse(message.Text); command {
 		return len(message.Attachments) != 0, nil
 	}
 	return !message.IsEmpty(), nil

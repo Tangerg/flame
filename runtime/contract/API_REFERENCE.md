@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.363eb97eeecfab95c1f2ced33e7aab3a2b7ca8ba5090bd050381c71f529c0346` · 133 methods
+Protocol `flame.rpc.ae33ba5e3085594f5f17be56ca3f9b14d8c05d7d318702a1d1587ba66360d977` · 135 methods
 
 ## Methods
 
@@ -90,6 +90,8 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `mcp.reconnect` | command | unary | ownerRuntime | none | — | `mcp` | `not_found`, `server_disabled`, `launch_forbidden`, `secret_invalid`, `endpoint_forbidden`, `capability_unavailable`, `version_conflict` |
 | `mcp.authorize` | command | unary | ownerRuntime | none | — | `mcp` | `plugin_refused`, `not_found`, `auth_in_progress`, `auth_unsupported`, `capability_unavailable`, `version_conflict` |
 | `mcp.authorization` | query | unary | none | none | — | `mcp` | `auth_expired`, `capability_unavailable` |
+| `mcp.resources` | query | unary | none | none | — | `mcp` | `not_found`, `server_disabled`, `server_busy`, `server_refused`, `capability_unavailable` |
+| `mcp.readResource` | query | unary | none | none | — | `mcp` | `not_found`, `server_disabled`, `server_busy`, `server_refused`, `capability_unavailable` |
 | `host.openRealm` | command | unary | ownerRuntime | none | — | `plugins` | `realm_invalid`, `recovery_required`, `capability_unavailable` |
 | `host.acquire` | command | unary | ownerRuntime | none | — | `plugins` | `realm_invalid`, `recovery_required`, `component_invalid`, `binding_stale`, `capability_unavailable` |
 | `host.seal` | command | unary | ownerRuntime | none | — | `plugins` | `realm_invalid`, `recovery_required`, `capability_unavailable` |
@@ -256,6 +258,7 @@ All RPC operations inherit `common` failures. Requests carrying `_command` also 
 | `server_busy` | -32010 | `lookup` | method |
 | `server_disabled` | -32010 | `review` | method |
 | `server_exists` | -32010 | `fix` | method |
+| `server_refused` | -32010 | `review` | method |
 | `server_unavailable` | -32007 | `wait` | common |
 | `session_busy` | -32010 | `wait` | method |
 | `shell_running` | -32010 | `wait` | method |
@@ -946,6 +949,13 @@ TypeScript validator from this single registry projection.
 | `ListMCPServersRequest` | `server` | `pattern("^[a-z0-9][a-z0-9._-]{0,31}$")` |
 | `TestMCPServerRequest` | `server` | `pattern("^[a-z0-9][a-z0-9._-]{0,31}$")` |
 | `TestMCPServerRequest` | `version` | `nonEmpty` |
+| `MCPResourceContent` | `mediaType` | `nonEmpty` |
+| `MCPResource` | `uri` | `nonEmpty` |
+| `MCPResource` | `uriTemplate` | `nonEmpty` |
+| `MCPResource` | `bytes` | `pattern("^(0|[1-9][0-9]*)$")` |
+| `ListMCPResourcesRequest` | `server` | `pattern("^[a-z0-9][a-z0-9._-]{0,31}$")` |
+| `ReadMCPResourceRequest` | `server` | `pattern("^[a-z0-9][a-z0-9._-]{0,31}$")` |
+| `ReadMCPResourceRequest` | `uri` | `nonEmpty` |
 | `MCPServerDraft` | `name` | `pattern("^[a-z0-9][a-z0-9._-]{0,31}$")` |
 | `MCPServerDraft` | `handshakeMs` | `positive` |
 | `MCPServerDraft` | `handshakeMs` | `maximum(9223372036854)` |
@@ -1300,6 +1310,8 @@ available. Refusal is `capability_unavailable` — never a silent downgrade.
 | `mcp.reconnect` | always | `mcp` |
 | `mcp.authorize` | always | `mcp` |
 | `mcp.authorization` | always | `mcp` |
+| `mcp.resources` | always | `mcp` |
+| `mcp.readResource` | always | `mcp` |
 | `host.openRealm` | always | `plugins` |
 | `host.acquire` | always | `plugins` |
 | `host.seal` | always | `plugins` |

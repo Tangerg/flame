@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
+	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -16,6 +18,48 @@ const instructionsSectionTitle = "Instructions"
 type skillScreens struct {
 	screenHost
 	service Skills
+	// offered are the skills that the agent can load in this workspace.
+	offered        []protocol.Skill
+	offeredChanged func()
+}
+
+func (s *skillScreens) follow() {
+	workspace := s.session.Workspace
+	s.tasks.application(offeredSkillsOperation,
+		retry.UntilReached(func(ctx context.Context) (protocol.Discovered, error) {
+			if !workspace.IsAvailable() {
+				return protocol.Discovered{}, nil
+			}
+			return s.service.Discover(ctx, workspace.ID)
+		}),
+		func(discovered protocol.Discovered, err error) {
+			if s.session.Workspace != workspace {
+				return
+			}
+			if err != nil {
+				warnFailed(s, "read the skills", err)
+				return
+			}
+			s.offered = discovered.Data
+			s.offeredChanged()
+		},
+	)
+}
+
+// registerCommands comes last, so that no skill of a project takes the name of a
+// command.
+func (s *skillScreens) registerCommands(catalog *commandCatalog) {
+	for _, skill := range s.offered {
+		if _, taken := catalog.lookup(skill.Name); taken {
+			continue
+		}
+		if err := catalog.add(extensions.HostNamespace, extensions.CommandDescriptor{
+			Name: skill.Name, Title: statusLineText(skill.Description), Category: commandCategorySkillUse,
+			Arguments: extensions.Optional("[what to do]"),
+		}, "", nil, nil); err != nil {
+			s.warn(err.Error())
+		}
+	}
 }
 
 func (s *skillScreens) ShowDiscoveredSkills(name string) {

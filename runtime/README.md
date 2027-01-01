@@ -874,7 +874,8 @@ descriptions alongside the deferred Tools. The model can call
 path directly. Use `search_tools` to discover `list_skills` for the full
 directory. All three readers use the same selected
 sources. Only an explicit read puts instructions or resource content in
-the conversation.
+the conversation. A user message that names a Skill as `/name` asks the model
+to load it. Runtime records the message as it was written.
 
 A waiting Run keeps the selected source of each name. Recovery opens only
 those libraries and installed releases. A replacement directory at the same
@@ -1047,6 +1048,12 @@ An open call lives in the connection. When Runtime, the connection or the Run
 ends first, the call ends unfinished and may have taken effect in part. Runtime
 asks for no secrets and opens no address on behalf of a server, and it never
 repeats a call on the server's request for load shedding.
+
+`mcp.resources` lists what an enabled server offers to read, and `mcp.readResource`
+reads one resource. The server decides the length of a list, so pass the returned
+`next` as `from` to go on. Templates follow the last resource. `server_refused`
+carries the error that the server answered with. `server_unavailable` means that it
+gave no answer.
 
 Use separate command keys for `host.openRealm`, `host.acquire` and
 `host.seal`. Keep the issued realm credential private. Frame control calls

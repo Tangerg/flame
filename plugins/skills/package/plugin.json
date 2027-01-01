@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "flame.skills",
-  "version": "5.2.0",
+  "version": "5.3.0",
   "description": "Learns skills from past work and uses them once you approve.",
   "extensions": {
     "io.github.tangerg.flame": {
