@@ -16,39 +16,29 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 )
 
+func openScheduleTool(t *testing.T, call chat.ToolCall) (*poMCPRuntime, *installedFixture) {
+	t.Helper()
+	cfg := testRuntimeConfig(t)
+	cfg.approvalMode = approval.ModeYolo
+	cfg.modelProviders = scriptedProviders{model: chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+		if len(request.Tools) == 0 {
+			return completedTextResponse("Schedule"), nil
+		}
+		return nextScriptedCall(request, "Done.", call)
+	})}
+	r := poMCPOpen(t, cfg)
+	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
+	r.awaitTool(installed.ID, call.Name)
+	return r, installed
+}
+
 func TestScheduleModelToolCommitsToBackendAndInvalidatesHumanReads(t *testing.T) {
-	const name = "schedules_create"
 	folder := t.TempDir()
 	args := generatedJSON(t, map[string]any{
 		"title": "model-owned schedule", "instructions": "inspect progress", "cron": "0 0 1 1 *",
 		"locator": protocol.Locator{Kind: protocol.LocatorHostPath, Path: folder},
 	})
-	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
-		if len(request.Tools) == 0 {
-			return completedTextResponse("schedule"), nil
-		}
-		for _, message := range request.Messages {
-			for _, part := range message.Parts {
-				if part.ToolResult != nil && part.ToolResult.Name == name {
-					return completedTextResponse("scheduled"), nil
-				}
-			}
-		}
-		call := loadToolsCall("discover", name)
-		for _, definition := range request.Tools {
-			if definition.Name == name {
-				call = chat.ToolCall{ID: "create", Name: name, Arguments: string(args.Bytes())}
-			}
-		}
-		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
-		return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
-	})
-	cfg := testRuntimeConfig(t)
-	cfg.modelProviders = scriptedProviders{model: model}
-	cfg.approvalMode = approval.ModeYolo
-	r := poMCPOpen(t, cfg)
-	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
-	r.awaitTool(installed.ID, "schedules_list")
+	r, installed := openScheduleTool(t, chat.ToolCall{ID: "create", Name: "schedules_create", Arguments: args.String()})
 	waitForChange := watchPluginData(r, installed.source("schedules-provider"))
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Schedule from model"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 	r.runText(session.ID, "Create a recurring progress inspection.", fixtureCommandKey("schedule-tool-start"))
@@ -60,6 +50,41 @@ func TestScheduleModelToolCommitsToBackendAndInvalidatesHumanReads(t *testing.T)
 		t.Fatalf("model Tool selected the wrong workspace: %+v", page.Rows[0])
 	}
 	waitForChange()
+}
+
+func TestListingSchedulesLeavesHumanReadersCurrent(t *testing.T) {
+	const name = "schedules_list"
+	r, installed := openScheduleTool(t, chat.ToolCall{ID: "list", Name: name, Arguments: "{}"})
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{}, fixtureCommandKey("schedule query")).(*protocol.SessionInfo)
+	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
+	defer cancel()
+	_, events, err := r.api.subscribe[*protocol.CatalogStart, protocol.CatalogEvent](ctx, "runtime.watch", protocol.WatchRuntimeRequest{
+		Topics: []protocol.Topic{{Name: protocol.TopicContribution, Source: new(installed.source("schedules-provider"))}, {Name: protocol.TopicSessions}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := awaitBoundary(t, r.startText(session.ID, "List my schedules.", fixtureCommandKey("list schedules")), "the schedule query")
+	if !slices.ContainsFunc(view.Items.Data, func(item protocol.Item) bool {
+		return item.Body.Tool != nil && item.Body.Tool.Name == name && item.State == protocol.ItemSettled
+	}) {
+		t.Fatal("the model did not receive the list of schedules")
+	}
+
+	// The next commit marks the end of the query's events on this stream.
+	next := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{}, fixtureCommandKey("after the query")).(*protocol.SessionInfo)
+	for event, err := range events {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if event.Affects(protocol.TopicContribution) {
+			t.Fatal("listing schedules told human readers their schedules had changed")
+		}
+		if event.SessionID() == next.ID {
+			return
+		}
+	}
+	t.Fatal("the session following the query was not announced")
 }
 
 func TestMemoryKeepsItsPrivateFactsWhileDisabledAndAfterRemoval(t *testing.T) {

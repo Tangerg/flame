@@ -613,6 +613,9 @@ concerns candidate and selection changes, and each domain publishes its own
 catalog changes. A contribution subscription stays bound to its captured
 installation, release and contribution. Runtime rechecks that endpoint
 when the installation changes, even without a component.
+After a model calls a command Tool, Runtime invalidates the backend's
+contributions even if the outcome is unknown. Query Tools do not invalidate
+contributions.
 A backend can read through its bound providers. A change to their data or
 to the binding invalidates the consumer's own contribution topics. For
 example, editing a chart invalidates research views that read its revision.
