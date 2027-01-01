@@ -286,11 +286,7 @@ func (i *interactionSession) validateCapturedTools(inspection scoperun.TreeInspe
 			if err != nil {
 				return err
 			}
-			identity, err := toolInvocationID(invocation)
-			if err != nil {
-				return err
-			}
-			if invocation.Reference().Process != inspection.Root || identity.String() != metadata.Start.CallID {
+			if invocation.Reference().Process != inspection.Root || !metadata.matchesReceipt(invocation) {
 				return errors.New("execution: retained request differs from its captured attribution")
 			}
 		}

@@ -39,7 +39,7 @@ func (s settledCall) failure() *tool.Failure {
 }
 
 func (s settledCall) identity() (runs.InvocationID, error) {
-	return logicalToolCallID(s.process, s.sequence, s.entry.ToolCallIndex, s.entry.Call.ID, s.entry.Call.Name)
+	return logicalToolCallID(s.process, s.sequence, s.entry.ToolCallIndex)
 }
 
 // settledCalls reads the results a change brings to members that are still

@@ -45,7 +45,7 @@ func (i *interactionSession) retainedToolReceipt(request scoperun.EffectRequest)
 		return toolCallCapture{}, nil, nil
 	}
 	owner := deployments.layers[request.ProgramRef()].capturedTool(metadata.Start)
-	if owner == nil || request.ID() != *metadata.Receipt {
+	if owner == nil || !metadata.matchesReceipt(invocation) {
 		return toolCallCapture{}, nil, errors.New("execution: tool receipt source differs from the captured tool")
 	}
 	return metadata.toolCallCapture, owner, nil

@@ -38,7 +38,7 @@ func (r *reducer) park(requests []MemberInterruption) (parkedMember, error) {
 	p.drained = r.resume.remainingDrainedTools()
 	for _, ref := range started {
 		p.drained = append(p.drained, DrainedTool{
-			ItemID: ref.item.ID(), CallID: ref.callID, SourceCallID: ref.sourceCallID,
+			ItemID: ref.item.ID(), CallID: ref.start.CallID, SourceCallID: ref.start.SourceCallID,
 		})
 	}
 

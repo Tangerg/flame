@@ -1,6 +1,7 @@
 package runs
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"iter"
@@ -100,6 +101,8 @@ type ModelCallFailed struct {
 	Observation ModelObservation
 }
 
+// CallID identifies one position in the issuing process's model responses.
+// A continuation keeps that ID. SourceCallID belongs to the provider and can recur.
 type ToolCallStarted struct {
 	executionFactBase
 	CallID            string
@@ -113,6 +116,14 @@ type ToolCallStarted struct {
 	Title  string
 	Input  transcript.ToolInput
 	Effect toolcontract.Effect
+}
+
+// ComparePosition orders calls of the same member as proposed by the model.
+func (t ToolCallStarted) ComparePosition(other ToolCallStarted) int {
+	if order := cmp.Compare(t.ModelCallSequence, other.ModelCallSequence); order != 0 {
+		return order
+	}
+	return cmp.Compare(t.ToolCallIndex, other.ToolCallIndex)
 }
 
 func (t ToolCallStarted) invocation() transcript.ToolInvocation {

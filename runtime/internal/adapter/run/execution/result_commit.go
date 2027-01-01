@@ -69,6 +69,13 @@ type toolCallMetadata struct {
 	presentation *runs.ToolPresentation
 }
 
+func (t toolCallCapture) matchesReceipt(invocation interaction.ToolInvocation) bool {
+	call := invocation.ToolCall()
+	return *t.Receipt == invocation.Effect.ID() && t.ProcessID == invocation.Reference().Process &&
+		t.Start.ModelCallSequence == invocation.ModelCallSequence() && t.Start.ToolCallIndex == invocation.ToolCallIndex() &&
+		t.Start.SourceCallID == call.ID && t.Start.ToolName == call.Name
+}
+
 func (t toolCallCapture) validate() error {
 	if err := runs.ValidateMember(t.MemberID); err != nil {
 		return err
@@ -82,7 +89,7 @@ func (t toolCallCapture) validate() error {
 	if !t.ProcessID.Valid() || t.Start.ModelCallSequence == 0 || t.Start.SourceCallID == "" {
 		return errors.New("execution: invalid tool metadata attribution")
 	}
-	identity, err := logicalToolCallID(t.ProcessID, t.Start.ModelCallSequence, t.Start.ToolCallIndex, t.Start.SourceCallID, t.Start.ToolName)
+	identity, err := logicalToolCallID(t.ProcessID, t.Start.ModelCallSequence, t.Start.ToolCallIndex)
 	if err != nil || identity.String() != t.Start.CallID {
 		return errors.New("execution: tool metadata logical identity changed")
 	}

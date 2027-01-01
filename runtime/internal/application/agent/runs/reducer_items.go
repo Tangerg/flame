@@ -159,34 +159,21 @@ func (r *reducer) admitToolStart(e ToolCallStarted) error {
 	if err := validateToolCallSource(e.SourceCallID, e.Effect); err != nil {
 		return err
 	}
-	if _, duplicate := r.toolCallIDs[e.CallID]; duplicate {
-		return fmt.Errorf("tool call %q started more than once", e.CallID)
-	}
-	position := toolPosition{modelCallSequence: e.ModelCallSequence, toolCallIndex: e.ToolCallIndex}
-	if existing, duplicate := r.toolPositions[position]; duplicate {
-		return fmt.Errorf("tool call %q repeats model call %d tool call index %d already owned by %q", e.CallID, e.ModelCallSequence, e.ToolCallIndex, existing)
+	if r.tools[e.CallID] != nil {
+		return fmt.Errorf("tool call %q is already open", e.CallID)
 	}
 	return nil
 }
 
-func (r *reducer) openToolCall(e ToolCallStarted) (*openTool, error) {
+func (r *reducer) newToolCall(e ToolCallStarted) (*openTool, error) {
 	if err := r.admitToolStart(e); err != nil {
 		return nil, err
 	}
-	invocation := e.invocation()
-	item, err := r.reuseOrCreateToolItem(e.CallID, invocation)
+	item, err := r.reuseOrCreateToolItem(e.CallID, e.invocation())
 	if err != nil {
 		return nil, err
 	}
-	ref := &openTool{
-		callID: e.CallID, sourceCallID: e.SourceCallID, effect: e.Effect,
-		modelCallSequence: e.ModelCallSequence, toolCallIndex: e.ToolCallIndex,
-		item: item, attemptInvocation: invocation,
-	}
-	r.toolCallIDs[e.CallID] = struct{}{}
-	r.toolPositions[toolPosition{modelCallSequence: e.ModelCallSequence, toolCallIndex: e.ToolCallIndex}] = e.CallID
-	r.tools[e.CallID] = ref
-	return ref, nil
+	return &openTool{start: e, item: item}, nil
 }
 
 func (r *reducer) openToolItemID(callID string) (identity.ItemID, bool) {
@@ -198,7 +185,7 @@ func (r *reducer) openToolItemID(callID string) (identity.ItemID, bool) {
 }
 
 func (r *reducer) completeTool(out *reduction, ref *openTool, e ToolPresentation, finishedAt time.Time) error {
-	invocation := ref.attemptInvocation
+	invocation := ref.start.invocation()
 	invocation.Result = e.Result
 	var settlement transcript.Replacement
 	var err error
@@ -206,9 +193,9 @@ func (r *reducer) completeTool(out *reduction, ref *openTool, e ToolPresentation
 		if validateErr := e.Failure.Validate(); validateErr != nil {
 			return fmt.Errorf("tool %q failure: %w", invocation.Name, validateErr)
 		}
-		settlement, err = ref.item.FailToolCall(invocation, e.Offload, *e.Failure, ref.attemptStartedAt, finishedAt)
+		settlement, err = ref.item.FailToolCall(invocation, e.Offload, *e.Failure, ref.startedAt, finishedAt)
 	} else {
-		settlement, err = ref.item.CompleteToolCall(invocation, e.Offload, ref.attemptStartedAt, finishedAt)
+		settlement, err = ref.item.CompleteToolCall(invocation, e.Offload, ref.startedAt, finishedAt)
 	}
 	if err != nil {
 		return err

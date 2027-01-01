@@ -25,25 +25,16 @@ func modelInvocationID(invocation modelCallSource) (runs.InvocationID, error) {
 }
 
 func toolInvocationID(invocation interaction.ToolInvocation) (runs.InvocationID, error) {
-	call := invocation.ToolCall()
-	return logicalToolCallID(invocation.Reference().Process, invocation.ModelCallSequence(), invocation.ToolCallIndex(), call.ID, call.Name)
+	return logicalToolCallID(invocation.Reference().Process, invocation.ModelCallSequence(), invocation.ToolCallIndex())
 }
 
-func logicalToolCallID(
-	caller scoperun.ProcessID,
-	modelCallSequence uint64,
-	toolCallIndex uint32,
-	sourceID string,
-	name string,
-) (runs.InvocationID, error) {
+// Scope locates a proposal by position. The provider's ID and name describe
+// the proposal and must not give the same position another identity.
+func logicalToolCallID(caller scoperun.ProcessID, modelCallSequence uint64, toolCallIndex uint32) (runs.InvocationID, error) {
 	digest := sha256.New()
 	_, _ = digest.Write([]byte(caller.String()))
 	_, _ = digest.Write([]byte{0})
 	_, _ = digest.Write([]byte(strconv.FormatUint(modelCallSequence, 10)))
-	_, _ = digest.Write([]byte{0})
-	_, _ = digest.Write([]byte(sourceID))
-	_, _ = digest.Write([]byte{0})
-	_, _ = digest.Write([]byte(name))
 	return parsedInvocationID(toolInvocationNamespace, digest.Sum(nil), uint64(toolCallIndex))
 }
 

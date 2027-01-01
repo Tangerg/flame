@@ -277,6 +277,12 @@ the same open request and Item.
   call that the stopped process left open ends as unknown. A call that was
   answered keeps its answer and its usage, also when its Run is lost.
 
+The execution adapter identifies a Tool call by its Scope process, model call
+sequence and position in that response. A provider may reuse an ID. Recovery
+checks the original proposal and Effect against the captured call. The
+reducer holds only open calls. The commit admits one attempt per call and
+Segment, including proposals answered without dispatch.
+
 A completed Tool attempt owns one exact model result and its publication
 digest. The invocation and its Item settle together. Only one attempt per
 logical call can publish, even across resumed Segments. The last result

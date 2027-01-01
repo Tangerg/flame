@@ -1,7 +1,6 @@
 package execution
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -73,7 +72,7 @@ func (b runBindings) forgetCalls(parent scoperun.ProcessID) {
 // of its own.
 func newDelegateCall(child scoperun.ProcessID, sequence uint64, index uint32, call chat.ToolCall, arguments tool.Arguments) (*delegateCall, error) {
 	parent, _ := child.Parent()
-	id, err := logicalToolCallID(parent, sequence, index, call.ID, call.Name)
+	id, err := logicalToolCallID(parent, sequence, index)
 	if err != nil {
 		return nil, err
 	}
@@ -178,10 +177,7 @@ func (i *interactionSession) continuedDelegateTools() ([]runs.ExecutorEvent, err
 		if parent := strings.Compare(left.memberID, right.memberID); parent != 0 {
 			return parent
 		}
-		if call := cmp.Compare(left.start.ModelCallSequence, right.start.ModelCallSequence); call != 0 {
-			return call
-		}
-		return cmp.Compare(left.start.ToolCallIndex, right.start.ToolCallIndex)
+		return left.start.ComparePosition(right.start)
 	})
 	events := make([]runs.ExecutorEvent, len(reopened))
 	for index, value := range reopened {
