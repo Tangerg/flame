@@ -229,6 +229,7 @@ const styles = stylex.create({
     alignItems: "center",
     gap: layout.controlGap,
     minWidth: 0,
+    minHeight: layout.controlHeightSm,
   },
   footer: {
     display: "flex",
@@ -550,6 +551,7 @@ export function PanelSection({
   /** Leave it out while the section stands alone and the panel's title says it all. */
   title?: ReactNode;
   description?: ReactNode;
+  /** `false` keeps their room where they come and go. */
   actions?: ReactNode;
 }) {
   const Tag = useHeadingTag();
@@ -568,7 +570,7 @@ export function PanelSection({
             </Tag>
             {description && <Metadata>{description}</Metadata>}
           </div>
-          {actions && (
+          {actions != null && (
             <div {...stylex.props(styles.sectionActions)}>{actions}</div>
           )}
         </div>

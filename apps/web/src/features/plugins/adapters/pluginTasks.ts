@@ -1,6 +1,7 @@
 import type {
   ConfigurePluginRequest,
   PluginInstallation,
+  Release,
   Role,
   Source,
 } from "@flame/runtime-client/wire";
@@ -11,6 +12,7 @@ import {
   installationTarget,
   PACKAGES_KEY,
   PROVIDERS_KEY,
+  type InstalledPackage,
   type PackageOperations,
 } from "./packages";
 import type { Send } from "./trackedCommands";
@@ -21,6 +23,31 @@ export const DISTRIBUTION = "distribution";
 /** The catalog a plugin takes its updates from. */
 export const followedCatalog = ({ management, followCatalogId }: PluginInstallation) =>
   management === "distribution" ? DISTRIBUTION : (followCatalogId ?? null);
+
+const isUnset = (installation: InstalledPackage, id: string) =>
+  (installation.inputs[id]?.state ?? "unset") === "unset";
+
+/** The settings without which the plugin cannot be enabled. */
+export const missingSettings = (installation: InstalledPackage) =>
+  installation.release.inputs.filter(({ id, required }) => required && isUnset(installation, id));
+
+/**
+ * What has to be entered once another release is in use. A value stays only with
+ * a setting that both releases declare alike, and a secret not even then.
+ */
+export function settingsAfter(installation: InstalledPackage, next: Release) {
+  const left = next.inputs.filter(({ id, key, secret }) => {
+    const before = installation.release.inputs.find((input) => input.id === id);
+    const isSame = before?.key === key && before.secret === secret;
+    return !isSame || secret || isUnset(installation, id);
+  });
+  return {
+    /** The plugin cannot be enabled without them. */
+    needed: left.filter(({ required }) => required),
+    /** They have a value now. */
+    forgotten: left.filter(({ id }) => !isUnset(installation, id)),
+  };
+}
 
 /** The subject of an installation's commands until the plugin has an ID. */
 export const INSTALLING = "install";
@@ -126,6 +153,35 @@ export const acceptRelease = (
       : installation;
     await send(() => plugins.select({ ...installationTarget(current), release }));
   });
+
+/**
+ * Puts a release that comes with Flame in use. One that asks for settings again waits
+ * beside the release in use, where the two can be compared.
+ */
+export async function takeRelease(
+  operations: PackageOperations,
+  installation: InstalledPackage,
+  choice: PackageChoice,
+): Promise<"used" | "waits" | "refused"> {
+  let outcome: "used" | "waits" = "used";
+  const isDone = await change(operations, installation, async (send) => {
+    const { plugins } = operations;
+    const source = await preparePackageSource(operations, choice);
+    const { id: installationId, version } = installation;
+    const staged = await send(() => plugins.stage({ installationId, version, source }));
+    const release = staged.staged!.digest;
+    const next = await operations.track((signal) =>
+      plugins.release({ installationId, release }, signal),
+    );
+    const { needed, forgotten } = settingsAfter(installation, next);
+    if (needed.length + forgotten.length > 0) {
+      outcome = "waits";
+      return;
+    }
+    await send(() => plugins.select({ ...installationTarget(staged), release }));
+  });
+  return isDone ? outcome : "refused";
+}
 
 /** The staged release goes when the one in use is selected again. */
 export const discardRelease = (operations: PackageOperations, installation: PluginInstallation) =>

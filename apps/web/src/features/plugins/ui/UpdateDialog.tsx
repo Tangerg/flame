@@ -5,6 +5,7 @@ import type { PackageChoice } from "@/features/plugins/adapters/packageSource";
 import {
   acceptRelease,
   discardRelease,
+  settingsAfter,
   stageRelease,
 } from "@/features/plugins/adapters/pluginTasks";
 import type { CommandState } from "@/features/plugins/adapters/trackedCommands";
@@ -12,7 +13,7 @@ import { useLocale, useT } from "@/lib/i18n/index";
 import { failureText } from "@/lib/rpcErrors";
 import { CommandNotice } from "./CommandNotice";
 import { PackageSourceField } from "./PackageSourceField";
-import { labelIn, releaseChanges, settingsAfter, type ListedPlugin } from "./pluginPresentation";
+import { labelIn, releaseChanges, type ListedPlugin } from "./pluginPresentation";
 
 /** Compares the release that waits with the one in use, and puts it in its place. */
 export function UpdateDialog({
@@ -34,7 +35,7 @@ export function UpdateDialog({
   command: CommandState | undefined;
   finalFocus: FormDialogProps["finalFocus"];
   /** With settings to enter, the plugin is off until they are there. */
-  onDone(outcome: { version: string; needsSettings: boolean }): void;
+  onDone(outcome: { needsSettings: boolean }): void;
   onClose(): void;
 }) {
   const t = useT();
@@ -69,10 +70,9 @@ export function UpdateDialog({
   }
 
   async function accept() {
-    const { digest, packageVersion: version } = waiting!;
     setAgreed(plugin);
-    if (await acceptRelease(operations, installation, digest, { pause: needsSettings })) {
-      onDone({ version, needsSettings });
+    if (await acceptRelease(operations, installation, waiting!.digest, { pause: needsSettings })) {
+      onDone({ needsSettings });
     } else {
       setAgreed(undefined);
     }

@@ -106,6 +106,7 @@ export interface PackageOperations {
   plugins: Pick<
     FlameClient["plugins"],
     | "install"
+    | "release"
     | "stage"
     | "select"
     | "setManagement"

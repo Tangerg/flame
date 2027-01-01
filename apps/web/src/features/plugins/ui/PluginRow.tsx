@@ -14,18 +14,18 @@ import type { BackendState } from "@flame/runtime-client/wire";
 import type { PluginError } from "@/extensions/errors";
 import type { PackageOperations } from "@/features/plugins/adapters/packages";
 import {
+  missingSettings,
   restartBackend,
   setPluginEnabled,
-  stageRelease,
 } from "@/features/plugins/adapters/pluginTasks";
 import { isHeld, type CommandState } from "@/features/plugins/adapters/trackedCommands";
 import { useT } from "@/lib/i18n/index";
 import { Icon } from "@/ui/icons/index";
 import { CommandNotice } from "./CommandNotice";
 import { PluginDetails } from "./PluginDetails";
-import { missingSettings, waitingUpdate, type ListedPlugin } from "./pluginPresentation";
+import type { ListedPlugin } from "./pluginPresentation";
 
-export type PluginTask = "configure" | "enable" | "update" | "replace" | "uninstall";
+export type PluginTask = "configure" | "enable" | "replace" | "uninstall";
 
 function PluginProblem({
   plugin,
@@ -78,11 +78,13 @@ export function PluginRow({
   isExpanded,
   isInDialog,
   isNew,
+  isUpdating,
   triggerRef,
   onExpandedChange,
   onOpenView,
   onOpenSettings,
   onTask,
+  onUpdate,
 }: {
   plugin: ListedPlugin;
   /** How its program is doing, if it has one and is enabled. */
@@ -96,18 +98,20 @@ export function PluginRow({
   isInDialog: boolean;
   /** Installed a moment ago, and to be enabled next. */
   isNew: boolean;
+  /** Takes up the release that waits, or is about to. */
+  isUpdating: boolean;
   triggerRef: Ref<HTMLButtonElement>;
   onExpandedChange(isExpanded: boolean): void;
   onOpenView?(opener: HTMLElement): void;
   onOpenSettings?(opener: HTMLElement): void;
   onTask(task: PluginTask, opener: HTMLElement): void;
+  onUpdate(opener: HTMLElement): void;
 }) {
   const t = useT();
   const toggle = useRef<HTMLButtonElement>(null);
-  const { description, installation, isConfigurable, isOwn, name } = plugin;
+  const { description, installation, isConfigurable, isOwn, name, update } = plugin;
   const { enabled, selected } = installation;
-  const held = isHeld(command) || operations.signal.aborted;
-  const update = waitingUpdate(plugin);
+  const held = isUpdating || isHeld(command) || operations.signal.aborted;
   const actions = t("plugins.actions", { name });
   const restart = () => void restartBackend(operations, installation);
   const settings = isConfigurable
@@ -167,13 +171,11 @@ export function PluginRow({
             <Button
               variant="tertiary"
               size="sm"
+              isPending={isUpdating && command?.phase === "running"}
               disabled={held}
-              onClick={(event) => {
-                if (update.choice) void stageRelease(operations, installation, update.choice);
-                onTask("update", event.currentTarget);
-              }}
+              onClick={(event) => onUpdate(event.currentTarget)}
             >
-              {update.version && update.version !== selected.packageVersion
+              {update.kind === "staged" && update.version !== selected.packageVersion
                 ? t("plugins.updateTo", { version: update.version })
                 : t("plugins.update")}
             </Button>
@@ -220,12 +222,14 @@ export function PluginRow({
               {t("plugins.installed.next")}
             </Notice>
           )}
-          <PluginProblem
-            plugin={plugin}
-            backend={backend}
-            onReplace={held ? undefined : (opener) => onTask("replace", opener)}
-            onRestart={held ? undefined : restart}
-          />
+          {!update && (
+            <PluginProblem
+              plugin={plugin}
+              backend={backend}
+              onReplace={held ? undefined : (opener) => onTask("replace", opener)}
+              onRestart={held ? undefined : restart}
+            />
+          )}
         </>
       }
     >
