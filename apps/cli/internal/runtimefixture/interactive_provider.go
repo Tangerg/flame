@@ -215,6 +215,15 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 					"| 02 校验 | `cn-east-2` | 1 次超时 |\n" +
 					"| 03 归档 | `/volumes/backup/2026-12-27/上海节点/snapshots/logs/requests/last-valid.jsonl` | 35 行 |\n\n" +
 					"```sh\ngrep cn-east-2 data/inbox.log\n```"}, true
+			case strings.Contains(content, "explain the rollout"):
+				steps := func(name string) string {
+					var list strings.Builder
+					for i := range 12 {
+						fmt.Fprintf(&list, "- %s %02d\n", name, i+1)
+					}
+					return list.String()
+				}
+				return modelTurn{content: "Three parts.\n\n## Prepare\n\n" + steps("prepare") + "\n**Switch over**\n\n" + steps("switch") + "\n### Clean up\n\n" + steps("clean")}, true
 			case strings.Contains(content, "weigh the two caches"):
 				return modelTurn{content: "- 取舍：\n\n" +
 					"  | 方案 | 优点 | 位置 |\n  | --- | --- | --- |\n" +

@@ -1373,6 +1373,25 @@ func TestInteractiveWideTableKeepsItsColumnsInAList(t *testing.T) {
 	quitInteractiveSession(t, s)
 }
 
+func TestInteractiveReaderStepsThroughTheSectionsOfAReply(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 16}, nil)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "explain the rollout\r")
+	waitForVisibleTerminalText(t, s, "completed", "Prepare")
+	writeTerminalInput(t, s, "\tv")
+	waitForVisibleTerminalText(t, s, "Three parts.", "[/] section")
+	writeTerminalInput(t, s, "]]")
+	waitForVisibleTerminalText(t, s, "Switch over", "switch 09")
+	writeTerminalInput(t, s, "\x1b[6~")
+	screen := waitForVisibleTerminalText(t, s, "↑ Switch over", "clean 05")
+	clickTerminalLabel(t, s, screen, "↑ Switch over")
+	waitForVisibleTerminalText(t, s, "Switch over", "switch 01", "switch 09")
+	writeTerminalInput(t, s, "[")
+	waitForVisibleTerminalText(t, s, "Prepare", "prepare 09")
+	quitInteractiveSession(t, s)
+}
+
 func TestInteractiveReaderKeepsAQuoteWhenAnEarlierTableReflows(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 100, Rows: 26}, nil)

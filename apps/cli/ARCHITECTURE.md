@@ -325,6 +325,9 @@ editor. If the user has already written a draft, keep the input in history.
   In the full reply, each top-level Markdown block has its own Oolong
   text coordinates. Rewrapping a table can change its projected text
   without invalidating a selection or a match in the next code block.
+  A block that names what follows it, such as a Markdown heading or the title of
+  a changed file, says so itself. The reader [steps between them](internal/delivery/terminal/reader_headings.go)
+  and keeps no second outline.
   The conversation and reader show the same [document](internal/delivery/reading/markdown.go).
   A [table](internal/delivery/reading/tables.go) that is wider than the page
   takes its cells from a layout without wraps and fits the columns itself, at

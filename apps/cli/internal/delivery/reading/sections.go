@@ -1,6 +1,7 @@
 package reading
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/Tangerg/oolong/extensions/markdown"
@@ -106,6 +107,33 @@ func (p *sections) layout(width int) {
 		s.rows, s.margins = s.reflow(top)
 		top = s.end
 	}
+}
+
+// Heading returns the words of a block that only names what follows, and the row
+// at which they stand in it. Models also write such a line in bold, which looks
+// the same. A block has no heading before it is laid out.
+func (s *section) Heading() (title string, row int) {
+	p := s.page
+	if p.width == 0 {
+		return "", 0
+	}
+	first := s.start
+	if s.start > 0 && s.block.BlankBefore() {
+		first++
+	}
+	rows := p.doc.RowSequence(p.width)
+	for i := first; i < s.end; i++ {
+		part := rows.At(i)
+		if part.SourceLine != 0 || part.Offset != 0 || part.Joined != (i > first) ||
+			slices.ContainsFunc(part.Content, func(span text.Span) bool { return span.Style.Attr&grid.Bold == 0 }) {
+			return "", 0
+		}
+		title += part.Gap + part.Content.String()
+	}
+	if strings.HasSuffix(title, "。") || strings.HasSuffix(title, ".") {
+		return "", 0
+	}
+	return title, first - s.start
 }
 
 func (s *section) HeightForWidth(width int) int {

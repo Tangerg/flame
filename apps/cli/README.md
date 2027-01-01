@@ -577,6 +577,8 @@ down arrow and a number fit. You can also press `End` or click **follow**.
 While text is selected, new output waits behind a `paused` indicator.
 Clear the selection to catch up. In a finished entry that does not fit,
 the corner shows how much of it you have read.
+After its heading has scrolled out of view, the section at the top of the
+window is named beside the title. Click the name to go back to the heading.
 When there is room beside the title, a kept search shows the query and
 match count there. Click **prev** or **next** to step in either direction.
 In command output or beside a long title, look for both directions in
@@ -590,6 +592,7 @@ selection. These keys work with either navigation mode.
 | Action | Keys |
 | --- | --- |
 | Scroll or jump | `Up` / `Down` or `k` / `j`, `PageUp` / `PageDown`, `Home` / `End` or `g` / `G` |
+| Go to the previous or next section | `[` / `]` or `Shift+Left` / `Shift+Right`. A section starts at a heading of a reply, a changed file or a titled part of a page. |
 | Switch between rendered text and Markdown for a reply | `r` or `Alt+M` reveals the current match in the new view. |
 | Switch between a tool's result or shell output and its recorded details | `r` or `Alt+M`. In the output view, `y` copies the log text and `Y` copies the command. |
 | Find text and step through matches | `/` or `Ctrl+F` opens the search bar. Use `n` / `N` or `F3` / `Shift+F3` to step through matches or start a search if none is set. Click the query or match count to edit it. Clear the reader search with `x`. |

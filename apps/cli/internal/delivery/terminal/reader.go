@@ -344,38 +344,48 @@ func (r *readerPane) say(latest control.Notice) {
 // Details follow the title until they need rows of their own. Output always
 // keeps one row: a growing line count must not push down the text being read.
 func (r *readerPane) heading(width int) (kit.Stack, int) {
-	row := func(line text.Line) (kit.Stack, int) {
+	oneRow := r.detail == "" || r.mode == readerOutput ||
+		text.Width(r.title())+control.HintGap+text.Width(r.detail) <= width && !strings.Contains(r.detail, "\n")
+	if oneRow {
+		line, _ := r.titleWith(text.Of(reading.OneLine(r.detail), r.Theme.Subtle), width)
 		return kit.Stack{kit.Split{Start: line}}, line.Width()
 	}
-	title, ellipsis := text.Of(r.title(), r.Theme.Strong), r.Theme.Glyphs.Ellipsis
-	if r.detail == "" {
-		return row(title.Truncate(width, ellipsis))
-	}
-	room := width - control.HintGap - text.Width(r.detail)
-	if r.mode == readerOutput || title.Width() <= room && !strings.Contains(r.detail, "\n") {
-		label := reading.OneLine(r.detail)
-		title = title.Truncate(max(room, width/3), ellipsis)
-		detail := text.Of(label, r.Theme.Subtle).Truncate(max(0, width-control.HintGap-title.Width()), ellipsis)
-		gap := text.Of(strings.Repeat(" ", control.HintGap), grid.Style{})
-		return row(slices.Concat(title, gap, detail))
-	}
 	name, detail := kit.NewParagraph(r.title(), r.Theme.Strong), kit.NewParagraph(r.detail, r.Theme.Subtle)
-	name.MaxRows, name.Ellipsis = 2, ellipsis
-	detail.MaxRows, detail.Ellipsis = r.detailRows, ellipsis
+	name.MaxRows, name.Ellipsis = 2, r.Theme.Glyphs.Ellipsis
+	detail.MaxRows, detail.Ellipsis = r.detailRows, r.Theme.Glyphs.Ellipsis
 	return kit.Stack{name, detail}, width
 }
 
+// titleWith returns the column at which the note beside the title starts.
+func (r *readerPane) titleWith(note text.Line, width int) (text.Line, int) {
+	title, ellipsis := text.Of(r.title(), r.Theme.Strong), r.Theme.Glyphs.Ellipsis
+	if note.Width() == 0 {
+		return title.Truncate(width, ellipsis), width
+	}
+	title = title.Truncate(max(width-control.HintGap-note.Width(), width/3), ellipsis)
+	gap := text.Of(strings.Repeat(" ", control.HintGap), grid.Style{})
+	at := title.Width() + control.HintGap
+	return slices.Concat(title, gap, note.Truncate(max(0, width-at), ellipsis)), at
+}
+
 func (r *readerPane) drawHeading(frame scene.Frame) {
-	width, _ := frame.Size()
+	width, height := frame.Size()
 	title, used := r.heading(width)
-	title.Draw(frame.View)
 	header := r.drawKeptSearch(frame.View, width-used-control.HintGap)
+	if len(header.controls) > 0 {
+		width = header.controls[0].Area.Min.X - control.HintGap
+	}
+	if passed := r.passedHeading(); passed != nil && height == 1 {
+		line, at := r.titleWith(passed, width)
+		line.Draw(frame.View, 0, 0)
+		header.readerSelection = r.selected()
+		header.controls = append(header.controls, control.Target{Action: previousHeading, Area: grid.Area(at, 0, line.Width()-at, 1)})
+	} else {
+		title.Draw(frame.View)
+	}
 	r.header.Stage(frame, header)
 	// A growing line count must never displace the command or its search controls.
 	if r.outputLines > 0 {
-		if len(header.controls) > 0 {
-			width = header.controls[0].Area.Min.X - control.HintGap
-		}
 		count := text.Of(format.Separator+countedNoun(r.outputLines, "line"), r.Theme.Subtle)
 		if used+count.Width() <= width {
 			count.Draw(frame.View, used, 0)
@@ -643,6 +653,9 @@ func (r *readerPane) hints(shown, header readerControls, width, gap int, closing
 	if shown.query == "" && !r.live && r.shellAction == "" && shown.review.dialog == nil {
 		add(base.Copy, "copy")
 	}
+	if r.severalHeadings() {
+		hints = append(hints, control.Hint{Key: r.keyPair(previousHeading, nextHeading), Label: "section"})
+	}
 	return hints, guide
 }
 
@@ -730,10 +743,10 @@ func (r *readerPane) Shutdown() {
 	r.content.Close()
 }
 
-func newReaderSectionBlock(theme kit.Theme, section toolSection, content []grid.Drawable) grid.Drawable {
+func newReaderSectionBlock(theme kit.Theme, section toolSection, content []grid.Drawable) titledBlock {
 	var blocks kit.Stack
 	if section.Title != "" {
 		blocks = append(blocks, section.heading(theme, theme.Strong))
 	}
-	return append(append(blocks, content...), kit.Gap(1))
+	return titledBlock{append(append(blocks, content...), kit.Gap(1)), section.Title}
 }
