@@ -17,7 +17,6 @@ export class CurrentRootMaterial {
   readonly outcome: AgentRunOutcome | null;
   /** It summarizes the Session and takes no message in. */
   readonly compacts: boolean;
-  readonly contextTokens: number | null;
   readonly modelSelection: AgentModelSelection | null;
   readonly startedAt: number | null;
   readonly finishedAt: string | null;
@@ -28,7 +27,6 @@ export class CurrentRootMaterial {
     this.status = run?.status ?? "idle";
     this.outcome = run?.outcome ?? null;
     this.compacts = Boolean(run?.compaction);
-    this.contextTokens = run?.contextTokens ?? null;
     this.modelSelection = run?.modelSelection ?? null;
     this.startedAt = epochMillis(run?.createdAt);
     this.finishedAt = run?.finishedAt ?? null;

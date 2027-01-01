@@ -1275,7 +1275,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["historyId", "itemId", "scope", "sessionId"]),
     ]),
   ]),
-  ComponentPlacement: enumOf(["workspaceChangesAction", "sharedClientEffect", "sessionSummary", "export", "workspaceView", "projectView", "settingsPane", "customThemeEditor", "clientEffect", "messageAction", "composerStatus", "goalEditor", "transcriptRail", "transcriptSearch", "sessionAction", "fileRenderer", "toolResultRenderer", "assistantBlockRenderer"]),
+  ComponentPlacement: enumOf(["workspaceChangesAction", "sharedClientEffect", "sessionSummary", "export", "workspaceView", "projectView", "settingsPane", "customThemeEditor", "clientEffect", "messageAction", "composerStatus", "composerToolbar", "goalEditor", "transcriptRail", "transcriptSearch", "sessionAction", "fileRenderer", "toolResultRenderer", "assistantBlockRenderer"]),
   ComponentRef: object({
     componentId: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
     contextDigest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
@@ -3699,6 +3699,22 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         contributionId: absent(),
       }, []),
     ),
+    ifThen(
+      fields({
+        hostAction: literal("showContext"),
+      }, ["hostAction"]),
+      fields({
+        contributionId: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        hostAction: literal("compactSession"),
+      }, ["hostAction"]),
+      fields({
+        contributionId: absent(),
+      }, []),
+    ),
   ]),
   PluginTheme: object({
     colors: ref(() => CHECKS.PluginThemeColors),
@@ -5210,7 +5226,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   TerminalBindingSource: enumOf(["value", "row", "context", "form"]),
   TerminalContext: enumOf(["workspace", "workspaceId", "timeZone"]),
   TerminalFormKind: enumOf(["text", "integer", "number", "boolean", "choice", "workspace"]),
-  TerminalHostAction: enumOf(["recordFeedback", "importSession", "exportSession"]),
+  TerminalHostAction: enumOf(["recordFeedback", "importSession", "exportSession", "showContext", "compactSession"]),
   TestMCPServerRequest: allOf([
     object({
       draft: ref(() => CHECKS.MCPServerDraft),

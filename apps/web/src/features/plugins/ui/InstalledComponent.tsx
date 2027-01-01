@@ -90,7 +90,7 @@ import {
 } from "@/features/plugins/adapters/interaction";
 import {
   createClientCommandRegistration,
-  createComposerSlashHintRegistration,
+  createComposerSlashCommandRegistration,
   createMessageSearchRegistration,
   createTextSelectionActionRegistration,
 } from "@/features/plugins/adapters/clientCommands";
@@ -504,14 +504,15 @@ class ComponentInstance {
     } satisfies HostContext);
     return context;
   }
-  // Only client effects register commands and observe root Run settlements.
+  // Only client effects observe root Run settlements. Commands come from them and
+  // from the placements that act on the Session in view.
   private effectCapabilities(
     signal: AbortSignal,
     component: HostContext["component"],
   ): Pick<
     HostContext,
     | "registerCommand"
-    | "registerComposerSlashHint"
+    | "registerComposerSlashCommand"
     | "registerMessageSearch"
     | "registerTextSelectionAction"
     | "subscribeRootRunSettlements"
@@ -525,6 +526,13 @@ class ComponentInstance {
         this.sources.agent,
         this.sources.notificationAccess.messages,
       );
+    const slashCommandRegistration = () =>
+      createComposerSlashCommandRegistration(
+        this.sources.lifetime,
+        signal,
+        component,
+        this.sources.notificationAccess.messages,
+      );
     if (placement !== "clientEffect" && placement !== "sharedClientEffect")
       return {
         registerCommand:
@@ -535,9 +543,14 @@ class ComponentInstance {
                   "Client command registration requires an effect or transcript search.",
                 );
               },
-        registerComposerSlashHint: () => {
-          throw new Error("Composer hint registration requires clientEffect placement.");
-        },
+        registerComposerSlashCommand:
+          placement === "composerToolbar"
+            ? slashCommandRegistration()
+            : () => {
+                throw new Error(
+                  "Slash command registration requires an effect or composer toolbar.",
+                );
+              },
         registerMessageSearch: () => {
           throw new Error("Message search registration requires clientEffect placement.");
         },
@@ -551,7 +564,7 @@ class ComponentInstance {
     const captureAddReference = this.sources.captureAddReference;
     return {
       registerCommand: commandRegistration(),
-      registerComposerSlashHint: createComposerSlashHintRegistration(this.sources.lifetime, signal),
+      registerComposerSlashCommand: slashCommandRegistration(),
       registerMessageSearch: createMessageSearchRegistration(this.sources.lifetime, signal),
       registerTextSelectionAction: captureAddReference
         ? createTextSelectionActionRegistration(
@@ -926,7 +939,7 @@ function SessionComponent(props: InstalledComponentProps) {
   const sessionId = useActiveSessionId();
   const historyId = useActiveHistoryId();
   if (!sessionId) {
-    return props.placement === "composerStatus" ? null : (
+    return props.report ? null : (
       <EmptyState icon={iconGlyph("chat")} title={t("plugins.view.selectSession")} />
     );
   }

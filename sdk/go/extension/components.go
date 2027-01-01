@@ -49,6 +49,7 @@ const (
 	ComponentPlacementClientEffect           ComponentPlacement = "clientEffect"
 	ComponentPlacementMessageAction          ComponentPlacement = "messageAction"
 	ComponentPlacementComposerStatus         ComponentPlacement = "composerStatus"
+	ComponentPlacementComposerToolbar        ComponentPlacement = "composerToolbar"
 	ComponentPlacementGoalEditor             ComponentPlacement = "goalEditor"
 	ComponentPlacementTranscriptRail         ComponentPlacement = "transcriptRail"
 	ComponentPlacementTranscriptSearch       ComponentPlacement = "transcriptSearch"
@@ -65,7 +66,7 @@ func (ComponentPlacement) JSONSchemaEnum() []string {
 		string(ComponentPlacementExport), string(ComponentPlacementWorkspaceView), string(ComponentPlacementProjectView),
 		string(ComponentPlacementSettingsPane), string(ComponentPlacementCustomThemeEditor),
 		string(ComponentPlacementClientEffect), string(ComponentPlacementMessageAction),
-		string(ComponentPlacementComposerStatus), string(ComponentPlacementGoalEditor),
+		string(ComponentPlacementComposerStatus), string(ComponentPlacementComposerToolbar), string(ComponentPlacementGoalEditor),
 		string(ComponentPlacementTranscriptRail), string(ComponentPlacementTranscriptSearch),
 		string(ComponentPlacementSessionAction), string(ComponentPlacementFileRenderer), string(ComponentPlacementToolResultRenderer),
 		string(ComponentPlacementAssistantBlockRenderer),

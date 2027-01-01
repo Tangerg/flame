@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.ce681dc6b926afec715da096c8f464e9398bec6dcc24b81d5ec203bbf680aca1",
+  "protocolVersion": "flame.rpc.2331cb4ae6b1143a8325fc05222bbbd2d6d8763a55b1aacb0152bcf5a59fa780",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -2369,6 +2369,7 @@
         "clientEffect",
         "messageAction",
         "composerStatus",
+        "composerToolbar",
         "goalEditor",
         "transcriptRail",
         "transcriptSearch",
@@ -10647,6 +10648,40 @@
               "contributionId": false
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "hostAction": {
+                "const": "showContext"
+              }
+            },
+            "required": [
+              "hostAction"
+            ]
+          },
+          "then": {
+            "properties": {
+              "contributionId": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "hostAction": {
+                "const": "compactSession"
+              }
+            },
+            "required": [
+              "hostAction"
+            ]
+          },
+          "then": {
+            "properties": {
+              "contributionId": false
+            }
+          }
         }
       ]
     },
@@ -16253,7 +16288,9 @@
       "enum": [
         "recordFeedback",
         "importSession",
-        "exportSession"
+        "exportSession",
+        "showContext",
+        "compactSession"
       ]
     },
     "TestMCPServerRequest": {

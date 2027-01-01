@@ -164,7 +164,8 @@ const styles = stylex.create({
     color: color.foreground,
   },
   phrase: { display: "flex", minWidth: 0, maxWidth: "100%" },
-  verb: { flexShrink: 0, maxWidth: "60%" },
+  // A share of the line. The words themselves are as wide as what they say.
+  verb: { flexShrink: 0, maxWidth: "60cqi" },
   detail: { color: "var(--activity-detail)", lineHeight: leading.snug },
   full: { width: "100%" },
   status: {

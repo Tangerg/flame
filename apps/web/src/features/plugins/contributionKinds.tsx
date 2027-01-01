@@ -217,6 +217,7 @@ const SURFACELESS_PLACEMENTS = new Set<ComponentEntry["placement"]>([
   "workspaceChangesAction",
   "sessionSummary",
   "composerStatus",
+  "composerToolbar",
   "goalEditor",
   "transcriptRail",
   "transcriptSearch",
@@ -275,6 +276,13 @@ function contributePlacedComponent(target: PackageComponent, workspace: Workspac
     case "composerStatus":
       contributeLayout(lifetime, "composer.status", { id, component: PlacedComponent });
       lifetime.add(TOOL_STANDING_SURFACE, id, { key: "set_plan" });
+      return;
+    case "composerToolbar":
+      contributeLayout(lifetime, "composer.toolbar.end", {
+        id,
+        order: 10,
+        component: PlacedComponent,
+      });
       return;
     case "goalEditor":
       contributeLayout(lifetime, "goal.editor", { id, component: PlacedComponent });

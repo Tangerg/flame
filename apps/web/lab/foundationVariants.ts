@@ -104,6 +104,7 @@ export const foundationViews = {
   partialCapacity: { id: "partial", title: { en: "Partly used", "zh-CN": "部分使用" } },
   zeroCapacity: { id: "zero", title: { en: "Unused", "zh-CN": "未使用" } },
   fullCapacity: { id: "full", title: { en: "Full", "zh-CN": "已用满" } },
+  unknownCapacity: { id: "unknown", title: { en: "Limit unknown", "zh-CN": "上限未知" } },
   renamed: { id: "renamed", title: { en: "Renamed file", "zh-CN": "重命名" } },
   typeChange: { id: "type-change", title: { en: "File type change", "zh-CN": "文件类型变化" } },
   binary: { id: "binary", title: { en: "Binary file", "zh-CN": "二进制文件" } },

@@ -139,6 +139,10 @@ func (p *pluginScreens) hostAction(host *app, view pluginview.View) (extensions.
 		return extensions.Required("<path>"), func(path string) error { return host.lifecycle.prepareSessionImport(path, admitted) }, availableWithSessionTransfer
 	case extension.TerminalExportSession:
 		return extensions.Required("<archive|markdown|trajectory> [path]"), func(argument string) error { return host.lifecycle.exportSession(argument, admitted) }, availableWithSessionTransfer
+	case extension.TerminalShowContext:
+		return extensions.Arguments{}, func(string) error { host.screens.context.ShowContext(admitted); return nil }, nil
+	case extension.TerminalCompactSession:
+		return extensions.Optional("[what to keep or leave out]"), host.screens.context.Compact, availableWithoutActiveRun
 	default:
 		panic("unrecognized admitted terminal host action: " + view.HostAction)
 	}

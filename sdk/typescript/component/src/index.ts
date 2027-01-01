@@ -379,11 +379,21 @@ export interface ClientCommand {
   ): void | string | Promise<void | string>;
 }
 
-export interface ComposerSlashHint {
+export interface ComposerSlashInvocation {
+  /** The text after the command. */
+  readonly args: string;
+  readonly hasAttachments: boolean;
+  /** Empties the Composer, which keeps the draft until then. */
+  accept(): void;
+}
+
+export interface ComposerSlashCommand {
   readonly command: string;
   readonly description: string;
   // Usable with no prior conversation; an empty Session may offer it as a start.
   readonly starter?: boolean;
+  /** Carries the command out. Without it, the text goes to the model. */
+  run?(invocation: ComposerSlashInvocation): void | Promise<void>;
 }
 
 /** A message that contains the words of a search. */
@@ -569,7 +579,7 @@ export type WorkbenchContext = Presentation & {
   // the installed component. Dispatch captures the current
   // Session or draft folder before asynchronous work; withdrawal refuses new dispatches.
   registerCommand(command: ClientCommand): () => void;
-  registerComposerSlashHint(hint: ComposerSlashHint): () => void;
+  registerComposerSlashCommand(command: ComposerSlashCommand): () => void;
   // One client effect finds the messages of the workbench search. The Host names
   // their Sessions and opens them.
   registerMessageSearch(
@@ -600,6 +610,8 @@ export type SessionComponentContext = Presentation & {
   readonly interaction?: CapturedInteraction;
   readonly captureFocusReturn?: (origin: HTMLElement) => (() => void) | null;
   registerCommand(command: ClientCommand): () => void;
+  // Composer toolbars register the slash commands of their Session.
+  registerComposerSlashCommand(command: ComposerSlashCommand): () => void;
   saveFile(request: SaveFileRequest): Promise<FileSaveResult>;
   compose(composition: ComponentComposition): ReactNode;
 };

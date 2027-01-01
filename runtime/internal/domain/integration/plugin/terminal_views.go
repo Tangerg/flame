@@ -172,7 +172,7 @@ func (d *Declaration) admitHostAction(v *TerminalView) error {
 		return errors.New("a hostAction has no actions of a list")
 	}
 	switch v.HostAction {
-	case extension.TerminalImportSession, extension.TerminalExportSession:
+	case extension.TerminalImportSession, extension.TerminalExportSession, extension.TerminalShowContext, extension.TerminalCompactSession:
 		if v.Contribution != "" {
 			return fmt.Errorf("the hostAction %s takes no contribution", v.HostAction)
 		}

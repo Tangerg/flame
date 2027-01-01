@@ -231,9 +231,9 @@ export function CapacityButtonExample({ locale, variant, observe }: LabExamplePr
       <CapacityButton
         label={copy.storage}
         value={used}
-        max={CAPACITY_GB}
+        max={variant === views.unknownCapacity.id ? undefined : CAPACITY_GB}
         locale={locale}
-        formatDetail={(value, max) => `${value} / ${max} GB`}
+        detail={variant === views.unknownCapacity.id ? `${used} GB` : `${used} / ${CAPACITY_GB} GB`}
       />
     </div>
   );

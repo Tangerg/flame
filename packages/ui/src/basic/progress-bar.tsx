@@ -4,7 +4,14 @@ import * as stylex from "@stylexjs/stylex";
 import type { ReactNode } from "react";
 import { useContentVisible } from "../content-visibility";
 import { readingMotion } from "../reading-motion.stylex";
-import { fontSize, radius, space, surface, weight } from "../tokens.stylex";
+import {
+  color,
+  fontSize,
+  radius,
+  space,
+  surface,
+  weight,
+} from "../tokens.stylex";
 import { vocab } from "../vocabulary";
 
 const sweep = stylex.keyframes({
@@ -43,6 +50,16 @@ const styles = stylex.create({
     borderRadius: "inherit",
     backgroundColor: surface.accent,
   },
+  mark: {
+    gridArea: "track",
+    position: "relative",
+    alignSelf: "center",
+    width: 2,
+    height: space.s2,
+    marginInlineStart: -1,
+    borderRadius: 1,
+    backgroundColor: color.muted,
+  },
   indeterminate: {
     "--progress-direction": { default: 1, ":dir(rtl)": -1 },
     width: "40%",
@@ -57,6 +74,7 @@ const root = stylex.props(styles.root).className;
 const name = stylex.props(styles.label).className;
 const figure = stylex.props(styles.value).className;
 const track = stylex.props(styles.track).className;
+const mark = stylex.props(styles.mark).className;
 const measured = stylex.props(styles.fill, readingMotion.fraction).className;
 const unmeasured = stylex.props(styles.fill, styles.indeterminate).className;
 const resting = stylex.props(
@@ -107,12 +125,16 @@ export function ProgressBar({ label, ...props }: ProgressBarProps) {
   );
 }
 
-export type MeterProps = Reading & { value: number };
+export type MeterProps = Reading & {
+  value: number;
+  /** The value at which something happens. Say in words beside it what that is. */
+  turnsAt?: number;
+};
 
 /** How much of a known whole is taken. */
-export function Meter({ label, ...props }: MeterProps) {
+export function Meter({ label, max = 100, turnsAt, ...props }: MeterProps) {
   return (
-    <BaseMeter.Root data-slot="meter" {...props} className={root}>
+    <BaseMeter.Root data-slot="meter" max={max} {...props} className={root}>
       {label && (
         <>
           <BaseMeter.Label className={name}>{label}</BaseMeter.Label>
@@ -122,6 +144,13 @@ export function Meter({ label, ...props }: MeterProps) {
       <BaseMeter.Track className={track}>
         <BaseMeter.Indicator className={measured} />
       </BaseMeter.Track>
+      {turnsAt !== undefined && turnsAt < max && (
+        <span
+          aria-hidden
+          className={mark}
+          style={{ insetInlineStart: `${(turnsAt / max) * 100}%` }}
+        />
+      )}
     </BaseMeter.Root>
   );
 }

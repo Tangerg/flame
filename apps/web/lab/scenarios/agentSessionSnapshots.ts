@@ -21,7 +21,6 @@ import { BUILTIN_TOOLS, type BuiltinToolName } from "@/foundation/protocolValues
 import { type GoalReadModel } from "@/features/goal/application/goalReadModel";
 import {
   VISUAL_COMPONENT_INSTALLATION,
-  VISUAL_CONTEXT_TOKENS,
   VISUAL_MEMORY_INSTALLATION,
   VISUAL_WORKSPACE_ID,
 } from "./agentFixtureFacts";
@@ -89,7 +88,6 @@ export function run(status: Run["status"], patch: Partial<Run> = {}): Run {
     recovering: false,
     usage: visualSummary([]),
     activeMs: "0",
-    contextTokens: String(VISUAL_CONTEXT_TOKENS),
     ...patch,
     status,
   };

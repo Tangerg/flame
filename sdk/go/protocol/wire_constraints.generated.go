@@ -2790,6 +2790,8 @@ func (p PluginTerminalView) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("hostAction", "recordFeedback"), "contributionId", object),
 		forbiddenWhen(object.equals("hostAction", "importSession"), "contributionId", object),
 		forbiddenWhen(object.equals("hostAction", "exportSession"), "contributionId", object),
+		forbiddenWhen(object.equals("hostAction", "showContext"), "contributionId", object),
+		forbiddenWhen(object.equals("hostAction", "compactSession"), "contributionId", object),
 	)
 	return violations
 }

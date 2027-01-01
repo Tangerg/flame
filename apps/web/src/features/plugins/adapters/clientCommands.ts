@@ -20,6 +20,8 @@ import {
 } from "@/features/composer/public/textSelection";
 import { type NotificationFeed } from "@/features/notifications/public/notifications";
 import { failureMessage } from "@/lib/diagnostics";
+import { t } from "@/lib/i18n/index";
+import { rpcErrorText } from "@/lib/rpcErrors";
 import { packageId } from "@/features/plugins/adapters/packages";
 import { pickTextFile } from "@/platform/pickTextFile";
 
@@ -87,17 +89,32 @@ export function createTextSelectionActionRegistration(
   };
 }
 
-export function createComposerSlashHintRegistration(
+export function createComposerSlashCommandRegistration(
   lifetime: ContributionScope,
   signal: AbortSignal,
-): WorkbenchContext["registerComposerSlashHint"] {
-  return ({ command, description, starter }) => {
+  component: ComponentReference,
+  notifications: NotificationFeed,
+): WorkbenchContext["registerComposerSlashCommand"] {
+  const source = packageId(component.installationId);
+  return ({ command, description, starter, run }) => {
     signal.throwIfAborted();
     if (!/^\/[a-z][a-z0-9-]*$/.test(command) || !description.trim())
-      throw new Error("A composer hint requires a slash command and description.");
+      throw new Error("A composer command requires a slash name and a description.");
+    const suggestion = { description: { text: description }, starter: starter === true };
     const contribution = lifetime.add(
       SLASH_COMMAND,
-      { description: { text: description }, starter: starter === true },
+      run
+        ? {
+            ...suggestion,
+            run: async (invocation) => {
+              try {
+                await lifetime.lifetime.track(async () => run(invocation));
+              } catch (error) {
+                if (!signal.aborted) notifyCommandFailure(notifications, source, command, error);
+              }
+            },
+          }
+        : suggestion,
       { key: command },
     );
     const stop = () => {
@@ -204,5 +221,6 @@ function notifyCommandFailure(
   error: unknown,
 ) {
   reportPluginError(source, "command", error);
-  notifications.notify("error", `${label}: ${failureMessage(error)}`, { source });
+  const reason = rpcErrorText(t, error) ?? failureMessage(error);
+  notifications.notify("error", `${label}: ${reason}`, { source });
 }

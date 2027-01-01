@@ -752,7 +752,7 @@ export async function createComputerConsoleFixture(requestedState: string | null
     registerCommand() {
       throw new Error("This fixture must not register client commands");
     },
-    registerComposerSlashHint() {
+    registerComposerSlashCommand() {
       throw new Error("This fixture must not register composer hints");
     },
     registerMessageSearch() {

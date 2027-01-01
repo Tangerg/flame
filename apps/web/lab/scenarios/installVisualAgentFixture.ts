@@ -55,7 +55,6 @@ import { composerSend } from "@/features/composer/index";
 import { composerToolbar } from "@/features/composer/index";
 import { DraftContent } from "@/features/composer/domain/draft";
 import { ComposerDraft } from "@/features/composer/domain/composerDraft";
-import contextUsage from "@/features/chat/context-usage/index";
 import { messageCopy } from "@/features/chat/message-actions/index";
 import { messageEdit } from "@/features/chat/message-actions/index";
 import { messageRegenerate } from "@/features/chat/message-actions/index";
@@ -705,7 +704,6 @@ export async function installVisualAgentFixture(
     createComposerBootstrap(visual.composer),
     composerKeymap(visual.agent.access, visual.composer.access),
     composerToolbar,
-    contextUsage,
     composerSend,
     visualConversationExtensions(runtimeClient(), goalAuthor, withoutPlugins, state === "feedback"),
     workbenchChat,

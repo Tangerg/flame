@@ -118,7 +118,6 @@ export interface AgentRunView {
   recovering: boolean;
   outcome: AgentRunOutcome | null;
   modelSelection?: AgentModelSelection | null;
-  contextTokens: number | null;
   createdAt: string;
   finishedAt: string | null;
   /** How long a finished Run worked, without the time it waited for an answer. */

@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.ce681dc6b926afec715da096c8f464e9398bec6dcc24b81d5ec203bbf680aca1";
+export const PROTOCOL_VERSION = "flame.rpc.2331cb4ae6b1143a8325fc05222bbbd2d6d8763a55b1aacb0152bcf5a59fa780";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -795,7 +795,7 @@ export type ComparisonMode = "all" | "staged" | "unstaged" | "base";
 
 export type ComponentContext = { scope: "client"; clientId: string; historyId?: never; installationId?: never; itemId?: never; path?: never; sessionId?: never; version?: never; workspaceId?: never } | { scope: "installation"; clientId?: never; historyId?: never; installationId: string; itemId?: never; path?: never; sessionId?: never; version?: never; workspaceId?: never } | { scope: "workspace"; clientId?: never; historyId?: never; installationId?: never; itemId?: never; path?: never; sessionId?: never; version?: never; workspaceId: string } | { scope: "file"; clientId?: never; historyId?: never; installationId?: never; itemId?: never; path: string; sessionId?: never; version: string; workspaceId: string } | { scope: "session"; clientId?: never; historyId: string; installationId?: never; itemId?: never; path?: never; sessionId: string; version?: never; workspaceId?: never } | { scope: "toolResult"; clientId?: never; historyId: string; installationId?: never; itemId: string; path?: never; sessionId: string; version?: never; workspaceId?: never };
 
-export type ComponentPlacement = "workspaceChangesAction" | "sharedClientEffect" | "sessionSummary" | "export" | "workspaceView" | "projectView" | "settingsPane" | "customThemeEditor" | "clientEffect" | "messageAction" | "composerStatus" | "goalEditor" | "transcriptRail" | "transcriptSearch" | "sessionAction" | "fileRenderer" | "toolResultRenderer" | "assistantBlockRenderer";
+export type ComponentPlacement = "workspaceChangesAction" | "sharedClientEffect" | "sessionSummary" | "export" | "workspaceView" | "projectView" | "settingsPane" | "customThemeEditor" | "clientEffect" | "messageAction" | "composerStatus" | "composerToolbar" | "goalEditor" | "transcriptRail" | "transcriptSearch" | "sessionAction" | "fileRenderer" | "toolResultRenderer" | "assistantBlockRenderer";
 
 export interface ComponentRef {
   componentId: string;
@@ -3321,7 +3321,7 @@ export type TerminalContext = "workspace" | "workspaceId" | "timeZone";
 
 export type TerminalFormKind = "text" | "integer" | "number" | "boolean" | "choice" | "workspace";
 
-export type TerminalHostAction = "recordFeedback" | "importSession" | "exportSession";
+export type TerminalHostAction = "recordFeedback" | "importSession" | "exportSession" | "showContext" | "compactSession";
 
 export type TestMCPServerRequest = { draft?: MCPServerDraft; server?: string; version?: string } & ({ draft?: never } | { server?: never; version?: never });
 
@@ -3627,7 +3627,7 @@ export const WIRE_ENUMS = {
   ComparisonAfter: ["index", "worktree"],
   ComparisonBefore: ["empty", "head", "index", "mergeBase"],
   ComparisonMode: ["all", "staged", "unstaged", "base"],
-  ComponentPlacement: ["workspaceChangesAction", "sharedClientEffect", "sessionSummary", "export", "workspaceView", "projectView", "settingsPane", "customThemeEditor", "clientEffect", "messageAction", "composerStatus", "goalEditor", "transcriptRail", "transcriptSearch", "sessionAction", "fileRenderer", "toolResultRenderer", "assistantBlockRenderer"],
+  ComponentPlacement: ["workspaceChangesAction", "sharedClientEffect", "sessionSummary", "export", "workspaceView", "projectView", "settingsPane", "customThemeEditor", "clientEffect", "messageAction", "composerStatus", "composerToolbar", "goalEditor", "transcriptRail", "transcriptSearch", "sessionAction", "fileRenderer", "toolResultRenderer", "assistantBlockRenderer"],
   ComponentResource: ["files", "changes", "repositories", "tasks", "taskSessions"],
   ComponentScope: ["installation", "workspace", "session", "client", "file", "toolResult"],
   ContentPurpose: ["attachment", "restore", "package", "archive", "trajectory", "module", "file", "result", "contract"],
@@ -3731,7 +3731,7 @@ export const WIRE_ENUMS = {
   TerminalBindingSource: ["value", "row", "context", "form"],
   TerminalContext: ["workspace", "workspaceId", "timeZone"],
   TerminalFormKind: ["text", "integer", "number", "boolean", "choice", "workspace"],
-  TerminalHostAction: ["recordFeedback", "importSession", "exportSession"],
+  TerminalHostAction: ["recordFeedback", "importSession", "exportSession", "showContext", "compactSession"],
   ToolCategory: ["shell", "edit", "read", "search", "task"],
   ToolOrigin: ["builtin", "plugin", "mcp"],
   ToolSafety: ["read", "edit", "exec", "network", "external"],
