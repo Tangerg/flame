@@ -9,6 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -28,7 +29,7 @@ func pluginBudget(source protocol.Source, method frame.Method) (protocol.Operati
 	}
 	target := framecall.Target{Scope: method.Target(), Reference: source.InstallationID}
 	if target.Scope == extension.ScopeSession {
-		target.Reference = strings.Repeat("\x00", protocol.MaximumResourceIdentityCharacters)
+		target.Reference = strings.Repeat("\x00", identity.MaximumResourceCharacters)
 	}
 	call := protocol.InvocationTarget{Source: source, Operation: method.Name(), Target: target}
 	options := protocol.CommandOptions{}

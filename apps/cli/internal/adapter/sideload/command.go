@@ -16,8 +16,8 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/sdk/go/capture"
 	"github.com/Tangerg/flame/sdk/go/environment"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/procgroup"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 const (
@@ -118,7 +118,7 @@ func validateCommandRequest(request extensions.CommandRequest) error {
 		return errors.New("local directory is not absolute")
 	}
 	if request.SessionID != "" {
-		if err := protocol.ValidateSessionID(request.SessionID); err != nil {
+		if err := identity.ValidateSession(request.SessionID); err != nil {
 			return fmt.Errorf("session id: %w", err)
 		}
 	}

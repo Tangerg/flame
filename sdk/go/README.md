@@ -87,6 +87,12 @@ session. Refresh both on `protocol.TopicPolicy`.
 
 ## Preserve evidence across calls
 
+Treat resource IDs as opaque. Use `identity.ValidateSession`,
+`identity.ValidateRun` and `identity.ValidateItem` for string fields. Use
+`identity.ParseSession`, `identity.ParseRun` and `identity.ParseItem` when
+you need the typed ID. The same `identity.MaximumResourceCharacters` limit
+applies to both forms.
+
 For a content upload, nil and zero-length data both represent an empty file.
 Read with the complete returned `protocol.Content`. Both local and remote
 reads report `protocol.ErrContentGone` for an unavailable reference.

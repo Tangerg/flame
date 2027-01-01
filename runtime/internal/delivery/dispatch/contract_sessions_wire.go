@@ -2,6 +2,7 @@ package dispatch
 
 import (
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -35,7 +36,7 @@ func registerSessionValues(s *Shapes) {
 		Constraints: append(resourceIDs("id", "historyId", "projectId", "workspaceId"), FieldConstraint{Field: "version", Kind: ConstraintNonEmpty}),
 	})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.SettledRoot](), Constraints: append(resourceIDs("id"), wideField("ordinal"))})
-	filters := append(resourceIDs("projectId", "workspaceId"), boundedIdentity("idPrefix", protocol.MaximumResourceIdentityCharacters)...)
+	filters := append(resourceIDs("projectId", "workspaceId"), boundedIdentity("idPrefix", identity.MaximumResourceCharacters)...)
 	s.valueConstraint(FieldConstraintSpec{
 		GoType:      typeOf[protocol.ListSessionsRequest](),
 		Constraints: append(filters, FieldConstraint{Field: "search", Kind: ConstraintMaxLength, Limit: session.MaximumCatalogSearchCharacters}),

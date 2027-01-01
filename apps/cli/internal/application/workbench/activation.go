@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
-	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 // SessionActivation shows a session in the terminal.
@@ -49,7 +49,7 @@ type RecoveredRollback struct {
 func (s *Store) ActivateSession(input SessionActivation) (ActivatedSession, error) {
 	var activated ActivatedSession
 	err := s.update(func(c *change) error {
-		if err := protocol.ValidateSessionID(input.SessionID); err != nil {
+		if err := identity.ValidateSession(input.SessionID); err != nil {
 			return err
 		}
 		if err := s.visit(c, input.WorkspacePath); err != nil {

@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
-	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 type Draft struct {
@@ -56,7 +56,7 @@ func (d Draft) Validate() error {
 }
 
 func checkDraft(sessionID string, draft Draft) error {
-	return errors.Join(protocol.ValidateSessionID(sessionID), draft.Validate())
+	return errors.Join(identity.ValidateSession(sessionID), draft.Validate())
 }
 
 func (s *Store) Draft(sessionID string) (Draft, bool) {

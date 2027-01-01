@@ -8,7 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 // Store belongs to one terminal. Whatever an operation changes is stored
@@ -46,7 +46,7 @@ func newStore(storage Storage) *Store {
 		answers:   outbox[PendingAnswers]{newTable("answers", checkAnswers), "set of answers"},
 		rollbacks: outbox[PendingRollback]{newTable("rollbacks", checkRollback), "session rollback"},
 		restorations: newTable("restorations", func(sessionID string, restored conversation.RollbackRestoration) error {
-			return errors.Join(protocol.ValidateSessionID(sessionID), restored.Validate())
+			return errors.Join(identity.ValidateSession(sessionID), restored.Validate())
 		}),
 		history:    sequence[authoring.Message]{table: newTable("history", func(_ string, prompt authoring.Message) error { return prompt.ValidateDraft() })},
 		stashes:    sequence[stashedDraft]{table: newTable("stashes", checkStash)},
