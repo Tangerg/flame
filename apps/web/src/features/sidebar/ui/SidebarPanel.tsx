@@ -3,12 +3,12 @@ import { AgentSurfaceHeader, AgentWorkIndexBody } from "@/ui/agent/index";
 import { useWorkIndexItems } from "@/features/navigation/public/workIndex";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
 import { Slot } from "@/extensions/host/Slot";
-import { space } from "@flame/ui/tokens.stylex";
+import { layout, space } from "@flame/ui/tokens.stylex";
 const sp = stylex.create({
   panel: { display: "flex", minHeight: 0, minWidth: 0, flex: 1, flexDirection: "column" },
   actions: {
     flexShrink: 0,
-    paddingInline: "var(--density-navigation-gutter)",
+    paddingInline: layout.navigationGutter,
     paddingBlock: space.s2,
   },
   foot: { marginTop: "auto", flexShrink: 0 },

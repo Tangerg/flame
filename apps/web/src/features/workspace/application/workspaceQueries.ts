@@ -1,7 +1,7 @@
-import { distinctIdPrefixes } from "@flame/ui/workspace-labels";
+import { distinctIdPrefixes } from "@flame/ui/distinct-names";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
-import type { DirectoryEntry } from "@flame/component-sdk";
+import type { CapturedFile, DirectoryEntry } from "@flame/component-sdk";
 import type { FileQuote } from "@/features/workspace/public/fileReference";
 import type { Files, Checkout, FileChange, Workspace } from "@flame/runtime-client/wire";
 import { useT, type Translate } from "@/lib/i18n/index";
@@ -52,7 +52,7 @@ export interface WorkspaceReadFileQuery {
 }
 
 export interface WorkspaceFileContent {
-  source: import("@flame/component-sdk").CapturedFile["source"];
+  source: CapturedFile["source"];
   version: FileQuote;
   content: string;
   startLine: number;

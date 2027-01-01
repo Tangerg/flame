@@ -16,7 +16,7 @@ import { DecisionBar } from "./decision-bar";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { WholeCodeContext } from "../code-actions";
 import { RAISED_SURFACE } from "../control-surface";
-import { availableFocusTarget, isConcealed } from "../focus";
+import { availableFocusTarget, isConcealed, takeFreeFocus } from "../focus";
 import { Icon } from "../basic/font-scale";
 import { useHeadingTag } from "../heading-level";
 import { isImeKey } from "../keyboard";
@@ -74,7 +74,7 @@ const styles = stylex.create({
   note: { flexShrink: 0, color: color.muted, fontWeight: weight.regular },
   toggle: {
     cursor: "var(--cursor-interactive)",
-    borderRadius: radius.composer,
+    borderRadius: radius.draft,
     "--request-caret": { default: color.muted, ":hover": color.foreground },
   },
   folded: {
@@ -92,7 +92,7 @@ const styles = stylex.create({
     transitionDuration: motion.med,
     transitionTimingFunction: motion.easeOut,
   },
-  // The card stands on the composer, so it opens upwards.
+  // The card stands on the draft, so it opens upwards.
   raises: { rotate: "180deg" },
   panel: {
     display: "grid",
@@ -134,7 +134,7 @@ const styles = stylex.create({
     paddingBlock: `${space.s2} ${space.s1}`,
   },
   footer: {
-    // Its last button stands over the composer's.
+    // Its last button stands over the draft's.
     paddingInline: `${space.s4} ${space.s2}`,
     paddingBlock: space.s2,
     marginBlockStart: "auto",
@@ -295,10 +295,7 @@ export function RequestCard({
 
   // The step that had the focus can go while the card stays.
   useLayoutEffect(() => {
-    const node = card.current;
-    if (!node || !hasFocus.current) return;
-    const { activeElement, body } = node.ownerDocument;
-    if (activeElement === body) node.focus({ preventScroll: true });
+    if (hasFocus.current) takeFreeFocus(card.current);
   });
 
   const escape = isFoldable ? (isOpen ? fold : undefined) : onEscape;

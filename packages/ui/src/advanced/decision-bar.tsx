@@ -2,7 +2,6 @@ import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import type { ReactNode } from "react";
 import { Button, type ButtonProps } from "../basic/button";
-import { composeClassName } from "../class-name";
 import { Spinner } from "../basic/spinner";
 import { motion, space } from "../tokens.stylex";
 
@@ -91,10 +90,7 @@ function DecisionAction({ className, ...props }: ButtonProps) {
     <Button
       size="sm"
       {...props}
-      className={composeClassName(
-        stylex.props(styles.action).className,
-        className,
-      )}
+      className={clsx(stylex.props(styles.action).className, className)}
     />
   );
 }

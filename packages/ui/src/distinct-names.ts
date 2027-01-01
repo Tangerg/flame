@@ -1,3 +1,4 @@
+/** The shortest beginning of each ID that no other one shares. */
 export function distinctIdPrefixes(
   ids: Iterable<string>,
 ): ReadonlyMap<string, string> {
@@ -18,7 +19,8 @@ export function distinctIdPrefixes(
   return codes;
 }
 
-export function workspaceLabels(
+/** The shortest end of each path that no other one shares. */
+export function distinctPathSuffixes(
   paths: Iterable<string>,
 ): ReadonlyMap<string, string> {
   const frequency = new Map<string, number>();

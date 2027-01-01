@@ -6,7 +6,6 @@ import {
 } from "@flame/component-sdk";
 import {
   Button,
-  ButtonPrimitive,
   CodeBlock,
   Disclosure,
   Facts,
@@ -187,9 +186,7 @@ function FindingRow({
       <div style={FOOT}>
         <RecordMeta>
           {onShow ? (
-            <Link render={<ButtonPrimitive onClick={() => onShow(finding)} />}>
-              {place}
-            </Link>
+            <Link onClick={() => onShow(finding)}>{place}</Link>
           ) : (
             <span>{place}</span>
           )}

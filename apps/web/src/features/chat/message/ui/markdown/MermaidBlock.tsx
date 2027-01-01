@@ -13,11 +13,12 @@ import {
   CodeActions,
   FigureFrame,
   FigureViewer,
+  takeFreeFocus,
   useContentVisible,
   vocab,
 } from "@flame/ui";
 import { useRuntimeAway } from "@/features/connection/public/serviceStatus";
-import { CodeArtifact } from "@/ui/index";
+import { CodeArtifact } from "@/ui/atoms/index";
 import { iconGlyph } from "@/ui/icons/index";
 import { useCodeActionLabels } from "@/ui/atoms/codeActionLabels";
 import { useReadingTypography } from "@/lib/appearance";
@@ -109,15 +110,7 @@ export function MermaidBlock({ code, isWriting = false }: { code: string; isWrit
     const root = retiredRoot.current;
     if (!root) return;
     retiredRoot.current = null;
-    const target = drawing ? stage.current : sourceBody.current;
-    if (
-      visible &&
-      !root.isConnected &&
-      target?.isConnected &&
-      target.ownerDocument.activeElement === target.ownerDocument.body
-    ) {
-      target.focus({ preventScroll: true });
-    }
+    if (visible && !root.isConnected) takeFreeFocus(drawing ? stage.current : sourceBody.current);
   }, [drawing, visible]);
 
   if (drawing === null) {

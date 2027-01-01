@@ -1,5 +1,5 @@
 import { Facts, InlineLiteral, RecordMeta } from "@flame/ui";
-import { providerDisplayName } from "@flame/ui/provider-labels";
+import { providerDisplayName } from "@flame/component-sdk";
 import type { SelectableModel } from "@/features/providers/public/queries";
 import { reasoningEffortLabel } from "@/features/providers/public/reasoningEffort";
 import type { Locale, MessageKey, Translate } from "@/lib/i18n/index";

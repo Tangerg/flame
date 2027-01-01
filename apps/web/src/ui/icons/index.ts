@@ -1,2 +1,2 @@
-export { Icon, iconGlyph } from "@/ui/icons/icon";
-export type { IconName } from "@/ui/icons/icon";
+export { Icon, iconGlyph, type IconName } from "./icon";
+export { fileIconGlyph, fileIconName } from "./fileIcon";

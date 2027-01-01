@@ -1,16 +1,9 @@
 import { useState, type ReactNode, type RefObject } from "react";
-import * as stylex from "@stylexjs/stylex";
 import { Button, type ButtonProps } from "../basic/button";
 import { DialogPresence } from "../dialog-presence";
 import { useDialogButtonFocus } from "../focus";
 import { useFocusReturn } from "../basic/record-focus";
 import { AlertDialog, type ModalContainerProps } from "../basic/modal";
-import { color } from "../tokens.stylex";
-
-const styles = stylex.create({
-  body: { color: color.foreground },
-  description: { margin: 0, color: color.muted },
-});
 
 export interface Confirmation {
   label: string;
@@ -173,12 +166,9 @@ export function ConfirmDialog({
             <AlertDialog.Header>
               <AlertDialog.Heading>{title}</AlertDialog.Heading>
             </AlertDialog.Header>
-            <AlertDialog.Body {...stylex.props(styles.body)}>
+            <AlertDialog.Body>
               {(invalidated || description) && (
-                <AlertDialog.Description
-                  aria-live="polite"
-                  {...stylex.props(styles.description)}
-                >
+                <AlertDialog.Description aria-live="polite">
                   {invalidated || description}
                 </AlertDialog.Description>
               )}

@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { Icon, ItemStepper, Tooltip } from "@flame/ui";
 import { Maximize } from "@flame/icons/react";
-import { space, surface } from "@flame/ui/tokens.stylex";
+import { shadow, space, surface } from "@flame/ui/tokens.stylex";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { useScheme } from "@/lib/appearance";
@@ -32,7 +32,7 @@ const styles = stylex.create({
     overflow: "hidden",
     borderRadius: 20,
     backgroundColor: surface.canvas,
-    boxShadow: "var(--surface-shadow)",
+    boxShadow: shadow.card,
   },
   scene: { display: "block", borderWidth: 0, transformOrigin: "0 0" },
 });
@@ -100,8 +100,8 @@ export function ScenePage({ story, address }: { story: SceneStory; address: LabA
           isIconOnly
           variant="ghost"
           aria-label={t("openScene")}
-          nativeButton={false}
-          render={<a role="link" href={src} target="_blank" rel="noreferrer" />}
+          href={src}
+          target="_blank"
         >
           <Icon glyph={Maximize} />
         </Tooltip.Button>

@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
-import { workspaceLabels } from "@flame/ui/workspace-labels";
+import { distinctPathSuffixes } from "@flame/ui/distinct-names";
 import { useAgent } from "@/features/agent/public/agent";
 import { labelText, useLocale, useT } from "@/lib/i18n/index";
 import { splitFilePath } from "@/lib/path";
@@ -23,7 +23,7 @@ interface RememberedTitles {
 
 export function workspaceFileViewTitles(paths: Iterable<string>): ViewTitles {
   const titles = new Map<string, WorkspaceViewTitle>();
-  for (const [path, suffix] of workspaceLabels(paths)) {
+  for (const [path, suffix] of distinctPathSuffixes(paths)) {
     const { name, directory } = splitFilePath(path);
     const sourceTitle = splitFilePath(suffix).directory || splitFilePath(directory).name || ".";
     titles.set(path, { title: { text: name }, sourceTitle });

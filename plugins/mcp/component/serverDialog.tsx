@@ -185,7 +185,9 @@ export function ServerDialog({
           <Input
             value={fields.description}
             disabled={isBusy}
-            onValueChange={(description) => field.enter({ description })}
+            onChange={(event) =>
+              field.enter({ description: event.currentTarget.value })
+            }
           />
         </FormField>
         <QuantityField

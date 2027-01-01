@@ -3,7 +3,7 @@ import { absoluteWorkspacePath, basename, workspaceFilePath } from "@/lib/path";
 import type { Contributor } from "@/extensions/definePlugin";
 import { DATA_PROVIDER, requiredParams } from "@/extensions/dataProvider";
 import type { FlameClient } from "@flame/runtime-client";
-import { workspaceLabels } from "@flame/ui/workspace-labels";
+import { distinctPathSuffixes } from "@flame/ui/distinct-names";
 import {
   WORKSPACE_CHECKOUT_KEY,
   WORKSPACE_FOLDERS_KEY,
@@ -25,7 +25,7 @@ export function registerWorkspaceDataProviders(
     key: WORKSPACE_FOLDERS_KEY,
     fetcher: async (_params, signal): Promise<WorkspaceFolderSummary[]> => {
       const folders = await runtimeClient().workspaces.list({}, signal).autoPagingToArray();
-      const labels = workspaceLabels(
+      const labels = distinctPathSuffixes(
         folders.flatMap(({ root, kind }) =>
           kind !== "task" && root.hostPath ? [root.hostPath] : [],
         ),

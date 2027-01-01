@@ -33,7 +33,6 @@ import type { Session } from "@flame/runtime-client/wire";
 import {
   ResultPager,
   Button,
-  isImeKey,
   Panel,
   PanelHeader,
   PanelFooter,
@@ -416,11 +415,6 @@ export function RenameSession({
           autoComplete="off"
           value={title}
           onChange={(event) => setTitle(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && isImeKey(event.nativeEvent)) {
-              event.preventDefault();
-            }
-          }}
           readOnly={
             rename.phase === "saving" ||
             rename.phase === "unknown" ||

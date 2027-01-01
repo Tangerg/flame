@@ -8,7 +8,7 @@ import { popup } from "../basic/popup.stylex";
 import { ReadingBlock } from "../basic/reading-block";
 import { Steps, type StepsProps } from "./steps";
 import { vocab } from "../vocabulary";
-import { color, leading, space, type, weight } from "../tokens.stylex";
+import { color, leading, room, space, type, weight } from "../tokens.stylex";
 
 const styles = stylex.create({
   summary: { minWidth: 0, padding: space.s1 },
@@ -28,14 +28,11 @@ const styles = stylex.create({
     fontWeight: weight.regular,
     color: color.muted,
   },
-  popup: { width: `clamp(24rem, ${popup.triggerWidth}, 32rem)` },
-  reader: {
-    position: "relative",
-    maxHeight: "21rem",
-    padding: space.s4,
-    lineHeight: leading.body,
-    overscrollBehavior: "contain",
+  popup: {
+    [room.source]: "21rem",
+    width: `clamp(24rem, ${popup.triggerWidth}, 32rem)`,
   },
+  steps: { position: "relative", padding: space.s4, lineHeight: leading.body },
 });
 
 export interface StepSummaryProps {
@@ -62,27 +59,29 @@ export function StepSummary({ items, labels }: StepSummaryProps) {
   return (
     <div data-slot="step-summary" {...stylex.props(styles.summary)}>
       <Popover>
-        <Button
-          variant="ghost"
-          aria-label={description ? `${description} — ${progress}` : progress}
-          {...stylex.props(styles.trigger)}
-        >
-          <Icon
-            glyph={index < 0 ? CircleCheck : ListChecks}
-            {...stylex.props(vocab.muted)}
-          />
-          <bdi {...stylex.props(styles.text)}>{description || progress}</bdi>
-          {description && (
-            <bdi
-              dir="ltr"
-              aria-hidden="true"
-              {...stylex.props(styles.position, type.uiSm)}
-            >
-              {index + 1}/{total}
-            </bdi>
-          )}
-          <Icon glyph={ChevronUp} size="xs" {...stylex.props(vocab.muted)} />
-        </Button>
+        <Popover.Trigger>
+          <Button
+            variant="ghost"
+            aria-label={description ? `${description} — ${progress}` : progress}
+            {...stylex.props(styles.trigger)}
+          >
+            <Icon
+              glyph={index < 0 ? CircleCheck : ListChecks}
+              {...stylex.props(vocab.muted)}
+            />
+            <bdi {...stylex.props(styles.text)}>{description || progress}</bdi>
+            {description && (
+              <bdi
+                dir="ltr"
+                aria-hidden="true"
+                {...stylex.props(styles.position, type.uiSm)}
+              >
+                {index + 1}/{total}
+              </bdi>
+            )}
+            <Icon glyph={ChevronUp} size="xs" {...stylex.props(vocab.muted)} />
+          </Button>
+        </Popover.Trigger>
         <Popover.Content
           placement="top start"
           aria-label={labels.title}
@@ -129,13 +128,10 @@ function StepReader({
     return () => cancelAnimationFrame(frame);
   }, [ref]);
   return (
-    <ReadingBlock
-      ref={ref}
-      label={label}
-      focusMode="always"
-      styles={[styles.reader, type.uiMd]}
-    >
-      <Steps ref={list} items={items} statusLabel={statusLabel} />
+    <ReadingBlock ref={ref} label={label} focusMode="always">
+      <div {...stylex.props(styles.steps)}>
+        <Steps ref={list} items={items} statusLabel={statusLabel} />
+      </div>
     </ReadingBlock>
   );
 }

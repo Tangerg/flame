@@ -17,8 +17,7 @@ import {
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { FilePreview } from "./FilePreview";
 import { useT } from "@/lib/i18n/index";
-import { iconGlyph } from "@/ui/icons/index";
-import { Icon } from "@/ui/index";
+import { iconGlyph, Icon } from "@/ui/icons/index";
 
 function BrowserToggle({
   browser: { trigger, disclosure, activate },

@@ -2,17 +2,13 @@ import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { AlertDialog as BaseAlertDialog } from "@base-ui/react/alert-dialog";
 import { mergeProps } from "@base-ui/react/merge-props";
 import {
-  Children,
   createContext,
-  isValidElement,
   use,
   useLayoutEffect,
   useRef,
   useState,
-  type ComponentProps,
   type ComponentPropsWithRef,
   type CSSProperties,
-  type ReactElement,
   type ReactNode,
   type SyntheticEvent,
 } from "react";
@@ -28,7 +24,15 @@ import { availableFocusTarget, ownsFocus } from "../focus";
 import { useSharedRef } from "../shared-ref";
 import { reveal } from "./record-focus";
 import { isImeKey } from "../keyboard";
+import { overlayMark } from "../overlays";
 import { DialogPresenceContext } from "../dialog-presence";
+import {
+  overlayFocus,
+  type OverlayFocus,
+  type OverlayPress,
+  type OverlayProps,
+  type OverlayTriggerProps,
+} from "./overlay";
 import { useHiddenRootRetirement } from "./popup-visibility";
 import { OverlayContent } from "../surface-context";
 import { modalClasses, type ModalLayout, type ModalSize } from "./modal.styles";
@@ -44,65 +48,67 @@ const LayoutContext = createContext<ModalLayout>({
   isHeld: false,
 });
 
-type CloseType = Parameters<
-  Extract<
-    ComponentProps<typeof BaseDialog.Popup>["finalFocus"],
-    (...args: never[]) => unknown
-  >
->[0];
+export interface ModalProps extends OverlayProps {
+  /** Waits while its place is hidden, and then goes on where it was. */
+  resumeOnShow?: boolean;
+  children: ReactNode;
+}
 
-export interface ModalBackdropProps extends ComponentPropsWithRef<
-  typeof BaseDialog.Viewport
-> {
+export interface ModalBackdropProps extends ComponentPropsWithRef<"div"> {
   /** Closes the dialog on a press outside it. */
   isDismissable?: boolean;
-  keepMounted?: boolean;
   /** Keeps Escape from closing the dialog. */
   isKeyboardDismissDisabled?: boolean;
 }
 
-export interface ModalContainerProps extends Omit<
-  ComponentPropsWithRef<typeof BaseDialog.Popup>,
-  "render"
-> {
+export interface ModalContainerProps extends ComponentPropsWithRef<"div"> {
   placement?: ModalLayout["placement"];
   size?: ModalSize;
+  initialFocus?: OverlayFocus;
+  finalFocus?: OverlayFocus;
 }
 
-/** What Base UI's two dialogs have in common: each takes only handles of its own kind. */
-interface DialogBase {
-  Root: (props: Omit<BaseDialog.Root.Props, "handle">) => ReactNode;
-  Trigger: (props: Omit<BaseDialog.Trigger.Props, "handle">) => ReactNode;
+interface Frame {
+  /** The backdrop decides how a dialog is left, but Base UI asks the root. */
+  setDismissal(dismissal: Dismissal): void;
+  keepMounted: boolean;
+  isWaiting: boolean;
 }
 
-// Modal and AlertDialog differ only in their Base UI root and trigger and in how they are left.
+// Modal and AlertDialog differ only in their Base UI root and in leaving them.
 function dialogComponent(
-  base: DialogBase,
+  BaseRoot: (props: Omit<BaseDialog.Root.Props, "handle">) => ReactNode,
   {
     block,
     dismissal: defaultDismissal,
   }: { block: string; dismissal: Dismissal },
 ) {
-  const DismissalContext = createContext<(dismissal: Dismissal) => void>(
-    () => {},
-  );
+  const FrameContext = createContext<Frame>({
+    setDismissal() {},
+    keepMounted: false,
+    isWaiting: false,
+  });
 
   function Root({
-    children,
+    open,
+    resumeOnShow = false,
     onOpenChange,
     onOpenChangeComplete,
-    ...ownProps
+    children,
   }: ModalProps) {
-    // The backdrop owns HeroUI's dismissal props; Base UI reads them on the root.
     const [dismissal, setDismissal] = useState(defaultDismissal);
     const presence = use(DialogPresenceContext);
-    const props = presence?.leaving ? { ...ownProps, open: false } : ownProps;
+    const isVisible = useContentVisible();
+    const isWaiting = resumeOnShow && !isVisible;
+    const shown = presence?.leaving || isWaiting ? false : open;
     const retirement = useHiddenRootRetirement<
       BaseDialog.Root.Actions,
       BaseDialog.Root.ChangeEventDetails
     >({
-      ...props,
-      onOpenChange: (next, details) => {
+      open: shown,
+      onOpenChange(next, details) {
+        // It closed because its place got hidden, and nobody has left it.
+        if (resumeOnShow && details.reason === "imperative-action") return;
         // Base UI checks only isComposing; WebKit reports some IME keys solely as keyCode 229.
         if (
           !next &&
@@ -112,13 +118,19 @@ function dialogComponent(
           details.cancel();
           return;
         }
-        onOpenChange?.(next, details);
+        onOpenChange?.(next);
       },
     });
     return (
-      <DismissalContext value={setDismissal}>
-        <base.Root
-          {...props}
+      <FrameContext
+        value={{
+          setDismissal,
+          keepMounted: resumeOnShow && !!open,
+          isWaiting,
+        }}
+      >
+        <BaseRoot
+          open={shown}
           {...retirement}
           onOpenChangeComplete={(next) => {
             onOpenChangeComplete?.(next);
@@ -126,34 +138,21 @@ function dialogComponent(
           }}
           disablePointerDismissal={!dismissal.isDismissable}
         >
-          {typeof children === "function"
-            ? children
-            : Children.map(children, (child) =>
-                isValidElement(child) &&
-                child.type !== Backdrop &&
-                child.type !== base.Trigger ? (
-                  <base.Trigger
-                    render={child as ReactElement<Record<string, unknown>>}
-                  />
-                ) : (
-                  child
-                ),
-              )}
-        </base.Root>
-      </DismissalContext>
+          {children}
+        </BaseRoot>
+      </FrameContext>
     );
   }
 
   function Backdrop({
     children,
     className,
-    keepMounted = false,
     isDismissable = defaultDismissal.isDismissable,
     isKeyboardDismissDisabled = defaultDismissal.isKeyboardDismissDisabled,
     ...props
   }: ModalBackdropProps) {
     const isOwnerVisible = useContentVisible();
-    const setDismissal = use(DismissalContext);
+    const { setDismissal, keepMounted } = use(FrameContext);
     useLayoutEffect(
       () => setDismissal({ isDismissable, isKeyboardDismissDisabled }),
       [setDismissal, isDismissable, isKeyboardDismissDisabled],
@@ -183,6 +182,7 @@ function dialogComponent(
     ...props
   }: ModalContainerProps) {
     const isOwnerVisible = useContentVisible();
+    const { isWaiting } = use(FrameContext);
     const fallbackFocus = useFallbackFocus();
     const popupRef = useRef<HTMLDivElement>(null);
     const sharedRef = useSharedRef(popupRef, ref);
@@ -201,19 +201,14 @@ function dialogComponent(
       // One that rests on the bottom edge grows upwards.
       if (above - parseFloat(marginBottom) < 1) setRoom(above);
     }
-    function returnFocus(closeType: CloseType) {
+    function returnFocus(by: OverlayPress) {
       // What opened from the dialog stands in the same portal.
       const portal = popupRef.current?.closest<HTMLElement>(
         "[data-base-ui-portal]",
       );
       // What took the focus while the dialog left keeps it.
       if (portal && !ownsFocus(portal)) return false;
-      const target =
-        typeof finalFocus === "function"
-          ? finalFocus(closeType)
-          : typeof finalFocus === "object"
-            ? finalFocus.current
-            : (finalFocus ?? true);
+      const target = isWaiting || overlayFocus(finalFocus, by);
       if (target === false || target === undefined) return false;
       const place = target instanceof HTMLElement ? target : undefined;
       if (isOwnerVisible) {
@@ -227,6 +222,7 @@ function dialogComponent(
       <BaseDialog.Popup
         ref={sharedRef}
         data-slot={`${block}-container`}
+        {...overlayMark("dialog")}
         {...props}
         finalFocus={returnFocus}
         className={composeClassName(
@@ -281,34 +277,40 @@ function dialogComponent(
     return Part;
   }
 
-  function Heading({
-    className,
-    ...props
-  }: ComponentPropsWithRef<typeof BaseDialog.Title>) {
+  function Heading({ className, ...props }: ComponentPropsWithRef<"h2">) {
     return (
       <BaseDialog.Title
         data-slot={`${block}-heading`}
         {...props}
-        className={composeClassName(modalClasses.heading, className)}
+        className={clsx(modalClasses.heading, className)}
+      />
+    );
+  }
+
+  function Description({ className, ...props }: ComponentPropsWithRef<"p">) {
+    return (
+      <BaseDialog.Description
+        {...props}
+        className={clsx(modalClasses.description, className)}
       />
     );
   }
 
   return Object.assign(Root, {
-    /** For a trigger that is not a direct child or that needs an id. */
-    Trigger: base.Trigger,
     Backdrop,
     Container,
     Dialog,
     Header: part("header", modalClasses.header),
     Heading,
-    Description: BaseDialog.Description,
+    Description,
     Body: part("body", modalClasses.body),
     Footer: part("footer", modalClasses.footer),
   });
 }
 
-export type ModalProps = Omit<BaseDialog.Root.Props, "handle">;
+function ModalTrigger({ children, ...props }: OverlayTriggerProps) {
+  return <BaseDialog.Trigger {...props} render={children} />;
+}
 
 function CloseTrigger({ className, ...props }: CloseButtonProps) {
   return (
@@ -317,7 +319,7 @@ function CloseTrigger({ className, ...props }: CloseButtonProps) {
         <CloseButton
           data-modal-close=""
           {...props}
-          className={composeClassName(modalClasses.closeTrigger, className)}
+          className={clsx(modalClasses.closeTrigger, className)}
         />
       }
     />
@@ -325,14 +327,14 @@ function CloseTrigger({ className, ...props }: CloseButtonProps) {
 }
 
 export const Modal = Object.assign(
-  dialogComponent(BaseDialog, {
+  dialogComponent(BaseDialog.Root, {
     block: "modal",
     dismissal: { isDismissable: true, isKeyboardDismissDisabled: false },
   }),
-  { CloseTrigger },
+  { Trigger: ModalTrigger, CloseTrigger },
 );
 
-export const AlertDialog = dialogComponent(BaseAlertDialog, {
+export const AlertDialog = dialogComponent(BaseAlertDialog.Root, {
   block: "alert-dialog",
   dismissal: { isDismissable: false, isKeyboardDismissDisabled: true },
 });

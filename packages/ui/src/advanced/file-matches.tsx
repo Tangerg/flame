@@ -5,6 +5,7 @@ import { CodeFrame } from "./code-block";
 import { FileRow, fileRow } from "./file-row";
 import { rowByKey } from "../keyboard";
 import { ScrollFrame } from "../basic/scroll-frame";
+import { clipsText } from "../basic/text-clipping";
 import {
   color,
   face,
@@ -107,12 +108,6 @@ function move(event: KeyboardEvent<HTMLDivElement>) {
   rows[next]!.focus();
 }
 
-function clipped(row: Element) {
-  return [...row.querySelectorAll("[data-match-text]")].some(
-    (part) => part.scrollWidth > part.clientWidth,
-  );
-}
-
 function matchWords(highlight: FileMatchesProps["highlight"]) {
   const words = highlight?.words
     .filter(Boolean)
@@ -130,22 +125,14 @@ function MatchedText({ text, words }: { text: string; words?: RegExp }) {
   return (
     <span dir="ltr" {...stylex.props(styles.code)}>
       {first && lead && (
-        <span
-          data-match-text=""
-          {...stylex.props(vocab.truncateStart, styles.lead)}
-        >
-          {lead}
-        </span>
+        <span {...stylex.props(vocab.truncateStart, styles.lead)}>{lead}</span>
       )}
       {first && (
-        <mark
-          data-match-text=""
-          {...stylex.props(styles.found, styles.fragment, styles.first)}
-        >
+        <mark {...stylex.props(styles.found, styles.fragment, styles.first)}>
           {first}
         </mark>
       )}
-      <span data-match-text="" {...stylex.props(styles.fragment)}>
+      <span {...stylex.props(styles.fragment)}>
         {first
           ? rest.map((part, index) =>
               index % 2 ? (
@@ -175,7 +162,7 @@ export function FileMatches({
   const active = Math.min(position, count - 1);
   if (!count && !more) return null;
   return (
-    <CodeFrame styles={vocab.sourceHeight}>
+    <CodeFrame className={stylex.props(vocab.sourceHeight).className}>
       <ScrollFrame
         role="group"
         aria-label={label}
@@ -200,7 +187,7 @@ export function FileMatches({
                 onOpen={(origin) => onOpen(path, line, origin)}
               />
               {lines.map(({ line, text }, index) => (
-                <Tooltip key={index} canOpen={clipped}>
+                <Tooltip key={index} canOpen={clipsText}>
                   <ButtonPrimitive
                     tabIndex={row + 1 + index === active ? 0 : -1}
                     aria-label={line === undefined ? text : `${line} ${text}`}

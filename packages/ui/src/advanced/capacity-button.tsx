@@ -60,33 +60,35 @@ export function CapacityButton({
   );
   return (
     <Popover {...popover}>
-      <Tooltip.Button
-        aria-label={max ? `${label} ${percent}` : label}
-        variant="ghost"
-        isIconOnly
-        {...stylex.props(vocab.hold)}
-      >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 16 16"
-          fill="currentColor"
-          {...stylex.props(styles.dial)}
+      <Popover.Trigger>
+        <Tooltip.Button
+          aria-label={max ? `${label} ${percent}` : label}
+          variant="ghost"
+          isIconOnly
+          {...stylex.props(vocab.hold)}
         >
-          <circle
-            cx="8"
-            cy="8"
-            r="6.5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.25"
-          />
-          {ratio === 1 ? (
-            <circle cx="8" cy="8" r={RADIUS} />
-          ) : ratio > 0 ? (
-            <path d={sector(ratio)} />
-          ) : null}
-        </svg>
-      </Tooltip.Button>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 16 16"
+            fill="currentColor"
+            {...stylex.props(styles.dial)}
+          >
+            <circle
+              cx="8"
+              cy="8"
+              r="6.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.25"
+            />
+            {ratio === 1 ? (
+              <circle cx="8" cy="8" r={RADIUS} />
+            ) : ratio > 0 ? (
+              <path d={sector(ratio)} />
+            ) : null}
+          </svg>
+        </Tooltip.Button>
+      </Popover.Trigger>
       <Popover.Content
         ref={panel}
         initialFocus={panel}

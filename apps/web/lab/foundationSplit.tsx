@@ -167,22 +167,24 @@ export function DrawerExample({ locale, observe }: LabExampleProps) {
       }
     >
       <div {...stylex.props(styles.drawer)}>
-        <HoverTrack styles={vocab.column}>
-          {names.map((name) => (
-            <NavRow
-              key={name}
-              icon={FileText}
-              active={current === name}
-              aria-current={current === name ? "page" : undefined}
-              onClick={() => {
-                setCurrent(name);
-                setOpen(false);
-                observe("page", name);
-              }}
-            >
-              {name}
-            </NavRow>
-          ))}
+        <HoverTrack>
+          <div {...stylex.props(vocab.column)}>
+            {names.map((name) => (
+              <NavRow
+                key={name}
+                icon={FileText}
+                active={current === name}
+                aria-current={current === name ? "page" : undefined}
+                onClick={() => {
+                  setCurrent(name);
+                  setOpen(false);
+                  observe("page", name);
+                }}
+              >
+                {name}
+              </NavRow>
+            ))}
+          </div>
         </HoverTrack>
       </div>
     </Drawer>

@@ -11,7 +11,6 @@ import {
   type Ref,
 } from "react";
 import { actionVisibility } from "../action-visibility";
-import { ARTIFACT_SURFACE } from "./artifact-surface";
 import { clipboardCode } from "../clipboard";
 import {
   setCodeWrap,
@@ -32,11 +31,14 @@ import {
 } from "./source-renderers";
 import {
   color,
+  edge,
   font,
   layout,
   leading,
   radius,
+  room,
   space,
+  surface,
   type,
   weight,
 } from "../tokens.stylex";
@@ -51,12 +53,27 @@ const OPENS_FRAME = ":is([data-slot='code-frame'] > :first-child > *)";
 
 const styles = stylex.create({
   frame: {
+    [room.ground]: surface.card,
     position: "relative",
     display: "flex",
     flexDirection: "column",
     minWidth: 0,
     maxWidth: "100%",
     overflow: "hidden",
+    borderWidth: edge.control,
+    borderStyle: "solid",
+    borderColor: surface.border,
+    borderRadius: radius.lg,
+    backgroundColor: surface.card,
+  },
+  source: {
+    [room.ground]: room.sourceFill,
+    borderWidth: 0,
+    backgroundColor: room.sourceFill,
+  },
+  canvas: {
+    [room.ground]: surface.canvas,
+    backgroundColor: surface.canvas,
   },
   literalFrame: {
     minHeight: 0,
@@ -143,21 +160,21 @@ export function CodeFrame({
   children,
   actions,
   bounded = false,
+  plane = "card",
   className,
-  styles: extra,
   ...props
 }: Omit<ComponentPropsWithRef<"div">, "style"> & {
   /** Commands over its corner, shown on approach, for source without a caption. */
   actions?: ReactNode;
   /** Scrolls what does not fit the height that source may have here. */
   bounded?: boolean;
-  styles?: stylex.StyleXArray<stylex.StyleXStyles | null | false>;
+  /** `source` has no edge, and `canvas` stands out from the card around it. */
+  plane?: "card" | "source" | "canvas";
 }) {
   const styled = stylex.props(
-    ARTIFACT_SURFACE.face,
     styles.frame,
+    plane !== "card" && styles[plane],
     bounded && [vocab.sourceHeight, styles.literalFrame, type.code],
-    extra,
   );
   return (
     <div
@@ -295,7 +312,6 @@ export function CodeBody({
   language = "text",
   firstLine,
   arriving,
-  styles: extra,
   ref,
 }: {
   children: string;
@@ -305,7 +321,6 @@ export function CodeBody({
   firstLine?: number;
   /** The end of source that is still being written. */
   arriving?: ArrivingCode;
-  styles?: stylex.StyleXArray<stylex.StyleXStyles | null | false>;
   ref?: Ref<HTMLDivElement>;
 }) {
   const wrapped = useCodeWrap();
@@ -340,7 +355,6 @@ export function CodeBody({
         firstLine !== undefined && styles.numbered,
         type.code,
         wrapped && literalSourceStyles.wrapped,
-        extra,
       )}
     >
       <CodeLines
@@ -380,8 +394,8 @@ export function CodeBlock({
   return (
     <CodeFrame
       bounded
+      plane="source"
       actions={!name && <CodeActions code={children} labels={labels} />}
-      styles={ARTIFACT_SURFACE.source}
     >
       {name && <CodeCaption language={name} code={children} labels={labels} />}
       <CodeBody ref={sourceBodyRef} label={label} language={language || "text"}>

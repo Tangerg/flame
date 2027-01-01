@@ -2,19 +2,16 @@ import { ChevronDown } from "@flame/icons/react";
 import { Select as BaseSelect } from "@base-ui/react/select";
 import { use } from "react";
 import { composeClassName } from "../class-name";
+import { overlayMark } from "../overlays";
 import { Icon } from "./font-scale";
-import {
-  useSelectOption,
-  useSelectPopup,
-  type SelectChoiceProps,
-  type SelectOption,
-} from "./select-popup";
+import type { SelectChoiceProps, SelectOption } from "./select-option";
+import { useSelectOption, useSelectPopup } from "./select-popup";
 import { SearchedSelect, type SelectSearch } from "./select-search";
 import { selectClasses, selectListClasses } from "./select.styles";
 import { useSharedRef } from "../shared-ref";
 import { SurfaceContext } from "../surface-context";
 
-export type { SelectOption } from "./select-popup";
+export type { SelectOption } from "./select-option";
 export type { SelectSearch } from "./select-search";
 
 export interface SelectProps<
@@ -99,6 +96,7 @@ function PlainSelect<Value extends string | number>({
         <BaseSelect.Positioner {...positioner} alignItemWithTrigger={false}>
           <BaseSelect.Popup
             data-slot="select-popover"
+            {...overlayMark("menu")}
             finalFocus={finalFocus}
             className={(state) => selectListClasses.popup(state)}
           >

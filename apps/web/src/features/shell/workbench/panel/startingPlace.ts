@@ -1,4 +1,4 @@
-import { workspaceLabels } from "@flame/ui/workspace-labels";
+import { distinctPathSuffixes } from "@flame/ui/distinct-names";
 import {
   useActivePlace,
   useActiveSessionId,
@@ -31,6 +31,6 @@ export function useFolderName(
   if (!path) return undefined;
   const known = folders?.find((folder) => folder.id === workspaceId && folder.path === path);
   if (known) return known.name;
-  const name = workspaceLabels([path]).get(path) ?? path;
+  const name = distinctPathSuffixes([path]).get(path) ?? path;
   return kind === "task" ? worktreeLabels([name], t).get(name) : name;
 }

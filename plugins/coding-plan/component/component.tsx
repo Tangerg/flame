@@ -8,6 +8,7 @@ import {
   useTranslator,
   type PluginComponentProps,
   type Translate,
+  useProviderGlyph,
 } from "@flame/component-sdk";
 import { Plus } from "@flame/icons/react";
 import {
@@ -20,7 +21,6 @@ import {
   RecordGroup,
   RecordHeading,
   RecordMeta,
-  useProviderGlyph,
   type IconGlyph,
 } from "@flame/ui";
 import {

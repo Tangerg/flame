@@ -187,12 +187,12 @@ export function findMessageMatches(
 
   const pattern = new RegExp(escapeRegExp(query), "gi");
   const matches: MessageMatch[] = [];
-  const messageRoots = [
-    ...reader.scrollport.querySelectorAll<HTMLElement>(reader.messageSelector),
-  ].flatMap((element) => {
-    const index = reader.indexOf(element);
-    return index === undefined ? [] : [{ element, index }];
-  });
+  const messageRoots = reader
+    .messagesIn(reader.scrollport)
+    .flatMap((element) => {
+      const index = reader.indexOf(element);
+      return index === undefined ? [] : [{ element, index }];
+    });
   messageRoots.sort((a, b) => a.index - b.index);
 
   for (const { element: messageRoot } of messageRoots) {
@@ -218,11 +218,7 @@ export function observeMessageChanges(
   changed: () => void,
 ): () => void {
   const observer = new MutationObserver((records) => {
-    if (
-      records.some((record) => changesMessage(record, reader.messageSelector))
-    ) {
-      changed();
-    }
+    if (records.some((record) => changesMessage(record, reader))) changed();
   });
   observer.observe(reader.scrollport, {
     childList: true,
@@ -234,7 +230,10 @@ export function observeMessageChanges(
   return () => observer.disconnect();
 }
 
-function changesMessage(record: MutationRecord, selector: string): boolean {
+function changesMessage(
+  record: MutationRecord,
+  reader: TranscriptSearchInput,
+): boolean {
   const changedNodes = [...record.addedNodes, ...record.removedNodes];
   if (
     changedNodes.length > 0 &&
@@ -246,13 +245,9 @@ function changesMessage(record: MutationRecord, selector: string): boolean {
     record.target instanceof Element
       ? record.target
       : record.target.parentElement;
-  if (target?.closest(selector)) return true;
-  if (record.type === "attributes" && target?.querySelector(selector)) {
-    return true;
-  }
-  return changedNodes.some(
-    (node) =>
-      node instanceof Element &&
-      (node.matches(selector) || node.querySelector(selector)),
+  if (target && reader.messageAround(target)) return true;
+  const changedParts = record.type === "attributes" ? [target] : changedNodes;
+  return changedParts.some(
+    (part) => part instanceof Element && reader.messagesIn(part).length > 0,
   );
 }

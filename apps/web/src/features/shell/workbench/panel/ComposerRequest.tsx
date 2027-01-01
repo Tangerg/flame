@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import type { Request } from "@flame/runtime-client/wire";
-import { ButtonPrimitive, Link, themeTransition, type RequestCardHandle } from "@flame/ui";
+import { Link, themeTransition, type RequestCardHandle, useContentVisible } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
 import type { TranscriptRow } from "@/features/agent/public/conversation";
 import { useRequestInTurn } from "@/features/agent/public/hitl";
@@ -17,7 +17,8 @@ import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useT } from "@/lib/i18n/index";
 import { useTranscriptActions, useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import { useStepResize } from "@/ui/atoms/use-step-resize";
-import { useContentVisible } from "@/ui/index";
+import { composerRoom } from "./composerRoom.stylex";
+import { composerRequestMark } from "./FloatingComposer";
 import { useReadingKeys } from "./useReadingKeys";
 
 const styles = stylex.create({
@@ -33,8 +34,7 @@ const styles = stylex.create({
     display: "flex",
     flexDirection: "column",
     paddingBlockEnd: space.s2,
-    // Leave the resting draft and Stop visible when both can fit.
-    maxHeight: `min(var(--composer-available-height) - var(--composer-floor-padding), max(15rem, var(--composer-frame-height, 100dvh) * 0.56))`,
+    maxHeight: composerRoom.request,
   },
 });
 
@@ -46,11 +46,7 @@ function Asker({ request, rows }: { request: Request; rows: readonly TranscriptR
   return (
     <Link
       quiet
-      render={
-        <ButtonPrimitive
-          onClick={({ currentTarget }) => openWorkspaceSubagentRun(workspace, runId, currentTarget)}
-        />
-      }
+      onClick={({ currentTarget }) => openWorkspaceSubagentRun(workspace, runId, currentTarget)}
     >
       {subagentName(t, call)}
     </Link>
@@ -61,7 +57,7 @@ function Rising({ children }: { children: ReactNode }) {
   const isPresent = useIsPresent();
   return (
     <motion.div
-      data-slot="composer-request"
+      {...composerRequestMark}
       inert={!isPresent}
       initial={{ gridTemplateRows: "0fr", opacity: 0 }}
       animate={{ gridTemplateRows: "1fr", opacity: 1 }}

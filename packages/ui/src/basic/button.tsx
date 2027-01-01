@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
+import { clsx } from "clsx";
 import { use } from "react";
-import { composeClassName } from "../class-name";
 import { ButtonGroupContext } from "./button-group";
 import { ButtonPrimitive, type ButtonPrimitiveProps } from "./button-primitive";
 import { buttonClassName, type ButtonLook } from "./button.styles";
@@ -46,6 +46,7 @@ export function Button({
   ...props
 }: ButtonProps) {
   const group = use(ButtonGroupContext);
+  const isDisabled = disabled || group?.isPending;
   const press = usePressFeedback(props);
   // A trigger stays pressed for as long as its popup is open, which `aria-expanded` shows.
   const held = isOn(props["data-pressed"]) && !isOn(props["aria-expanded"]);
@@ -58,24 +59,23 @@ export function Button({
       data-control={undefined}
       data-slot="button"
       isPending={isPending}
-      disabled={disabled || group?.isPending}
-      className={composeClassName(
-        (state) =>
-          buttonClassName(
-            { isIconOnly, size, variant, tone, shape, fullWidth },
-            {
-              mark: isOn(props["aria-pressed"])
-                ? "on"
-                : isCurrent(props["aria-current"])
-                  ? "current"
-                  : undefined,
-              disabled: state.disabled,
-              focusableWhenDisabled: props.focusableWhenDisabled,
-              pending: isPending || group?.isPending,
-              pressed: press.pressed || held,
-              joined: group !== null,
-            },
-          ),
+      disabled={isDisabled}
+      className={clsx(
+        buttonClassName(
+          { isIconOnly, size, variant, tone, shape, fullWidth },
+          {
+            mark: isOn(props["aria-pressed"])
+              ? "on"
+              : isCurrent(props["aria-current"])
+                ? "current"
+                : undefined,
+            disabled: isDisabled || isPending,
+            focusableWhenDisabled: props.focusableWhenDisabled,
+            pending: isPending || group?.isPending,
+            pressed: press.pressed || held,
+            joined: group !== null,
+          },
+        ),
         className,
       )}
     >

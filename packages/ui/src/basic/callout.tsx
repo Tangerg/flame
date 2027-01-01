@@ -5,7 +5,7 @@ import {
   MessageAlert,
   ShieldAlert,
 } from "@flame/icons/react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Icon, type IconGlyph } from "./font-scale";
 import { useMarkdownLabels } from "../markdown-labels";
 import type { CalloutKind } from "../markdown-syntax";
@@ -34,5 +34,17 @@ export function Callout({
       </p>
       {children}
     </div>
+  );
+}
+
+/** A quote, or the callout that `remarkCallouts` found in it. */
+export function MarkdownQuote({
+  children,
+  "data-callout": kind,
+}: ComponentProps<"blockquote"> & { "data-callout"?: CalloutKind }) {
+  return kind ? (
+    <Callout kind={kind}>{children}</Callout>
+  ) : (
+    <blockquote dir="auto">{children}</blockquote>
   );
 }

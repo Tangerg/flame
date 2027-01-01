@@ -299,6 +299,18 @@ function Viewport({
   );
 }
 
+export interface TreeRowsProps<Item extends object> {
+  items: readonly Item[];
+  /** What the rows show besides their items. A change draws them again. */
+  dependencies?: readonly unknown[];
+  children(item: Item): ReactElement;
+}
+
+/** The rows of one level. */
+function TreeRows<Item extends object>(props: TreeRowsProps<Item>) {
+  return <Collection {...props} />;
+}
+
 function depth(level: number) {
   return { "--tree-depth": Math.max(0, level - 1) } as CSSProperties;
 }
@@ -451,7 +463,7 @@ function TreeLoader({ children, ...props }: TreeLoaderProps) {
 }
 
 export const Tree = Object.assign(TreeRoot, {
-  Rows: Collection,
+  Rows: TreeRows,
   Row: TreeRow,
   Note: TreeNote,
   Loader: TreeLoader,

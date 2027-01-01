@@ -5,8 +5,8 @@ import { useT } from "@/lib/i18n/index";
 import { imageGalleryLabels } from "@/ui/imageLabels";
 import { useCommandAction } from "@/features/command/public/commandAction";
 import { useMessageSave } from "@/features/chat/public/messageSave";
-import { MARKDOWN_SELECTOR } from "@/ui/atoms/excerpt";
-import { MESSAGE_CONTENT_SELECTOR } from "./messageContent";
+import { markdownAround } from "@/ui/atoms/excerpt";
+import { messageContentAround } from "./messageContent";
 
 const PREVIEW_TRIGGER_ATTR = "data-message-image-preview-trigger";
 
@@ -39,16 +39,15 @@ function numericAttribute(image: HTMLImageElement, name: "width" | "height") {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
 }
 
+const textAround = (trigger: Element) => messageContentAround(trigger) ?? markdownAround(trigger);
+
 function collectGallery(trigger: HTMLButtonElement, fallback: ImageSource): GalleryState {
-  const scope = trigger.closest(MESSAGE_CONTENT_SELECTOR)
-    ? MESSAGE_CONTENT_SELECTOR
-    : MARKDOWN_SELECTOR;
-  const root = trigger.closest(scope);
+  const root = textAround(trigger);
   if (!root) return { items: [fallback], index: 0 };
 
   const triggers = [
     ...root.querySelectorAll<HTMLButtonElement>(`button[${PREVIEW_TRIGGER_ATTR}="true"]`),
-  ].filter((candidate) => candidate.closest(scope) === root);
+  ].filter((candidate) => textAround(candidate) === root);
 
   const items: ImageSource[] = [];
   let index = 0;

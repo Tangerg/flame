@@ -22,7 +22,7 @@ import { optionItem } from "../basic/option-item.styles";
 import { Popover } from "../basic/popover";
 import { popup } from "../basic/popup.stylex";
 import { SearchField } from "../basic/search-field";
-import type { Placement as OverlayPlacement } from "../basic/overlay-placement";
+import type { OverlayPlacement } from "../basic/overlay-placement";
 import { motion } from "motion/react";
 import { themeTransition } from "../theme-motion";
 import {
@@ -480,16 +480,13 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
   return (
     <Popover
       open={open}
-      onOpenChange={(nextOpen, event) => {
-        if (!nextOpen && event.reason === "escape-key" && showingDetails) {
-          event.cancel();
-          setDetailId(undefined);
-          return;
-        }
-        changeOpen(nextOpen);
+      onOpenChange={changeOpen}
+      onEscape={() => {
+        if (showingDetails) setDetailId(undefined);
+        return showingDetails;
       }}
     >
-      {trigger}
+      <Popover.Trigger>{trigger}</Popover.Trigger>
 
       <Popover.Content
         ref={popupRef}

@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { createContext, use, useState, type ReactNode } from "react";
 import { PaneSplit, Retained } from "@flame/ui";
-import { room } from "@flame/ui/tokens.stylex";
+import { motion, room } from "@flame/ui/tokens.stylex";
 import { plane, seam } from "./planes";
 import { shell, windowBar } from "./shell.stylex";
 import { AgentCompactSidebar, AgentSidebar } from "./sidebar";
@@ -41,8 +41,8 @@ const styles = stylex.create({
     paddingInlineEnd: shell.gap,
     paddingBlockEnd: shell.gap,
     transitionProperty: "margin-inline-start, padding-inline-start",
-    transitionDuration: "var(--dur-drawer)",
-    transitionTimingFunction: "var(--ease-drawer)",
+    transitionDuration: motion.drawer,
+    transitionTimingFunction: motion.easeDrawer,
   },
   // Beside the sidebar, its own margin is the floor between the two. The line against it leaves
   // the window along with it.

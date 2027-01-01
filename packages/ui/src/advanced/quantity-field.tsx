@@ -111,22 +111,18 @@ function useQuantityInput(
     allowOutOfRange: true,
     required: live,
     snapOnStep: live || undefined,
-    inputValue: draft?.text,
-    value: live ? value : (edit?.parsed ?? value),
-    onValueChange: replace,
-    onPaste: (event) => event.preventBaseUIHandler(),
-    onChange(event) {
-      event.preventBaseUIHandler();
-      const text = event.currentTarget.value;
+    text: draft?.text,
+    onTextChange(text) {
       const { next, pending } = read(text);
       setDraft({ text, before: !live && draft ? draft.before : value });
       if (!pending) onValueChange(next);
     },
+    value: live ? value : (edit?.parsed ?? value),
+    onValueChange: replace,
     onBlur() {
       if (!invalid) discard();
     },
     onKeyDown(event) {
-      if (event.key.length === 1) event.preventBaseUIHandler();
       if (
         event.key !== "Escape" ||
         event.defaultPrevented ||

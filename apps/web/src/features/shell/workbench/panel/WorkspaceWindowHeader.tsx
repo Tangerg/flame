@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import type { KeyboardEventHandler, ReactNode, Ref } from "react";
 import { vocab, Button, Tooltip, Icon } from "@flame/ui";
 import { space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
+import { closeSurfaceMarker } from "@/features/command/public/closeSurface";
 import { useT } from "@/lib/i18n/index";
 import { iconGlyph } from "@/ui/icons/index";
 import { AgentSurfaceHeader } from "@/ui/agent/index";
@@ -46,12 +47,7 @@ export function WorkspaceWindowHeader({
 }) {
   const t = useT();
   return (
-    <AgentSurfaceHeader
-      place={place}
-      data-slot="workspace-window-header"
-      data-workbench-close="view"
-      onKeyDown={onKeyDown}
-    >
+    <AgentSurfaceHeader place={place} {...closeSurfaceMarker("view")} onKeyDown={onKeyDown}>
       {exit.kind === "return" && <ReturnButton label={exit.label} onReturn={exit.onReturn} />}
       {titleSlotRef && (
         <div

@@ -1,8 +1,8 @@
 import { compareRuntimeInstants } from "@flame/runtime-client";
 import {
   distinctIdPrefixes,
-  workspaceLabels,
-} from "@flame/ui/workspace-labels";
+  distinctPathSuffixes,
+} from "@flame/ui/distinct-names";
 
 interface SessionSearchEntry {
   id: string;
@@ -21,11 +21,11 @@ export function createSessionSearchCatalog(
   const tasks = new Map<string, string>();
   for (const { worktree, path } of entries) {
     if (worktree && path && !tasks.has(path)) {
-      tasks.set(path, workspaceLabels([path]).get(path)!);
+      tasks.set(path, distinctPathSuffixes([path]).get(path)!);
     }
   }
   const codes = distinctIdPrefixes(tasks.values());
-  const labels = workspaceLabels(
+  const labels = distinctPathSuffixes(
     entries.filter(({ worktree }) => !worktree).map(({ path }) => path),
   );
   const occurrences = new Map<string, number>();

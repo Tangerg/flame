@@ -9,6 +9,7 @@ import { optionPopupStyles, overlayMotion } from "../basic/overlay.styles";
 import { popup } from "../basic/popup.stylex";
 import { ScrollShadow } from "../basic/scroll-shadow";
 import { isImeKey } from "../keyboard";
+import { overlayMark } from "../overlays";
 import { OVERLAY_SURFACE } from "../control-surface";
 import { color, layout, space, type } from "../tokens.stylex";
 import { closestDraftBox } from "./draft-box";
@@ -151,7 +152,7 @@ export function SuggestionPopup({
     return () => owner.removeEventListener("keydown", tab);
   }, [owner, hasOptions, retry]);
   const floating = (
-    <div {...layer} data-slot="suggestion-popup">
+    <div {...layer} {...overlayMark("menu")} data-slot="suggestion-popup">
       <div
         {...(!listbox && {
           id,

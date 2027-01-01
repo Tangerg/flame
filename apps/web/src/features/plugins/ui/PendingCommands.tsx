@@ -17,7 +17,7 @@ import type { PluginCommandOutcome } from "@/features/plugins/adapters/pendingPl
 import { useLocale, useT, type Translate } from "@/lib/i18n/index";
 import { localizedText } from "@flame/component-sdk";
 import { failureText } from "@/lib/rpcErrors";
-import { useCodeActionLabels } from "@/ui/index";
+import { useCodeActionLabels } from "@/ui/atoms/index";
 import { labelIn } from "./pluginPresentation";
 
 type Operations = Pick<PackageOperations, "pendingCommands" | "signal">;

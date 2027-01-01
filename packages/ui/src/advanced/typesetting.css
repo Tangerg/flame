@@ -1,0 +1,13 @@
+[data-trim="end"] {
+  margin-inline-end: -0.5em;
+}
+[data-trim="start"] {
+  margin-inline-start: -0.5em;
+}
+/* Traditional Chinese centres its marks, so there is no blank half to close. */
+:where(:lang(zh-TW)) [data-trim] {
+  margin-inline: 0;
+}
+[data-keep] {
+  white-space: nowrap;
+}

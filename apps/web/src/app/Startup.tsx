@@ -3,7 +3,7 @@ import { Component, useLayoutEffect, useState, type ErrorInfo, type ReactNode } 
 import { leaveStartupScreen } from "./startupScreen";
 import { failureDiagnostics, failureMessage } from "@/lib/diagnostics";
 import { t } from "@/lib/i18n/index";
-import { FailureDetails } from "@/ui/index";
+import { FailureDetails } from "@/ui/atoms/index";
 import { Button } from "@flame/ui";
 import { color, leading, space, surface, type, weight } from "@flame/ui/tokens.stylex";
 const styles = stylex.create({

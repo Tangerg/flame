@@ -1,3 +1,4 @@
+import { closestScrollRegion } from "../basic/scroll-region";
 import { onResize } from "../resize";
 import { hasScrollRange } from "../scroll-reach";
 
@@ -90,7 +91,7 @@ export function trackColumnFit(
   table: HTMLTableElement,
   tell: (fit: ColumnFit) => void,
 ): () => void {
-  const port = table.closest<HTMLElement>('[role="region"]')!;
+  const port = closestScrollRegion(table)!;
   let width = 0;
   const read = () => {
     const { value, ...fit } = columnFit(table, port);

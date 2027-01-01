@@ -9,21 +9,20 @@ import {
   type ReactNode,
 } from "react";
 import { composeClassName } from "../class-name";
+import { overlayMark } from "../overlays";
 import { guardComboboxEnter } from "./combobox-enter";
 import { fieldGroup, groupInput } from "./field-group.styles";
 import { Icon } from "./font-scale";
 import { useHiddenRootRetirement } from "./popup-visibility";
 import { useRetainedFocus } from "./retained-focus";
 import { useMatches } from "./search-words";
-import {
-  useOptionPopup,
-  useSelectOption,
-  type SelectOption,
-} from "./select-popup";
+import type { SelectOption } from "./select-option";
+import { useOptionPopup, useSelectOption } from "./select-popup";
 import { selectClasses, selectListClasses } from "./select.styles";
 import { SurfaceContext } from "../surface-context";
-import { conditionOf } from "./text-field";
+import { conditionOf, exactText } from "./text-field";
 import { space } from "../tokens.stylex";
+import { vocab } from "../vocabulary";
 
 const styles = stylex.create({
   field: { "@layer components": { cursor: "text" } },
@@ -47,6 +46,8 @@ export interface SuggestFieldProps extends Omit<
   value: string;
   onValueChange(value: string): void;
   suggestions: readonly Suggestion[];
+  /** Holds an exact text, such as a path. */
+  literal?: boolean;
 }
 
 /**
@@ -56,6 +57,7 @@ export interface SuggestFieldProps extends Omit<
 export function SuggestField({
   className,
   disabled = false,
+  literal,
   onKeyDown,
   onValueChange,
   style,
@@ -126,6 +128,7 @@ export function SuggestField({
         )}
       >
         <Combobox.Input
+          {...(literal && exactText)}
           {...input}
           onKeyDown={(event) => {
             onKeyDown?.(event);
@@ -135,7 +138,7 @@ export function SuggestField({
             setOpen(false);
             onBlur(event);
           }}
-          {...stylex.props(groupInput, styles.input)}
+          {...stylex.props(groupInput, styles.input, literal && vocab.mono)}
         />
         {choices.length > 0 && (
           <span aria-hidden="true" className={selectClasses.indicator(shown)}>
@@ -147,6 +150,7 @@ export function SuggestField({
         <Combobox.Positioner {...positioner}>
           <Combobox.Popup
             data-slot="select-popover"
+            {...overlayMark("menu")}
             className={(state) => selectListClasses.popup(state, "short")}
           >
             <Combobox.List ref={list} className={selectListClasses.shortList}>

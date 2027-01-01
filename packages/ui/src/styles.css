@@ -5,6 +5,7 @@
 @import "./basic/scroll-shadow.css";
 @import "./basic/prose.css";
 @import "./basic/prose-table.css";
+@import "./advanced/typesetting.css";
 @import "./advanced/table-reader.css";
 @import "./advanced/reading-list.css";
 @import "./advanced/message-frame.css";

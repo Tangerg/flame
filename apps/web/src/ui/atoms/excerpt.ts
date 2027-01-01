@@ -3,7 +3,10 @@ import { clipboardCode, readingTextPresentation } from "@flame/ui";
 /** Marks a Markdown text, in a message or on its own. */
 export const MARKDOWN_ROOT = { "data-markdown": "" } as const;
 
-export const MARKDOWN_SELECTOR = "[data-markdown]";
+/** The Markdown text that an element stands in. */
+export function markdownAround(element: Element): Element | null {
+  return element.closest("[data-markdown]");
+}
 
 const COPY = "data-copy";
 const TEXT = "data-copy-text";
@@ -90,7 +93,8 @@ function startWithBox(excerpt: Range) {
 
 /** Whether an excerpt comes from one Markdown text. */
 export function isOfMarkdown(excerpt: Range): boolean {
-  return !!elementOf(excerpt.commonAncestorContainer)?.closest(MARKDOWN_SELECTOR);
+  const element = elementOf(excerpt.commonAncestorContainer);
+  return !!element && !!markdownAround(element);
 }
 
 /** Whether an excerpt comes from one block of code, which copies by itself. */

@@ -525,7 +525,7 @@ function TableRow({
   );
   if (action?.kind !== "details") return row;
   return (
-    <Disclosure render={({ children: rows }) => <>{rows}</>}>
+    <Disclosure unframed>
       {row}
       <tr {...stylex.props(styles.detailRow)}>
         <td
@@ -588,11 +588,13 @@ function TableRowHeader({
         />
       )}
       {action?.kind === "details" ? (
-        <Disclosure.Trigger render={<ButtonPrimitive />} {...button}>
-          {name}
-          <span {...stylex.props(vocab.firstLine)}>
-            <Disclosure.Indicator />
-          </span>
+        <Disclosure.Trigger>
+          <ButtonPrimitive {...button}>
+            {name}
+            <span {...stylex.props(vocab.firstLine)}>
+              <Disclosure.Indicator />
+            </span>
+          </ButtonPrimitive>
         </Disclosure.Trigger>
       ) : action ? (
         <ButtonPrimitive

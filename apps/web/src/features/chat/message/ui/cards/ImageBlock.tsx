@@ -1,13 +1,8 @@
-import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
 import { useT } from "@/lib/i18n/index";
 import { ImagePreviewGallery } from "@/features/chat/message/ui/ImagePreviewGallery";
 import { AttachmentImage, ImageNotice } from "@flame/ui";
 import { inlineImageSize, isInlineImage } from "@/lib/inlineImage";
-
-const ib = stylex.create({
-  unavailable: { marginBlock: 0 },
-});
 
 export function ImageBlock({
   mime,
@@ -25,7 +20,7 @@ export function ImageBlock({
   const size = inlineImageSize(src);
   const [failedSource, setFailedSource] = useState<string | null>(null);
   if (!isInlineImage(src) || failedSource === src) {
-    return <ImageNotice detail={t("message.image.unavailable")} styles={ib.unavailable} />;
+    return <ImageNotice detail={t("message.image.unavailable")} />;
   }
   const image = { src, alt: name, width: size?.width, height: size?.height };
   return (

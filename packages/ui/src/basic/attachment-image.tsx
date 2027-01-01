@@ -40,7 +40,7 @@ export function AttachmentImage({
   size,
   onImageError,
   ...button
-}: Omit<ButtonPrimitiveProps, "children" | "render" | "className" | "style"> & {
+}: Omit<ButtonPrimitiveProps, "children" | "className" | "style"> & {
   image: ImageSource;
   size?: "small" | "tile";
   onImageError?(): void;

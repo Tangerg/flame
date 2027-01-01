@@ -62,8 +62,7 @@ export function ScenarioList({ fixture, state }: Scenario) {
           icon={iconGlyph(iconFor(fixture, id))}
           active={id === state}
           aria-current={id === state ? "page" : undefined}
-          nativeButton={false}
-          render={<a role="link" href={`?${search}&state=${id}`} />}
+          href={`?${search}&state=${id}`}
           onClick={(event) => {
             if (
               window.parent === window ||

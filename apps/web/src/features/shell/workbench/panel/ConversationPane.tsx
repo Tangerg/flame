@@ -2,7 +2,7 @@ import { useWorkspace } from "@/features/workspace/public/workspace";
 import * as stylex from "@stylexjs/stylex";
 import { use, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { focusBar, Tooltip } from "@flame/ui";
-import { room } from "@flame/ui/tokens.stylex";
+import { room, shadow } from "@flame/ui/tokens.stylex";
 import { AgentSurfaceHeader, HeaderEnd } from "@/ui/agent/index";
 import { plane } from "@/ui/agent/planes";
 import { windowBar } from "@/ui/agent/shell.stylex";
@@ -16,6 +16,7 @@ import {
   openWorkspaceViewInDock,
 } from "@/features/workspace/public/navigation";
 import { Slot } from "@/extensions/host/Slot";
+import { closeSurfaceMarker } from "@/features/command/public/closeSurface";
 import { ChatStream } from "@/features/shell/workbench/panel/ChatStream";
 import { ConnectionPage } from "@/features/shell/workbench/panel/ConnectionPage";
 import type { RuntimePresence } from "@/features/connection/public/serviceStatus";
@@ -84,7 +85,7 @@ export function ConversationPane({
       tabIndex={-1}
       role="region"
       aria-label={t("shell.region.conversation")}
-      data-workbench-close="conversation"
+      {...closeSurfaceMarker("conversation")}
       data-focus-inset=""
       {...stylex.props(
         sh.paneNarrow,
@@ -148,5 +149,5 @@ const paneStyles = stylex.create({
     marginBlockStart: `calc(-1 * ${windowBar.height})`,
     height: `calc(100% + ${windowBar.height})`,
   },
-  find: { minWidth: 0, maxWidth: "100%", [room.barShadow]: "var(--field-shadow)" },
+  find: { minWidth: 0, maxWidth: "100%", [room.barShadow]: shadow.field },
 });

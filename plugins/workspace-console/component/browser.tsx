@@ -3,14 +3,20 @@ import {
   type Translate,
   useTranslator,
 } from "@flame/component-sdk";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   type PageCapture,
   type ScreenCapture,
   Screenshot,
   Snapshot,
 } from "./snapshot";
-import { styles, useLaunchFocus } from "./surface";
+import { styles } from "./surface";
 import { catalogs } from "./catalogs";
 import { Globe } from "@flame/icons/react";
 import {
@@ -19,6 +25,7 @@ import {
   EmptyState,
   FindBar,
   Notice,
+  takeFreeFocus,
   useContentVisible,
   useFindBar,
   useFocusReturn,
@@ -182,7 +189,12 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
   );
   const chromeReady = state?.phase === "ready";
   const ready = chromeReady || !!preview;
-  useLaunchFocus(ready, () => (visible ? address.current : null));
+  const begin = useEffectEvent(() => {
+    if (visible) takeFreeFocus(address.current);
+  });
+  useLayoutEffect(() => {
+    if (ready) begin();
+  }, [ready]);
   const { views } = context;
   useEffect(() => {
     const field = visible && !ready && address.current;

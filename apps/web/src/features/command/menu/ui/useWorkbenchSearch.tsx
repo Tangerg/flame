@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId } from "react";
-import { FileResult, MessageResult, SessionResult } from "@flame/ui";
+import { FileResult, RecordExcerpt, RecordSummary, RecordTime, vocab } from "@flame/ui";
 import { color, space, type } from "@flame/ui/tokens.stylex";
 import { useAgent } from "@/features/agent/public/agent";
 import {
@@ -41,6 +41,7 @@ const styles = stylex.create({
     paddingBlockEnd: { default: 0, ":has(> :not(:empty))": space.s2 },
     color: color.muted,
   },
+  place: { display: "block", minWidth: 0 },
 });
 
 export function useWorkbenchSearch(open: boolean, query: string) {
@@ -129,14 +130,27 @@ export function useWorkbenchSearch(open: boolean, query: string) {
           id: `session:${session.id}`,
           onSelect: () => selectSession(session.id),
           children: (
-            <SessionResult
+            <RecordSummary
               title={session.title}
-              locale={locale}
-              time={session.time}
-              precise={session.repeatedTitle}
-              path={session.path}
-              workspace={session.workspace}
-              project={project}
+              time={
+                <RecordTime
+                  at={session.time}
+                  locale={locale}
+                  variant={session.repeatedTitle ? "moment" : "relative"}
+                />
+              }
+              description={
+                (session.workspace || project) && (
+                  <span
+                    title={session.path || undefined}
+                    {...stylex.props(styles.place, vocab.truncate)}
+                  >
+                    {project && <bdi>{project}</bdi>}
+                    {project && session.workspace && " · "}
+                    {session.workspace && <bdi>{session.workspace}</bdi>}
+                  </span>
+                )
+              }
             />
           ),
         };
@@ -167,12 +181,10 @@ export function useWorkbenchSearch(open: boolean, query: string) {
             }),
           ),
         children: (
-          <MessageResult
-            session={sessionDisplayTitle(t, title)}
-            time={sentAt}
-            locale={locale}
-            excerpt={excerpt}
-            found={message.found}
+          <RecordSummary
+            title={sessionDisplayTitle(t, title)}
+            time={<RecordTime at={sentAt} locale={locale} variant="relative" />}
+            description={<RecordExcerpt found={message.found}>{excerpt}</RecordExcerpt>}
           />
         ),
       },

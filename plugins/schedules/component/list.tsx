@@ -4,6 +4,7 @@ import {
   useSessionOpener,
   type Translate,
   type WorkbenchContext,
+  providerDisplayName,
 } from "@flame/component-sdk";
 import { CalendarClock } from "@flame/icons/react";
 import {
@@ -22,7 +23,6 @@ import {
   Switch,
   useNow,
 } from "@flame/ui";
-import { providerDisplayName } from "@flame/ui/provider-labels";
 import { effortName } from "./effort";
 import { nameOf, type Schedule } from "./fields";
 import { METHODS } from "./methods";

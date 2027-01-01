@@ -87,7 +87,6 @@ function SettledPlan({ plan, resolution }: Extract<QuestionBody, { type: "planRe
           resting
           items={plan.steps}
           statusLabel={(status) => t(`taskOverview.step.${status}`)}
-          {...stylex.props(typeStep.uiMd)}
         />
         {resolution?.reason && <Answer>{resolution.reason}</Answer>}
       </div>

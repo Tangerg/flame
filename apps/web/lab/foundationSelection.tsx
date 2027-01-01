@@ -56,18 +56,20 @@ export function SelectionPopoverExample({ locale, variant, observe }: LabExample
       <div ref={scroll} {...stylex.props(styles.scroll)}>
         <ContextMenu>
           <ContextMenu.Trigger
-            render={
-              <article
-                ref={source}
-                tabIndex={0}
-                data-copyable=""
-                aria-label={copy.readerTitle}
-                {...stylex.props(prose.text)}
-              />
-            }
-            onContextMenu={(event) => setPending(capture(event.currentTarget)?.value ?? "")}
+            onOpenForTarget={(_target, article) => {
+              setPending(capture(article)?.value ?? "");
+              return true;
+            }}
           >
-            {text}
+            <article
+              ref={source}
+              tabIndex={0}
+              data-copyable=""
+              aria-label={copy.readerTitle}
+              {...stylex.props(prose.text)}
+            >
+              {text}
+            </article>
           </ContextMenu.Trigger>
           <ContextMenu.Popover aria-label={copy.readerTitle} finalFocus={source}>
             <ContextMenu.Menu>

@@ -15,7 +15,7 @@ import {
 const open = '[aria-haspopup][aria-expanded="true"]';
 const icon = ':where(*) svg:not([data-slot="spinner"] svg)';
 const softIcon =
-  ':where(*) svg:not([data-glyph="full"], [data-slot="spinner"] svg)';
+  ':where(*) svg:not([data-ink="full"], [data-slot="spinner"] svg)';
 
 // An open menu inserts focus guards among the buttons.
 const first = ":nth-child(1 of :not([data-base-ui-focus-guard]))";

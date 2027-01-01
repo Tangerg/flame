@@ -1,9 +1,8 @@
-import type { Select } from "@base-ui/react/select";
 import * as stylex from "@stylexjs/stylex";
 import { OVERLAY_SURFACE } from "../control-surface";
 import { controlStyles } from "../control.styles";
 import { fieldFace, type FieldCondition } from "./field-face.styles";
-import { optionItem } from "./option-item.styles";
+import { optionItem, type OptionState } from "./option-item.styles";
 import {
   optionPopupStyles,
   overlayMotion,
@@ -179,7 +178,7 @@ export const selectListClasses = {
     optionPopupStyles.list,
   ).className,
   empty: stylex.props(styles.empty).className,
-  option: (state: Select.Item.State, pressed: boolean) =>
+  option: (state: OptionState, pressed: boolean) =>
     stylex.props(optionItem(state, pressed), styles.option).className,
   copy: stylex.props(styles.copy).className,
   description: stylex.props(controlStyles.description, styles.twoLines)

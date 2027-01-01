@@ -1,7 +1,12 @@
 import { isConcealed } from "@flame/ui";
 
-export const workspaceViewAttribute = "data-workspace-view-id";
+const VIEW = "data-workspace-view-id";
 const storageKey = "flame.workspace.reloadFocus";
+
+/** Marks the page of a view, which has the focus back when its window is loaded again. */
+export function workspaceViewMarker(viewId: string) {
+  return { [VIEW]: viewId };
+}
 
 interface ReloadFocus {
   readonly href: string;
@@ -47,9 +52,7 @@ export function awaitReloadFocus(window: Window): void {
 
 export function rememberWorkspaceViewReload(origin: HTMLElement, runtimeStore: string | undefined) {
   const window = origin.ownerDocument.defaultView;
-  const viewId = origin
-    .closest(`[${workspaceViewAttribute}]`)
-    ?.getAttribute(workspaceViewAttribute);
+  const viewId = origin.closest(`[${VIEW}]`)?.getAttribute(VIEW);
   if (!window || !viewId || !runtimeStore) return;
   const request: ReloadFocus = { href: window.location.href, viewId, runtimeStore };
   const value = JSON.stringify(request);
@@ -88,6 +91,6 @@ export function workspaceViewOwnsInitialFocus(): boolean {
   return (
     !navigator.userActivation.hasBeenActive &&
     (reloadFocus?.href === window.location.href ||
-      document.activeElement?.closest(`[${workspaceViewAttribute}]`) != null)
+      document.activeElement?.closest(`[${VIEW}]`) != null)
   );
 }

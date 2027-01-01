@@ -14,7 +14,7 @@ import type { ToolResultRendererSpec } from "@/features/chat/public/tools/types"
 import { space } from "@flame/ui/tokens.stylex";
 import { useBackgroundCommand } from "@/features/chat/tools/ui/backgroundCommand";
 import { useToolPathRoot } from "@/features/chat/tools/ui/toolPathRoot";
-import { TRANSCRIPT_TOOL_ITEM } from "@/ui/agent/transcript-source";
+import { transcriptItemMarker } from "@/ui/agent/transcript-source";
 import { ToolStatusMarks, useToolRowActions } from "@/features/chat/tools/ui/ToolRowParts";
 import { useLiveHeading } from "@/features/chat/tools/ui/liveHeading";
 import type { LiveStep } from "@/features/chat/tools/ui/useLiveStep";
@@ -68,7 +68,7 @@ export function ToolCard({
   const background = useBackgroundCommand(tool);
   const approval = settledApproval(tool);
   return (
-    <div id={tool.id} {...{ [TRANSCRIPT_TOOL_ITEM]: tool.id }} {...TOOL_QUOTE_SOURCE}>
+    <div id={tool.id} {...transcriptItemMarker("tool", tool.id)} {...TOOL_QUOTE_SOURCE}>
       {inlineRenderer && <InlineToolResult tool={tool} renderer={inlineRenderer} />}
       <ActivityLine
         data-tool={tool.name}
@@ -125,11 +125,7 @@ function ToolMeta({ items }: { items: ToolMetaItem[] }) {
   return (
     <span {...stylex.props(tc.status)}>
       {items.map((item) => (
-        <span
-          key={item.id}
-          data-tone={item.tone}
-          {...stylex.props(tc.meta, item.tone === "danger" && vocab.danger)}
-        >
+        <span key={item.id} {...stylex.props(tc.meta, item.tone === "danger" && vocab.danger)}>
           {item.label}
         </span>
       ))}

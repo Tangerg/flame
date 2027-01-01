@@ -8,13 +8,13 @@ import {
 import type { TranscriptRow } from "@/features/agent/public/conversation";
 import { messageRowKey } from "@/features/agent/public/sessionView";
 import {
+  closestTranscriptSource,
   focusTranscriptPassage,
-  TRANSCRIPT_MESSAGE_ITEM,
-  TRANSCRIPT_SESSION,
-  TRANSCRIPT_TOOL_ITEM,
+  transcriptItemIn,
   type TranscriptSource,
 } from "@/ui/agent/transcript-source";
 import { quotedRange } from "@/ui/agent/quoted-range";
+import { messageIn, runOutcomeIn } from "./transcriptParts";
 
 export function revealTranscriptRunOutcome(
   list: ReadingListHandle,
@@ -22,13 +22,7 @@ export function revealTranscriptRunOutcome(
   runId: string,
   signal: AbortSignal,
 ) {
-  const selector = `[data-slot="run-outcome"][data-run-id="${CSS.escape(runId)}"]`;
-  return revealTranscriptTarget(
-    list,
-    rowKey,
-    (viewport) => viewport.querySelector<HTMLElement>(selector),
-    signal,
-  );
+  return revealTranscriptTarget(list, rowKey, (viewport) => runOutcomeIn(viewport, runId), signal);
 }
 
 export function transcriptRunResultMessageId(rows: readonly TranscriptRow[], runId: string) {
@@ -45,11 +39,10 @@ export function revealTranscriptRunResult(
   messageId: string,
   signal: AbortSignal,
 ) {
-  const selector = `[data-transcript-message-id="${CSS.escape(messageId)}"]`;
   return revealTranscriptTarget(
     list,
     messageId,
-    (viewport) => viewport.querySelector<HTMLElement>(selector),
+    (viewport) => messageIn(viewport, messageId),
     signal,
   );
 }
@@ -75,33 +68,26 @@ export async function revealTranscriptSource(
   quote?: string,
 ) {
   const tool = source.kind === "tool";
-  const attribute = tool ? TRANSCRIPT_TOOL_ITEM : TRANSCRIPT_MESSAGE_ITEM;
-  const selector = `[${attribute}="${CSS.escape(source.itemId)}"]`;
-  if (quote && selectQuote(list, selector, quote, source.occurrence)) return true;
+  if (quote && selectQuote(list, source, quote)) return true;
   const revealed = await revealTranscriptTarget(
     list,
     rowKey,
     (viewport) => {
-      const item = viewport.querySelector<HTMLElement>(selector);
+      const item = transcriptItemIn(viewport, source);
       return item && tool ? activityTrigger(item) : item;
     },
     signal,
-    tool ? undefined : `[${TRANSCRIPT_SESSION}]`,
+    tool ? undefined : closestTranscriptSource,
   );
-  if (revealed && quote) selectQuote(list, selector, quote, source.occurrence);
+  if (revealed && quote) selectQuote(list, source, quote);
   return revealed;
 }
 
 /** Selects the quoted words again, in the middle of the transcript unless they already show. */
-function selectQuote(
-  list: ReadingListHandle,
-  selector: string,
-  quote: string,
-  occurrence: number | undefined,
-): boolean {
+function selectQuote(list: ReadingListHandle, source: TranscriptSource, quote: string): boolean {
   const viewport = list.getScrollableNode();
-  const message = viewport?.querySelector<HTMLElement>(selector);
-  const range = message && !isConcealed(message) && quotedRange(message, quote, occurrence);
+  const message = viewport && transcriptItemIn(viewport, source);
+  const range = message && !isConcealed(message) && quotedRange(message, quote, source.occurrence);
   if (!viewport || !message || !range) return false;
   const words = readingRangeLayout(range, viewport).reveal(revealMessageFold);
   if (!words) return false;
@@ -136,7 +122,7 @@ async function revealTranscriptTarget(
   rowKey: string,
   find: (viewport: HTMLElement) => HTMLElement | null,
   signal: AbortSignal,
-  focusAncestor?: string,
+  focusOf = (target: HTMLElement): HTMLElement | null => target,
 ) {
   await list.scrollToKey({ key: rowKey, animated: false, viewOffset: 24 });
   if (signal.aborted) return false;
@@ -144,7 +130,7 @@ async function revealTranscriptTarget(
   const target = viewport && find(viewport);
   if (!target || isConcealed(target)) return false;
   target.scrollIntoView({ block: "nearest", inline: "nearest" });
-  const focus = focusAncestor ? target.closest<HTMLElement>(focusAncestor) : target;
+  const focus = focusOf(target);
   if (!focus) return false;
   focus.focus({ preventScroll: true });
   return focus.ownerDocument.activeElement === focus;

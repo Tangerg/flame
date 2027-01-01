@@ -5,7 +5,7 @@ export type LinkTarget =
   | { kind: "page"; href: string }
   | { kind: "file"; path: string; line?: number };
 
-/** What a press on the link does, or nothing when it leads nowhere from here. */
+/** What a press on the link does, or nothing when it leads nowhere. */
 export type Follow = (target: LinkTarget) => (() => void) | undefined;
 
 const links =
@@ -98,7 +98,7 @@ function readLine({ buffer: { active } }: Terminal, row: number) {
   return { text, cells };
 }
 
-/** Finds addresses and places in files, also where a line goes on in the next row. */
+/** Finds addresses and places in files, also in a line of several rows. */
 export function linksIn(
   terminal: Terminal,
   directoryAt: (row: number) => string,

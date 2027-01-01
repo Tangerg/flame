@@ -3,6 +3,8 @@ import { Activity, useEffect, useLayoutEffect, useRef, useState, type RefObject 
 import {
   bequeathFocus,
   EmptyState,
+  isConcealed,
+  isReaderAt,
   Panel,
   PanelCenter,
   RecordBar,
@@ -15,6 +17,7 @@ import {
   Retained,
   useReadingState,
   vocab,
+  useContentVisible,
 } from "@flame/ui";
 import { layout, space } from "@flame/ui/tokens.stylex";
 import {
@@ -56,9 +59,8 @@ import { AgentJumpToBottom } from "@/ui/agent/index";
 import { readingGutter } from "@/ui/agent/shell.stylex";
 import { useTranscriptActions, useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import { iconGlyph } from "@/ui/icons/index";
-import { useContentVisible } from "@/ui/index";
 import { revealTranscriptRunOutcome } from "./revealTranscriptTarget";
-import { SUBAGENT_RUN, subagentOpener, SubagentStanding, useFailureSeen } from "./SubagentRow";
+import { subagentMarker, subagentOpener, SubagentStanding, useFailureSeen } from "./SubagentRow";
 import { useRevealTranscriptSource } from "./useRevealTranscriptSource";
 
 const styles = stylex.create({
@@ -83,7 +85,6 @@ const styles = stylex.create({
     flexDirection: "column",
     flex: 1,
     minHeight: 0,
-    "--transcript-jump-gap": space.s4,
   },
   // In the Dock the transcript starts on the Dock's text edge, not the conversation's.
   dockGutter: { [readingGutter.inline]: layout.edgeGutter },
@@ -91,18 +92,16 @@ const styles = stylex.create({
   failure: { padding: layout.edgeGutter },
 });
 
-const PAGE = '[data-slot="subagent-page"]:not([inert] *)';
+const PAGE = '[data-slot="subagent-page"]';
 
-// Focus is the panel's to move while it rests on the panel, around it, or where the panel was
-// opened from.
+/** The open page. Those visited before stay in the panel out of sight. */
+function shownPage(panel: HTMLElement) {
+  return [...panel.querySelectorAll<HTMLElement>(PAGE)].find((page) => !isConcealed(page));
+}
+
+// The focus can also rest still where the panel was opened from.
 function panelOwnsFocus(panel: HTMLElement, inspection: WorkspaceInspection | null): boolean {
-  const { activeElement } = panel.ownerDocument;
-  return (
-    activeElement === null ||
-    activeElement === inspection?.activeElement ||
-    activeElement.contains(panel) ||
-    panel.contains(activeElement)
-  );
+  return isReaderAt(panel) || panel.ownerDocument.activeElement === inspection?.activeElement;
 }
 
 /** Puts the focus on the page that opens, and on the row it was opened from once that shows again. */
@@ -160,9 +159,7 @@ export function SubagentsPanel() {
       label={t("subagents.title")}
       edgeToEdge
       onFocus={({ target, currentTarget }) => {
-        if (target === currentTarget) {
-          currentTarget.querySelector<HTMLElement>(PAGE)?.focus({ preventScroll: true });
-        }
+        if (target === currentTarget) shownPage(currentTarget)?.focus({ preventScroll: true });
       }}
       controls={
         selectedId ? (
@@ -250,7 +247,7 @@ function SubagentRecord({
   const preview = subagentPreview(t, subagent, workspacePath);
   return (
     <RecordButton
-      {...{ [SUBAGENT_RUN]: run.id }}
+      {...subagentMarker(run.id)}
       onClick={({ currentTarget }) => openWorkspaceSubagentRun(workspace, run.id, currentTarget)}
     >
       <RecordSummary

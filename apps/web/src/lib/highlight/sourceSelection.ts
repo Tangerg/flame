@@ -1,5 +1,12 @@
 import type { ClipboardEvent } from "react";
-import { codeLines, columnContent, fileCodeColumn, rowNumber } from "./pierreMarkup";
+import {
+  codeLines,
+  columnContent,
+  fileCodeColumn,
+  firstRow,
+  rowAround,
+  rowNumber,
+} from "./pierreMarkup";
 
 /** Counts lines and UTF-16 characters from 0. */
 interface Place {
@@ -55,8 +62,7 @@ function drawnRows(root: ShadowRoot) {
 type DrawnRows = NonNullable<ReturnType<typeof drawnRows>>;
 
 function placeInRow(node: Node, offset: number): Place | undefined {
-  const element = node instanceof Element ? node : node.parentElement;
-  const row = element?.closest("[data-line]");
+  const row = rowAround(node instanceof Element ? node : node.parentElement);
   if (!row) return undefined;
   const before = row.ownerDocument.createRange();
   before.setStart(row, 0);
@@ -74,12 +80,7 @@ function atEdge(place: Place, kept: Place, { first, last, bottom }: DrawnRows): 
 // Between two rows is where the next one starts.
 function placeBetweenRows(node: Node, offset: number, { last }: DrawnRows): Place {
   const next = node.childNodes[offset];
-  const row =
-    next instanceof Element
-      ? next.matches("[data-line]")
-        ? next
-        : next.querySelector("[data-line]")
-      : null;
+  const row = next instanceof Element ? firstRow(next) : null;
   return { line: row ? rowNumber(row) - 1 : last + 1, column: 0 };
 }
 

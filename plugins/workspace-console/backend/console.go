@@ -74,8 +74,8 @@ type ticket struct {
 	expires time.Time
 }
 
-// surface is what one client sees. Its stream begins with what there is and then
-// tells that the client is ready.
+// surface is what one client sees. Its stream begins with what there is and
+// then tells that the client is ready.
 type surface interface {
 	stream(context.Context, func(event) error)
 	input(context.Context, packet) (event, error)

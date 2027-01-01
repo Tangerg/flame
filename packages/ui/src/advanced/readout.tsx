@@ -76,11 +76,12 @@ function ReadoutRoot({
     const metric = reading(source.metric, missingLabel);
     material = metric.text;
     body = (
-      <Stats
-        values={[[metric.label, metric.content]]}
-        {...stylex.props(styles.value)}
-        style={{ paddingBlock: 0, containIntrinsicInlineSize: tileWidth }}
-      />
+      <div {...stylex.props(styles.value)}>
+        <Stats
+          values={[[metric.label, metric.content]]}
+          style={{ paddingBlock: 0, containIntrinsicInlineSize: tileWidth }}
+        />
+      </div>
     );
     if (source.change) {
       const change = reading(source.change, missingLabel);

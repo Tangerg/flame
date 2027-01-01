@@ -1,14 +1,13 @@
 import { Check } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { Announcement } from "../basic/announcement";
 import { useChoiceFocus, type ChoiceOrigin } from "./choice-focus";
 import { Dropdown } from "../basic/dropdown";
 import { Icon, type IconGlyph } from "../basic/font-scale";
 import { Spinner } from "../basic/spinner";
-import { color, leading, motion, space, type, weight } from "../tokens.stylex";
+import { motion } from "../tokens.stylex";
 import { ToolButton } from "../basic/tool-button";
-import { vocab } from "../vocabulary";
 
 const styles = stylex.create({
   stack: { display: "grid", placeItems: "center", flexShrink: 0 },
@@ -20,28 +19,6 @@ const styles = stylex.create({
     transitionTimingFunction: motion.easeOut,
   },
   hidden: { opacity: 0, scale: 0.75 },
-  row: {
-    alignItems: "flex-start",
-    gap: space.s2,
-    paddingBlock: space.s2,
-  },
-  icon: { color: color.muted },
-  text: {
-    minWidth: 0,
-    maxWidth: "42ch",
-    whiteSpace: "normal",
-    overflowWrap: "anywhere",
-  },
-  name: {
-    display: "block",
-    fontWeight: weight.medium,
-    color: color.foreground,
-  },
-  description: {
-    display: "block",
-    lineHeight: leading.snug,
-    color: color.muted,
-  },
 });
 
 export interface ModeOption<Value extends string> {
@@ -77,7 +54,6 @@ export function ModeMenu<Value extends string>({
   disabled,
   onApply,
 }: ModeMenuProps<Value>) {
-  const id = useId();
   const {
     trigger: opener,
     popupRef,
@@ -108,36 +84,40 @@ export function ModeMenu<Value extends string>({
   return (
     <>
       <Dropdown onOpenChange={onOpenChange}>
-        <ToolButton
-          {...opener}
-          label={trigger.label}
-          actionLabel={trigger.actionLabel}
-          hint={receipt || trigger.hint}
-          aria-busy={pending}
-          disabled={disabled}
-          tone={trigger.warning ? "warning" : undefined}
-          className={trigger.className}
-          leading={
-            <span {...stylex.props(styles.stack)}>
-              <span
-                {...stylex.props(
-                  styles.glyph,
-                  (pending || !!receipt) && styles.hidden,
-                )}
-              >
-                <Icon glyph={trigger.icon} size={16} />
-              </span>
-              <span {...stylex.props(styles.glyph, !receipt && styles.hidden)}>
-                <Icon glyph={Check} size={16} />
-              </span>
-              {pending && (
-                <span {...stylex.props(styles.glyph)}>
-                  <Spinner />
+        <Dropdown.Trigger>
+          <ToolButton
+            {...opener}
+            label={trigger.label}
+            actionLabel={trigger.actionLabel}
+            hint={receipt || trigger.hint}
+            aria-busy={pending}
+            disabled={disabled}
+            tone={trigger.warning ? "warning" : undefined}
+            className={trigger.className}
+            leading={
+              <span {...stylex.props(styles.stack)}>
+                <span
+                  {...stylex.props(
+                    styles.glyph,
+                    (pending || !!receipt) && styles.hidden,
+                  )}
+                >
+                  <Icon glyph={trigger.icon} size={16} />
                 </span>
-              )}
-            </span>
-          }
-        />
+                <span
+                  {...stylex.props(styles.glyph, !receipt && styles.hidden)}
+                >
+                  <Icon glyph={Check} size={16} />
+                </span>
+                {pending && (
+                  <span {...stylex.props(styles.glyph)}>
+                    <Spinner />
+                  </span>
+                )}
+              </span>
+            }
+          />
+        </Dropdown.Trigger>
         <Dropdown.Popover
           placement="top start"
           ref={popupRef}
@@ -156,37 +136,18 @@ export function ModeMenu<Value extends string>({
               }}
             >
               <Dropdown.Header>{label}</Dropdown.Header>
-              {options.map((option, index) => {
-                const detail = `${id}-${index}`;
-                return (
-                  <Dropdown.Item
-                    key={option.value}
-                    id={option.value}
-                    textValue={option.label}
-                    aria-label={option.label}
-                    aria-describedby={detail}
-                    disabled={pending}
-                    {...stylex.props(styles.row)}
-                  >
-                    <span
-                      {...stylex.props(vocab.firstLine, styles.icon, type.uiMd)}
-                    >
-                      <Icon glyph={option.icon} />
-                    </span>
-                    <span {...stylex.props(styles.text)}>
-                      <span {...stylex.props(styles.name, type.uiMd)}>
-                        {option.label}
-                      </span>
-                      <span
-                        id={detail}
-                        {...stylex.props(styles.description, type.uiSm)}
-                      >
-                        {option.description}
-                      </span>
-                    </span>
-                  </Dropdown.Item>
-                );
-              })}
+              {options.map((option) => (
+                <Dropdown.Item
+                  key={option.value}
+                  id={option.value}
+                  textValue={option.label}
+                  icon={option.icon}
+                  description={option.description}
+                  disabled={pending}
+                >
+                  {option.label}
+                </Dropdown.Item>
+              ))}
             </Dropdown.Section>
           </Dropdown.Menu>
         </Dropdown.Popover>

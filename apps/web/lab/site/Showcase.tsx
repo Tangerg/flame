@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { EmptyState, SearchOverlay } from "@flame/ui";
-import { color, space, type } from "@flame/ui/tokens.stylex";
+import { color, space, surface, type } from "@flame/ui/tokens.stylex";
 import { useHotkeys } from "@tanstack/react-hotkeys";
 import { useEffect, useMemo, useState } from "react";
 import { addressURL, readAddress, type LabAddress } from "../address";
@@ -14,13 +14,13 @@ import { Overview } from "./Overview";
 import { pageStyles } from "./pageStyles";
 import { ScenePage } from "./ScenePage";
 import { SEARCH_KEYS, Sidebar } from "./Sidebar";
+import { site } from "./site.stylex";
 
 const styles = stylex.create({
   shell: {
     minHeight: "100dvh",
-    paddingInlineStart: "var(--site-sidebar)",
-    backgroundColor: "var(--background)",
-    "--site-sidebar": "276px",
+    paddingInlineStart: site.sidebar,
+    backgroundColor: surface.floor,
   },
   skip: {
     position: "fixed",
@@ -29,7 +29,7 @@ const styles = stylex.create({
     zIndex: 1,
     paddingBlock: space.s2,
     paddingInline: space.s3,
-    backgroundColor: "var(--background)",
+    backgroundColor: surface.floor,
     opacity: { default: 0, ":focus": 1 },
     pointerEvents: { default: "none", ":focus": "auto" },
   },

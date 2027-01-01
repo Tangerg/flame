@@ -17,11 +17,23 @@ const styles = stylex.create({
     paddingBlock: space.s2_5,
     borderRadius: radius.sm,
   },
+  page: {
+    height: "min(20lh, 50dvh)",
+    resize: "none",
+    paddingBlock: space.s3,
+    paddingInline: space.s4,
+  },
 });
 
 export type CodeFieldProps = Pick<
   TextAreaProps,
-  "ref" | "name" | "disabled" | "readOnly" | "autoFocus" | "placeholder"
+  | "ref"
+  | "name"
+  | "disabled"
+  | "readOnly"
+  | "autoFocus"
+  | "placeholder"
+  | "hang"
 > &
   (
     | { label: string; action?: ReactNode; "aria-label"?: never }
@@ -29,11 +41,11 @@ export type CodeFieldProps = Pick<
   ) & {
     hint?: ReactNode;
     error?: ReactNode;
-    rows?: number | "fit";
+    /** `fit` is as high as its text, and `page` always shows a page of it. */
+    rows?: number | "fit" | "page";
     value: string;
     onValueChange(value: string): void;
     onSubmit?(): void;
-    styles?: stylex.StyleXArray<stylex.StyleXStyles>;
   };
 
 export function CodeField({
@@ -45,10 +57,10 @@ export function CodeField({
   value,
   onValueChange,
   onSubmit,
-  styles: extra,
   ...control
 }: CodeFieldProps) {
   const fit = rows === "fit";
+  const page = rows === "page";
   const submit = !control.disabled && !control.readOnly && onSubmit;
   const editor = (
     <TextArea
@@ -56,7 +68,7 @@ export function CodeField({
       aria-keyshortcuts={submit ? "Control+Enter Meta+Enter" : undefined}
       fullWidth
       literal
-      rows={fit ? value.split("\n", 12).length : rows}
+      rows={fit ? value.split("\n", 12).length : page ? undefined : rows}
       value={value}
       onChange={(event) => onValueChange(event.currentTarget.value)}
       onKeyDown={(event) => {
@@ -72,7 +84,11 @@ export function CodeField({
         event.preventDefault();
         if (!event.repeat) submit();
       }}
-      {...stylex.props(styles.code, fit && type.code, fit && styles.fit, extra)}
+      {...stylex.props(
+        styles.code,
+        fit && [type.code, styles.fit],
+        page && styles.page,
+      )}
     />
   );
   return label === undefined ? (

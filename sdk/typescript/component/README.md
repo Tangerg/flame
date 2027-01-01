@@ -73,7 +73,8 @@ reusing earlier data. Keep drafts and pending commands separate.
 
 `SnapshotStatus` uses
 `AsyncContent` from `@flame/ui` to show a placeholder on first load. If a read
-fails, it explains the error, flags any stale results and offers a retry.
+fails, it explains the error, flags any stale results and offers a retry, or
+leads to the settings where the Host knows the cause is put right.
 Pass a `placeholder` for a different loading shape or `null` for a quiet
 secondary read. Use `status="warning"` if the rest of the view stays useful.
 Set `finalFocus` to the field that takes focus when the retry button disappears.
@@ -103,6 +104,8 @@ drop messages for `ImportField`. `modelOptions(models)` offers models in a
 `Select` and adds the provider or ID where two would read the same.
 `localizedText(text, translations, locale)` picks what an author published for
 the reader, such as the title of a plugin from `plugins.list`.
+`providerDisplayName(id)` names a model provider, and `useProviderGlyph(id)`
+returns the mark that the Host has for it.
 
 For a `unified` comparison from `readDiff`, pass each file to
 `workspaceReviewFile(file, t)` for `ReviewBody`. The change record determines
@@ -113,6 +116,9 @@ shown. `failureText(error, t)` says why in the reader's language, or in the
 words of the plugin that refused. `problemText(problem, t)` does the same for a
 problem that the Runtime has recorded, such as the outcome of a Run. The Host
 has the words for every code of the Runtime, so a catalog needs none for them.
+
+The Host supplies these words, its provider marks and the way to its settings
+through `@flame/component-sdk/host`. That entry is not for components.
 
 ## Choose a placement
 

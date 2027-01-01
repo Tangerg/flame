@@ -1,27 +1,9 @@
 import { Plus } from "@flame/icons/react";
-import * as stylex from "@stylexjs/stylex";
-import { createContext, use, useId, useRef, type ReactNode } from "react";
+import { createContext, use, useRef, type ReactNode } from "react";
 import { useChoiceFocus, type ChoiceOrigin } from "./choice-focus";
 import { Dropdown } from "../basic/dropdown";
 import { Icon, type IconGlyph } from "../basic/font-scale";
-import { color, leading, space } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
-
-const styles = stylex.create({
-  label: { minWidth: 0, overflowWrap: "anywhere" },
-  note: {
-    display: "block",
-    maxWidth: "40ch",
-    paddingInlineStart: `calc(${space.s2} + var(--icon-md) + ${space.s2})`,
-    paddingInlineEnd: space.s2,
-    marginBlockStart: `calc(-1 * ${space.s1})`,
-    paddingBlockEnd: space.s2,
-    fontSize: "0.925em",
-    lineHeight: leading.snug,
-    overflowWrap: "anywhere",
-    color: color.muted,
-  },
-});
 
 interface Action {
   label: string;
@@ -45,25 +27,17 @@ function Entry({
   shortcut?: string;
   onClick(): void;
 }) {
-  const note = useId();
   return (
-    <>
-      <Dropdown.Item
-        textValue={label}
-        disabled={!!unavailable}
-        aria-describedby={unavailable ? note : undefined}
-        shortcut={shortcut}
-        onClick={onClick}
-      >
-        <Icon glyph={icon} />
-        <span {...stylex.props(styles.label)}>{label}</span>
-      </Dropdown.Item>
-      {unavailable && (
-        <span id={note} {...stylex.props(styles.note)}>
-          {unavailable}
-        </span>
-      )}
-    </>
+    <Dropdown.Item
+      textValue={label}
+      icon={icon}
+      description={unavailable}
+      disabled={!!unavailable}
+      shortcut={shortcut}
+      onClick={onClick}
+    >
+      {label}
+    </Dropdown.Item>
   );
 }
 
@@ -118,15 +92,17 @@ function Menu({ label, origin, files, children }: InsertMenuProps) {
           if (open) pending.current = null;
         }}
       >
-        <Tooltip.Button
-          {...trigger}
-          aria-label={label}
-          variant="ghost"
-          isIconOnly
-          shape="pill"
-        >
-          <Icon glyph={Plus} size="lg" data-glyph="full" />
-        </Tooltip.Button>
+        <Dropdown.Trigger>
+          <Tooltip.Button
+            {...trigger}
+            aria-label={label}
+            variant="ghost"
+            isIconOnly
+            shape="pill"
+          >
+            <Icon glyph={Plus} size="lg" ink="full" />
+          </Tooltip.Button>
+        </Dropdown.Trigger>
         <Dropdown.Popover
           ref={popupRef}
           placement="top start"

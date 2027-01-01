@@ -214,7 +214,7 @@ export function RecordPanel({
     const before = shown.current;
     shown.current = { id, row };
     const { activeElement } = region.ownerDocument;
-    // A record can come back by itself, with its session.
+    // A record can come back by itself, with the page around it.
     const isReaderHere =
       activeElement === focused.current || isReaderAt(region);
     if (opened) {

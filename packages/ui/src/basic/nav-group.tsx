@@ -4,7 +4,7 @@ import { actionVisibility } from "../action-visibility";
 import { ButtonPrimitive } from "./button-primitive";
 import { ContentVisibility } from "../content-visibility";
 import { Disclosure } from "./disclosure";
-import { availableFocusTarget } from "../focus";
+import { takeFreeFocus } from "../focus";
 import { useHeadingTag } from "../heading-level";
 import { useHoverTrackItem } from "./item-highlight";
 import { NavActionButton, type NavAction } from "./nav-controls";
@@ -129,16 +129,8 @@ function FoldingGroup({
     button.current = node;
     return () => {
       button.current = null;
-      const page = node.ownerDocument;
-      if (page.activeElement === node) {
-        queueMicrotask(() => {
-          if (
-            page.activeElement === page.body &&
-            availableFocusTarget(button.current)
-          ) {
-            button.current.focus({ preventScroll: true });
-          }
-        });
+      if (node.ownerDocument.activeElement === node) {
+        queueMicrotask(() => void takeFreeFocus(button.current));
       }
     };
   }, []);
@@ -148,6 +140,7 @@ function FoldingGroup({
       <NavRow
         ref={ref}
         data-nav-group="action"
+        aria-haspopup={action["aria-haspopup"]}
         icon={action.icon}
         disabled={action.disabled}
         onClick={action.onClick}
@@ -170,22 +163,23 @@ function FoldingGroup({
         {...stylex.props(styles.heading)}
       >
         <Tag {...stylex.props(styles.title, type.uiSm)}>
-          <Disclosure.Trigger
-            render={<ButtonPrimitive />}
-            aria-controls={id}
-            data-focus-inset=""
-            {...stylex.props(styles.fold, type.uiSm)}
-          >
-            <span {...stylex.props(vocab.truncate)}>{label}</span>
-            {!open && count !== undefined && count > 0 && (
-              <span {...stylex.props(styles.count)}>{count}</span>
-            )}
-            <span
-              data-on-approach=""
-              {...stylex.props(vocab.line, open && actionVisibility.shown)}
+          <Disclosure.Trigger>
+            <ButtonPrimitive
+              aria-controls={id}
+              data-focus-inset=""
+              {...stylex.props(styles.fold, type.uiSm)}
             >
-              <Disclosure.Indicator />
-            </span>
+              <span {...stylex.props(vocab.truncate)}>{label}</span>
+              {!open && count !== undefined && count > 0 && (
+                <span {...stylex.props(styles.count)}>{count}</span>
+              )}
+              <span
+                data-on-approach=""
+                {...stylex.props(vocab.line, open && actionVisibility.shown)}
+              >
+                <Disclosure.Indicator />
+              </span>
+            </ButtonPrimitive>
           </Disclosure.Trigger>
         </Tag>
         {action && (

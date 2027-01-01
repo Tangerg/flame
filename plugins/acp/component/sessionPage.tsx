@@ -417,10 +417,10 @@ export function SessionPage({
                 title={t(start.isRunning ? "talk.starting" : "talk.ask", {
                   agent,
                 })}
-                style={{ paddingBlockEnd: space.s6 }}
+                style={{ marginBlockEnd: `calc(-1 * ${space.s6})` }}
               />
             )}
-            <Form
+            <div
               style={{
                 width: "100%",
                 maxWidth: `calc(24rem + 2 * ${layout.edgeGutter})`,
@@ -428,13 +428,16 @@ export function SessionPage({
                 paddingInline: layout.edgeGutter,
                 paddingBlockEnd: space.s8,
               }}
-              onSubmit={(event) => {
-                event.preventDefault();
-                field.current?.focus();
-              }}
             >
-              {start.form}
-            </Form>
+              <Form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  field.current?.focus();
+                }}
+              >
+                {start.form}
+              </Form>
+            </div>
           </PanelCenter>
         ) : talk && shown.length > 0 ? (
           <Transcript

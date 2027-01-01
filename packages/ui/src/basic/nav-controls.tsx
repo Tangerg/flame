@@ -8,6 +8,8 @@ export interface NavAction {
   icon: IconGlyph;
   onClick(): void;
   disabled?: boolean;
+  /** For one that opens a dialog. */
+  "aria-haspopup"?: "dialog";
   ref?: Ref<HTMLButtonElement>;
 }
 
@@ -19,16 +21,14 @@ export interface NavToggle {
 }
 
 export function NavActionButton({
-  action: { label, icon, onClick, disabled, ref },
+  action: { label, icon, ...button },
 }: {
   action: NavAction;
 }) {
   return (
     <Tooltip.Button
-      ref={ref}
+      {...button}
       aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
       variant="ghost"
       size="xs"
       isIconOnly

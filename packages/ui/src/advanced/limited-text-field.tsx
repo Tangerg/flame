@@ -78,12 +78,10 @@ export function LimitedTextField({
           >
             {length} / {maxLength}
           </span>
-          <Field.Description
-            render={<span />}
-            role="status"
-            className="sr-only"
-          >
-            {full && limitLabel}
+          <Field.Description>
+            <span role="status" className="sr-only">
+              {full && limitLabel}
+            </span>
           </Field.Description>
         </>
       }

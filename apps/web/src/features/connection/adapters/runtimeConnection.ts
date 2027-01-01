@@ -1,3 +1,4 @@
+import type { ComponentReference } from "@flame/component-sdk";
 import type { ClientBootstrap, ClientHost } from "@/platform/host";
 import { GenerationRetiredError } from "@/lib/asyncOwnership";
 import {
@@ -170,7 +171,7 @@ export function createRuntimeConnection(host: ClientHost, storage: MutationJourn
     async openBrowserRealmClient(
       generation: RuntimeConnectionGeneration,
       browser?: BrowserUse,
-      source?: import("@flame/component-sdk").ComponentReference,
+      source?: ComponentReference,
       signal?: AbortSignal,
     ): Promise<FlameClient | ComponentClient> {
       const selected = target();

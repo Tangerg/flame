@@ -97,15 +97,13 @@ function ChangeRow({
       >
         <Disclosure.Heading className={stylex.props(styles.name).className}>
           <DiffFileTooltip file={file}>
-            <Disclosure.Trigger
-              ref={ref}
-              render={<ButtonPrimitive />}
-              type="button"
-              className={
-                stylex.props(fileRow.cover, controlStyles.cover).className
-              }
-            >
-              <FileTitle file={file} mark={<Disclosure.Indicator />} />
+            <Disclosure.Trigger>
+              <ButtonPrimitive
+                ref={ref}
+                {...stylex.props(fileRow.cover, controlStyles.cover)}
+              >
+                <FileTitle file={file} mark={<Disclosure.Indicator />} />
+              </ButtonPrimitive>
             </Disclosure.Trigger>
           </DiffFileTooltip>
         </Disclosure.Heading>
@@ -171,7 +169,7 @@ export function FileChanges({
         {files.length > 1 && (
           <div {...stylex.props(styles.head)}>
             <Tag {...stylex.props(styles.title)}>{title}</Tag>
-            {totals && <DiffStat {...totals} styles={type.uiSm} />}
+            {totals && <DiffStat {...totals} size="sm" />}
             {review && (
               <Button
                 variant="ghost"
@@ -194,20 +192,19 @@ export function FileChanges({
             <Disclosure.Content>{list(files.slice(SHOWN))}</Disclosure.Content>
             {(!expanded || lessLabel) && (
               <Disclosure.Heading>
-                <Disclosure.Trigger
-                  render={<ButtonPrimitive />}
-                  data-focus-inset=""
-                  className={
-                    stylex.props(
+                <Disclosure.Trigger>
+                  <ButtonPrimitive
+                    data-focus-inset=""
+                    {...stylex.props(
                       fileRow.row,
                       fileRow.action,
                       type.uiMd,
                       vocab.muted,
-                    ).className
-                  }
-                >
-                  <Icon glyph={expanded ? ChevronUp : ChevronDown} />
-                  {expanded ? lessLabel : moreLabel(remaining)}
+                    )}
+                  >
+                    <Icon glyph={expanded ? ChevronUp : ChevronDown} />
+                    {expanded ? lessLabel : moreLabel(remaining)}
+                  </ButtonPrimitive>
                 </Disclosure.Trigger>
               </Disclosure.Heading>
             )}

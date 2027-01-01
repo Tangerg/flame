@@ -1,13 +1,12 @@
 import type { ComponentProps } from "react";
 import type { ContentBlock, DraftFile } from "@/features/agent/public/contentBlock";
 import { useMessageSave } from "@/features/chat/public/messageSave";
-import { MESSAGE_CONTENT_CLASS } from "./messageContent";
+import { messageContentMark } from "./messageContent";
 import { ImageBlock } from "@/features/chat/message/ui/cards/index";
 import { useCommandAction } from "@/features/command/public/commandAction";
 import { ReferenceChip } from "@/features/composer/public/ReferenceChip";
 import { useT } from "@/lib/i18n/index";
-import { fileIconName } from "@/ui/index";
-import { iconGlyph } from "@/ui/icons/index";
+import { iconGlyph, fileIconName } from "@/ui/icons/index";
 import { AttachmentChip, AttachmentTray } from "@flame/ui";
 
 export type AttachedBlock = Extract<
@@ -67,7 +66,7 @@ export function AttachedRows({
 /** Attachments that stand on their own, so their pictures browse as one gallery. */
 export function MessageAttachments(props: ComponentProps<typeof AttachedRows>) {
   return (
-    <div className={MESSAGE_CONTENT_CLASS}>
+    <div {...messageContentMark}>
       <AttachedRows {...props} />
     </div>
   );

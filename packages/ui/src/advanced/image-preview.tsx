@@ -215,7 +215,7 @@ export function ImageGallery({
             ref={description}
             as="span"
             label={labels.description}
-            styles={[styles.identity, type.uiSm]}
+            {...stylex.props(styles.identity, type.uiSm)}
           >
             {/* WebKit needs a new text node to repaint a changed caption. */}
             <Fragment key={pages?.index}>{label}</Fragment>
@@ -245,7 +245,7 @@ export function ImageGallery({
         {failure && (
           <ScrollRegion
             label={failure.title ?? failure.message}
-            styles={styles.feedback}
+            {...stylex.props(styles.feedback)}
           >
             <Notice
               id={failureId}

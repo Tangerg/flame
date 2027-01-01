@@ -4,6 +4,7 @@ import { useRef, type ReactElement, type ReactNode } from "react";
 import { ContentVisibility } from "../content-visibility";
 import { ownsFocus } from "../focus";
 import { isImeKey } from "../keyboard";
+import { overlayMark } from "../overlays";
 import { OVERLAY_SURFACE } from "../control-surface";
 import { OverlayContent } from "../surface-context";
 import { radius } from "../tokens.stylex";
@@ -93,6 +94,7 @@ export function Drawer({
         <BaseDrawer.Viewport {...stylex.props(styles.screen, styles.viewport)}>
           <BaseDrawer.Popup
             ref={popup}
+            {...overlayMark("dialog")}
             {...stylex.props(OVERLAY_SURFACE.face, styles.panel)}
             aria-label={label}
             initialFocus={close}

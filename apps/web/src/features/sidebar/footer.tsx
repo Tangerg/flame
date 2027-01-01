@@ -1,9 +1,8 @@
-import { iconGlyph } from "@/ui/icons/index";
+import { iconGlyph, Icon } from "@/ui/icons/index";
 import { useTheme } from "@/features/theme/public/theme";
 import * as stylex from "@stylexjs/stylex";
 import { AnimatePresence, motion } from "motion/react";
 import { AgentWorkIndexFooter } from "@/ui/agent/index";
-import { Icon } from "@/ui/index";
 import { NavRow, themeTransition, Tooltip } from "@flame/ui";
 import { useCommandShortcutLabel } from "@/features/command/public/shortcutOverrides";
 import { useT } from "@/lib/i18n/index";

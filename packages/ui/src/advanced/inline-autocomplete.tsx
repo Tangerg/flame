@@ -199,7 +199,7 @@ export function InlineAutocomplete<Item extends InlineResult>({
                   onClick={() => {
                     if (field.current) onSelect(item, field.current);
                   }}
-                  className={(state) =>
+                  look={(state) =>
                     stylex.props(
                       type.uiMd,
                       menu

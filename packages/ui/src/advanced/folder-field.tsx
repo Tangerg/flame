@@ -5,7 +5,7 @@ import { FormField } from "./form";
 import { SuggestField, type SuggestFieldProps } from "../basic/suggest-field";
 import { color, weight } from "../tokens.stylex";
 import { vocab } from "../vocabulary";
-import { workspaceLabels } from "../workspace-labels";
+import { distinctPathSuffixes } from "../distinct-names";
 
 const styles = stylex.create({
   path: { overflowWrap: "anywhere", whiteSpace: "pre-wrap" },
@@ -28,15 +28,12 @@ export function FolderField({
   paths = [],
   ...input
 }: FolderFieldProps) {
-  const labels = workspaceLabels(paths.filter(Boolean));
+  const labels = distinctPathSuffixes(paths.filter(Boolean));
   return (
     <FormField label={label} error={error}>
       <SuggestField
         {...input}
-        autoComplete="off"
-        autoCapitalize="none"
-        spellCheck={false}
-        dir="ltr"
+        literal
         suggestions={Array.from(labels, ([value, suffix]) => {
           const path = value.startsWith("/")
             ? value
@@ -60,7 +57,6 @@ export function FolderField({
             ),
           };
         })}
-        {...stylex.props(vocab.mono)}
       />
     </FormField>
   );

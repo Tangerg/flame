@@ -13,8 +13,8 @@ import { DetailContext, SurfaceContext } from "../surface-context";
 
 /**
  * Facts that belong to where a subtree is shown rather than to the app. A
- * separately rooted subtree, such as an installed component, sees none of its
- * mount site's providers, so the host reads them there and re-provides them.
+ * subtree with a React root of its own sees none of its mount site's providers,
+ * so whoever mounts it reads them there and re-provides them.
  */
 export interface Placement {
   density: PanelDensity | null;

@@ -42,17 +42,19 @@ function MoreMenuRoot({
   const { ref: triggerRef, ...presses } = trigger;
   return (
     <Dropdown disabled={disabled || isPending} onOpenChange={onOpenChange}>
-      <Tooltip.Button
-        {...presses}
-        ref={useSharedRef(triggerRef, ref)}
-        aria-label={label}
-        isPending={isPending}
-        variant="ghost"
-        size="sm"
-        isIconOnly
-      >
-        <Icon glyph={icon} />
-      </Tooltip.Button>
+      <Dropdown.Trigger>
+        <Tooltip.Button
+          {...presses}
+          ref={useSharedRef(triggerRef, ref)}
+          aria-label={label}
+          isPending={isPending}
+          variant="ghost"
+          size="sm"
+          isIconOnly
+        >
+          <Icon glyph={icon} />
+        </Tooltip.Button>
+      </Dropdown.Trigger>
       <Dropdown.Popover
         ref={popupRef}
         placement="bottom end"
@@ -67,12 +69,10 @@ function MoreMenuRoot({
 }
 
 function MoreMenuItem({
-  icon,
   label,
   onAfterClose,
   ...item
 }: {
-  icon?: IconGlyph;
   label: string;
   onAfterClose?(opener: HTMLButtonElement): void;
 } & Omit<DropdownItemProps, "children" | "textValue" | "onAfterClose">) {
@@ -88,7 +88,6 @@ function MoreMenuItem({
         })
       }
     >
-      {icon && <Icon glyph={icon} size="md" />}
       {label}
     </Dropdown.Item>
   );

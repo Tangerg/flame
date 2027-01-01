@@ -13,8 +13,10 @@ export function ToolReply({ text }: { text: string }) {
   const t = useT();
   return (
     <CodeFrame>
-      <ReadingBlock label={t("toolInspector.result")} focusMode="always" styles={styles.text}>
-        <MarkdownMessage scale="record" text={text} status="complete" />
+      <ReadingBlock label={t("toolInspector.result")} focusMode="always">
+        <div {...stylex.props(styles.text)}>
+          <MarkdownMessage scale="record" text={text} status="complete" />
+        </div>
       </ReadingBlock>
     </CodeFrame>
   );

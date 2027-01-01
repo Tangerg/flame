@@ -1,5 +1,6 @@
 import type {
   CapturedInteraction,
+  InteractionInput,
   InteractionResolution,
   InteractionSubmission,
 } from "@flame/component-sdk";
@@ -8,6 +9,7 @@ export function reportInteraction(
   blockId: string,
   mode: string | null,
   signal: AbortSignal,
+  onAccept: (input: InteractionInput) => void,
 ): CapturedInteraction {
   const listeners = new Set<(resolution?: InteractionResolution) => void>();
   let pending: ReturnType<CapturedInteraction["pending"]>;
@@ -27,7 +29,7 @@ export function reportInteraction(
     async submit(input) {
       if (pending) throw new Error("Submitted twice while awaiting a receipt");
       function accept(background = false): InteractionSubmission {
-        document.querySelector("[data-submission]")!.textContent = JSON.stringify(input);
+        onAccept(input);
         publish(undefined, background ? { status: "accepted" } : undefined);
         return {
           status: "accepted",

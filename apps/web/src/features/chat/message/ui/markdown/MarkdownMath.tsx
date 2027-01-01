@@ -5,7 +5,7 @@ import { InlineCode, ScrollRegion } from "@flame/ui";
 import { prose } from "@flame/ui/tokens.stylex";
 import { useT } from "@/lib/i18n/index";
 import { useFadeIn } from "@/ui/atoms/stream-text";
-import { CodeArtifact } from "@/ui/index";
+import { CodeArtifact } from "@/ui/atoms/index";
 
 const styles = stylex.create({
   expression: {
@@ -69,7 +69,7 @@ export function BlockFormula({ source, born }: FormulaProps) {
       label={t("message.math.expression")}
       focusMode="overflow"
       data-focus-inset=""
-      styles={styles.expression}
+      {...stylex.props(styles.expression)}
     >
       <Drawing markup={markup} born={born} />
     </ScrollRegion>

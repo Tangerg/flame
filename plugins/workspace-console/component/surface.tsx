@@ -1,5 +1,4 @@
-import { type CSSProperties, useEffectEvent, useLayoutEffect } from "react";
-import { handoffFocus } from "@flame/ui";
+import type { CSSProperties } from "react";
 import {
   color,
   fontSize,
@@ -78,23 +77,6 @@ export const styles = {
     userSelect: "none",
   },
 } satisfies Record<string, CSSProperties>;
-
-/** Takes the focus only if nobody has it. */
-export function useLaunchFocus(
-  ready: boolean,
-  input: () => HTMLElement | null,
-) {
-  const focusInput = useEffectEvent(() => {
-    const target = input();
-    const body = target?.ownerDocument.body;
-    if (body && body === body.ownerDocument.activeElement) {
-      handoffFocus(body, target);
-    }
-  });
-  useLayoutEffect(() => {
-    if (ready) focusInput();
-  }, [ready]);
-}
 
 // Keep escaped UTF-8 input below the local socket packet limit.
 export function sendText(data: string, send: (chunk: string) => boolean) {

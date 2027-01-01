@@ -1,7 +1,10 @@
 import * as stylex from "@stylexjs/stylex";
-import type { Dialog } from "@base-ui/react/dialog";
 import { OVERLAY_SURFACE } from "../control-surface";
-import { backdropMotion, dialogMotion } from "./overlay.styles";
+import {
+  backdropMotion,
+  dialogMotion,
+  type OverlayState,
+} from "./overlay.styles";
 import {
   color,
   fontSize,
@@ -90,7 +93,7 @@ const styles = stylex.create({
     "@layer components": {
       display: "flex",
       flexDirection: "column",
-      gap: space.s3,
+      gap: space.s1,
       paddingInlineEnd: {
         default: 0,
         ":is([data-modal-close] + *)": space.s6,
@@ -105,6 +108,13 @@ const styles = stylex.create({
       textWrap: "balance",
       overflowWrap: "anywhere",
       color: color.foreground,
+    },
+  },
+  description: {
+    "@layer components": {
+      margin: 0,
+      fontSize: fontSize.uiMd,
+      color: color.muted,
     },
   },
   body: {
@@ -124,7 +134,7 @@ const styles = stylex.create({
       overscrollBehavior: "contain",
       fontSize: fontSize.uiMd,
       lineHeight: "var(--control-line-height-sm)",
-      color: color.muted,
+      color: color.foreground,
     },
   },
   footer: {
@@ -153,7 +163,7 @@ export interface ModalLayout {
   isHeld: boolean;
 }
 
-type MotionState = Pick<Dialog.Popup.State, "open" | "transitionStatus">;
+type MotionState = Pick<OverlayState, "open" | "transitionStatus">;
 
 export const modalClasses = {
   backdrop: (state: MotionState) =>
@@ -176,6 +186,7 @@ export const modalClasses = {
     ).className,
   header: stylex.props(styles.header).className,
   heading: stylex.props(styles.heading).className,
+  description: stylex.props(styles.description).className,
   body: stylex.props(styles.body).className,
   footer: stylex.props(styles.footer).className,
   closeTrigger: stylex.props(styles.closeTrigger).className,

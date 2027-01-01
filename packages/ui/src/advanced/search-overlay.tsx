@@ -3,7 +3,6 @@ import {
   type ReactElement,
   type ReactNode,
   type RefObject,
-  use,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -19,20 +18,12 @@ import { optionItem } from "../basic/option-item.styles";
 import { ScrollShadow } from "../basic/scroll-shadow";
 import { controlStyles } from "../control.styles";
 import { NoticeFocus } from "../notice-focus";
-import {
-  color,
-  fontSize,
-  layout,
-  radius,
-  space,
-  type,
-  weight,
-} from "../tokens.stylex";
+import { color, fontSize, layout, space, type, weight } from "../tokens.stylex";
 import { ownsPopupFocus } from "./choice-focus";
 
 const styles = stylex.create({
   place: { paddingBlockStart: space.s24 },
-  panel: { padding: 0, borderRadius: radius.floatingPanel },
+  panel: { padding: 0 },
   queryRow: {
     display: "flex",
     alignItems: "center",
@@ -317,9 +308,7 @@ function SearchOverlayContent({
       key={option.id}
       value={option}
       index={index}
-      className={(state) =>
-        stylex.props(optionItem(state), styles.option).className
-      }
+      look={(state) => stylex.props(optionItem(state), styles.option).className}
       onClick={() => onChoose(option)}
     >
       {option.children}

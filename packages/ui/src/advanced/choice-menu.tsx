@@ -4,9 +4,8 @@ import { useRef, type ReactElement, type ReactNode } from "react";
 import { Button } from "../basic/button";
 import { Dropdown } from "../basic/dropdown";
 import { Icon, type IconGlyph } from "../basic/font-scale";
-import type { Placement } from "../basic/overlay-placement";
+import type { OverlayPlacement } from "../basic/overlay-placement";
 import { color } from "../tokens.stylex";
-import { vocab } from "../vocabulary";
 
 const styles = stylex.create({
   picker: { width: "20rem" },
@@ -44,7 +43,7 @@ interface ChoiceGroupProps<Value extends string> {
 export interface ChoiceMenuProps<
   Value extends string,
 > extends ChoiceGroupProps<Value> {
-  placement?: Placement;
+  placement?: OverlayPlacement;
   trigger?: ReactElement;
   isPending?: boolean;
   loadingLabel?: string;
@@ -78,9 +77,9 @@ function ChoiceGroup<Value extends string>({
           id={option.value}
           textValue={option.label}
           title={option.title}
+          icon={icon}
           onAfterClose={onAfterClose}
         >
-          {icon && <Icon glyph={icon} {...stylex.props(vocab.muted)} />}
           <bdi {...stylex.props(styles.label)}>
             {option.content ?? option.label}
           </bdi>
@@ -105,24 +104,23 @@ function ChoiceMenuRoot<Value extends string>({
   const current = group.options.find((option) => option.value === group.value);
   return (
     <Dropdown disabled={isPending}>
-      {trigger ? (
-        <Dropdown.Trigger ref={opener} render={trigger} />
-      ) : (
-        <Button
-          ref={opener}
-          variant="ghost"
-          size="sm"
-          isPending={isPending}
-          aria-label={
-            current ? `${group.label}: ${current.label}` : group.label
-          }
-        >
-          <bdi {...stylex.props(styles.current)}>
-            {current?.label ?? group.label}
-          </bdi>
-          {!isPending && <Icon glyph={ChevronDown} size="sm" />}
-        </Button>
-      )}
+      <Dropdown.Trigger ref={opener}>
+        {trigger ?? (
+          <Button
+            variant="ghost"
+            size="sm"
+            isPending={isPending}
+            aria-label={
+              current ? `${group.label}: ${current.label}` : group.label
+            }
+          >
+            <bdi {...stylex.props(styles.current)}>
+              {current?.label ?? group.label}
+            </bdi>
+            {!isPending && <Icon glyph={ChevronDown} size="sm" />}
+          </Button>
+        )}
+      </Dropdown.Trigger>
       <Dropdown.Popover
         placement={placement}
         aria-label={group.label}
@@ -130,10 +128,7 @@ function ChoiceMenuRoot<Value extends string>({
       >
         <Dropdown.Menu>
           {loadingLabel ? (
-            <Dropdown.Item disabled>
-              {group.icon && (
-                <Icon glyph={group.icon} {...stylex.props(vocab.faint)} />
-              )}
+            <Dropdown.Item disabled icon={group.icon}>
               {loadingLabel}
             </Dropdown.Item>
           ) : (
@@ -142,6 +137,7 @@ function ChoiceMenuRoot<Value extends string>({
           {action && (
             <Dropdown.Item
               textValue={action.label}
+              icon={action.icon}
               disabled={action.disabled}
               aria-haspopup={action.onOpen ? "dialog" : undefined}
               onAfterClose={() => {
@@ -153,7 +149,6 @@ function ChoiceMenuRoot<Value extends string>({
                 group.onAfterClose?.();
               }}
             >
-              <Icon glyph={action.icon} {...stylex.props(vocab.muted)} />
               {action.label}
             </Dropdown.Item>
           )}

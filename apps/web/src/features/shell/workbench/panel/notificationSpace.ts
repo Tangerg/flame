@@ -1,19 +1,22 @@
 import { clamp } from "@/lib/clamp";
 
-export const NOTIFICATION_TOP_PROPERTY = "--toast-top";
-export const NOTIFICATION_BOTTOM_PROPERTY = "--toast-bottom";
+const TOP = "--toast-top";
+const BOTTOM = "--toast-bottom";
 
-interface NotificationInsets {
-  top: number;
-  bottom: number;
-}
-
-/** Viewport insets of the conversation above the composer, clamped to the viewport. */
-export function notificationInsets(
+/** Shows notifications above the composer and below the top of its conversation. */
+export function placeNotifications(
+  layer: HTMLElement,
   conversationTop: number,
   composerTop: number,
-  viewportHeight: number,
-): NotificationInsets {
-  const top = clamp(conversationTop, 0, viewportHeight);
-  return { top, bottom: viewportHeight - clamp(composerTop, top, viewportHeight) };
+  windowHeight: number,
+): void {
+  const top = clamp(conversationTop, 0, windowHeight);
+  layer.style.setProperty(TOP, `${top}px`);
+  layer.style.setProperty(BOTTOM, `${windowHeight - clamp(composerTop, top, windowHeight)}px`);
+}
+
+/** Gives the notifications the whole window again. */
+export function releaseNotifications(layer: HTMLElement): void {
+  layer.style.removeProperty(TOP);
+  layer.style.removeProperty(BOTTOM);
 }

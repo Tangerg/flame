@@ -12,6 +12,7 @@ import {
 import { flushSync } from "react-dom";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { Icon } from "../basic/font-scale";
+import { focusRegion } from "../basic/record-focus";
 import { SentMessageRow } from "./message-actions";
 import { draftPlace } from "./draft.stylex";
 import { closestReadingViewport } from "./reading-end";
@@ -171,9 +172,7 @@ function MessageBody({
     const element = frame.current;
     if (!element) return;
     if (!expanded) {
-      element
-        .closest<HTMLElement>("[tabindex]")
-        ?.focus({ preventScroll: true });
+      focusRegion(element)?.focus({ preventScroll: true });
     }
     if (!hasPreview) {
       transition.current = resizeFold(element, expanded, transition.current);
@@ -197,9 +196,7 @@ function MessageBody({
           retiring &&
           retiring === retiring.ownerDocument.activeElement
         ) {
-          element
-            .closest<HTMLElement>("[tabindex]")
-            ?.focus({ preventScroll: true });
+          focusRegion(element)?.focus({ preventScroll: true });
         }
         setLong(nextOverflows);
       };

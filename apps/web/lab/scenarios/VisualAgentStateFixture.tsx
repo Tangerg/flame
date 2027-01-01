@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useComposer } from "@/features/composer/public/composer";
 import { SessionWorkbenchShell } from "@/features/shell/public/SessionWorkbenchShell";
 import { Slot } from "@/extensions/host/Slot";
 import { ScenarioList } from "./ScenarioList";
@@ -17,10 +18,18 @@ interface FixtureDelivery {
 export function VisualAgentStateFixture({
   state,
   delivery,
+  isWriting = false,
 }: {
   state: VisualAgentState;
   delivery?: FixtureDelivery;
+  /** Puts the caret in the draft, as the suggestions of a mention need it. */
+  isWriting?: boolean;
 }) {
+  const composer = useComposer();
+  const isDraftLoading = composer.useDraftLoading();
+  useEffect(() => {
+    if (isWriting && !isDraftLoading) composer.focus();
+  }, [composer, isWriting, isDraftLoading]);
   // A Dock layout change can remount the sidebar during a delivery.
   const [queued, setQueued] = useState(false);
   useEffect(() => {

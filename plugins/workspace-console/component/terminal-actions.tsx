@@ -158,7 +158,7 @@ export function ScreenItems({
   screen: TerminalScreen;
   /** The terminal ends with what runs in it. */
   isProgram: boolean;
-  /** Not given while there is nothing to wait for, or the reader waits already. */
+  /** Not given while nothing is left to wait for or the reader waits. */
   onRemind: (() => void) | undefined;
   onReveal(line: number): void;
   onOpen: ((address: string, opener: HTMLElement) => void) | undefined;

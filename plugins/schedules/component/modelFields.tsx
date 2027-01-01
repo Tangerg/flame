@@ -8,9 +8,9 @@ import {
   useRuntimeSnapshot,
   type Translate,
   type WorkbenchContext,
+  providerDisplayName,
 } from "@flame/component-sdk";
 import { FormField, FormRow, Notice, Select } from "@flame/ui";
-import { providerDisplayName } from "@flame/ui/provider-labels";
 import { effortName } from "./effort";
 import type { Fields } from "./fields";
 

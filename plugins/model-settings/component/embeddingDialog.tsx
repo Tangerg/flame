@@ -4,6 +4,7 @@ import {
   isVersionConflict,
   type Translate,
   type WorkbenchContext,
+  providerDisplayName,
 } from "@flame/component-sdk";
 import {
   MAXIMUM_MODEL_IDENTITY_CHARACTERS,
@@ -17,7 +18,6 @@ import {
   Select,
   type FormDialogProps,
 } from "@flame/ui";
-import { providerDisplayName } from "@flame/ui/provider-labels";
 import { CommandFeedback } from "./feedback";
 import { isHeld, type ProviderSettings } from "./settings";
 

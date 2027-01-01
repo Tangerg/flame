@@ -10,7 +10,7 @@ import {
 } from "@flame/runtime-client";
 import type { Session, TaskTree } from "@flame/runtime-client/wire";
 import type { Tone } from "@flame/ui";
-import { distinctIdPrefixes } from "@flame/ui/workspace-labels";
+import { distinctIdPrefixes } from "@flame/ui/distinct-names";
 
 export type WorktreeContext = WorkspaceComponentContext<
   "repositories" | "tasks" | "taskSessions"

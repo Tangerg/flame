@@ -11,7 +11,7 @@ import { Tooltip } from "../basic/tooltip";
 
 const writing =
   ':has(:is([data-slot="draft-input"], [data-slot="draft-frame"]):focus-within, [aria-expanded="true"])';
-const choosing = ':has([data-slot="composer-controls"] [aria-expanded="true"])';
+const choosing = ':has([data-slot="draft-controls"] [aria-expanded="true"])';
 const adding = ':has([data-slot="draft-actions"][data-follow-up])';
 
 const styles = stylex.create({
@@ -130,8 +130,7 @@ function Box({
       {...props}
       ref={ref}
       drop={drop}
-      data-slot="composer-root"
-      data-surface-pending={loadingLabel ? "" : undefined}
+      data-slot="draft-box"
       {...stylex.props(RAISED_SURFACE.face, styles.surface)}
     >
       <div
@@ -173,12 +172,12 @@ function Box({
       {(controls != null || actions != null) && (
         <div
           ref={footerRef}
-          data-slot="composer-footer"
+          data-slot="draft-footer"
           {...stylex.props(styles.footer)}
         >
           {controls != null && (
             <Tooltip.ButtonGroup
-              data-slot="composer-controls"
+              data-slot="draft-controls"
               placement="top start"
               {...stylex.props(styles.group, styles.controls)}
             >
@@ -201,5 +200,5 @@ function Box({
 export const DraftBox = Object.assign(Box, { Input: DraftInput });
 
 export function closestDraftBox(element: Element): HTMLElement | null {
-  return element.closest<HTMLElement>('[data-slot="composer-root"]');
+  return element.closest<HTMLElement>('[data-slot="draft-box"]');
 }

@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useId, type ReactNode, type Ref } from "react";
 import { controlStyles } from "../control.styles";
 import { Field } from "../basic/field";
-import { FORM_FIELD } from "../basic/form-attempt";
+import { formFieldGroup } from "../basic/form-attempt";
 import { color } from "../tokens.stylex";
 
 const styles = stylex.create({
@@ -33,11 +33,15 @@ const errorProps = () => ({
 /** The one line that stands under the name or the control of a `Field`. */
 export function FieldFeedback({ hint, error, errorRef }: FieldMessages) {
   return error ? (
-    <Field.Error ref={errorRef} {...errorProps()}>
-      {error}
+    <Field.Error>
+      <div ref={errorRef} {...errorProps()}>
+        {error}
+      </div>
     </Field.Error>
   ) : hint ? (
-    <Field.Description {...hintProps()}>{hint}</Field.Description>
+    <Field.Description>
+      <div {...hintProps()}>{hint}</div>
+    </Field.Description>
   ) : null;
 }
 
@@ -59,8 +63,7 @@ export function useGroupMessages(
       "aria-describedby":
         [descriptionId, message && messageId].filter(Boolean).join(" ") ||
         undefined,
-      ...FORM_FIELD,
-      "data-invalid": invalid ? "" : undefined,
+      ...formFieldGroup(invalid),
     },
     label: { id: labelId },
     message: message && (

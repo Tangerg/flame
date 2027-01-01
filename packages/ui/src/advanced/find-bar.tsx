@@ -107,6 +107,11 @@ export type FindBarProps = {
   | (FindNavigation & { status: string; current?: never; total?: never })
 );
 
+/** The bar that an element of it is in. */
+export function closestFindBar(element: Element): HTMLElement | null {
+  return element.closest<HTMLElement>('[data-slot="find-bar"]');
+}
+
 /** Place in a toolbar or over a corner where matches stay visible. */
 export function FindBar({
   ref,
@@ -129,6 +134,7 @@ export function FindBar({
       ref={ref}
       role="search"
       aria-label={labels.find}
+      data-slot="find-bar"
       onKeyDown={(event) => {
         if (
           event.defaultPrevented ||

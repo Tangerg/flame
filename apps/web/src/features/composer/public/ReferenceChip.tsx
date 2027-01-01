@@ -6,11 +6,10 @@ import {
   readInstalledViewReference,
   type InstalledViewTarget,
 } from "@flame/component-sdk/view-reference";
-import { iconGlyph } from "@/ui/icons/index";
+import { iconGlyph, fileIconName, type IconName } from "@/ui/icons/index";
 import { useOpenReferenceSource } from "@/features/workspace/public/useOpenReferenceSource";
 import { useWorkspaceViews, type WorkspaceViewSpec } from "@/features/workspace/public/views";
 import { readFileReference, type FileReference } from "@/features/workspace/public/fileReference";
-import { fileIconName, type IconName } from "@/ui/index";
 import { useT } from "@/lib/i18n/index";
 import { readTranscriptSource, type TranscriptSource } from "@/ui/agent/transcript-source";
 

@@ -222,7 +222,9 @@ export function PopoverExample({ variant, locale, observe }: LabExampleProps) {
   const [value, setValue] = useState(copy.draft);
   return (
     <Popover onOpenChange={(open) => observe("openChange", open)}>
-      <Button variant="outline">{copy.details}</Button>
+      <Popover.Trigger>
+        <Button variant="outline">{copy.details}</Button>
+      </Popover.Trigger>
       <Popover.Content placement={foundationPlacement(variant)} aria-label={copy.details}>
         <Popover.Dialog>
           <div {...stylex.props(styles.popup)}>
@@ -339,17 +341,21 @@ export function MenuActionsExample({ variant, locale, observe }: LabExampleProps
   return (
     <div {...stylex.props(styles.pair)}>
       <ContextMenu>
-        <ContextMenu.Trigger render={<div />}>
-          <Dropdown>
-            <Button variant="tertiary" ref={trigger}>
-              <Icon glyph={FileText} />
-              {note}
-              <Icon glyph={ChevronDown} size="xs" />
-            </Button>
-            <Dropdown.Popover aria-label={note}>
-              <Dropdown.Menu>{actions}</Dropdown.Menu>
-            </Dropdown.Popover>
-          </Dropdown>
+        <ContextMenu.Trigger>
+          <div>
+            <Dropdown>
+              <Dropdown.Trigger>
+                <Button variant="tertiary" ref={trigger}>
+                  <Icon glyph={FileText} />
+                  {note}
+                  <Icon glyph={ChevronDown} size="xs" />
+                </Button>
+              </Dropdown.Trigger>
+              <Dropdown.Popover aria-label={note}>
+                <Dropdown.Menu>{actions}</Dropdown.Menu>
+              </Dropdown.Popover>
+            </Dropdown>
+          </div>
         </ContextMenu.Trigger>
         <ContextMenu.Popover aria-label={note} finalFocus={trigger}>
           <ContextMenu.Menu>{actions}</ContextMenu.Menu>
@@ -390,9 +396,11 @@ export function DropdownExample({ variant, locale, observe }: LabExampleProps) {
   return (
     <div {...stylex.props(styles.stack)}>
       <Dropdown>
-        <Button variant="tertiary" disabled={variant === views.disabled.id}>
-          {copy.actions}
-        </Button>
+        <Dropdown.Trigger>
+          <Button variant="tertiary" disabled={variant === views.disabled.id}>
+            {copy.actions}
+          </Button>
+        </Dropdown.Trigger>
         <Dropdown.Popover aria-label={copy.actions}>
           <Dropdown.Menu>
             <Dropdown.Item onClick={() => select("open")}>{copy.open}</Dropdown.Item>

@@ -5,7 +5,7 @@ import { toolCallIconFor } from "@/features/agent/public/toolIcon";
 import { useRuntimeAway } from "@/features/connection/public/serviceStatus";
 import { useT } from "@/lib/i18n/index";
 import { iconGlyph } from "@/ui/icons/index";
-import { Elapsed } from "@/ui/index";
+import { Elapsed } from "@/ui/atoms/index";
 import { useToolPathRoot } from "./toolPathRoot";
 import { ToolStatusMarks } from "./ToolRowParts";
 import type { LiveStep } from "./useLiveStep";

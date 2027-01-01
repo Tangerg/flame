@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { use, type ComponentProps, type ReactNode, type Ref } from "react";
-import { focusBar, Tabs, Tooltip, ViewTabs } from "@flame/ui";
+import { focusBar, Tabs, Tooltip, ViewTabs, type ViewTabsProps } from "@flame/ui";
 import { room, space } from "@flame/ui/tokens.stylex";
 import { seam } from "./planes";
 import { shell, windowBar } from "./shell.stylex";
@@ -20,7 +20,7 @@ const styles = stylex.create({
     position: "absolute",
     insetBlockStart: 0,
     insetInlineEnd: space.s1_5,
-    zIndex: "calc(var(--layer-drawer) - 1)",
+    zIndex: windowBar.layer,
     display: "flex",
     height: windowBar.height,
     alignItems: "center",
@@ -49,33 +49,24 @@ const styles = stylex.create({
 export function AgentContextDock({
   presentation,
   open,
-  value,
-  onValueChange,
   children,
   ...props
-}: Omit<ComponentProps<"aside">, "className" | "style"> & {
+}: Omit<ViewTabsProps, "className" | "style"> & {
   presentation: "dock" | "main";
   open: boolean;
-  value: string | null;
-  onValueChange: (value: string | null) => void;
 }) {
   const beside = presentation === "dock";
   const corner = use(HeaderStart);
   return (
     <ViewTabs
-      value={value}
-      onValueChange={onValueChange}
-      render={
-        <aside
-          {...props}
-          {...stylex.props(
-            focusBar.pane,
-            focusBar.surface,
-            styles.dock,
-            beside && [seam.start, styles.beside, !open && styles.closed],
-          )}
-        />
-      }
+      role="complementary"
+      {...props}
+      {...stylex.props(
+        focusBar.pane,
+        focusBar.surface,
+        styles.dock,
+        beside && [seam.start, styles.beside, !open && styles.closed],
+      )}
     >
       <HeaderStart value={beside ? "free" : corner}>{children}</HeaderStart>
     </ViewTabs>

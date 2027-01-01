@@ -5,6 +5,7 @@ import { useLocale, useT } from "@/lib/i18n/index";
 import { sessionSignal, type WorkSession } from "@/features/navigation/public/workIndex";
 import { sessionDisplayTitle } from "@/features/agent/public/session";
 import { SessionActionsMenu } from "@/features/navigation/public/SessionActionsMenu";
+import { sessionRowMarker } from "../public/sessionRows";
 import { SIGNAL_LABEL, WorkMark } from "./WorkMark";
 
 interface Props {
@@ -35,8 +36,7 @@ export function SessionRow({ session, detail, note, active, indented = false, on
         <div>
           <NavRow
             ref={rowRef}
-            data-work-session={indented ? undefined : session.id}
-            data-group-session={indented ? session.id : undefined}
+            {...sessionRowMarker(session.id, indented)}
             onClick={() => onSelect(session.id)}
             aria-current={active ? "page" : undefined}
             aria-label={[

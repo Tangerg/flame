@@ -1,10 +1,9 @@
-import { useEffectEvent, useLayoutEffect, useRef, type RefObject } from "react";
+import { useEffectEvent, useLayoutEffect, useRef } from "react";
 import { useContentVisible } from "../content-visibility";
-interface RetirableRootProps<Actions, Details> {
-  open?: boolean | undefined;
-  defaultOpen?: boolean | undefined;
-  onOpenChange?: ((open: boolean, eventDetails: Details) => void) | undefined;
-  actionsRef?: RefObject<Actions | null> | undefined;
+
+interface OpenChange {
+  readonly isCanceled: boolean;
+  cancel(): void;
 }
 
 interface PopupConnection {
@@ -22,25 +21,25 @@ function retire(connection: PopupConnection, close: () => void) {
 }
 
 export function useHiddenRootRetirement<
-  Actions extends { close: () => void },
-  Details extends { isCanceled: boolean; cancel: () => void },
+  Actions extends { close(): void },
+  Details extends OpenChange = OpenChange,
 >({
   open,
-  defaultOpen = false,
   onOpenChange,
-  actionsRef,
-}: RetirableRootProps<Actions, Details>) {
+}: {
+  open?: boolean;
+  onOpenChange?(open: boolean, details: Details): void;
+}) {
   const visible = useContentVisible();
-  const ownActions = useRef<Actions | null>(null);
-  const actions = actionsRef ?? ownActions;
+  const actionsRef = useRef<Actions | null>(null);
   const connection = useRef<PopupConnection>({ phase: "active" });
-  const openIntent = useRef({ open: open ?? defaultOpen });
+  const openIntent = useRef({ open: open ?? false });
   useLayoutEffect(() => {
     if (open !== undefined) openIntent.current = { open };
   }, [open]);
   const disconnect = useEffectEvent((scope: PopupConnection) =>
     retire(scope, () => {
-      if (openIntent.current.open) actions.current?.close();
+      if (openIntent.current.open) actionsRef.current?.close();
     }),
   );
   useLayoutEffect(() => {
@@ -53,29 +52,27 @@ export function useHiddenRootRetirement<
   const retireHidden = useEffectEvent(() => {
     if (!visible) disconnect(connection.current);
   });
-  useLayoutEffect(() => retireHidden(), [open, actions]);
+  useLayoutEffect(() => retireHidden(), [open]);
   return {
-    actionsRef: actions,
-    onOpenChange: (next: boolean, eventDetails: Details) => {
+    actionsRef,
+    onOpenChange(next: boolean, details: Details) {
       const scope = connection.current;
       if (
         scope.phase === "retired" ||
         (next && (!visible || scope.phase !== "active"))
       ) {
-        eventDetails.cancel();
+        details.cancel();
         return;
       }
       // The callback can synchronously unmount the root or commit a newer intent.
       const previous = openIntent.current;
       const change = { open: next ? previous.open : false };
       openIntent.current = change;
-      onOpenChange?.(next, eventDetails);
+      onOpenChange?.(next, details);
       // A reconnect creates a new connection; this opening still belongs to the retired one.
-      if (next && scope.phase !== "active") eventDetails.cancel();
+      if (next && scope.phase !== "active") details.cancel();
       if (openIntent.current === change) {
-        openIntent.current = eventDetails.isCanceled
-          ? previous
-          : { open: next };
+        openIntent.current = details.isCanceled ? previous : { open: next };
       }
     },
   };

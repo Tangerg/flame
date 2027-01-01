@@ -7,6 +7,7 @@ import {
   useState,
   type ComponentProps,
   type ComponentPropsWithRef,
+  type ReactElement,
   type ReactNode,
   type Ref,
 } from "react";
@@ -14,6 +15,7 @@ import { clsx } from "clsx";
 import { composeClassName } from "../class-name";
 import { controlStyles } from "../control.styles";
 import { HeadingLevel, useHeadingLevel } from "../heading-level";
+import { ButtonPrimitive, type ButtonPrimitiveProps } from "./button-primitive";
 import { Icon } from "./font-scale";
 import { RowEnd, type RowEndProps } from "./row-end";
 import { DetailContext } from "../surface-context";
@@ -24,11 +26,13 @@ import {
   layout,
   motion,
   space,
+  type,
   weight,
 } from "../tokens.stylex";
 
 const styles = stylex.create({
   root: { "@layer components": { position: "relative" } },
+  quiet: { "@layer components": { color: color.muted } },
   bar: {
     display: "flex",
     flexWrap: "wrap",
@@ -120,10 +124,14 @@ const ExpandedContext = createContext(false);
 // It opens part of something that already has a title, so it stays below a panel's level 2.
 const useDisclosureLevel = () => Math.max(useHeadingLevel(), 3);
 
-export type DisclosureProps = ComponentPropsWithRef<
-  typeof BaseCollapsible.Root
-> &
-  (
+export type DisclosureProps = ComponentPropsWithRef<"div"> & {
+  open?: boolean;
+  defaultOpen?: boolean;
+  onOpenChange?(open: boolean): void;
+  disabled?: boolean;
+  /** Adds no element around its parts, for those that are rows of a table. */
+  unframed?: boolean;
+} & (
     | (Pick<RowEndProps, "controls"> & {
         summary: Exclude<ReactNode, undefined>;
         /** As quiet as in an opened record, for what tells more about the lines above it. */
@@ -151,6 +159,7 @@ function DisclosureRoot({
   open,
   defaultOpen = false,
   onOpenChange,
+  unframed,
   ...props
 }: DisclosureProps) {
   const [uncontrolled, setUncontrolled] = useState(defaultOpen);
@@ -162,14 +171,16 @@ function DisclosureRoot({
         data-expanded={expanded ? "" : undefined}
         {...props}
         open={expanded}
-        onOpenChange={(next, details) => {
+        onOpenChange={(next) => {
           if (open === undefined) setUncontrolled(next);
-          onOpenChange?.(next, details);
+          onOpenChange?.(next);
         }}
-        className={composeClassName(
-          stylex.props(styles.root).className,
+        className={clsx(
+          stylex.props(styles.root, detail && [styles.quiet, type.uiSm])
+            .className,
           className,
         )}
+        render={unframed ? ({ children: parts }) => <>{parts}</> : undefined}
       >
         {summary === undefined ? (
           children
@@ -177,12 +188,12 @@ function DisclosureRoot({
           <>
             <div {...stylex.props(styles.bar)}>
               <DisclosureHeading detail={detail} {...stylex.props(styles.lead)}>
-                <DisclosureTrigger ref={triggerRef}>
+                <DisclosureButton ref={triggerRef}>
                   <span {...stylex.props(styles.words)}>{summary}</span>
                   <span {...stylex.props(vocab.firstLine)}>
                     <DisclosureIndicator />
                   </span>
-                </DisclosureTrigger>
+                </DisclosureButton>
               </DisclosureHeading>
               <RowEnd controls={controls} />
             </div>
@@ -216,28 +227,29 @@ function DisclosureHeading({
   );
 }
 
-function DisclosureTrigger({
-  className,
-  ...props
-}: ComponentPropsWithRef<typeof BaseCollapsible.Trigger>) {
+/** Holds the control that opens the `Disclosure.Content`. */
+function DisclosureTrigger({ children, ...props }: { children: ReactElement }) {
   return (
     <BaseCollapsible.Trigger
       data-slot="disclosure-trigger"
       {...props}
-      className={
-        props.render
-          ? className
-          : composeClassName(
-              ({ disabled }) =>
-                stylex.props(
-                  styles.trigger,
-                  controlStyles.ringOutside,
-                  disabled && controlStyles.disabled,
-                ).className,
-              className,
-            )
-      }
+      render={children}
     />
+  );
+}
+
+/** The trigger in the usual look of a fold. */
+function DisclosureButton({ className, ...props }: ButtonPrimitiveProps) {
+  return (
+    <DisclosureTrigger>
+      <ButtonPrimitive
+        {...props}
+        className={clsx(
+          stylex.props(styles.trigger, controlStyles.ringOutside).className,
+          className,
+        )}
+      />
+    </DisclosureTrigger>
   );
 }
 
@@ -245,7 +257,10 @@ function DisclosureContent({
   className,
   children,
   ...props
-}: ComponentPropsWithRef<typeof BaseCollapsible.Panel>) {
+}: ComponentPropsWithRef<"div"> & {
+  /** Keeps what stands in it while it is closed. */
+  keepMounted?: boolean;
+}) {
   const level = useDisclosureLevel();
   return (
     <BaseCollapsible.Panel
@@ -304,6 +319,7 @@ function DisclosureIndicator({
 export const Disclosure = Object.assign(DisclosureRoot, {
   Heading: DisclosureHeading,
   Trigger: DisclosureTrigger,
+  Button: DisclosureButton,
   Content: DisclosureContent,
   Indicator: DisclosureIndicator,
 });

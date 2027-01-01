@@ -82,9 +82,7 @@ export function SegmentedControl<Value extends SegmentValue>({
               selected && segmentStyles.chosen,
             )}
           >
-            {selected && (
-              <ItemHighlight layoutId={layoutId} styles={segmentStyles.thumb} />
-            )}
+            {selected && <ItemHighlight layoutId={layoutId} look="thumb" />}
             {option.label}
             {option.detail}
           </RadioPrimitive>

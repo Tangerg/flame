@@ -99,7 +99,7 @@ export function ScrollRegionExample(props: LabExampleProps) {
         label={copy.crossingTimes}
         focusMode="overflow"
         data-focus-inset=""
-        styles={styles.line}
+        {...stylex.props(styles.line)}
       >
         {times.join("   ·   ")}
       </ScrollRegion>

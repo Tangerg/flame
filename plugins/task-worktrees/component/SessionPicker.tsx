@@ -11,7 +11,9 @@ import {
   ResultPager,
   EmptyState,
   Notice,
-  SessionResult,
+  RecordMeta,
+  RecordSummary,
+  RecordTime,
   SearchOverlay,
 } from "@flame/ui";
 import type { WorktreeContext } from "./worktrees";
@@ -105,12 +107,18 @@ export function SessionPicker({
             id: session.id,
             onSelect: () => open(session.id, title),
             children: (
-              <SessionResult
+              <RecordSummary
                 title={title}
-                locale={locale}
-                time={session.lastActivityAt}
-                precise
-                pinned={preferences.favorite ? t("pinned") : undefined}
+                status={
+                  preferences.favorite && <RecordMeta>{t("pinned")}</RecordMeta>
+                }
+                time={
+                  <RecordTime
+                    at={session.lastActivityAt}
+                    locale={locale}
+                    variant="moment"
+                  />
+                }
               />
             ),
           };

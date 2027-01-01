@@ -1,5 +1,5 @@
 import { useRef, useState, type CSSProperties } from "react";
-import type { Translate } from "@flame/component-sdk";
+import { providerDisplayName, type Translate } from "@flame/component-sdk";
 import type { UsageBucket, UsageSummary } from "@flame/runtime-client/wire";
 import {
   Button,
@@ -10,7 +10,6 @@ import {
   ReportTable,
   useTableSort,
 } from "@flame/ui";
-import { providerDisplayName } from "@flame/ui/provider-labels";
 import * as token from "@flame/ui/tokens.stylex";
 import {
   costText,

@@ -30,6 +30,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ComponentPropsWithRef,
   type MouseEventHandler,
   type ReactNode,
   type RefObject,
@@ -44,7 +45,7 @@ import { Icon } from "../basic/font-scale";
 import { isImeKey } from "../keyboard";
 import { MenuActions } from "./menu-actions";
 import { themeTiming } from "../theme-motion";
-import { Tabs, type TabsProps } from "../basic/tabs";
+import { Tabs } from "../basic/tabs";
 import { type } from "../tokens.stylex";
 import { tabStyles as styles } from "./view-tabs.styles";
 import { Tooltip } from "../basic/tooltip";
@@ -61,10 +62,10 @@ export interface ViewTab extends ViewOption {
   isBeside?: boolean;
 }
 
-type Selection = {
+interface Selection {
   value: string | null;
-  onValueChange?(id: string | null): void;
-};
+  onValueChange?(id: string): void;
+}
 
 /** The id of the tab that an element stands in. */
 export function closestViewTab(element: Element): string | undefined {
@@ -72,7 +73,7 @@ export function closestViewTab(element: Element): string | undefined {
 }
 
 export interface ViewTabsProps
-  extends Selection, Pick<TabsProps, "children" | "className" | "render"> {}
+  extends Selection, Omit<ComponentPropsWithRef<"div">, "defaultValue"> {}
 
 export interface ViewTabListProps {
   tabs: readonly ViewTab[];
@@ -208,13 +209,15 @@ function SortableTabRow({
         tab.isBeside && styles.besideTab,
       )}
     >
-      <TabLabel
-        tab={tab}
-        selected={selected}
-        dragging={dragging}
-        onOpen={onOpen}
-        onClose={onClose}
-      />
+      <ContextMenu.Trigger>
+        <TabLabel
+          tab={tab}
+          selected={selected}
+          dragging={dragging}
+          onOpen={onOpen}
+          onClose={onClose}
+        />
+      </ContextMenu.Trigger>
       {showHandle && (
         <Tooltip>
           <Button
@@ -253,19 +256,21 @@ function SortableTabRow({
   );
 }
 
+// The trigger of a context menu gives it what belongs to the button itself.
 function TabLabel({
   tab,
   selected,
   onOpen,
   onClose,
   dragging,
+  ...trigger
 }: {
   tab: ViewTab;
   selected: boolean;
   onOpen?(id: string): void;
   onClose(source: HTMLElement): void;
   dragging: boolean;
-}) {
+} & Omit<ComponentPropsWithRef<"button">, "value">) {
   const { file, display } = tab;
   const qualified = Boolean(display);
   const label = useRef<HTMLSpanElement>(null);
@@ -281,63 +286,49 @@ function TabLabel({
         );
       }}
     >
-      <ContextMenu.Trigger
-        render={
-          <Tabs.Tab
-            value={tab.id}
-            aria-label={file || display ? tab.title : undefined}
-            aria-description={tab.description}
-            onFocus={(event) => {
-              // A pointer press may turn into a drag. Only a completed click should switch views.
-              if (event.currentTarget.matches(":active")) {
-                event.preventBaseUIHandler();
-              }
-            }}
-            onClick={({ currentTarget }) => {
-              if (selected) revealActiveTab(currentTarget);
-              onOpen?.(tab.id);
-            }}
-            onKeyDown={(event) => {
-              if (event.key !== "Delete" && event.key !== "Backspace") return;
-              if (event.defaultPrevented || isImeKey(event.nativeEvent)) return;
-              event.preventDefault();
-              onClose(event.currentTarget);
-            }}
-            {...stylex.props(
-              styles.label,
-              controlStyles.ringless,
-              type.uiSm,
-              qualified && styles.qualifiedFile,
-            )}
+      <Tabs.Tab
+        {...trigger}
+        value={tab.id}
+        aria-label={file || display ? tab.title : undefined}
+        aria-description={tab.description}
+        isDraggable
+        onClick={({ currentTarget }) => {
+          if (selected) revealActiveTab(currentTarget);
+          onOpen?.(tab.id);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "Delete" && event.key !== "Backspace") return;
+          if (event.defaultPrevented || isImeKey(event.nativeEvent)) return;
+          event.preventDefault();
+          onClose(event.currentTarget);
+        }}
+        {...stylex.props(
+          styles.label,
+          controlStyles.ringless,
+          type.uiSm,
+          qualified && styles.qualifiedFile,
+        )}
+      >
+        <Tabs.Indicator {...stylex.props(styles.indicator)} />
+        <Icon {...stylex.props(styles.tabIcon)} glyph={tab.icon} size="sm" />
+        <span ref={label} {...stylex.props(vocab.truncate)}>
+          {display?.name ?? tab.title}
+        </span>
+        {display && (
+          <bdi
+            dir="ltr"
+            {...stylex.props(styles.fileDirectory, vocab.truncate)}
           >
-            <Tabs.Indicator {...stylex.props(styles.indicator)} />
-            <Icon
-              {...stylex.props(styles.tabIcon)}
-              glyph={tab.icon}
-              size="sm"
-            />
-            <span ref={label} {...stylex.props(vocab.truncate)}>
-              {display?.name ?? tab.title}
-            </span>
-            {display && (
-              <bdi
-                dir="ltr"
-                {...stylex.props(styles.fileDirectory, vocab.truncate)}
-              >
-                {display.detail}
-              </bdi>
-            )}
-            {file?.pinned && (
-              <Icon glyph={Pin} size="xs" {...stylex.props(vocab.muted)} />
-            )}
-            {tab.badge != null && (
-              <span {...stylex.props(styles.badge, type.ui2xs)}>
-                {tab.badge}
-              </span>
-            )}
-          </Tabs.Tab>
-        }
-      />
+            {display.detail}
+          </bdi>
+        )}
+        {file?.pinned && (
+          <Icon glyph={Pin} size="xs" {...stylex.props(vocab.muted)} />
+        )}
+        {tab.badge != null && (
+          <span {...stylex.props(styles.badge, type.ui2xs)}>{tab.badge}</span>
+        )}
+      </Tabs.Tab>
       <Tooltip.Content placement="bottom">
         {file ? <FilePath path={file.path} variant="wrap" /> : tab.title}
         {tab.description && (

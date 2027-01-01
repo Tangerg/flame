@@ -107,8 +107,8 @@ function SplitViewRoot<Item extends ViewTab>({
   const index = items.findIndex(({ id }) => id === active);
   const neighbor = items[index + 1] ?? items[index - 1];
   const isSplit = beside !== undefined;
-  function activate(id: string | null) {
-    if (id !== null && id !== active) {
+  function activate(id: string) {
+    if (id !== active) {
       onSelectionChange({
         active: id,
         beside: id === beside ? active : beside,
@@ -203,7 +203,7 @@ function SplitViewRoot<Item extends ViewTab>({
   );
 }
 
-/** Commands of the view around them, which stand in the bar while it is active. */
+/** Commands of the view around them. The bar shows them while it is active. */
 function SplitViewActions({ children }: { children: ReactNode }) {
   const place = use(ActionsPlace);
   return place && createPortal(children, place);

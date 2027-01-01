@@ -196,7 +196,7 @@ func (c *console) readTerminal(ctx context.Context, input readInput) (terminalSt
 	return state, err
 }
 
-// readShared reads a terminal that the person shares with the session that calls.
+// readShared reads a terminal that the person shares with the calling session.
 func (c *console) readShared(ctx context.Context, input readInput) (terminalState, error) {
 	unavailable := refused("there is no terminal open or shared by this name in the session")
 	execution, err := pluginsdk.ExecutionFrom(ctx)

@@ -1,7 +1,7 @@
 import { installedViewReference } from "@flame/component-sdk/view-reference";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { isFileBrowser, WORKSPACE_VIEW } from "@/features/workspace/public/views";
-import { fileBrowserCompanionAttribute } from "@/features/workspace/public/fileBrowser";
+import { isInFileBrowserCompanion } from "@/features/workspace/public/fileBrowser";
 import { createPanels } from "./panels";
 import { createSettingsVisits } from "./settingsVisits";
 import { createOpenedView } from "./openedView";
@@ -559,7 +559,8 @@ export function createWorkspaceNavigation(
         folderId === currentFolderId &&
         shown !== null &&
         fileViewerAt(state, shown, folderId) !== null &&
-        origin?.closest(`[${fileBrowserCompanionAttribute}]`) != null;
+        origin !== undefined &&
+        isInFileBrowserCompanion(origin);
       const remainsInReader = readingBesideTree && shown === viewId;
       const retained = fileViewerAt(state, viewId, folderId);
       const viewer =

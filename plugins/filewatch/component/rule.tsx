@@ -65,10 +65,7 @@ function Conversation({
   }
   const name = title || t("common.untitledSession");
   return open ? (
-    <Link
-      render={<button type="button" />}
-      onClick={() => open(targetSessionId)}
-    >
+    <Link onClick={() => open(targetSessionId)}>
       {name}
       <Link.Icon />
     </Link>

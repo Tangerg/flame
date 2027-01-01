@@ -5,11 +5,12 @@ import {
   createContext,
   isValidElement,
   use,
+  useImperativeHandle,
   type ComponentPropsWithoutRef,
   type ComponentPropsWithRef,
   type ReactElement,
   type ReactNode,
-  type RefObject,
+  type Ref,
 } from "react";
 import { composeClassName } from "../class-name";
 import { controlStyles } from "../control.styles";
@@ -24,7 +25,7 @@ import {
 } from "../tokens.stylex";
 import { Button, type ButtonProps } from "./button";
 import { Kbd } from "./kbd";
-import { besideTrigger, type Placement } from "./overlay-placement";
+import { besideTrigger, type OverlayPlacement } from "./overlay-placement";
 import { popup } from "./popup.stylex";
 import {
   useHiddenPopupRelease,
@@ -64,24 +65,27 @@ const styles = stylex.create({
   },
 });
 
-export type TooltipActions = BaseTooltip.Root.Actions;
+export interface TooltipHandle {
+  close(): void;
+}
 
 export interface TooltipProps {
+  handle?: Ref<TooltipHandle>;
   /** The trigger element(s) followed by `Tooltip.Content`. */
   children: ReactNode;
   delay?: number;
   disabled?: boolean;
   disableHoverablePopup?: boolean;
   open?: boolean;
-  onOpenChange?: (open: boolean, trigger?: Element) => void;
+  onOpenChange?(open: boolean, trigger?: Element): void;
   /** The active child button when several triggers share a controlled hint. */
   triggerId?: string | null;
   /** Vetoes an opening for its trigger, such as a label that is not truncated. */
-  canOpen?: (trigger: Element) => boolean;
-  actionsRef?: RefObject<TooltipActions | null>;
+  canOpen?(trigger: Element): boolean;
 }
 
 function TooltipRoot({
+  handle,
   children,
   delay = OPEN_DELAY_MS,
   disabled,
@@ -90,16 +94,14 @@ function TooltipRoot({
   onOpenChange,
   triggerId,
   canOpen,
-  actionsRef,
 }: TooltipProps) {
   const focusFollowsKeys = useFocusFollowsKeys();
-  const retirement = useHiddenRootRetirement<
-    TooltipActions,
+  const { actionsRef, ...retirement } = useHiddenRootRetirement<
+    BaseTooltip.Root.Actions,
     BaseTooltip.Root.ChangeEventDetails
   >({
     open,
-    actionsRef,
-    onOpenChange: (next, details) => {
+    onOpenChange(next, details) {
       const { reason, trigger } = details;
       // The key is meant for the surface the button stands on.
       if (reason === "escape-key") details.allowPropagation();
@@ -114,12 +116,16 @@ function TooltipRoot({
       onOpenChange?.(next, trigger);
     },
   });
+  useImperativeHandle(handle, () => ({
+    close: () => actionsRef.current?.close(),
+  }));
   return (
     <BaseTooltip.Root
       disabled={disabled}
       disableHoverablePopup={disableHoverablePopup}
       open={open}
       triggerId={triggerId}
+      actionsRef={actionsRef}
       {...retirement}
     >
       {Children.map(children, (child) =>
@@ -139,11 +145,11 @@ function TooltipRoot({
 }
 
 export interface TooltipContentProps extends Omit<
-  ComponentPropsWithRef<typeof BaseTooltip.Popup>,
+  ComponentPropsWithRef<"div">,
   "children"
 > {
   children: ReactNode;
-  placement?: Placement;
+  placement?: OverlayPlacement;
 }
 
 function TooltipContent({
@@ -186,19 +192,26 @@ function popupClassName({
   ).className;
 }
 
-const ButtonGroupPlacement = createContext<Placement | undefined>(undefined);
+/** Once one of the hints inside has opened, the next ones come at once. */
+function TooltipProvider({ children }: { children: ReactNode }) {
+  return <BaseTooltip.Provider>{children}</BaseTooltip.Provider>;
+}
+
+const ButtonGroupPlacement = createContext<OverlayPlacement | undefined>(
+  undefined,
+);
 
 function TooltipButtonGroup({
   placement,
   children,
   ...props
-}: ComponentPropsWithoutRef<"div"> & { placement: Placement }) {
+}: ComponentPropsWithoutRef<"div"> & { placement: OverlayPlacement }) {
   return (
-    <BaseTooltip.Provider>
+    <TooltipProvider>
       <ButtonGroupPlacement value={placement}>
         <div {...props}>{children}</div>
       </ButtonGroupPlacement>
-    </BaseTooltip.Provider>
+    </TooltipProvider>
   );
 }
 
@@ -212,7 +225,7 @@ function TooltipButton({
   "aria-label": string;
   hint?: ReactNode;
   shortcut?: string;
-  placement?: Placement;
+  placement?: OverlayPlacement;
 }) {
   const groupPlacement = use(ButtonGroupPlacement);
   const expanded = props["aria-expanded"];
@@ -237,7 +250,7 @@ function TooltipButton({
 }
 
 export const Tooltip = Object.assign(TooltipRoot, {
-  Provider: BaseTooltip.Provider,
+  Provider: TooltipProvider,
   ButtonGroup: TooltipButtonGroup,
   Button: TooltipButton,
   Content: TooltipContent,

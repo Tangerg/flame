@@ -22,7 +22,7 @@ import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import remarkBreaks from "remark-breaks";
 import remarkCjkFriendly from "remark-cjk-friendly";
 import remarkGfm from "remark-gfm";
-import { Callout } from "../basic/callout";
+import { MarkdownQuote } from "../basic/callout";
 import { CodeBlock } from "./code-block";
 import { Icon } from "../basic/font-scale";
 import { ImageNotice } from "../basic/image-notice";
@@ -38,14 +38,13 @@ import {
   remarkOneLine,
   taskListContent,
   visibleText,
-  type CalloutKind,
 } from "../markdown-syntax";
 import { markQuoteLine, quoteLineRangeProps } from "./quote-source";
 import { ScrollRegion } from "../basic/scroll-region";
 import { TaskListItem } from "../basic/task-list-item";
 import { InlineCode, ProseHeading, type ProseLevel } from "../basic/prose";
 import { ProseCell, ProseHeaderCell, ProseTable } from "../basic/prose-table";
-import { color, fontSize } from "../tokens.stylex";
+import { color, fontSize, space } from "../tokens.stylex";
 import { rehypeTypesetting } from "./typesetting";
 
 const WEB = /^https?:/i;
@@ -55,6 +54,9 @@ const styles = stylex.create({
   // The row fills extend by one cell inset on both sides of the text column.
   tableRegion: { maxWidth: "none" },
   destination: { color: color.muted, fontSize: fontSize.uiSm },
+  picture: { marginBlock: space.s3 },
+  // A name alone stands among the words around it.
+  pictureName: { marginBlock: space.s0_5 },
 });
 
 /** What is inside a link opens nothing of its own. */
@@ -144,6 +146,7 @@ function MarkdownImage({ src, alt, title }: ComponentProps<"img">) {
         label={alt || title || address}
         title={title}
         href={linked ? undefined : address}
+        {...stylex.props(styles.pictureName)}
       />
     );
   }
@@ -152,6 +155,7 @@ function MarkdownImage({ src, alt, title }: ComponentProps<"img">) {
       label={alt || undefined}
       detail={!address || /^data:/i.test(address) ? image : address}
       title={title}
+      {...stylex.props(styles.picture)}
     />
   );
 }
@@ -193,7 +197,7 @@ function MarkdownTable({
       label={table}
       focusMode="overflow"
       data-focus-inset=""
-      styles={styles.tableRegion}
+      {...stylex.props(styles.tableRegion)}
     >
       <ProseTable {...props} {...linesOf(node)} />
     </ScrollRegion>
@@ -234,14 +238,7 @@ const document: Components = {
       <Item {...props} />
     );
   },
-  blockquote({ node, children }) {
-    const kind = node?.properties.dataCallout as CalloutKind | undefined;
-    return kind ? (
-      <Callout kind={kind}>{children}</Callout>
-    ) : (
-      <blockquote dir="auto">{children}</blockquote>
-    );
-  },
+  blockquote: MarkdownQuote,
   table: MarkdownTable,
   summary: ({ children }) => (
     <summary>

@@ -107,6 +107,11 @@ function elementFor(node: Node | null): Element | null {
 const GROUP = '[data-reading-focus="group"]';
 const PASSAGE = '[data-reading-focus="passage"]';
 
+/** The passage of a message around an element, which takes focus as a whole. */
+export function closestReadingPassage(element: Element): HTMLElement | null {
+  return element.closest<HTMLElement>(`${PASSAGE}[tabindex]`);
+}
+
 function readingFocus(element: Element) {
   return element.closest(GROUP) ? "group" : "anchor";
 }

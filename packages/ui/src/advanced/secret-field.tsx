@@ -1,29 +1,12 @@
 import { Eye, EyeClosed } from "@flame/icons/react";
-import * as stylex from "@stylexjs/stylex";
 import { useEffect, useRef, useState } from "react";
 import { useContentVisible } from "../content-visibility";
 import { Icon } from "../basic/font-scale";
 import { isImeKey } from "../keyboard";
 import { useSharedRef } from "../shared-ref";
-import { Input, type InputProps } from "../basic/text-field";
-import { layout, space } from "../tokens.stylex";
+import { InputGroup } from "../basic/input-group";
+import type { InputProps } from "../basic/text-field";
 import { Tooltip } from "../basic/tooltip";
-
-const styles = stylex.create({
-  root: {
-    position: "relative",
-    display: "flex",
-    alignItems: "center",
-    minWidth: 0,
-  },
-  action: {
-    position: "absolute",
-    insetInlineEnd: space.s1,
-  },
-  withAction: {
-    paddingInlineEnd: `calc(${layout.controlHeightXs} + 2 * ${space.s1})`,
-  },
-});
 
 export interface SecretFieldProps extends Pick<
   InputProps,
@@ -87,46 +70,41 @@ export function SecretField({
           setRevealed(false);
         }
       }}
-      {...stylex.props(styles.root)}
     >
-      <Input
+      <InputGroup
         {...input}
         ref={useSharedRef(field, ref)}
         type={revealed ? "text" : "password"}
         value={value}
         disabled={disabled}
-        fullWidth
         literal
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && isImeKey(event.nativeEvent)) {
-            event.preventDefault();
-          }
-        }}
-        {...stylex.props(available && styles.withAction)}
+        action={
+          available ? (
+            <Tooltip.Button
+              aria-label={revealed ? hideLabel : showLabel}
+              variant="ghost"
+              tone="muted"
+              isIconOnly
+              size="xs"
+              type="button"
+              onMouseDown={(event) => {
+                if (event.button === 0) event.preventDefault();
+              }}
+              // Chrome would take the caret from the field the click replaced.
+              onMouseUp={(event) => event.preventDefault()}
+              onClick={(event) => {
+                const button = event.currentTarget;
+                if (button.ownerDocument.activeElement !== button) {
+                  field.current?.focus({ preventScroll: true });
+                }
+                setRevealed(!revealed);
+              }}
+            >
+              <Icon glyph={revealed ? EyeClosed : Eye} size="sm" />
+            </Tooltip.Button>
+          ) : undefined
+        }
       />
-      {available && (
-        <Tooltip.Button
-          aria-label={revealed ? hideLabel : showLabel}
-          variant="ghost"
-          tone="muted"
-          isIconOnly
-          size="xs"
-          type="button"
-          onMouseDown={(event) => {
-            if (event.button === 0) event.preventDefault();
-          }}
-          onClick={(event) => {
-            const button = event.currentTarget;
-            if (button.ownerDocument.activeElement !== button) {
-              field.current?.focus({ preventScroll: true });
-            }
-            setRevealed(!revealed);
-          }}
-          {...stylex.props(styles.action)}
-        >
-          <Icon glyph={revealed ? EyeClosed : Eye} size="sm" />
-        </Tooltip.Button>
-      )}
     </div>
   );
 }

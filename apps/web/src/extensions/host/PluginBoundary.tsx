@@ -3,7 +3,7 @@ import { color, font, fontSize, space } from "@flame/ui/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import { type ErrorInfo, type ReactNode, Component } from "react";
 import { Trans, useT } from "@/lib/i18n/index";
-import { FailureDetails } from "@/ui/index";
+import { FailureDetails } from "@/ui/atoms/index";
 import { failureDiagnostics } from "@/lib/diagnostics";
 import { reportPluginError } from "@/extensions/errors";
 

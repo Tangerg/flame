@@ -71,11 +71,14 @@ export function EditorSurface({
       onKeyDown={keys}
       {...stylex.props(styles.root, !!inspector && styles.columns)}
     >
-      <RecordGroup data-slot="editor-main" styles={styles.editor}>
+      <RecordGroup data-slot="editor-main" {...stylex.props(styles.editor)}>
         {children}
       </RecordGroup>
       {inspector && (
-        <RecordGroup data-slot="editor-inspector" styles={styles.inspector}>
+        <RecordGroup
+          data-slot="editor-inspector"
+          {...stylex.props(styles.inspector)}
+        >
           {inspector}
         </RecordGroup>
       )}

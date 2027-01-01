@@ -23,6 +23,21 @@ decisions in the domain and I/O in adapters. The shell composes product surfaces
 The [extension host](src/extensions/) handles registration, lifetime and
 lookup independently of the shell.
 
+A mark on an element has one owner as well. The file that sets a `data-`
+attribute exports what to spread on the element and a function for each question
+about the page, as [`excerpt.ts`](src/ui/atoms/excerpt.ts) does. Nobody else
+looks for the attribute, and no file exports a selector. What shared components
+draw is asked of [their library](../../packages/ui/README.md).
+
+A size that several files have to agree on is a token in a `.stylex.ts` file of
+its owner, such as the room between a conversation and the composer in
+[`shell.stylex.ts`](src/ui/agent/shell.stylex.ts). Nobody writes the name of the
+variable behind it, nor one of the theme, which is read through the
+[tokens](../../packages/ui/src/tokens.stylex.ts) of the library. A class given to
+a shared component places it and leaves its look alone.
+[`check-source-boundaries.mjs`](../../tooling/check-source-boundaries.mjs)
+refuses what breaks these rules.
+
 ## Connection and resource lifetime
 
 [ClientRenderer](src/app/renderer.ts) starts the host and owns window observation,

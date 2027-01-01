@@ -25,20 +25,9 @@ export function AgentRail({ className, ...props }: ComponentPropsWithRef<"div">)
   return <div {...props} className={clsx(stylex.props(styles.rail).className, className)} />;
 }
 
-const SIDEBAR = "data-agent-sidebar";
-
-export function closestSidebar(element: Element): HTMLElement | null {
-  return element.closest<HTMLElement>(`[${SIDEBAR}]`);
-}
-
-export function shownSidebar(document: Document): HTMLElement | null {
-  return document.querySelector<HTMLElement>(`[${SIDEBAR}]`);
-}
-
 export function AgentSidebar({ label, children }: { label: string; children: ReactNode }) {
   return (
     <aside
-      {...{ [SIDEBAR]: "" }}
       aria-label={label}
       tabIndex={-1}
       data-focus-inset=""

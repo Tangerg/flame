@@ -47,6 +47,10 @@ const styles = stylex.create({
     minWidth: 0,
     overflowWrap: "anywhere",
   },
+  reading: {
+    "--layout-page-width": layout.readingWidth,
+    "--layout-section-gap": space.s8,
+  },
   standIn: {
     width: "100%",
     maxWidth: layout.pageWidth,
@@ -296,6 +300,8 @@ export interface PanelProps extends Omit<
   header?: ReactNode;
   controls?: ReactNode;
   footer?: ReactNode;
+  /** `reading` is as narrow as a text, with its sections further apart. */
+  measure?: "page" | "reading";
   /**
    * Names what the body shows, such as a section and its search. The body, or a
    * table that fills it, then scrolls under the controls, and each view comes
@@ -346,6 +352,7 @@ export function Panel({
   header,
   controls,
   footer,
+  measure = "page",
   view,
   bodyViewportRef,
   bodyViewportLabelledBy,
@@ -362,6 +369,7 @@ export function Panel({
   const styled = stylex.props(
     styles.panel,
     type.uiMd,
+    measure === "reading" && styles.reading,
     (bounded || filled) && styles.viewportPanel,
     Boolean(edgeToEdge) && styles.edgePanel,
   );

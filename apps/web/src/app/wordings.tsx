@@ -1,13 +1,16 @@
 import type { ReactNode } from "react";
-import { HostWordings } from "@flame/component-sdk";
+import { HostRemedy, HostWordings } from "@flame/component-sdk/host";
+import { runtimeFailure } from "@flame/runtime-client";
 import { MarkdownLabelsProvider } from "@flame/ui";
+import { useSettingsRemedy } from "@/features/settings/public/remedy";
 import { isMessageKey, useT } from "@/lib/i18n/index";
-import { useCodeActionLabels } from "@/ui/index";
+import { useCodeActionLabels } from "@/ui/atoms/index";
 
-/** What the application words for the shared parts and for every installed component. */
+/** What the application says for the shared parts and for every installed component. */
 export function ApplicationWordings({ children }: { children: ReactNode }) {
   const t = useT();
   const code = useCodeActionLabels();
+  const remedyFor = useSettingsRemedy();
   const markdown = {
     callout: {
       note: t("callout.note"),
@@ -27,7 +30,9 @@ export function ApplicationWordings({ children }: { children: ReactNode }) {
     key.startsWith("rpcError.") && isMessageKey(key) ? t(key) : undefined;
   return (
     <HostWordings value={words}>
-      <MarkdownLabelsProvider labels={markdown}>{children}</MarkdownLabelsProvider>
+      <HostRemedy value={(error) => remedyFor(runtimeFailure(error)?.code)}>
+        <MarkdownLabelsProvider labels={markdown}>{children}</MarkdownLabelsProvider>
+      </HostRemedy>
     </HostWordings>
   );
 }

@@ -18,14 +18,14 @@ import {
   ConfirmDialog,
   DialogPresence,
   EmptyState,
-  handoffFocus,
   Notice,
   SplitView,
+  takeFreeFocus,
   useContentVisible,
   type ViewTab,
 } from "@flame/ui";
-import { color, room } from "@flame/ui/tokens.stylex";
-import { workspaceLabels } from "@flame/ui/workspace-labels";
+import { color, radius, room } from "@flame/ui/tokens.stylex";
+import { distinctPathSuffixes } from "@flame/ui/distinct-names";
 import {
   answered,
   entered,
@@ -48,7 +48,7 @@ const terminalStyles = `${terminalCSS}
 .xterm .xterm-scrollable-element > .scrollbar > .slider {
   box-sizing: border-box;
   border: 2px solid transparent;
-  border-radius: var(--shape-pill);
+  border-radius: ${radius.pill};
   background-clip: content-box !important;
 }
 .xterm {
@@ -100,14 +100,6 @@ function tabOf(terminal: SessionTerminal, t: Translate): TerminalTab {
     ) : undefined,
     terminal,
   };
-}
-
-/** Takes the focus from a terminal that is gone. */
-function takeLeftFocus(button: HTMLButtonElement | null) {
-  const body = button?.ownerDocument.body;
-  if (body && body === body.ownerDocument.activeElement) {
-    handoffFocus(body, button);
-  }
 }
 
 function SessionTerminals({
@@ -221,11 +213,14 @@ function SessionTerminals({
         <div style={styles.start}>
           <EmptyState
             icon={TerminalSquare}
-            title={workspaceLabels([path]).get(path) ?? path}
+            title={distinctPathSuffixes([path]).get(path) ?? path}
             style={{ marginBlock: "auto" }}
             action={
               <Button
-                ref={takeLeftFocus}
+                // A terminal that is gone has left the focus to nobody.
+                ref={(button) => {
+                  takeFreeFocus(button);
+                }}
                 variant="primary"
                 onClick={() => void add()}
               >

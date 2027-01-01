@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
+import { useRef } from "react";
 import { runtimeFailure } from "@flame/runtime-client";
 import type { RememberChoice } from "@flame/runtime-client/wire";
 import {
@@ -22,8 +23,7 @@ import { useToolSource } from "@/features/plugins/public/tools";
 import { useT } from "@/lib/i18n/index";
 import { rpcErrorText } from "@/lib/rpcErrors";
 import { retainDraftFocus } from "@/ui/agent/index";
-import { Icon } from "@/ui/index";
-import { iconGlyph } from "@/ui/icons/index";
+import { iconGlyph, Icon } from "@/ui/icons/index";
 import { useStepResize } from "@/ui/atoms/use-step-resize";
 import { space } from "@flame/ui/tokens.stylex";
 import { useApprovalForm } from "../../application/approvalForm";
@@ -37,10 +37,11 @@ import {
 import { ApprovalArgsEditor } from "./ApprovalArgsEditor";
 import { requestLine } from "./RequestControls";
 import type { RequestFormProps } from "./requestFormProps";
-import { requestStyles } from "./requestStyles";
 
 const styles = stylex.create({
   subject: { display: "flex", flexDirection: "column", gap: space.s2 },
+  // Its fill reaches out around its text, as those of the answers do.
+  changes: { marginInline: `calc(-1 * ${space.s2})` },
 });
 
 const LEAVE = {
@@ -66,6 +67,7 @@ export function ApprovalForm({ request, asker, note, handle }: RequestFormProps<
   const origin = useToolSource()(proposal.tool);
   const risk = readRisk(t, proposal.risk);
   const hasDraft = useComposer().useHasInput();
+  const card = useRef<HTMLElement>(null);
 
   const rule = review?.rule;
   const said = [asker, ...(rule ? readRule(t, rule, root) : [origin, ...reading.details])];
@@ -84,6 +86,7 @@ export function ApprovalForm({ request, asker, note, handle }: RequestFormProps<
 
   return (
     <RequestCard
+      ref={card}
       handle={handle}
       question={
         rule ? t("approval.ask.action", { action: t(SCOPES[rule.scope].label) }) : reading.question
@@ -149,6 +152,7 @@ export function ApprovalForm({ request, asker, note, handle }: RequestFormProps<
         )}
         {step === "edit" && (
           <ApprovalArgsEditor
+            card={card}
             editor={editor}
             disabled={disabled}
             error={isWrongEdit ? failureText : undefined}
@@ -233,7 +237,7 @@ function Subject({ reading }: { reading: ProposalReading }) {
     <>
       {command && <LiteralBlock label={t("approval.args.command")} text={command} />}
       {script && <LiteralBlock label={t("approval.args.script")} text={script} />}
-      {changes && <div {...stylex.props(requestStyles.block)}>{changes}</div>}
+      {changes && <div {...stylex.props(styles.changes)}>{changes}</div>}
       {others && <LiteralBlock label={t("approval.args.label")} text={others} />}
     </>
   );

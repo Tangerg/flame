@@ -17,7 +17,7 @@ import {
   useCodeWrap,
   useContentVisible,
 } from "@flame/ui";
-import { room, surface } from "@flame/ui/tokens.stylex";
+import { color, edge, room, surface } from "@flame/ui/tokens.stylex";
 import { useCodeFontSize, useScheme } from "@/lib/appearance";
 import { renderCodeFind } from "./CodeFind";
 import { focusReader, readerStyles, useReaderArrival, useReaderRegion } from "./codeReader";
@@ -35,7 +35,7 @@ ${FIND_APPEARANCE}
 :host {
   --diffs-bg: transparent;
   --diffs-line-height: var(--code-row);
-  --diffs-fg-number-override: var(--muted);
+  --diffs-fg-number-override: ${color.muted};
   background-color: transparent;
 }
 [data-gutter] {
@@ -43,13 +43,13 @@ ${FIND_APPEARANCE}
   background-image: ${surface.texture};
 }
 [data-column-number] {
-  padding-left: calc(2ch + var(--focus-inset-edge));
+  padding-left: calc(2ch + ${edge.focusInset});
 }
 [data-selected-line] {
-  --diffs-computed-selected-line-bg: var(--wash-selected);
+  --diffs-computed-selected-line-bg: ${surface.selected};
 }
 [data-column-number][data-selected-line] {
-  color: var(--foreground);
+  color: ${color.foreground};
 }`;
 
 export interface LineRange {

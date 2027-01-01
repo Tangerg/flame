@@ -1,4 +1,4 @@
-import { ButtonPrimitive, Link, Notice, useCopy } from "@flame/ui";
+import { Link, Notice, useCopy } from "@flame/ui";
 import { useComposer } from "@/features/composer/public/composer";
 import { useT } from "@/lib/i18n/index";
 import { useHeld } from "@/lib/useHeld";
@@ -54,7 +54,7 @@ export function ComposerPersistenceNotice() {
       {retry && (
         <>
           {" "}
-          <Link render={<ButtonPrimitive onClick={copy.onClick} />}>{copy.label}</Link>
+          <Link onClick={copy.onClick}>{copy.label}</Link>
         </>
       )}
     </Notice>

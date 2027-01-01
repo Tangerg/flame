@@ -102,7 +102,7 @@ export function DraftActions({
                   <Icon
                     glyph={follow.isQueued ? Clock : ArrowUp}
                     size={16}
-                    data-glyph="full"
+                    ink="full"
                   />
                 </motion.span>
               </AnimatePresence>
@@ -146,7 +146,7 @@ export function DraftActions({
             <Icon
               glyph={stop ? Stop : (send.dialogIcon ?? ArrowUp)}
               size={stop ? 16 : "lg"}
-              data-glyph="full"
+              ink="full"
             />
           </motion.span>
         </Tooltip.Button>

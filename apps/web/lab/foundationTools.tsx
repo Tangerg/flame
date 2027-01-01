@@ -31,12 +31,14 @@ export function ToolButtonExample({ locale, variant, observe }: LabExampleProps)
     <div {...stylex.props(styles.tools, variant === views.compact.id && styles.compact)}>
       <div {...stylex.props(styles.row)}>
         <Dropdown disabled={disabled}>
-          <ToolButton
-            label={selected.label}
-            detail={selected.detail}
-            actionLabel={copy.toolLocation}
-            disabled={disabled}
-          />
+          <Dropdown.Trigger>
+            <ToolButton
+              label={selected.label}
+              detail={selected.detail}
+              actionLabel={copy.toolLocation}
+              disabled={disabled}
+            />
+          </Dropdown.Trigger>
           <Dropdown.Popover aria-label={copy.toolLocation}>
             <Dropdown.Menu>
               <ChoiceMenu.Group

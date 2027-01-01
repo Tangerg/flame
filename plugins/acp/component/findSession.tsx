@@ -31,9 +31,7 @@ import {
   RecordGroup,
   RecordMeta,
   SkeletonList,
-  vocab,
 } from "@flame/ui";
-import * as stylex from "@stylexjs/stylex";
 import { METHODS } from "./methods";
 import type {
   Agent,
@@ -192,6 +190,7 @@ export function FindSession({
   } else if (!capabilities?.list) {
     found = (
       <Form
+        isPending={open.running}
         onSubmit={(event) => {
           event.preventDefault();
           const id = nativeId.trim();
@@ -204,13 +203,13 @@ export function FindSession({
           error={checkId ? t("find.checkId") : undefined}
         >
           <Input
+            literal
             value={nativeId}
             readOnly={blocked}
             onChange={({ target }) => {
               open.leave();
               setNativeId(target.value);
             }}
-            {...stylex.props(vocab.mono)}
           />
         </FormField>
         <FormActions label={t("find")}>
@@ -275,6 +274,7 @@ export function FindSession({
         t={t}
       />
       <Form
+        isPending={loading || open.running}
         onSubmit={(event) => {
           event.preventDefault();
           ask(origin);

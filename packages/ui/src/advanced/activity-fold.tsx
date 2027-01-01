@@ -17,7 +17,7 @@ import { controlStyles } from "../control.styles";
 import { closestReadingViewport } from "./reading-end";
 import { registerReadingFold } from "./reading-fold";
 import { themeTiming } from "../theme-motion";
-import { color, motion, space, type } from "../tokens.stylex";
+import { color, space, type } from "../tokens.stylex";
 import { unfold } from "./unfold";
 import { vocab } from "../vocabulary";
 

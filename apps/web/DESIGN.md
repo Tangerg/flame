@@ -8,7 +8,7 @@ with their draft intact. Browser and Wails use the same layout.
 | --- | --- |
 | Theme colors, readable ink and contrast | [Scale](src/features/theme/kit/scale.ts) and [palette](src/features/theme/kit/palette.ts) |
 | Type, spacing, density, shapes and motion | [Theme of Flame UI](../../packages/ui/src/theme.css) |
-| Planes of the window, its bar and the reading margin | [Shell](src/ui/agent/shell.stylex.ts) |
+| Planes of the window, its bar, the reading margin and the end of a conversation | [Shell](src/ui/agent/shell.stylex.ts) |
 | Shared fields, actions, menus and documents | [Flame UI](../../packages/ui/README.md) |
 | Icon geometry and optical sizes | [Flame icons](../../packages/icons/README.md) |
 | Session, navigation and recovery state | [Client architecture](ARCHITECTURE.md) |

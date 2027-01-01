@@ -11,7 +11,8 @@ import {
 } from "@flame/ui";
 import {
   isMermaidDiagramText,
-  MESSAGE_CONTENT_SELECTOR,
+  messageContentAround,
+  messageContentsIn,
 } from "@/features/chat/public/message/rendering";
 import { useT } from "@/lib/i18n/index";
 import { useTranscriptActions, useTranscriptReader } from "@/ui/agent/transcript-reader";
@@ -83,7 +84,8 @@ export function InstalledTranscriptSearch(props: InstalledComponentProps) {
         ? {
             scrollport,
             closeLabel,
-            messageSelector: MESSAGE_CONTENT_SELECTOR,
+            messagesIn: messageContentsIn,
+            messageAround: messageContentAround,
             presentationOf: readingTextPresentation,
             isDiagramText: isMermaidDiagramText,
             requestComplete: (hasSearchAnchor) =>

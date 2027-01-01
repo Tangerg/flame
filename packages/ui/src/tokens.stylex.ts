@@ -19,6 +19,9 @@ export const motion = stylex.defineVars({
   instant: "var(--dur-instant)",
   med: "var(--dur-med)",
   color: "var(--dur-color)",
+  // What slides at an edge, and all that moves along with it.
+  drawer: "var(--dur-drawer)",
+  easeDrawer: "var(--ease-drawer)",
   // Most waits end sooner than a word or a spinner about them can be read.
   wait: "250ms",
   easeOut: "var(--ease-out)",
@@ -30,6 +33,8 @@ export const motion = stylex.defineVars({
 
 export const surface = stylex.defineVars({
   texture: "var(--surface-texture)",
+  // Beneath the planes of a window.
+  floor: "var(--background)",
   canvas: "var(--color-canvas)",
   surfaceSecondary: "var(--surface-secondary)",
   surfaceTertiary: "var(--surface-tertiary)",
@@ -55,6 +60,14 @@ export const surface = stylex.defineVars({
   card: "var(--surface)",
   mediaScrim: "var(--color-media-scrim)",
   mediaField: "var(--color-media-preview)",
+  scrollThumb: "var(--scrollbar-thumb)",
+});
+
+/** What lifts a part off its ground. */
+export const shadow = stylex.defineVars({
+  card: "var(--surface-shadow)",
+  field: "var(--field-shadow)",
+  overlay: "var(--overlay-shadow)",
 });
 
 // Nested controls may resolve a smaller radius within their own surface.
@@ -72,8 +85,9 @@ export const radius = stylex.defineConsts({
   row: "var(--row-radius)",
   button: "var(--button-radius)",
   floatingPanel: "var(--floating-panel-radius)",
-  composer: "var(--shape-composer)",
+  draft: "var(--shape-draft)",
   xl: "var(--shape-xl)",
+  pill: "var(--shape-pill)",
 });
 
 export const space = stylex.defineVars({
@@ -128,6 +142,11 @@ export const fontSize = stylex.defineVars({
 
 export const edge = stylex.defineVars({
   control: "var(--control-edge-width)",
+  // The ring of the keyboard, for a part that shows it in place of another one.
+  // The document draws every other. Inside a part it stands at an offset, and
+  // takes this much of the edge.
+  focusRing: "var(--focus-ring)",
+  focusRingInside: "var(--focus-inset-offset)",
   focusInset: "var(--focus-inset-edge)",
 });
 
@@ -232,9 +251,9 @@ export const toast = stylex.defineConsts({
 
 // The draft keeps clear of its round corners. A button in one of them can only take a radius of
 // half its own height.
-const draftEdge = `max(calc(var(--spacing) * 2), calc(var(--shape-composer) - ${controlHeight} / 2))`;
+const draftEdge = `max(calc(var(--spacing) * 2), calc(var(--shape-draft) - ${controlHeight} / 2))`;
 
-/** The composer. What stands above it starts in line with its text. */
+/** The draft of a message. What stands above it starts where its text does. */
 export const draft = stylex.defineConsts({
   edge: draftEdge,
   textStart: `calc(${draftEdge} + var(--spacing) * 2)`,
@@ -265,5 +284,9 @@ export const layout = stylex.defineConsts({
   fieldGap: "var(--layout-field-gap)",
   controlGap: "var(--layout-control-gap)",
   menuInset: "var(--layout-menu-inset)",
+  // From the edge of a navigation to its rows.
+  navigationGutter: "var(--density-navigation-gutter)",
+  // The least size of what a finger presses. A mouse needs none.
+  targetMin: "var(--control-target-min)",
   menuRowHeight: "max(var(--control-target-min), var(--menu-row-height))",
 });

@@ -16,6 +16,7 @@ import {
   type FieldMessages,
 } from "./field-messages";
 import { refusedControl, submitFromAnywhere } from "../basic/form-attempt";
+import { isReaderAt } from "../basic/record-focus";
 import { Metadata } from "../basic/metadata";
 import { useSharedRef } from "../shared-ref";
 import { SurfaceContext } from "../surface-context";
@@ -100,12 +101,7 @@ const styles = stylex.create({
     overflowWrap: "anywhere",
     fontVariantNumeric: "tabular-nums",
   },
-  rangeInput: {
-    width: "min(45%, 8em)",
-    flexShrink: 0,
-    textAlign: "end",
-    fontVariantNumeric: "tabular-nums",
-  },
+  rangeInput: { width: "min(45%, 8em)", flexShrink: 0 },
   rangeEnd: { color: color.muted, maxWidth: "25%", flexShrink: 0 },
   form: {
     display: "grid",
@@ -253,17 +249,29 @@ export function FormActions({
  */
 export function Form({
   children,
+  isPending = false,
   className,
   ref,
   onKeyDown,
   onSubmit,
   ...props
-}: ComponentPropsWithRef<"form">) {
+}: ComponentPropsWithRef<"form"> & {
+  /** The submitted command is running; its refusals come before this ends. */
+  isPending?: boolean;
+}) {
   const form = useRef<HTMLFormElement>(null);
   const [attempts, setAttempts] = useState(0);
+  const answered = useRef(0);
   useLayoutEffect(() => {
-    if (attempts > 0) refusedControl(form.current)?.focus();
-  }, [attempts]);
+    const place = form.current;
+    if (!place || isPending || attempts === answered.current) return;
+    answered.current = attempts;
+    const { activeElement } = place.ownerDocument;
+    // Somebody who went on meanwhile stays where they are.
+    if (place.contains(activeElement) || isReaderAt(place)) {
+      refusedControl(place)?.focus();
+    }
+  }, [attempts, isPending]);
   const styled = stylex.props(styles.form);
   return (
     <form
@@ -336,8 +344,8 @@ export function FormField({
 }: FormFieldProps) {
   const withAction = Boolean(action);
   const name = label !== undefined && (
-    <Field.Label {...stylex.props(styles.fieldLabel, type.uiSm)}>
-      {label}
+    <Field.Label>
+      <span {...stylex.props(styles.fieldLabel, type.uiSm)}>{label}</span>
     </Field.Label>
   );
   return (
@@ -441,6 +449,7 @@ export function RangeField({
           {...bounds}
           {...input}
           type="number"
+          numeric
           required
           aria-label={exactLabel}
           aria-invalid={Boolean(error) || undefined}

@@ -51,12 +51,12 @@ export const MEDIA_SURFACE = stylex.create({
   },
 });
 
-/** The composer, and what it holds up for an answer: an edge and a deeper shadow. */
+/** The draft and what it holds up for an answer: an edge, a deeper shadow. */
 export const RAISED_SURFACE = stylex.create({
   face: {
     [room.ground]: "var(--field-background)",
     [room.sourceFill]: SOURCE_FILL,
-    borderRadius: radius.composer,
+    borderRadius: radius.draft,
     backgroundColor: "var(--field-background)",
     boxShadow: `0 0 0 0.5px ${raised.edge}, 0 3px 8px ${raised.shadow}, 0 0 20px color-mix(in oklab, var(--shadow-cast) 22%, transparent)`,
     outline: {

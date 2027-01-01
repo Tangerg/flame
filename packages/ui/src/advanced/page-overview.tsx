@@ -149,14 +149,16 @@ export function PageOverview({
       open={cursor !== null}
       onOpenChange={(open) => setCursor(open ? page : null)}
     >
-      <Tooltip.Button
-        aria-label={labels.open}
-        variant="ghost"
-        size="sm"
-        isIconOnly
-      >
-        <Icon glyph={Grid2} />
-      </Tooltip.Button>
+      <Popover.Trigger>
+        <Tooltip.Button
+          aria-label={labels.open}
+          variant="ghost"
+          size="sm"
+          isIconOnly
+        >
+          <Icon glyph={Grid2} />
+        </Tooltip.Button>
+      </Popover.Trigger>
       <Popover.Content
         aria-label={labels.open}
         initialFocus={() => buttons.current[page]}

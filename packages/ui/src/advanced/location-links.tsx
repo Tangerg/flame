@@ -69,16 +69,18 @@ export function LocationLinks<Id extends string | number>({
   }
   return (
     <Dropdown disabled={disabled}>
-      <Button
-        ref={trigger}
-        variant="ghost"
-        size="sm"
-        aria-label={label}
-        {...stylex.props(styles.target)}
-      >
-        {summary ?? label}
-        <Icon glyph={ChevronDown} size="xs" />
-      </Button>
+      <Dropdown.Trigger>
+        <Button
+          ref={trigger}
+          variant="ghost"
+          size="sm"
+          aria-label={label}
+          {...stylex.props(styles.target)}
+        >
+          {summary ?? label}
+          <Icon glyph={ChevronDown} size="xs" />
+        </Button>
+      </Dropdown.Trigger>
       <Dropdown.Popover>
         <Dropdown.Menu aria-label={label}>
           {items.map((item) => (

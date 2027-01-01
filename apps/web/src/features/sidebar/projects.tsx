@@ -1,7 +1,6 @@
-import * as stylex from "@stylexjs/stylex";
 import { createRef, type Ref, useId } from "react";
 import { create } from "zustand";
-import { NavRow, DialogPresence, Disclosure, vocab } from "@flame/ui";
+import { NavRow, DialogPresence, Disclosure } from "@flame/ui";
 import { AgentWorkIndexGroupList, sidebarToggle } from "@/ui/agent/index";
 import { useSidebarDrawer } from "@/features/workspace/public/sidebarDrawer";
 import { CollectionLoading } from "@/features/sidebar/ui/CollectionLoading";
@@ -47,7 +46,7 @@ function ProjectGroupNode({
   const open = expanded.has(key);
   const sessionsId = useId();
   return (
-    <Disclosure open={open} {...stylex.props(vocab.column)}>
+    <Disclosure open={open}>
       <ProjectRow
         project={group.project}
         active={shown && groupMark}
@@ -106,6 +105,7 @@ function ProjectsSection({ onCreate, ref }: { onCreate(): void; ref: Ref<HTMLBut
       action={{
         ref,
         label: t("projects.create.title"),
+        "aria-haspopup": "dialog",
         disabled: !available,
         onClick: onCreate,
       }}

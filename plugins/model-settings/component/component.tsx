@@ -12,9 +12,9 @@ import {
   SnapshotStatus,
   type WorkbenchContext,
   useTranslator,
+  providerDisplayName,
 } from "@flame/component-sdk";
 import type { Provider, RoleModel } from "@flame/runtime-client/wire";
-import { providerDisplayName } from "@flame/ui/provider-labels";
 import { Server } from "@flame/icons/react";
 import {
   Announcement,

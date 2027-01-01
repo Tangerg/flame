@@ -3,7 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import type { ComponentPropsWithRef } from "react";
 import { Icon } from "../basic/font-scale";
-import { color, layout, space, weight } from "../tokens.stylex";
+import { color, layout, space, type, weight } from "../tokens.stylex";
 import { vocab } from "../vocabulary";
 
 // The ring fills as a step advances, so its state reads without color.
@@ -23,6 +23,11 @@ const styles = stylex.create({
     margin: 0,
     padding: 0,
     listStyle: "none",
+  },
+  rows: {
+    gap: "calc(var(--menu-row-height) - 1lh)",
+    paddingInline: space.s2,
+    paddingBlock: "calc((var(--menu-row-height) - 1lh) / 2)",
   },
   step: { display: "flex", gap: space.s2 },
   mark: { color: color.muted },
@@ -46,17 +51,25 @@ export interface StepsProps extends Omit<
   items: readonly StepItem[];
   statusLabel(status: StepStatus): string;
   resting?: boolean;
+  /** Has the height and inset of the rows of a menu or a `Glance` around it. */
+  asRows?: boolean;
 }
 
 export function Steps({
   items,
   statusLabel,
   resting,
+  asRows,
   className,
   ...props
 }: StepsProps) {
   if (!items.length) return null;
-  const styled = stylex.props(styles.list, resting && styles.resting);
+  const styled = stylex.props(
+    styles.list,
+    type.uiMd,
+    asRows && styles.rows,
+    resting && styles.resting,
+  );
   return (
     <ol
       role="list"

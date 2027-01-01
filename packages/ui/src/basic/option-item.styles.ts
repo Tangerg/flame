@@ -35,12 +35,18 @@ const styles = stylex.create({
   pressed: { "@layer components": { transform: motion.press } },
 });
 
+export interface OptionState {
+  disabled?: boolean;
+  /** The arrow keys or the pointer stand on it. */
+  highlighted: boolean;
+}
+
 /**
  * One row of a list to choose from, whether a menu, a select or a search owns it. The arrow
  * keys and the pointer move one highlight, so there is no fill for `:hover`.
  */
 export function optionItem(
-  { disabled, highlighted }: { disabled?: boolean; highlighted: boolean },
+  { disabled, highlighted }: OptionState,
   pressed = false,
 ) {
   return [

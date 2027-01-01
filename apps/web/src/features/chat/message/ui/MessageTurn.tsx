@@ -31,7 +31,7 @@ export function MessageTurn({
   seam,
   className,
   ...props
-}: Omit<ComponentProps<typeof MessageBlock>, "room"> & {
+}: Omit<ComponentProps<typeof MessageBlock>, "firstUnitClassName"> & {
   isFirst: boolean;
   previous?: Message;
   next?: Message;
@@ -79,17 +79,21 @@ export function MessageTurn({
     >
       <MessageBlock
         {...props}
-        room={foldsWhole ? (respondsToPrompt ? styles.halfResponse : room) : undefined}
+        firstUnitClassName={
+          stylex.props(foldsWhole && (respondsToPrompt ? styles.halfResponse : room)).className
+        }
       />
       {message.role === "user" && (
         <ReplyWait
           waiting={awaitsReply}
           opening={runOwner.kind === "unassigned"}
           since={taken && Math.max(taken, readSince ?? 0)}
-          styles={styles.response}
+          className={stylex.props(styles.response).className}
         />
       )}
-      {message.role === "assistant" && <ReplyWait waiting={awaitsNextTurn} styles={styles.next} />}
+      {message.role === "assistant" && (
+        <ReplyWait waiting={awaitsNextTurn} className={stylex.props(styles.next).className} />
+      )}
     </motion.div>
   );
 }

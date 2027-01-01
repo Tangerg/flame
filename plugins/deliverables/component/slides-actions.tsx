@@ -114,9 +114,11 @@ function Additions({
   }
   return (
     <Dropdown>
-      <Button variant="tertiary" disabled={disabled} isPending={isPending}>
-        {label}
-      </Button>
+      <Dropdown.Trigger>
+        <Button variant="tertiary" disabled={disabled} isPending={isPending}>
+          {label}
+        </Button>
+      </Dropdown.Trigger>
       <Dropdown.Popover aria-label={label}>
         <Dropdown.Menu>
           <MenuActions

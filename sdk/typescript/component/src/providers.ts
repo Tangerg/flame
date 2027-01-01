@@ -1,4 +1,8 @@
-const providerNames = new Map([
+import { Server } from "@flame/icons/react";
+import type { IconGlyph } from "@flame/ui";
+import { createContext, use } from "react";
+
+const NAMES = new Map([
   ["alibaba", "Alibaba"],
   ["alibaba-coding-plan-cn", "Alibaba Cloud Coding Plan (CN, legacy)"],
   ["alibaba-coding-plan-global", "Alibaba Cloud Coding Plan (Global, legacy)"],
@@ -46,7 +50,10 @@ const providerNames = new Map([
   ["tencent-coding-plan", "Tencent Coding Plan (legacy)"],
   ["tencent-token-plan-cn", "Tencent TokenHub Token Plan (CN)"],
   ["tencent-token-plan-enterprise-cn", "Tencent TokenHub Enterprise (CN)"],
-  ["tencent-token-plan-enterprise-sgp", "Tencent TokenHub Enterprise (Singapore)"],
+  [
+    "tencent-token-plan-enterprise-sgp",
+    "Tencent TokenHub Enterprise (Singapore)",
+  ],
   ["tencent-token-plan-global", "Tencent TokenHub Token Plan (Global)"],
   ["together", "Together"],
   ["umans-coding-plan", "Umans Coding Plan"],
@@ -63,7 +70,16 @@ const providerNames = new Map([
 
 export function providerDisplayName(provider: string): string {
   return (
-    providerNames.get(provider.toLowerCase()) ??
+    NAMES.get(provider.toLowerCase()) ??
     provider.charAt(0).toUpperCase() + provider.slice(1)
   );
+}
+
+/** The host owns the marks of the providers that it knows. */
+export const HostProviderGlyph = createContext<(provider: string) => IconGlyph>(
+  () => Server,
+);
+
+export function useProviderGlyph(provider: string): IconGlyph {
+  return use(HostProviderGlyph)(provider);
 }

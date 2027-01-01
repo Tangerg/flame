@@ -2,9 +2,9 @@ import * as stylex from "@stylexjs/stylex";
 import { Button, focusBar, PaneSplit, Retained, Tabs, Tooltip, type ViewTab } from "@flame/ui";
 import { useFolderName } from "./startingPlace";
 import { useWorkspace } from "@/features/workspace/public/workspace";
+import { closeSurfaceMarker } from "@/features/command/public/closeSurface";
 import { useCommandShortcutLabel } from "@/features/command/public/shortcutOverrides";
 import { useComposer } from "@/features/composer/public/composer";
-import { handleSettingsFind } from "@/features/settings/public/SettingsPage";
 import { SettingsWindowTitleSlot } from "@/features/settings/public/windowTitle";
 import {
   Fragment,
@@ -45,8 +45,7 @@ import { useDockWidth } from "@/features/workspace/public/sidebarDrawer";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { useT } from "@/lib/i18n/index";
 import { useStartupHold } from "@/lib/startup";
-import { iconGlyph } from "@/ui/icons/index";
-import { fileIconGlyph } from "@/ui/icons/fileIcon";
+import { fileIconGlyph, iconGlyph } from "@/ui/icons/index";
 import {
   CONVERSATION_READING_MIN_PX,
   DOCK_DEFAULT_PX,
@@ -272,6 +271,7 @@ export function ChatPanel({ ref }: Props) {
     runtime,
   });
   const {
+    workAreaRef,
     workspaceLayerRef,
     settingsLayerRef,
     dockRef,
@@ -335,9 +335,7 @@ export function ChatPanel({ ref }: Props) {
         presentation={presentation}
         open={dockVisible}
         value={dockTabValue}
-        onValueChange={(id) => {
-          if (id !== null) workspaceAccess.navigation.selectDockView(id);
-        }}
+        onValueChange={workspaceAccess.navigation.selectDockView}
         ref={dockRef}
         {...(presentation === "main" && !dockFills
           ? { role: "presentation" }
@@ -349,7 +347,7 @@ export function ChatPanel({ ref }: Props) {
                   : t("dock.tabs.label"),
             })}
         data-focus-inset=""
-        data-workbench-close={presentation === "main" || dockVisible ? "view" : undefined}
+        {...((presentation === "main" || dockVisible) && closeSurfaceMarker("view"))}
         onKeyDown={onMaterialKeyDown}
       >
         {dockHeaderShown && (
@@ -386,7 +384,11 @@ export function ChatPanel({ ref }: Props) {
     </Fragment>
   );
   return (
-    <AgentWorkArea label={t("shell.region.workspace")} onFocusCapture={yieldDraftToReading}>
+    <AgentWorkArea
+      ref={workAreaRef}
+      label={t("shell.region.workspace")}
+      onFocusCapture={yieldDraftToReading}
+    >
       <Retained
         ref={workspaceLayerRef}
         shown={!settingsOpen}
@@ -456,8 +458,7 @@ export function ChatPanel({ ref }: Props) {
           ref={settingsLayerRef}
           shown={settingsOpen}
           fallbackFocus={presentationRef}
-          onKeyDown={handleSettingsFind}
-          data-workbench-close="view"
+          {...closeSurfaceMarker("view")}
           {...stylex.props(plane.floor, styles.settingsLayer)}
         >
           <WorkspaceWindowHeader

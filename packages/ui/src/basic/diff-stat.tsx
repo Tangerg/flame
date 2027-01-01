@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ComponentPropsWithRef } from "react";
 import { clsx } from "clsx";
-import { color, font, space } from "../tokens.stylex";
+import { color, font, space, type } from "../tokens.stylex";
 
 const styles = stylex.create({
   row: {
@@ -24,15 +24,16 @@ const styles = stylex.create({
 export function DiffStat({
   added,
   removed,
-  styles: extra,
+  size,
   className,
   ...props
 }: Omit<ComponentPropsWithRef<"span">, "children"> & {
   added: number | undefined;
   removed: number | undefined;
-  styles?: stylex.StyleXArray<stylex.StyleXStyles | null | false>;
+  /** As large as the text around it unless this is set. */
+  size?: "sm";
 }) {
-  const styled = stylex.props(styles.row, extra);
+  const styled = stylex.props(styles.row, size && type.uiSm);
   return (
     <span
       {...props}

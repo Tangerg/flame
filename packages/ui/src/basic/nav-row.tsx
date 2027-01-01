@@ -25,6 +25,7 @@ import {
 } from "./nav-controls";
 import { navDescription, NavPreview, type NavRowPreview } from "./nav-preview";
 import { useNow } from "../now";
+import { recordControl } from "./record-focus";
 import {
   color,
   leading,
@@ -37,7 +38,7 @@ import {
   weight,
 } from "../tokens.stylex";
 import { useClampedText } from "./text-clipping";
-import { Tooltip, type TooltipActions } from "./tooltip";
+import { Tooltip, type TooltipHandle } from "./tooltip";
 import { vocab } from "../vocabulary";
 
 // A menu about the row is open: its own, that of a command in it, or one at the pointer.
@@ -368,7 +369,7 @@ export function NavRow({
   const description = details && navDescription(details, today);
   const preview = description ? details : undefined;
   const labelRef = useRef<HTMLSpanElement>(null);
-  const tooltipActions = useRef<TooltipActions>(null);
+  const tooltip = useRef<TooltipHandle>(null);
   const clipped = useClampedText(labelRef, text);
   useLayoutEffect(() => {
     if (
@@ -378,7 +379,7 @@ export function NavRow({
         ?.closest('[data-slot="nav-row"]')
         ?.matches(":hover, :focus-visible")
     ) {
-      tooltipActions.current?.close();
+      tooltip.current?.close();
     }
   }, [preview, clipped, text]);
   const stacked = Boolean(detail);
@@ -411,6 +412,7 @@ export function NavRow({
         track?.onPointerEnter();
       }}
       data-slot="nav-row"
+      {...recordControl}
       data-approach={wrapped ? undefined : ""}
       className={clsx(skin.className, className)}
     >
@@ -449,7 +451,7 @@ export function NavRow({
           const label = labelRef.current;
           return label !== null && label.scrollWidth > label.clientWidth;
         }}
-        actionsRef={tooltipActions}
+        handle={tooltip}
         delay={500}
       >
         {button}

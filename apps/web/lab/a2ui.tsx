@@ -213,7 +213,14 @@ const text =
     ? examples[scenario]!
     : review(scenario === "validation");
 const blockId = "original-block";
-const interaction = reportInteraction(blockId, query.get("receipt"), lifetime.signal);
+const interaction = reportInteraction(
+  blockId,
+  query.get("receipt"),
+  lifetime.signal,
+  (submission) => {
+    document.querySelector("[data-submission]")!.textContent = JSON.stringify(submission);
+  },
+);
 const identity = Object.freeze({});
 const appearance = {
   ...readAppearance(query),

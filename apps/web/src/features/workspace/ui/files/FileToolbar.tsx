@@ -93,11 +93,9 @@ export function FileToolbar({
       }
     >
       {navigation}
-      <FilePath
-        path={path}
-        variant="inspect"
-        className={stylex.props(styles.path, type.uiSm).className}
-      />
+      <div {...stylex.props(styles.path, type.uiSm)}>
+        <FilePath path={path} variant="inspect" />
+      </div>
     </Toolbar>
   );
 }

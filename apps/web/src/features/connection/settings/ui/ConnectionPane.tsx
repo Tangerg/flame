@@ -8,12 +8,11 @@ import {
   Button,
   Facts,
   type Fact,
+  Form,
   FormActions,
   FormField,
   FormRow,
   InlineLiteral,
-  isConcealed,
-  isImeKey,
   Notice,
   PanelSection,
   Popover,
@@ -42,10 +41,6 @@ import {
   useRuntimeServiceStatus,
   type RuntimeServicePhase,
 } from "@/features/connection/public/serviceStatus";
-import { layout } from "@flame/ui/tokens.stylex";
-const cp = stylex.create({
-  form: { display: "grid", gap: layout.fieldGap, minWidth: 0 },
-});
 
 const DOT_STATE: Record<RuntimeServicePhase, StatusDotState> = {
   checking: "running",
@@ -123,9 +118,11 @@ function RuntimeServiceStatus({
             {t("settings.connection.status.refresh")}
           </Button>
           <Popover>
-            <Button type="button" variant="ghost" size="sm">
-              {detailsLabel}
-            </Button>
+            <Popover.Trigger>
+              <Button type="button" variant="ghost" size="sm">
+                {detailsLabel}
+              </Button>
+            </Popover.Trigger>
             <Popover.Content placement="bottom end" aria-label={detailsLabel}>
               <Popover.Dialog>
                 <Facts layout="rows" values={facts} />
@@ -139,11 +136,6 @@ function RuntimeServiceStatus({
 }
 
 type ConnectionMode = "direct" | "registered";
-
-interface ConnectionFailure {
-  reason: RuntimeEndpointRejection;
-  submittedFrom?: Element | null;
-}
 
 export function ConnectionPane() {
   const runtime = useRuntime();
@@ -171,7 +163,7 @@ export function ConnectionPane() {
   const [tokenDraft, setTokenDraft] = useState<string | null>(null);
   const [name, setName] = useState(profile?.name ?? "");
   const [knownStore, setKnownStore] = useState("");
-  const [failure, setFailure] = useState<ConnectionFailure | null>(null);
+  const [error, setError] = useState<RuntimeEndpointRejection | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [registering, setRegistering] = useState(false);
 
@@ -192,46 +184,34 @@ export function ConnectionPane() {
   const canReset = dirty || !usingDefaultConnection;
   const canSubmit = registration ? Boolean(name.trim()) : dirty;
   const submitLabel = t(registration ? "settings.connection.trust" : "settings.connection.apply");
-  const error = failure?.reason;
   const urlError =
     error === "invalid_url" || error === "unsupported_scheme" || error === "insecure_bearer"
       ? error
       : null;
   const tokenError = error === "invalid_token" || error === "token_required" ? error : null;
   const actionError = !urlError && !tokenError ? error : null;
-  const invalidField = tokenError ? "token" : urlError ? "url" : null;
 
-  useLayoutEffect(() => {
-    if (!invalidField) return;
-    const input = (invalidField === "token" ? tokenRef : urlRef).current;
-    if (
-      input &&
-      failure?.submittedFrom === input.ownerDocument.activeElement &&
-      !isConcealed(input)
-    ) {
-      input.focus();
-    }
-  }, [failure, invalidField, tokenRef, urlRef]);
-
-  const register = () => {
-    setRegistering(true);
-    return trustRuntime(url, name, knownStore, tokenDraft ?? undefined).finally(() =>
-      setRegistering(false),
-    );
-  };
-  const submit = async (submittedFrom: Element | null) => {
-    if (registering || !canSubmit) return;
-    setFailure(null);
-    const result = registration
-      ? await register()
-      : applyRuntimeEndpoint(url, tokenDraft ?? undefined);
+  const conclude = (result: RuntimeEndpointChange) => {
     if (result.kind === "rejected") {
-      setFailure({ reason: result.reason, submittedFrom });
+      setError(result.reason);
       return;
     }
     setUrl(result.endpoint);
     setTokenDraft(null);
     setKnownStore("");
+  };
+  const submit = () => {
+    if (registering || !canSubmit) return;
+    setError(null);
+    const token = tokenDraft ?? undefined;
+    if (!registration) {
+      conclude(applyRuntimeEndpoint(url, token));
+      return;
+    }
+    setRegistering(true);
+    void trustRuntime(url, name, knownStore, token)
+      .then(conclude)
+      .finally(() => setRegistering(false));
   };
 
   const fill = (next: ConnectionMode, endpoint: string, remoteName: string) => {
@@ -240,12 +220,12 @@ export function ConnectionPane() {
     setName(remoteName);
     setTokenDraft(null);
     setKnownStore("");
-    setFailure(null);
+    setError(null);
     urlRef.current?.focus();
   };
   const startOver = (result: RuntimeEndpointChange, remoteName: string) => {
     if (result.kind === "rejected") {
-      setFailure({ reason: result.reason });
+      setError(result.reason);
     } else {
       fill("direct", result.endpoint, remoteName);
     }
@@ -254,7 +234,7 @@ export function ConnectionPane() {
   const updateTokenDraft = (value: string | null) => {
     setTokenDraft(value);
     if (tokenError || urlError === "insecure_bearer" || actionError === "trust_failed") {
-      setFailure(null);
+      setError(null);
     }
   };
 
@@ -288,15 +268,12 @@ export function ConnectionPane() {
         />
       </PanelSection>
       <PanelSection title={t("settings.connection.configure")}>
-        <form
+        <Form
           method="post"
-          {...stylex.props(cp.form)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && isImeKey(event.nativeEvent)) event.preventDefault();
-          }}
+          isPending={registering}
           onSubmit={(event) => {
             event.preventDefault();
-            void submit(event.currentTarget.ownerDocument.activeElement);
+            submit();
           }}
         >
           <FormField label={t(CONNECTION_FIELDS.mode)}>
@@ -305,7 +282,7 @@ export function ConnectionPane() {
               value={registration ? "registered" : "direct"}
               onValueChange={(next) => {
                 setMode(next);
-                setFailure(null);
+                setError(null);
               }}
               selectedRef={modeRef}
               options={[
@@ -324,7 +301,7 @@ export function ConnectionPane() {
             onValueChange={(next) => {
               setUrl(next);
               if (urlError || tokenError === "token_required" || actionError === "trust_failed") {
-                setFailure(null);
+                setError(null);
               }
             }}
             placeholder={defaultEndpoint}
@@ -362,7 +339,7 @@ export function ConnectionPane() {
                 value={name}
                 onValueChange={(next) => {
                   setName(next);
-                  if (actionError === "trust_failed") setFailure(null);
+                  if (actionError === "trust_failed") setError(null);
                 }}
                 maxLength={80}
                 limitLabel={t("common.textLimit")}
@@ -374,7 +351,7 @@ export function ConnectionPane() {
                 value={knownStore}
                 onValueChange={(next) => {
                   setKnownStore(next);
-                  if (actionError === "trust_failed") setFailure(null);
+                  if (actionError === "trust_failed") setError(null);
                 }}
                 disabled={registering}
               />
@@ -428,7 +405,7 @@ export function ConnectionPane() {
               {submitLabel}
             </Button>
           </FormActions>
-        </form>
+        </Form>
       </PanelSection>
       {profile && (
         <PanelSection title={t("settings.connection.savedTitle")}>

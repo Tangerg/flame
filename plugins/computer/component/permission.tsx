@@ -14,6 +14,7 @@ import {
   RecordForm,
   RecordHeading,
   RecordMeta,
+  refusedControl,
   Select,
   SplitButton,
   type Tone,
@@ -206,11 +207,7 @@ export function PermissionCard({
   const refused = permission.refusedFields(contentOf(fields, draft));
   const form = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (attempts) {
-      form.current
-        ?.querySelector<HTMLElement>('[aria-invalid="true"]')
-        ?.focus();
-    }
+    if (attempts) refusedControl(form.current)?.focus();
   }, [attempts]);
 
   function respond(next: Answer) {

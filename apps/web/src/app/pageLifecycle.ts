@@ -1,3 +1,4 @@
+import { shownOverlays } from "@flame/ui";
 import type { NotificationFeed } from "@/features/notifications/public/notifications";
 import type { InstalledPluginsOwner } from "@/features/plugins/adapters/installedPlugins";
 import { t } from "@/lib/i18n/index";
@@ -34,12 +35,13 @@ export function prepareWindowExit(
   }
 }
 
-// A dialog or a filled field holds what a new document could not bring back.
-function holdsInput({ body }: Document): boolean {
-  if (body.querySelector('[role="dialog"], [role="alertdialog"]')) return true;
-  const fields = body.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
-    "input:not([type=checkbox], [type=radio]), textarea",
-  );
+const WRITTEN_IN =
+  "textarea, input:not([type=checkbox], [type=radio], [type=range], [type=hidden], [aria-hidden=true])";
+
+// What stands over the page and what is written in a field would not come back.
+function holdsInput(page: Document): boolean {
+  if (shownOverlays(page).length > 0) return true;
+  const fields = page.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(WRITTEN_IN);
   return [...fields].some((field) => field.value !== "");
 }
 

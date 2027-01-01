@@ -12,8 +12,7 @@ const styles = stylex.create({
     insetBlockStart: windowBar.centre,
     insetInlineStart: windowBar.sidebarButton,
     translate: "0 -50%",
-    // Over what the window shows, and under a drawer.
-    zIndex: "calc(var(--layer-drawer) - 1)",
+    zIndex: windowBar.layer,
   },
   rightEdge: { transform: "scaleX(-1)" },
 });

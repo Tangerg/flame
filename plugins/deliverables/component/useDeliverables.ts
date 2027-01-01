@@ -16,7 +16,7 @@ import {
   type WorkbenchContext,
 } from "@flame/component-sdk";
 import type { PageDirection } from "@flame/ui";
-import { distinctIdPrefixes } from "@flame/ui/workspace-labels";
+import { distinctIdPrefixes } from "@flame/ui/distinct-names";
 import { METHODS } from "../contracts/methods";
 import { LIMITS } from "../contracts/limits";
 import type {

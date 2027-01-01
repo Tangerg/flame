@@ -5,6 +5,7 @@ import {
   Button,
   CodeFrame,
   copyReaderSelection,
+  handoffFocus,
   Icon,
   readerSourceProps,
   readingViewport,
@@ -40,6 +41,15 @@ const quiet: CSSProperties = {
   lineHeight: token.leading.body,
   color: token.color.muted,
 };
+// Its button has its words in line with the output, and its fill around them.
+const earlier = {
+  "--ghost-hang": 1,
+  display: "flex",
+  flexShrink: 0,
+  paddingInline: frameInset,
+  paddingBlockEnd: token.space.s1,
+  fontFamily: token.font.sans,
+} as CSSProperties;
 const head: CSSProperties = {
   display: "flex",
   flexShrink: 0,
@@ -92,10 +102,9 @@ export function CommandOutput({
   useLayoutEffect(() => {
     const origin = expansion.current;
     expansion.current = null;
-    if (!expanded || !origin || origin.ownerDocument.activeElement !== origin) {
-      return;
+    if (expanded && origin) {
+      handoffFocus(origin, readingViewport(reader.current));
     }
-    readingViewport(reader.current)?.focus({ preventScroll: true });
   }, [expanded]);
   const lines = written ?? NOTHING;
   const hidden = Math.max(0, lines.length - PREVIEW_LINES);
@@ -125,35 +134,29 @@ export function CommandOutput({
         </span>
       </div>
       {hidden > 0 && (
-        <Button
-          aria-expanded={expanded}
-          onClick={(event) => {
-            const origin = event.currentTarget;
-            if (expanded) {
-              origin.focus({ preventScroll: true });
-              setSearch(null);
-            } else {
-              expansion.current = origin;
-            }
-            setExpanded(!expanded);
-          }}
-          variant="ghost"
-          size="sm"
-          style={{
-            ...quiet,
-            alignSelf: "flex-start",
-            flexShrink: 0,
-            // The fill bleeds past the text edge it shares with the lines.
-            marginInlineStart: `calc(${frameInset} - ${token.space.s2})`,
-            marginBlockEnd: token.space.s1,
-            paddingInline: token.space.s2,
-          }}
-        >
-          {expanded
-            ? t("output.collapse")
-            : t("output.earlier", { count: hidden })}
-          <Icon glyph={expanded ? ChevronDown : ChevronUp} size="xs" />
-        </Button>
+        <div style={earlier}>
+          <Button
+            aria-expanded={expanded}
+            onClick={(event) => {
+              const origin = event.currentTarget;
+              if (expanded) {
+                origin.focus({ preventScroll: true });
+                setSearch(null);
+              } else {
+                expansion.current = origin;
+              }
+              setExpanded(!expanded);
+            }}
+            variant="ghost"
+            tone="muted"
+            size="xs"
+          >
+            {expanded
+              ? t("output.collapse")
+              : t("output.earlier", { count: hidden })}
+            <Icon glyph={expanded ? ChevronDown : ChevronUp} size="xs" />
+          </Button>
+        </div>
       )}
       {expanded ? (
         <div

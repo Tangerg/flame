@@ -1,8 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, type RefCallback } from "react";
 import { Input, TextArea } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
-import { requestStyles } from "./requestStyles";
 
 const styles = stylex.create({
   text: {
@@ -25,6 +24,7 @@ export function requestLine(parts: readonly ReactNode[]): ReactNode {
 }
 
 interface TextProps {
+  ref?: RefCallback<HTMLElement>;
   label: string;
   placeholder: string;
   /** What is written is a single word, such as a number or an address. */
@@ -47,7 +47,7 @@ export function RequestText({
 }: TextProps) {
   const field = {
     ...props,
-    fullWidth: true,
+    hang: true,
     "aria-label": label,
     "aria-invalid": isInvalid || undefined,
     "aria-describedby": describedBy,
@@ -56,9 +56,9 @@ export function RequestText({
   return (
     <div {...stylex.props(styles.text)}>
       {isWord ? (
-        <Input autoComplete="off" {...field} {...stylex.props(requestStyles.field)} />
+        <Input autoComplete="off" {...field} />
       ) : (
-        <TextArea rows={3} {...field} {...stylex.props(requestStyles.field, styles.textArea)} />
+        <TextArea rows={3} {...field} {...stylex.props(styles.textArea)} />
       )}
     </div>
   );

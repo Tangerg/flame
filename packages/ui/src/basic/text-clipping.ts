@@ -8,6 +8,15 @@ function textBoxClipsContent(node: HTMLElement): boolean {
   );
 }
 
+/** Whether a text in an element ends in an ellipsis, for a tooltip to tell. */
+export function clipsText(element: Element): boolean {
+  return [...element.querySelectorAll("*")].some(
+    (part) =>
+      part.scrollWidth > part.clientWidth &&
+      getComputedStyle(part).textOverflow === "ellipsis",
+  );
+}
+
 type TextAppearanceObservation = {
   listeners: Set<() => void>;
   dispose(): void;

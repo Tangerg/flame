@@ -10,17 +10,17 @@ import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef, type ReactNode, type Ref } from "react";
 import { Button } from "../basic/button";
 import { Dropdown } from "../basic/dropdown";
-import { useFocusExit } from "../focus";
+import { takeFreeFocus, useFocusExit } from "../focus";
 import { Icon } from "../basic/font-scale";
 import { Form, FormField } from "./form";
+import { InputGroup } from "../basic/input-group";
 import { isImeKey } from "../keyboard";
 import { Metadata } from "../basic/metadata";
 import { ToolStrip } from "../basic/tool-strip";
 import { useSharedRef } from "../shared-ref";
 import { SplitButton } from "./split-button";
-import { Input } from "../basic/text-field";
 import { Tooltip } from "../basic/tooltip";
-import { color, layout, space, type } from "../tokens.stylex";
+import { layout, space } from "../tokens.stylex";
 
 const styles = stylex.create({
   bar: {
@@ -44,21 +44,6 @@ const styles = stylex.create({
     minWidth: 0,
   },
   field: { flex: "1 1 15rem", minWidth: 0 },
-  launch: {
-    position: "relative",
-    display: "flex",
-    alignItems: "center",
-    minWidth: 0,
-  },
-  mark: {
-    position: "absolute",
-    insetInlineStart: space.s3,
-    pointerEvents: "none",
-    color: color.muted,
-  },
-  url: { paddingInlineStart: space.s9 },
-  detail: { color: color.foregroundFaint },
-  item: { display: "grid", gap: space.s0_5, paddingBlock: space.s1 },
   running: {
     display: "flex",
     alignItems: "center",
@@ -178,19 +163,13 @@ export function AddressBar({
   useLayoutEffect(() => {
     if (!restore.current) return;
     restore.current = false;
-    const target = address.current;
-    if (
-      target &&
-      target.ownerDocument.activeElement === target.ownerDocument.body
-    ) {
-      target.focus();
-    }
+    takeFreeFocus(address.current);
   });
   const blocked = isPending || (!!controls && !value.trim());
   const field = (
-    <Input
+    <InputGroup
       ref={useSharedRef(address, ref)}
-      fullWidth
+      glyph={controls ? undefined : Globe}
       aria-label={label}
       placeholder={placeholder}
       inputMode="url"
@@ -215,7 +194,6 @@ export function AddressBar({
       }}
       value={value}
       onChange={(event) => onValueChange(event.currentTarget.value)}
-      {...stylex.props(!controls && styles.url)}
     />
   );
   return (
@@ -250,16 +228,7 @@ export function AddressBar({
         ) : (
           <div ref={recover} {...stylex.props(styles.row)}>
             <div {...stylex.props(styles.field)}>
-              <FormField error={error}>
-                <div {...stylex.props(styles.launch)}>
-                  {field}
-                  <Icon
-                    glyph={Globe}
-                    size="sm"
-                    {...stylex.props(styles.mark)}
-                  />
-                </div>
-              </FormField>
+              <FormField error={error}>{field}</FormField>
             </div>
             <SplitButton
               type="submit"
@@ -270,18 +239,13 @@ export function AddressBar({
               menu={
                 alternate && (
                   <Dropdown.Item
-                    textValue={alternate.label}
+                    description={alternate.detail}
                     onAfterClose={() => {
                       address.current?.focus({ preventScroll: true });
                       alternate.onSelect();
                     }}
                   >
-                    <span {...stylex.props(styles.item, type.uiSm)}>
-                      {alternate.label}
-                      <span {...stylex.props(styles.detail, type.uiXs)}>
-                        {alternate.detail}
-                      </span>
-                    </span>
+                    {alternate.label}
                   </Dropdown.Item>
                 )
               }

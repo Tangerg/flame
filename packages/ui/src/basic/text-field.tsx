@@ -6,7 +6,8 @@ import { fieldControlClassName, type InputLayout } from "./text-field.styles";
 import { useRetainedFocus, type ControlProps } from "./retained-focus";
 import { SurfaceContext } from "../surface-context";
 
-const exactText = {
+/** Keeps the browser from changing or completing what is written. */
+export const exactText = {
   autoCapitalize: "none",
   autoComplete: "off",
   autoCorrect: "off",
@@ -15,13 +16,15 @@ const exactText = {
 } as const;
 
 export interface InputProps
-  extends ComponentPropsWithRef<typeof BaseInput>, InputLayout {}
+  extends ComponentPropsWithRef<"input">, InputLayout {}
 
 export function Input({
   className,
   face,
   fullWidth,
+  hang,
   literal,
+  numeric,
   ...ownProps
 }: InputProps) {
   const props = useRetainedFocus(ownProps);
@@ -34,7 +37,7 @@ export function Input({
       className={composeClassName(
         (state) =>
           fieldControlClassName(
-            { face, fullWidth, literal },
+            { face, fullWidth, hang, literal, numeric },
             { raised, ...conditionOf(state, props) },
           ),
         className,
@@ -44,7 +47,7 @@ export function Input({
 }
 
 export interface TextAreaProps
-  extends ComponentPropsWithRef<"textarea">, InputLayout {
+  extends ComponentPropsWithRef<"textarea">, Omit<InputLayout, "numeric"> {
   /** Its least height. It grows with its text from there. */
   rows?: number;
 }
@@ -53,6 +56,7 @@ export function TextArea({
   className,
   face,
   fullWidth,
+  hang,
   literal,
   rows = 2,
   style,
@@ -70,7 +74,7 @@ export function TextArea({
       className={composeClassName(
         (state) =>
           fieldControlClassName(
-            { face, fullWidth, literal },
+            { face, fullWidth, hang, literal },
             { raised, ...conditionOf(state, props) },
             rows,
           ),
@@ -85,9 +89,9 @@ export function TextArea({
  * Its field marks a control disabled or invalid; one without a field says so itself.
  */
 export function conditionOf(
-  state: Pick<BaseField.Control.State, "disabled" | "valid">,
+  state: { disabled: boolean; valid: boolean | null },
   props: Pick<
-    ControlProps,
+    ComponentPropsWithRef<"input">,
     "aria-disabled" | "aria-invalid" | "disabled" | "readOnly"
   >,
 ) {

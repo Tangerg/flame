@@ -1,4 +1,3 @@
-import * as stylex from "@stylexjs/stylex";
 import { useMessageUnderWay } from "@/features/agent/public/input";
 import { ThinkingLine } from "@/features/chat/tools/ui/ThinkingLine";
 
@@ -7,7 +6,7 @@ interface WaitProps {
   opening?: boolean;
   /** Since when the model is at it. */
   since?: number;
-  styles?: stylex.StyleXStyles;
+  className?: string;
 }
 
 export function ReplyWait({ waiting, ...props }: WaitProps & { waiting: boolean }) {
@@ -15,11 +14,11 @@ export function ReplyWait({ waiting, ...props }: WaitProps & { waiting: boolean 
   return waiting ? <Waiting {...props} /> : null;
 }
 
-function Waiting({ opening = false, since, styles }: WaitProps) {
+function Waiting({ opening = false, since, className }: WaitProps) {
   const underWay = useMessageUnderWay();
   if (opening && !underWay) return null;
   return (
-    <div role="status" {...stylex.props(styles)}>
+    <div role="status" className={className}>
       <ThinkingLine since={since} />
     </div>
   );

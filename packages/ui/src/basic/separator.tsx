@@ -1,7 +1,7 @@
 import { Separator as BaseSeparator } from "@base-ui/react/separator";
 import * as stylex from "@stylexjs/stylex";
+import { clsx } from "clsx";
 import type { ComponentPropsWithRef } from "react";
-import { composeClassName } from "../class-name";
 import { space, surface } from "../tokens.stylex";
 
 const styles = stylex.create({
@@ -24,7 +24,9 @@ const styles = stylex.create({
   },
 });
 
-export type SeparatorProps = ComponentPropsWithRef<typeof BaseSeparator>;
+export interface SeparatorProps extends ComponentPropsWithRef<"div"> {
+  orientation?: "horizontal" | "vertical";
+}
 
 export function Separator({
   className,
@@ -36,10 +38,7 @@ export function Separator({
       data-slot="separator"
       orientation={orientation}
       {...props}
-      className={composeClassName(
-        stylex.props(styles[orientation]).className,
-        className,
-      )}
+      className={clsx(stylex.props(styles[orientation]).className, className)}
     />
   );
 }

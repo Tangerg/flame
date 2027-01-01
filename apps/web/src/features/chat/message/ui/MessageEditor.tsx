@@ -137,7 +137,7 @@ export function MessageEditor({
           }}
           onAddImages={onAddImages}
           acceptsImages={acceptsImages}
-          styles={styles.text}
+          className={stylex.props(styles.text).className}
         />
       </div>
       <div role="status" id={warningId}>
@@ -150,9 +150,10 @@ export function MessageEditor({
       <div {...stylex.props(styles.footer)}>
         {canRestoreFiles && (
           <Checkbox
+            size="sm"
             checked={restoresFiles}
             onCheckedChange={(checked) => messageDrafts.setRestoresFiles(id, checked)}
-            className={stylex.props(styles.files, typeStep.uiSm).className}
+            {...stylex.props(styles.files)}
           >
             {t("msgActions.editRestoreFiles")}
           </Checkbox>

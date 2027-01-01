@@ -39,9 +39,7 @@ export function EvidenceRow({
       </RecordBody>
       <div style={FOOT}>
         <RecordMeta>
-          <Link render={<button type="button" />} onClick={onOpen}>
-            {quote.title}
-          </Link>
+          <Link onClick={onOpen}>{quote.title}</Link>
           <span>{placeText(quote, material?.pdf !== undefined, t)}</span>
           {material ? (
             quote.state && (

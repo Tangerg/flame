@@ -1,7 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useState, type ReactNode, type Ref } from "react";
 import {
-  ARTIFACT_SURFACE,
   CodeActions,
   CodeBody,
   CodeCaption,
@@ -10,8 +9,8 @@ import {
   type ArrivingCode,
 } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
-import { edge, prose, space } from "@flame/ui/tokens.stylex";
-import { artifactFrame } from "@/ui/atoms/artifact-frame";
+import { edge, prose, room, space } from "@flame/ui/tokens.stylex";
+import { artifactMargin } from "@/ui/atoms/artifact-frame";
 import { useCodeActionLabels } from "@/ui/atoms/codeActionLabels";
 import { copiedAsCode, notCopied } from "@/ui/atoms/excerpt";
 import { StreamText } from "@/ui/atoms/stream-text";
@@ -28,11 +27,11 @@ interface Props {
   stream?: { arrivals: RevealedText["arrivals"]; offset: number };
 }
 
-const previewButtonFocus = 'button[data-message-image-preview-trigger="true"]:focus-visible';
+const previewButtonFocus = "button:focus-visible";
 const previewFocus = `:has(> ${previewButtonFocus})`;
 
 const styles = stylex.create({
-  embedded: { marginBlock: 0 },
+  embedded: { [room.source]: "17rem" },
   output: { marginBlock: `calc(${prose.step} * 3)` },
   previewBody: {
     display: "grid",
@@ -44,14 +43,13 @@ const styles = stylex.create({
     borderWidth: edge.focusInset,
     borderStyle: "solid",
     borderColor: "transparent",
-    padding: `calc(${space.s3} - var(--focus-inset-edge))`,
+    padding: `calc(${space.s3} - ${edge.focusInset})`,
     [previewFocus]: {
-      outline: "var(--focus-ring)",
-      outlineOffset: "var(--focus-inset-offset)",
+      outline: edge.focusRing,
+      outlineOffset: edge.focusRingInside,
     },
     [`${previewFocus} > ${previewButtonFocus}`]: { outline: "none" },
   },
-  compact: { maxHeight: "calc(var(--spacing) * 60)" },
 });
 
 // A capped block would otherwise stream its newest lines below its fold.
@@ -126,15 +124,17 @@ export function CodeArtifact({
       label={scrollLabel ?? t(plainOutput ? "message.code.textContent" : "message.code.content")}
       language={plainOutput ? "text" : lang === "svg" ? "xml" : lang}
       arriving={stream && arrivingCode(stream)}
-      styles={scrollLabel !== undefined && styles.compact}
     >
       {code}
     </CodeBody>
   );
+  const place =
+    scrollLabel !== undefined ? styles.embedded : plainOutput ? styles.output : artifactMargin;
   return (
     <CodeFrame
       ref={ref}
       bounded
+      plane={isPreview ? "card" : "source"}
       dir="ltr"
       data-reading-focus="passage"
       tabIndex={-1}
@@ -142,13 +142,8 @@ export function CodeArtifact({
       data-variant={isPreview ? "preview" : "code"}
       // A preview does not show its source.
       {...copiedAsCode(isPreview ? code : undefined)}
-      styles={[
-        artifactFrame.frame,
-        !isPreview && ARTIFACT_SURFACE.source,
-        plainOutput && styles.output,
-        scrollLabel !== undefined && styles.embedded,
-      ]}
       actions={plainOutput && <CodeActions {...commands} />}
+      className={stylex.props(place).className}
     >
       {!plainOutput && <CodeCaption {...commands} language={lang} wrappable={!isPreview} />}
       {body}

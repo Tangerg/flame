@@ -3,7 +3,7 @@ import { ActivityLine } from "@flame/ui";
 import { Fold } from "@flame/icons/react";
 import type { CompactionBlock as Compaction } from "@/features/agent/public/contentBlock";
 import { useT } from "@/lib/i18n/index";
-import { Elapsed } from "@/ui/index";
+import { Elapsed } from "@/ui/atoms/index";
 import { color, leading, type as typeStep } from "@flame/ui/tokens.stylex";
 const cb = stylex.create({
   summary: {

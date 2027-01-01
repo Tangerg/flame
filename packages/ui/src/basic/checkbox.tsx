@@ -4,7 +4,15 @@ import * as stylex from "@stylexjs/stylex";
 import type { ComponentPropsWithRef, ReactNode } from "react";
 import { composeClassName } from "../class-name";
 import { controlStyles } from "../control.styles";
-import { color, edge, layout, motion, radius, surface } from "../tokens.stylex";
+import {
+  color,
+  edge,
+  fontSize,
+  layout,
+  motion,
+  radius,
+  surface,
+} from "../tokens.stylex";
 
 const corner = `calc(${radius.xs} * 0.75)`;
 
@@ -31,6 +39,7 @@ const styles = stylex.create({
       outline: "none",
     },
   },
+  small: { "@layer components": { fontSize: fontSize.uiSm } },
   invalid: {
     "@layer components": {
       "--checkbox-fill": "var(--danger)",
@@ -87,24 +96,39 @@ const styles = stylex.create({
 });
 
 export interface CheckboxProps extends Omit<
-  ComponentPropsWithRef<typeof BaseCheckbox.Root>,
-  "children" | "nativeButton" | "render"
+  ComponentPropsWithRef<"span">,
+  "children" | "defaultValue"
 > {
+  checked?: boolean;
+  onCheckedChange?(checked: boolean): void;
+  /** Stands for several, of which only some are checked. */
+  indeterminate?: boolean;
+  /** That of the other controls in its row. */
+  size?: "sm" | "md";
+  disabled?: boolean;
   /** Names the checkbox beside it. Otherwise its field or `aria-label` does. */
   children?: ReactNode;
 }
 
-export function Checkbox({ children, className, ...props }: CheckboxProps) {
+export function Checkbox({
+  children,
+  size = "md",
+  className,
+  onCheckedChange,
+  ...props
+}: CheckboxProps) {
   return (
     <BaseCheckbox.Root
       data-slot="checkbox"
       {...props}
+      onCheckedChange={(checked) => onCheckedChange?.(checked)}
       className={composeClassName(
         (state) =>
           stylex.props(
             styles.root,
             state.valid === false && styles.invalid,
             controlStyles.label,
+            size === "sm" && styles.small,
             state.disabled && controlStyles.disabled,
           ).className,
         className,

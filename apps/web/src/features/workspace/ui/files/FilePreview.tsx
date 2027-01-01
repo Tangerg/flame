@@ -35,7 +35,7 @@ import type {
   WorkspaceFileViewer,
 } from "@/features/workspace/application/navigationState";
 import {
-  fileBrowserCompanionAttribute,
+  isInFileBrowserCompanion,
   WorkspaceFolderContext,
 } from "@/features/workspace/public/fileBrowser";
 import { fileQuoteSourceProps } from "@/features/workspace/public/fileReference";
@@ -51,8 +51,8 @@ import { useReaderArrival } from "@/lib/highlight/codeReader";
 import { PierreReader, type SourceReader } from "@/lib/highlight/PierreReader";
 import { useT } from "@/lib/i18n/index";
 import { fileExtension, workspaceFilePath } from "@/lib/path";
-import { iconGlyph } from "@/ui/icons/index";
-import { DataError, fileIconName } from "@/ui/index";
+import { iconGlyph, fileIconName } from "@/ui/icons/index";
+import { DataError } from "@/ui/atoms/index";
 
 const styles = stylex.create({
   notices: {
@@ -80,9 +80,7 @@ function takesFocus(page: HTMLElement): boolean {
   const active = page.ownerDocument.activeElement;
   if (!active || active.contains(page)) return true;
   // A row that was clicked has done its part. One opened by key is where the reader goes on from.
-  return Boolean(
-    active.closest(`[${fileBrowserCompanionAttribute}]`) && !active.matches(":focus-visible"),
-  );
+  return isInFileBrowserCompanion(active) && !active.matches(":focus-visible");
 }
 
 /** Returns to where a document was left, and records where it is left again. */

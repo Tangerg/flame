@@ -19,7 +19,7 @@ import {
 } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { failureText } from "@/lib/rpcErrors";
-import { useCodeActionLabels } from "@/ui/index";
+import { useCodeActionLabels } from "@/ui/atoms/index";
 import {
   type InstalledPackage,
   type PackageOperations,

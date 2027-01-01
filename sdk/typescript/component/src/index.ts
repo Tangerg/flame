@@ -66,6 +66,7 @@ export type {
 export { mutationSettlementIsUnknown } from "@flame/runtime-client";
 export { isErrorType } from "@flame/runtime-client";
 export { modelKey, modelOptions, type ModelRef } from "./modelOptions";
+export { providerDisplayName, useProviderGlyph } from "./providers";
 export { failureText, problemText } from "./errorText";
 export { SnapshotStatus } from "./snapshotStatus";
 export {
@@ -85,7 +86,6 @@ export { bindOperations } from "./operations";
 export {
   codeLabels,
   createTranslator,
-  HostWordings,
   imageLabels,
   importLabels,
   localizedText,
@@ -463,8 +463,11 @@ export interface TranscriptRailInput {
 
 export interface TranscriptSearchInput {
   readonly scrollport: HTMLElement;
-  readonly messageSelector: string;
   readonly closeLabel: string;
+  /** The messages within an element, or the one that it is. */
+  messagesIn(element: Element): HTMLElement[];
+  /** The message that an element stands in. */
+  messageAround(element: Element): HTMLElement | null;
   presentationOf(element: Element): "assistive" | "action" | undefined;
   isDiagramText(element: Element): element is SVGTextElement;
   requestComplete(hasSearchAnchor?: () => boolean): () => void;
@@ -499,10 +502,10 @@ export interface GoalEditorInput {
   readonly version: string;
   readonly objective: string;
   readonly disabled: boolean;
+  /** The goal's menu opens the editor; only a dialog of its component shows. */
   registerOpen(open: () => void): () => void;
   save(objective: string): Promise<void>;
 }
-  /** The goal's menu opens the editor; only a dialog of its component shows. */
 
 export interface RootRunSettlement {
   readonly sessionId: string;

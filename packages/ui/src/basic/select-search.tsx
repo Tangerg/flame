@@ -2,16 +2,13 @@ import { Combobox } from "@base-ui/react/combobox";
 import { ChevronDown } from "@flame/icons/react";
 import { use, useRef, useState } from "react";
 import { composeClassName } from "../class-name";
+import { overlayMark } from "../overlays";
 import { guardComboboxEnter } from "./combobox-enter";
 import { Icon } from "./font-scale";
 import { SearchBox } from "./search-field";
 import { useMatches } from "./search-words";
-import {
-  useSelectOption,
-  useSelectPopup,
-  type SelectChoiceProps,
-  type SelectOption,
-} from "./select-popup";
+import type { SelectChoiceProps, SelectOption } from "./select-option";
+import { useSelectOption, useSelectPopup } from "./select-popup";
 import { selectClasses, selectListClasses } from "./select.styles";
 import { useSharedRef } from "../shared-ref";
 import { SurfaceContext } from "../surface-context";
@@ -107,6 +104,7 @@ export function SearchedSelect<Value extends string | number>({
           <Combobox.Popup
             ref={popup}
             data-slot="select-popover"
+            {...overlayMark("menu")}
             aria-label={search.label}
             finalFocus={finalFocus}
             style={({ side }) => ({

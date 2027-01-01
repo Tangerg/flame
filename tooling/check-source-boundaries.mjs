@@ -34,6 +34,14 @@ function checkControlDependency(filename, id) {
   throw new Error(`${relative(root, filename)}: use ${owner} instead of ${id}`);
 }
 
+// A plugin would get a copy of its own of what the app provides here, and nothing would fill it.
+const hostEntry = "@flame/component-sdk/host";
+const appSource = resolve(root, "apps/web/src/app") + sep;
+function checkHostEntry(filename, id) {
+  if (id !== hostEntry || filename.startsWith(appSource)) return;
+  throw new Error(`${relative(root, filename)}: ${id} is for the app`);
+}
+
 for (const member of members) {
   for (const group of [
     "dependencies",
@@ -74,6 +82,7 @@ function importsOnly(filename, source) {
   visitModuleRequests(program, (id) => {
     if (id === undefined) return;
     checkControlDependency(filename, id);
+    checkHostEntry(filename, id);
     if (!id.endsWith("?raw")) imports.add(id);
   });
   return [...imports].map((id) => `import ${JSON.stringify(id)};`).join("\n");
@@ -182,6 +191,23 @@ const givenMarks = (text) =>
   ]).flat();
 const soughtMarks = (text) =>
   names(text, /\[data-slot[~|^$*]?=\\?["']?([\w-]+)/g);
+// Every other `data-` attribute is a mark by its name, which a Markdown tree writes as `dataName`.
+const attributeRead =
+  /\[(data-(?!slot\b)[\w-]+)|\b(?:get|has)Attribute\(\s*["'`](data-(?!slot\b)[\w-]+)/g;
+// Base UI and the Markdown parser set these.
+const foreignAttribute = /^data-(?:disabled|footnotes|footnote-ref)$/;
+const soughtAttributes = (text) =>
+  [...names(text, attributeRead)].filter(
+    (name) => !foreignAttribute.test(name),
+  );
+const givenAttributes = (text) =>
+  Array.from(
+    names(
+      text.replace(attributeRead, ""),
+      /(?<![\w-])(data-(?!slot\b)[a-z][\w-]*)|\b(data[A-Z]\w*)/g,
+    ),
+    (name) => name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`),
+  );
 const usedVariables = (text) =>
   names(
     text,
@@ -189,12 +215,28 @@ const usedVariables = (text) =>
   );
 
 const mentionedVariables = (text) => names(text, /(?<![\w-])(--[a-z][\w-]*)/g);
+const readVariables = (text) => names(text, /var\(\s*(--[a-z][\w-]*)/g);
+const setVariables = (text) =>
+  names(
+    text,
+    /["'`](--[a-z][\w-]*)["'`]\]?\s*:|setProperty\(\s*["'`](--[a-z][\w-]*)/g,
+  );
 
 const markLevels = new Map();
 for (const [file, text] of uiTexts) {
   for (const mark of givenMarks(text)) {
     const level = Math.min(markLevels.get(mark) ?? Infinity, uiLevel(file));
     markLevels.set(mark, level);
+  }
+}
+const attributeLevels = new Map();
+for (const [file, text] of uiTexts) {
+  for (const name of givenAttributes(text)) {
+    const level = Math.min(
+      attributeLevels.get(name) ?? Infinity,
+      uiLevel(file),
+    );
+    attributeLevels.set(name, level);
   }
 }
 const joined = (files) => files.map(([, text]) => text).join("\n");
@@ -247,6 +289,14 @@ for (const [file, text] of uiTexts) {
       crossings.push(`${relative(root, file)}: no part below sets ${mark}`);
     }
   }
+  for (const name of soughtAttributes(text)) {
+    // The files at the root define what every level and its callers may set.
+    if (uiLevel(file) > 0 && attributeLevels.get(name) > uiLevel(file)) {
+      crossings.push(
+        `${relative(root, file)}: only a level above sets ${name}`,
+      );
+    }
+  }
   for (const variable of usedVariables(text)) {
     if (!definedVariables.has(variable) && !foreignVariable(variable)) {
       crossings.push(`${relative(root, file)}: nothing here sets ${variable}`);
@@ -280,6 +330,62 @@ for (const [file, text] of otherTexts) {
         `${relative(root, file)}: ${variable} is private to @flame/ui`,
       );
     }
+  }
+}
+
+const productScript = /^(?:apps\/web\/src|plugins|sdk)\/.*[jt]sx?$/;
+const productTexts = otherTexts.filter(([file]) =>
+  productScript.test(relative(root, file)),
+);
+
+// A component is placed with a class. Merging the styles of a caller into its own would open
+// what it is made of to everyone.
+for (const [file, text] of [...uiTexts, ...productTexts]) {
+  if (file.endsWith(".tsx") && /\bStyleX(?:Styles|Array)\b/.test(text)) {
+    crossings.push(
+      `${relative(root, file)}: take a className in place of styles`,
+    );
+  }
+}
+
+// In the app and in plugins, the theme is read through its tokens, which only the preferences of
+// the reader look behind. Any other variable belongs to the files that set it.
+const settingFamilies = new Map();
+for (const [file, text] of productTexts) {
+  for (const name of setVariables(text)) {
+    const families = settingFamilies.get(name) ?? new Set();
+    settingFamilies.set(name, families.add(family(file)));
+  }
+}
+for (const [file, text] of productTexts) {
+  const path = relative(root, file);
+  if (path.startsWith("apps/web/src/features/theme/")) continue;
+  if (path.endsWith(".stylex.ts")) continue;
+  for (const name of readVariables(text)) {
+    const owners = settingFamilies.get(name);
+    if (sharedVariables.has(name)) {
+      crossings.push(`${path}: read ${name} through the tokens of @flame/ui`);
+    } else if (owners && !owners.has(family(file)) && !foreignVariable(name)) {
+      crossings.push(`${path}: ${name} belongs to ${[...owners].join(", ")}`);
+    }
+  }
+}
+
+// The file that sets a mark also answers for it, with a function for what others ask about the
+// page. Only `lib/highlight` knows what Pierre draws.
+const exportedMark =
+  /^export const (\w+)[^=\n]*=\s*(["'`])(?:(?!\2).)*\bdata-[a-z]/gm;
+for (const [file, text] of productTexts) {
+  const path = relative(root, file);
+  if (path.startsWith("apps/web/src/lib/highlight/")) continue;
+  const given = new Set(givenAttributes(text));
+  for (const name of soughtAttributes(text)) {
+    if (!given.has(name) && attributeLevels.get(name) !== 0) {
+      crossings.push(`${path}: ask the file that sets ${name}`);
+    }
+  }
+  for (const name of names(text, exportedMark)) {
+    crossings.push(`${path}: ${name} gives away a mark, not an answer`);
   }
 }
 if (crossings.length > 0) throw new Error(crossings.join("\n"));

@@ -1,36 +1,37 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ReactNode } from "react";
 import { HoverTrack, vocab } from "@flame/ui";
+import { layout, space } from "@flame/ui/tokens.stylex";
 const styles = stylex.create({
   scroll: {
-    paddingInline: "var(--density-navigation-gutter)",
-    paddingBottom: "calc(var(--spacing) * 5)",
-    paddingTop: "calc(var(--spacing) * 2)",
+    paddingInline: layout.navigationGutter,
+    paddingBottom: space.s5,
+    paddingTop: space.s2,
     maskImage: "linear-gradient(to bottom, #000 calc(100% - 20px), transparent)",
   },
-  sections: { display: "flex", flexDirection: "column" },
   group: {
     display: "flex",
     flexDirection: "column",
-    gap: "round(calc(2px * var(--density-scale)), 1px)",
+    gap: space.s0_5,
   },
   footer: {
     display: "flex",
     alignItems: "center",
-    gap: "calc(var(--spacing) * 1)",
-    paddingInlineStart: "var(--density-navigation-gutter)",
+    gap: space.s1,
+    paddingInlineStart: layout.navigationGutter,
     // The last button's icon falls on the same column as the marks in the rows above.
-    paddingInlineEnd:
-      "calc(var(--density-navigation-gutter) + var(--spacing) * 4 - var(--control-height-sm) / 2)",
-    paddingBottom: "calc(var(--spacing) * 2.5)",
-    paddingTop: "calc(var(--spacing) * 2)",
+    paddingInlineEnd: `calc(${layout.navigationGutter} + ${space.s4} - ${layout.controlHeightSm} / 2)`,
+    paddingBottom: space.s2_5,
+    paddingTop: space.s2,
   },
 });
 
 export function AgentWorkIndexBody({ children }: { children: ReactNode }) {
   return (
     <div {...stylex.props(vocab.scroller, styles.scroll)}>
-      <HoverTrack styles={styles.sections}>{children}</HoverTrack>
+      <HoverTrack>
+        <div {...stylex.props(vocab.column)}>{children}</div>
+      </HoverTrack>
     </div>
   );
 }

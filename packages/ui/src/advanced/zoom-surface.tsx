@@ -16,6 +16,7 @@ import {
 import { FitToView, ZoomIn, ZoomOut } from "@flame/icons/react";
 import { themeMs } from "../theme-motion";
 import { space, type as typeStep } from "../tokens.stylex";
+import { vocab } from "../vocabulary";
 import { Tooltip } from "../basic/tooltip";
 import { Icon } from "../basic/font-scale";
 import type { ImageSource, ImageViewportLabels } from "../image-view";
@@ -41,10 +42,7 @@ const styles = stylex.create({
     alignItems: "center",
     gap: space.s1,
   },
-  zoomReset: {
-    fontVariantNumeric: "tabular-nums",
-    minWidth: space.s16,
-  },
+  zoomReset: { minWidth: space.s16 },
 });
 
 export function ZoomControls({ labels }: { labels: ImageViewportLabels }) {
@@ -71,7 +69,7 @@ export function ZoomControls({ labels }: { labels: ImageViewportLabels }) {
         onClick={() => void controls.centerView(1, themeMs("slow"))}
         {...stylex.props(styles.zoomReset)}
       >
-        {percentage}
+        <span {...stylex.props(vocab.figures)}>{percentage}</span>
       </Tooltip.Button>
       <Tooltip.Button
         variant="ghost"

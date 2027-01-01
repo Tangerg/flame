@@ -21,7 +21,13 @@ export {
 } from "./date-time";
 export { DialogPresence } from "./dialog-presence";
 export { useFieldVisibility } from "./field-visibility";
-export { caretToEnd, handoffFocus, isConcealed } from "./focus";
+export {
+  caretToEnd,
+  handoffFocus,
+  isConcealed,
+  ownsFocus,
+  takeFreeFocus,
+} from "./focus";
 export { useInGlance } from "./glance-place";
 export { HeadingLevel } from "./heading-level";
 export type { ImageSource, ImageViewportLabels } from "./image-view";
@@ -34,6 +40,7 @@ export {
   type CalloutKind,
 } from "./markdown-syntax";
 export { useNow } from "./now";
+export { closestDialog, overlayOf, shownOverlays } from "./overlays";
 export {
   copyReaderSelection,
   markReaderSource,
@@ -46,7 +53,6 @@ export {
 export { onResize, type Measure } from "./resize";
 export { useScrollReach } from "./scroll-reach";
 export {
-  themeMs,
   themeTiming,
   themeTransition,
   useMotionDisabled,
@@ -74,7 +80,7 @@ export {
   ButtonPrimitive,
   type ButtonPrimitiveProps,
 } from "./basic/button-primitive";
-export { Callout } from "./basic/callout";
+export { Callout, MarkdownQuote } from "./basic/callout";
 export { Card, type CardProps } from "./basic/card";
 export { Checkbox, type CheckboxProps } from "./basic/checkbox";
 export { Chip, type ChipProps } from "./basic/chip";
@@ -102,11 +108,7 @@ export {
 export { FileField, type FileFieldProps } from "./basic/file-field";
 export { FileIcon, FileIconContext } from "./basic/file-icon";
 export { FileName, FileResult } from "./basic/file-name";
-export {
-  FilePath,
-  useClippedPath,
-  type FilePathProps,
-} from "./basic/file-path";
+export { FilePath, type FilePathProps } from "./basic/file-path";
 export { FileReference, type FileReferenceProps } from "./basic/file-reference";
 export { FolderName } from "./basic/folder-name";
 export { type IconGlyph, FontScaleProvider, Icon } from "./basic/font-scale";
@@ -146,7 +148,7 @@ export {
   type NoticeProps,
 } from "./basic/notice";
 export { NumberField, type NumberFieldProps } from "./basic/number-field";
-export type { Placement as OverlayPlacement } from "./basic/overlay-placement";
+export type { OverlayPlacement } from "./basic/overlay-placement";
 export { PaneSplit, type PaneSplitProps } from "./basic/pane-split";
 export {
   PanelFeedback,
@@ -177,15 +179,12 @@ export {
   type ProseProps,
 } from "./basic/prose";
 export { ProseCell, ProseHeaderCell, ProseTable } from "./basic/prose-table";
-export {
-  ProviderGlyphContext,
-  ProviderIcon,
-  useProviderGlyph,
-} from "./basic/provider-icon";
 export { ReadingBlock, type ReadingBlockProps } from "./basic/reading-block";
 export {
   bequeathFocus,
   bringFocus,
+  focusRegion,
+  isReaderAt,
   recordRow,
   reveal,
   useFocusReturn,
@@ -288,12 +287,12 @@ export {
   type ToolStripLinkProps,
 } from "./basic/tool-strip";
 export { Toolbar } from "./basic/toolbar";
-export { useClampedText } from "./basic/text-clipping";
+export { clipsText, useClampedText } from "./basic/text-clipping";
 export type { TextSpan } from "./basic/text-match";
 export {
   Tooltip,
   type TooltipProps,
-  type TooltipActions,
+  type TooltipHandle,
 } from "./basic/tooltip";
 
 // Complete tasks composed of them.
@@ -308,7 +307,6 @@ export {
   type ActivityLinkProps,
 } from "./advanced/activity-line";
 export { AddressBar, type AddressBarProps } from "./advanced/address-bar";
-export { ARTIFACT_SURFACE } from "./advanced/artifact-surface";
 export { AsyncContent, type AsyncContentProps } from "./advanced/async-content";
 export {
   AsyncImage,
@@ -480,7 +478,11 @@ export {
 } from "./advanced/file-matches";
 export { FilterBar, type FilterBarProps } from "./advanced/filter-bar";
 export { FilterMenu, type FilterMenuProps } from "./advanced/filter-menu";
-export { FindBar, type FindBarProps } from "./advanced/find-bar";
+export {
+  closestFindBar,
+  FindBar,
+  type FindBarProps,
+} from "./advanced/find-bar";
 export { Flow, type FlowProps } from "./advanced/flow";
 export { FolderField, type FolderFieldProps } from "./advanced/folder-field";
 export {
@@ -576,7 +578,6 @@ export {
 } from "./advanced/message-actions";
 export { MessageField, type MessageFieldProps } from "./advanced/message-field";
 export { MessageFrame } from "./advanced/message-frame";
-export { MessageResult } from "./advanced/message-result";
 export { MetricTrend, type MetricTrendProps } from "./advanced/metric-trend";
 export {
   ModeMenu,
@@ -663,6 +664,7 @@ export {
 } from "./advanced/reading-end";
 export { revealMessageFold } from "./advanced/reading-fold";
 export {
+  closestReadingPassage,
   ReadingList,
   readingPlace,
   readingRow,
@@ -746,7 +748,6 @@ export {
   type SelectionPopoverProps,
 } from "./advanced/selection-popover";
 export { SentMessage } from "./advanced/sent-message";
-export { SessionResult } from "./advanced/session-result";
 export {
   SettingChoice,
   type SettingChoiceProps,

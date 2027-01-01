@@ -1,5 +1,5 @@
 import type { SelectOption } from "@flame/ui";
-import { providerDisplayName } from "@flame/ui/provider-labels";
+import { providerDisplayName } from "./providers";
 
 export interface ModelRef {
   provider: string;

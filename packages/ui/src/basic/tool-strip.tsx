@@ -1,6 +1,6 @@
 import { Toolbar as BaseToolbar } from "@base-ui/react/toolbar";
 import * as stylex from "@stylexjs/stylex";
-import { useState, type ReactNode, type Ref } from "react";
+import { useState, type ComponentPropsWithRef, type ReactNode } from "react";
 import { buttonClassName } from "./button.styles";
 import { Icon, type IconGlyph } from "./font-scale";
 import { usePressFeedback } from "./press-feedback";
@@ -37,10 +37,9 @@ function Strip({ label, children }: ToolStripProps) {
 }
 
 export interface ToolStripActionProps extends Pick<
-  BaseToolbar.Button.Props,
-  "onClick" | "disabled" | "style" | "aria-expanded" | "aria-haspopup"
+  ComponentPropsWithRef<"button">,
+  "ref" | "onClick" | "disabled" | "style" | "aria-expanded" | "aria-haspopup"
 > {
-  ref?: Ref<HTMLButtonElement>;
   label: string;
   icon?: IconGlyph;
   hint?: string;

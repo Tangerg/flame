@@ -43,32 +43,35 @@ const styles = stylex.create({
   last: { "@layer components": { marginInlineEnd: space.s1 } },
 });
 
-type FieldProps = Pick<
-  BaseNumberField.Root.Props,
-  | "allowOutOfRange"
-  | "className"
-  | "disabled"
-  | "format"
-  | "locale"
+export interface NumberFieldProps extends Omit<
+  ComponentPropsWithRef<"input">,
+  | "children"
+  | "defaultValue"
   | "max"
   | "min"
-  | "required"
-  | "smallStep"
-  | "snapOnStep"
+  | "onChange"
   | "step"
-  | "style"
->;
-
-export interface NumberFieldProps
-  extends
-    Omit<
-      ComponentPropsWithRef<typeof BaseNumberField.Input>,
-      keyof FieldProps | "defaultValue" | "render" | "value"
-    >,
-    FieldProps {
+  | "type"
+  | "value"
+> {
   value: number | null;
-  inputValue?: string;
   onValueChange(value: number | null): void;
+  /**
+   * What is typed, for a caller that reads it in its own way. `onValueChange`
+   * then tells only what the buttons and the arrow keys choose.
+   */
+  text?: string;
+  onTextChange?(text: string): void;
+  min?: number;
+  max?: number;
+  /** Takes what is typed beyond them, for a caller that says what is wrong. */
+  allowOutOfRange?: boolean;
+  step?: number;
+  smallStep?: number;
+  /** Steps to the next whole step, wherever the value stands. */
+  snapOnStep?: boolean;
+  format?: Intl.NumberFormatOptions;
+  locale?: Intl.LocalesArgument;
   decreaseLabel: string;
   increaseLabel: string;
 }
@@ -85,7 +88,6 @@ const stepClass =
 
 /** `className` and `style` place the whole field; everything else is the input's. */
 export function NumberField({
-  inputValue,
   allowOutOfRange,
   className,
   decreaseLabel,
@@ -95,12 +97,15 @@ export function NumberField({
   locale,
   max,
   min,
+  onKeyDown,
+  onTextChange,
   onValueChange,
   required,
   smallStep,
   snapOnStep,
   step,
   style,
+  text,
   value,
   ...props
 }: NumberFieldProps) {
@@ -135,7 +140,20 @@ export function NumberField({
     >
       <BaseNumberField.Input
         {...props}
-        {...(inputValue !== undefined && { value: inputValue })}
+        {...(text !== undefined && { value: text })}
+        {...(onTextChange && {
+          onPaste: (event) => event.preventBaseUIHandler(),
+          onChange(event) {
+            event.preventBaseUIHandler();
+            onTextChange(event.currentTarget.value);
+          },
+        })}
+        onKeyDown={(event) => {
+          onKeyDown?.(event);
+          if (onTextChange && event.key.length === 1) {
+            event.preventBaseUIHandler();
+          }
+        }}
         {...stylex.props(groupInput, styles.input)}
       />
       <BaseNumberField.Decrement

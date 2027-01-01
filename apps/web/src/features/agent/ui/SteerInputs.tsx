@@ -1,21 +1,21 @@
 import * as stylex from "@stylexjs/stylex";
 import { AnimatePresence } from "motion/react";
 import { NoticeTray, vocab } from "@flame/ui";
-import { radius, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { layout, radius, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import { steerInputFeedback } from "@/features/agent/application/view/steerInputFeedback";
 import { writtenText } from "@/features/agent/public/contentBlock";
 import { useActiveSessionId } from "@/features/agent/public/session";
 import { messageRowKey } from "@/features/agent/public/sessionView";
 import { SteerInputStatus } from "./SteerInputStatus";
-import { Icon } from "@/ui/index";
+import { Icon } from "@/ui/icons/index";
 
 const si = stylex.create({
   row: {
     display: "flex",
     alignItems: "center",
     gap: space.s2,
-    minHeight: "max(calc(var(--spacing) * 6), var(--control-target-min))",
+    minHeight: layout.controlHeightXs,
     paddingInline: space.s3,
     paddingBlock: { default: space.s1, "@media (max-height: 27rem)": space.s0_5 },
   },

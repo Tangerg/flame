@@ -1,5 +1,5 @@
 import type { ITerminalOptions, ITheme } from "@xterm/xterm";
-import { color, room } from "@flame/ui/tokens.stylex";
+import { color, room, surface } from "@flame/ui/tokens.stylex";
 import type { Size } from "./channel";
 
 /** As light and as strong as the ink of success, and so as easy to read. */
@@ -33,7 +33,7 @@ const colors = {
   brightCyan: bright(inks.cyan),
   brightWhite: color.foreground,
   selectionBackground: `color-mix(in oklab, ${color.accent} 30%, transparent)`,
-  scrollbarSliderBackground: "var(--scrollbar-thumb)",
+  scrollbarSliderBackground: surface.scrollThumb,
   scrollbarSliderHoverBackground: `color-mix(in oklch, ${color.foreground} 25%, transparent)`,
   scrollbarSliderActiveBackground: `color-mix(in oklch, ${color.foreground} 35%, transparent)`,
 };

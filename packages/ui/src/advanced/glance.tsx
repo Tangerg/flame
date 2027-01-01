@@ -18,8 +18,7 @@ import { Icon, type IconGlyph } from "../basic/font-scale";
 import { GlanceContext } from "../glance-place";
 import { useHeadingTag } from "../heading-level";
 import { rowByKey } from "../keyboard";
-import { Popover } from "../basic/popover";
-import { usePopoverExit } from "../basic/popover-exit";
+import { Popover, type PopoverHandle } from "../basic/popover";
 import { Spinner } from "../basic/spinner";
 import {
   color,
@@ -161,19 +160,20 @@ export function Glance({
   open,
   onOpenChange,
 }: GlanceProps) {
-  const { opener, content, actionsRef, initialFocus, finalFocus, leave } =
-    usePopoverExit();
+  const popover = useRef<PopoverHandle>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const place = { opener, leave: () => popover.current?.leave() };
   return (
-    <Popover open={open} onOpenChange={onOpenChange} actionsRef={actionsRef}>
-      <Popover.Trigger ref={opener} render={trigger} />
+    <Popover handle={popover} open={open} onOpenChange={onOpenChange}>
+      <Popover.Trigger ref={opener}>{trigger}</Popover.Trigger>
       <Popover.Content
         aria-label={label}
         placement="bottom end"
-        initialFocus={initialFocus}
-        finalFocus={finalFocus}
+        initialFocus={content}
         className={stylex.props(styles.popup).className}
       >
-        <GlanceContext value={{ opener, leave }}>
+        <GlanceContext value={place}>
           <div
             ref={content}
             data-slot="glance"

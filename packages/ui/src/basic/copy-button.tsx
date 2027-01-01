@@ -5,7 +5,7 @@ import { Announcement } from "./announcement";
 import { Button } from "./button";
 import { useCopy } from "../clipboard";
 import { Icon, type IconGlyph } from "./font-scale";
-import type { Placement } from "./overlay-placement";
+import type { OverlayPlacement } from "./overlay-placement";
 import { color, motion } from "../tokens.stylex";
 import { Tooltip } from "./tooltip";
 
@@ -44,7 +44,7 @@ export function CopyButton({
   copiedLabel: string;
   icon?: IconGlyph;
   showLabel?: boolean;
-  placement?: Placement;
+  placement?: OverlayPlacement;
   write?: (material: string) => Promise<boolean>;
 }) {
   const copy = useCopy(material, label, write, "inline");

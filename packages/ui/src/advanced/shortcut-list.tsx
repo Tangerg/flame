@@ -17,6 +17,7 @@ import {
 import { actionVisibility } from "../action-visibility";
 import { Button } from "../basic/button";
 import { useContentVisible } from "../content-visibility";
+import { takeFreeFocus } from "../focus";
 import { Icon } from "../basic/font-scale";
 import { ListRow } from "../basic/list-row";
 import { PanelSection } from "../basic/panel";
@@ -347,10 +348,7 @@ export function ShortcutList({
     if (!target) return;
     target.focus();
     // WebKit may advance focus again when Tab cancels capture and removes the field.
-    const doc = target.ownerDocument;
-    const frame = requestAnimationFrame(() => {
-      if (target.isConnected && doc.activeElement === doc.body) target.focus();
-    });
+    const frame = requestAnimationFrame(() => void takeFreeFocus(target));
     return () => cancelAnimationFrame(frame);
   });
 

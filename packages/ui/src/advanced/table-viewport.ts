@@ -3,7 +3,10 @@ import { handoffFocus } from "../focus";
 import { isReaderKey } from "../reader-selection";
 import type { Write } from "../resize";
 import { hasScrollRange } from "../scroll-reach";
-import { scrollWithHorizontalArrow } from "../basic/scroll-region";
+import {
+  closestScrollRegion,
+  scrollWithHorizontalArrow,
+} from "../basic/scroll-region";
 import { readingRangeRevealed } from "./reading-range";
 
 const SCROLL_EDGE_TOLERANCE = 0.5;
@@ -130,7 +133,7 @@ export function handleTableKeyDown(
   table: HTMLTableElement | null,
 ): void {
   if (!table) return;
-  const viewport = table.closest<HTMLElement>('[role="region"][aria-label]');
+  const viewport = closestScrollRegion(table);
   if (!viewport || !isReaderKey(event, viewport)) return;
   if (event.key !== "Tab") {
     if (!viewport.hasAttribute("data-whole-columns")) return;

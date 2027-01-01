@@ -9,7 +9,7 @@ import {
   type RefObject,
 } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { FailureDetails } from "@/ui/index";
+import { FailureDetails } from "@/ui/atoms/index";
 import { Waiting } from "@/ui/deferred";
 import {
   Button,
@@ -35,7 +35,7 @@ import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigatio
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import {
   restoreWorkspaceViewFocus,
-  workspaceViewAttribute,
+  workspaceViewMarker,
 } from "@/features/workspace/public/viewReloadFocus";
 import { layout } from "@flame/ui/tokens.stylex";
 interface Props {
@@ -65,7 +65,7 @@ function ViewLoading({ main }: { main: boolean }) {
   // An opening window waits for the view that fills it. The Dock fills in beside a conversation.
   useStartupHold(main);
   return (
-    <PanelStandIn data-surface-pending="">
+    <PanelStandIn>
       <SkeletonList count={6} label={useT()("common.loading")} />
     </PanelStandIn>
   );
@@ -201,7 +201,7 @@ export function WorkspaceViewBody({
       tabIndex={presentation === "dock" ? 0 : (scroll.tabIndex ?? -1)}
       data-focus-inset=""
       data-slot="workspace-view-body"
-      {...{ [workspaceViewAttribute]: viewId }}
+      {...workspaceViewMarker(viewId)}
       {...stylex.props(focusBar.pane, panelViewport.scroller, insetFocusEdge && panelViewport.edge)}
     >
       {Body ? (

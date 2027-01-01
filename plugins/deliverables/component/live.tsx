@@ -463,7 +463,9 @@ export function useHandoff(
         </SavedButton>
       ) : (
         <Dropdown>
-          <Button variant="ghost">{trigger}</Button>
+          <Dropdown.Trigger>
+            <Button variant="ghost">{trigger}</Button>
+          </Dropdown.Trigger>
           <Dropdown.Popover>
             <Dropdown.Menu>
               <MenuActions

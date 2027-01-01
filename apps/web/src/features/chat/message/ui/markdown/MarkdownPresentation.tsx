@@ -100,11 +100,7 @@ function PlainMarkdown({ view, scale, pending }: ComponentProps<typeof MarkdownR
 function PendingMarkdown() {
   const t = useT();
   useVisibleTextMaterial(false);
-  return (
-    <div data-surface-pending="">
-      <SkeletonText label={t("common.loading")} />
-    </div>
-  );
+  return <SkeletonText label={t("common.loading")} />;
 }
 
 export function MarkdownBody(props: ComponentProps<typeof MarkdownRenderer>) {

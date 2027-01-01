@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { Spinner } from "@flame/ui";
 import { color, corner, space } from "@flame/ui/tokens.stylex";
-import { Icon } from "@/ui/index";
+import { Icon } from "@/ui/icons/index";
 import { useT } from "@/lib/i18n/index";
 import type { WorkSignal } from "@/features/navigation/public/workIndex";
 

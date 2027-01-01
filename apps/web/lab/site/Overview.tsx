@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useInView } from "motion/react";
 import { useRef } from "react";
-import { color, motion, space, surface, type, weight } from "@flame/ui/tokens.stylex";
+import { color, motion, shadow, space, surface, type, weight } from "@flame/ui/tokens.stylex";
 import { addressURL, type LabAddress } from "../address";
 import { catalog } from "../catalog";
 import { messages } from "../messages";
@@ -31,8 +31,8 @@ const styles = stylex.create({
     borderRadius: 20,
     backgroundColor: surface.canvas,
     boxShadow: {
-      default: "var(--surface-shadow)",
-      ":is(a:hover > *)": "var(--surface-shadow), 0 10px 24px -8px rgb(0 0 0 / 12%)",
+      default: shadow.card,
+      ":is(a:hover > *)": `${shadow.card}, 0 10px 24px -8px rgb(0 0 0 / 12%)`,
     },
     transform: { default: null, ":is(a:hover > *)": "translateY(-2px)" },
     transitionProperty: "box-shadow, transform",

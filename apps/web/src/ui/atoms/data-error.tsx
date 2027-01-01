@@ -1,13 +1,7 @@
 import { iconGlyph } from "@/ui/icons/index";
 import { useT } from "@/lib/i18n/index";
 import { failureText, isUnsupportedMethod } from "@/lib/rpcErrors";
-import {
-  handoffFocus,
-  Button,
-  EmptyState,
-  type EmptyStateAlign,
-  type EmptyStateSize,
-} from "@flame/ui";
+import { Button, EmptyState, type EmptyStateAlign, type EmptyStateSize } from "@flame/ui";
 
 interface Props {
   failure: unknown;
@@ -41,15 +35,7 @@ export function DataError({ failure, onRetry, title, sub, size, align }: Props) 
       align={align}
       action={
         onRetry && (
-          <Button
-            onClick={(event) => {
-              const retiring = event.currentTarget;
-              handoffFocus(retiring, retiring.parentElement?.closest<HTMLElement>("[tabindex]"));
-              onRetry();
-            }}
-            variant="tertiary"
-            size="sm"
-          >
+          <Button onClick={() => onRetry()} variant="tertiary" size="sm">
             {t("common.retry")}
           </Button>
         )

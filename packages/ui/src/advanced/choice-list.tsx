@@ -154,6 +154,7 @@ export interface ChoiceOption<Value extends string = string> {
 
 /** An answer in the reader's own words, given in one more row. */
 export interface OwnChoice {
+  ref?: Ref<HTMLInputElement>;
   label: string;
   placeholder: string;
   value: string;
@@ -303,6 +304,7 @@ export function ChoiceList<Value extends string>({
 }
 
 function OwnRow({
+  ref,
   label,
   placeholder,
   value,
@@ -328,6 +330,7 @@ function OwnRow({
         <Icon glyph={Pencil} size="xs" />
       </span>
       <Input
+        ref={ref}
         face="bare"
         autoComplete="off"
         aria-label={label}

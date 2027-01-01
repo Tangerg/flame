@@ -27,11 +27,10 @@ along with the host's React and UI providers. Supply the words around Markdown
 texts through `MarkdownLabelsProvider` and clipboard feedback through
 `ClipboardReceiptProvider`.
 
-Use `FileIcon` for workspace entries. Pass the entry type for folders and
+Use `FileIcon` for files and folders. Pass the entry type for folders and
 symbolic links, and `expanded` for an open folder. The host supplies its path
 resolver through `FileIconContext` so installed components and file previews
-use the same language and file type recognition. `ProviderIcon` shows a model
-provider with the marks that the host supplies through `ProviderGlyphContext`.
+use the same language and file type recognition.
 
 Use the [public exports](src/index.ts) for components and [package exports](package.json)
 for subpaths. Ordinary imports load compiled JavaScript and declarations.
@@ -64,10 +63,13 @@ In a window with buttons of its own, `--window-controls-gutter` is the start of
 the top edge that they take. A `Toaster` keeps clear of `--toast-top` and
 `--toast-bottom`.
 
-Components read the theme through the [tokens](src/tokens.stylex.ts), and
-scripts through `themeTransition`, `themeTiming` and `themeMs`. The variables
-that a component declares for itself are private, as are its `data-slot` names.
-If the look or place of a component has to change, give it an input.
+Styles outside the library read the theme through the
+[tokens](src/tokens.stylex.ts), inline ones too, and scripts through
+`themeTransition` and `themeTiming`. Nobody but a host writes the
+name of a variable, and only to set it. One without a token is a matter of the
+library alone, as are the variables that a component declares for itself and its
+`data-slot` names. If the look or place of a component has to change, give it an
+input.
 
 ## Name a control
 
@@ -101,8 +103,9 @@ Choosing an option or pressing Escape returns focus to the trigger as the
 list begins to close. The next shortcut works during the fade. Focus moved
 to another control, including another open list, stays there.
 
-A `SuggestField` offers known values and accepts any text. Use a suggestion's
-`content` to format its value inside the list. A `TimeField` offers half hours.
+A `SuggestField` offers known values and accepts any text, or an exact one such
+as a path with `literal`. Use a suggestion's `content` to format its value
+inside the list. A `TimeField` offers half hours.
 It reads typed text as a clock time, so its `value` is always one.
 
 Use `SavedValueField` when removing a stored value is a separate edit.
@@ -155,15 +158,18 @@ Keep secrets in `SecretField`.
 A field that stands on a card or in a dialog takes a quieter fill by itself.
 In a table cell or another place where the value reads as text until it is
 pointed at, set `face="quiet"` on `Input` or `TextArea`. Set `face="bare"`
-where the surface around it already shows the edge and the focus.
+where the surface around it already shows the edge and the focus. Set `hang`
+where its text should line up with the words above it, and `numeric` on an
+`Input` for a figure, which then ends where the field does.
 
 Use `CodeField` for a command or configuration that must keep its spelling
 and spacing. It owns the field label, hint, error and optional action.
 Use `aria-label` in place of `label` only when the surrounding view already
 names the field. Numeric `rows` gives a minimum
 height. Set it to `"fit"` for a short inline edit that grows to twelve
-lines. Pass `onSubmit` for a command that can also be invoked with Ctrl or
-Command and Enter. Enter alone inserts a new line and Tab leaves the field.
+lines, and to `"page"` for a dialog that is about this text. Pass `onSubmit` for
+a command that can also be invoked with Ctrl or Command and Enter. Enter alone
+inserts a new line and Tab leaves the field.
 Keep parsing and validation with the owner of the format.
 
 A `TextArea` starts as high as its `rows` and grows with its text.
@@ -199,12 +205,11 @@ promise settles.
 | Navigate matches straight from a search field        | `InlineAutocomplete`                                                                                  | Matching entries, the current destination and opening a result                          |
 | Suggest a completion while editing                   | `SuggestionPopup`                                                                                     | Input owner, candidate rows, highlighted index and insertion behavior                   |
 | Filter visible choices                               | `ChoiceField` with `search` and optional `multiple`                                                   | Options and the names of selections outside the results                                 |
-| Distinguish folders with matching names              | `FolderName`                                                                                          | A unique suffix from `workspaceLabels`                                                  |
+| Distinguish folders with matching names              | `FolderName`                                                                                          | A unique suffix from `distinctPathSuffixes`                                             |
 | Show a path in order                                 | `FilePath`                                                                                            | The exact path and where it appears                                                     |
 | Browse matching filenames and lines                  | `FileMatches`                                                                                         | Hits, optional literal highlights and where to open a file                              |
 | Summarize a set of changed files                     | `FileChanges`                                                                                         | Counts, available file destinations and review action                                   |
 | Name a file in search results                        | `FileResult`                                                                                          | Path and kind                                                                           |
-| Show a message in search results                     | `MessageResult`                                                                                       | Session title, time, excerpt and where its words are                                    |
 | Browse folders and reopen a file                     | `FileTree` from `@flame/ui/file-tree`                                                                 | Directory pages, expanded folders, current path, file marks and open actions            |
 | Find a file by its name                              | `FileFilter` around the files it looks through                                                        | Query, results and what stands in for them                                              |
 | Open a page and navigate                             | `AddressBar` with an optional second opening action                                                   | Address policy, active page, history and page tools                                     |
@@ -459,7 +464,9 @@ and the messages of a `FormField`. A single setting can have an `action` on
 its value, such as entering a model name by hand.
 
 Wrap the fields of a page in a `Form` whose primary action is the submit
-button. It takes Enter and the focus as a `FormDialog` does. For a live editor
+button. It takes Enter and the focus as a `FormDialog` does. Set `isPending`
+while the command runs, and a field that is refused later takes the focus too,
+unless the reader is at work elsewhere by then. For a live editor
 that keeps valid changes on blur, check `refusedControl(editor)` before saving
 the draft. Focus that control if the reader still has a value to correct.
 
@@ -538,7 +545,8 @@ Arrow keys pan the focused drawing. Drag to select text, hold Space to
 pan temporarily or switch on the hand tool.
 
 Use `LightboxDialog` for a larger view of the same content. A figure supplies
-its own controls and way to close. For a document, give the scrolling region
+its own controls and way to close. The `viewer` kind gives the whole window to
+one that can be moved and enlarged. For a document, give the scrolling region
 a `contentLabel` and the close button a `closeLabel`. The region receives
 focus and handles vertical arrow keys. Set `edgeToEdge` for a document that
 keeps its own words clear of the edges.
@@ -739,8 +747,8 @@ For a renamed file give its mark a `previous` path and label.
 Keep the function for a reader that can outlive a row. It returns true
 when the tree has taken focus, even while waiting for the row.
 
-Use `FileResult` for file suggestions in a `SearchOverlay`, `FileFilter` or
-composer. The filename comes first, the folder gives way to it, and the
+Use `FileResult` for file suggestions in a `SearchOverlay`, a `FileFilter` or
+a draft. The filename comes first, the folder gives way to it, and the
 accessible name gives the full path. Use `FileName` when the
 row already has an icon. Pass `FileFilter` an undefined `paths` while idle
 and an empty list for a completed search without matches. A failed search
@@ -765,30 +773,27 @@ Opening the remaining rows moves focus to the first of them. Supply
 directory-aware picker.
 
 Use `FolderName` for the shortest suffix that distinguishes a location.
-Pass `workspaceLabels` the paths in the collection, then give each row
+Pass `distinctPathSuffixes` the paths in the collection, then give each row
 its suffix. The folder appears first, with space reserved for the first
 directory of the suffix when names match. Give the full path to the row's
 `preview` or the menu item's `title`.
 
 `FilePath` keeps the original order. Its compact form gives the filename
 the most room. Use `inspect` in a toolbar to make a clipped path focusable
-and reveal it in a tooltip. Inside another button use the compact form and
-`useClippedPath` to show the rest on expansion. Use `wrap` for the full path
+and reveal it in a tooltip. Inside another button use the compact form, and give
+that button a `Tooltip` with `canOpen={clipsText}`. Use `wrap` for the full path
 in prose or a review.
 
-Use `SessionResult` in search and session pickers. Pass the short workspace
-name and the full path together. When two titles in one folder match, set
-`precise` to tell their activity times apart to the second.
+A record found in a search is a `RecordSummary` with its `RecordTime`. Put
+what tells two equal titles apart in `RecordMeta`, and show the times to the
+second where they decide. Use `RecordExcerpt` for a text found by its words:
+pass it on one line and the found words as spans in UTF-16 units, in the order
+of the text and without overlaps.
 
-Use `MessageResult` for a message found by its words. Pass the excerpt on
-one line and the found words as spans in UTF-16 units, in the order of the
-text and without overlaps.
-
-For folders, `workspaceLabels` in `@flame/ui/workspace-labels` gives the
-shortest distinct suffix of each path. Use `distinctIdPrefixes` for task
-worktrees or to tell records with identical titles apart. It extends
-matching prefixes until each is unique. Open the exact record on display
-using its full ID.
+`distinctPathSuffixes` in `@flame/ui/distinct-names` gives the shortest end of
+each path that no other one shares. `distinctIdPrefixes` does the same for the
+beginning of an ID, to tell records with identical titles apart. Open the exact
+record on display using its full ID.
 
 Use `ShortcutKeys` for a keyboard shortcut. Pass the binding as stored,
 such as `Mod+K`. The component reads out the full key names. Use `compact`
@@ -974,7 +979,7 @@ It keeps the list behind the record, shows the record's name, its commands and
 the way back in one bar, and returns the focus to the row. The record takes the
 focus when `initialFocus` is absent, hidden or disabled. Otherwise the
 chosen control takes focus. A record can take a while to appear, and comes back
-with its session. A reader at work elsewhere by then keeps the focus. Use
+with its page. A reader at work elsewhere by then keeps the focus. Use
 `bringFocus` for the same rule inside the record, such as for the passage that a
 link names.
 
@@ -1032,7 +1037,8 @@ move. Use `resting` on a list that records a past or proposed state.
 `StepSummary` shows the step in progress, then the first pending step when
 nothing is in progress. When all are complete it shows a completion count.
 Opening reveals that step once. A reader can scroll through the list while
-the work advances. Both components omit empty lists.
+the work advances. Both components omit empty lists. Steps that stand among the
+rows of a menu or a `Glance` line up with them as `asRows`.
 
 Place `JumpRail` beside a reading with several positions. Supply stable
 `id` values in reading order and an `itemLabel` for each one-based position.
@@ -1171,8 +1177,10 @@ children. It is no row of a list.
 The optional `controls` sit beside the heading and wrap together.
 Use `keepMounted` to retain an editor or a reading position while it is closed.
 Use `triggerRef` to bring the heading into focus from a link or action.
-Compose the parts for a custom trigger. In that case, pass `keepMounted`
-to `Disclosure.Content`.
+Compose the parts for a trigger of your own: `Disclosure.Button` has the usual
+look, and a `Disclosure.Trigger` holds any other control. In that case, pass
+`keepMounted` to `Disclosure.Content`. Set `unframed` where another element
+already holds the parts together, such as the rows of a table.
 A `Disclosure` among the content of another, or below the text of a record,
 reads as a detail of it, so what is rarely needed can wait there. Set `detail`
 where it tells more about lines that no such part holds. A fold of your own
@@ -1210,9 +1218,9 @@ that view closes.
 
 Give `SentMessage` the full text and translated `labels` for opening and
 closing long messages. A short `preview` can stand in for the text until it
-opens. Search reads only the original. Use `revealMessageFold(frame, range)`
-on the `[data-slot="message-fold"]` around a match before measuring the
-destination. A match already above the fade keeps the fold closed.
+opens. Search reads only the original. Before a match is shown, let
+`readingRangeLayout(range, scrollport).reveal(revealMessageFold)` open the folds
+around it. A match already above the fade keeps its fold closed.
 
 Hold each message in a `MessageFrame`, with its `MessageActions` below the text.
 The keyboard reaches a message as a whole, and its actions come in on approach.
@@ -1568,7 +1576,9 @@ values for people who cannot see the insertions and deletions.
 without a name has no caption: its actions come over the corner of the frame
 while the pointer or the keyboard is in it. For more in one frame, compose
 `CodeFrame` from `CodeCaption`, `CodeActions` and `CodeBody`. Without a
-caption, give the actions to the frame itself with `actions`. A `bounded` frame
+caption, give the actions to the frame itself with `actions`. The frame is a card
+of its own. For source alone, `plane="source"` leaves out the edge, and inside
+another card `plane="canvas"` sets the frame off from it. A `bounded` frame
 scrolls what does not fit the height that its place gives to source. `quiet`
 actions in a caption show only on approach too, for a frame in the middle of a
 text.
@@ -1622,8 +1632,9 @@ The full path appears on hover or focus when the row runs out of room. A rename
 keeps both names visible ahead of their shared folder. Show `ReviewCounts`
 only for files with changed lines.
 
-`Panel` sets the measure and responsive gutters, on the plane of its place. Keep
-identity in `PanelHeader`, filters and actions in `controls`, and scrolling
+`Panel` sets the measure and responsive gutters, on the plane of its place. Set
+`measure="reading"` for a page of text and single controls, such as settings.
+Keep identity in `PanelHeader`, filters and actions in `controls`, and scrolling
 content in the body. A hosted panel keeps its accessible heading when the shell
 presents the title. Let the host scroll by default. When the reader searches or
 changes sections, name what the body shows with `view`. The body, or a `Table`
@@ -1899,24 +1910,52 @@ context menu with its own interaction model.
   clipped, and their rings stay inside. Preserve system outlines in
   forced colors. Test fields, checked states and range positions with
   system colors in both palettes. A shadow alone disappears in this mode.
-  Use [focus handoff](src/focus.ts) when removing an opener.
 - A whole pane that takes the keyboard shows a short bar at its start, because
   a ring around it would outshout what is in it. Put `focusBar.pane` on what
   takes the focus and `focusBar.surface` on the positioned element around it. On
   an element that stands inside of it, `focusBar.surface` needs `data-focus-bar`.
+- Ask the library about the page instead of looking for its parts:
+
+  | Question                                    | Function                                                  |
+  | ------------------------------------------- | --------------------------------------------------------- |
+  | What stands over the page                   | `shownOverlays(page)`                                     |
+  | Which overlay an element is in or opened    | `overlayOf(element)`, `closestDialog(element)`            |
+  | Which part of a view an element is in       | `closestPanelBody`, `closestViewTab`, `closestFindBar`    |
+  | What takes the focus around an element      | `focusRegion`, `closestReadingPassage`, `activityTrigger` |
+  | Whether the focus is for a part to place    | `ownsFocus(part)`, `isReaderAt(place)`                    |
+  | Whether an element is out of reach          | `isConcealed(element)`                                    |
+  | Whether a text on one line is shown in part | `clipsText(element)`                                      |
+
+- Move the focus only when nobody is at work elsewhere. `takeFreeFocus` gives an
+  element the focus that nothing has, `handoffFocus` passes it on from a part
+  that has it, and `bringFocus` follows a link. A part that can leave with the
+  focus takes `ref={bequeathFocus}`.
 - Let the innermost overlay handle Escape. A tooltip explains a control and
   leaves the key to what the control stands on.
   Put interactive content in a popover or dialog. Give icon-only controls
   their own names even when a tooltip is present.
+- A `Trigger` holds the control that opens the overlay as its child, and adds to
+  it what the keyboard and a screen reader need. Triggers can hold each other,
+  such as one of a `Tooltip` around one of a `Dropdown`. The control keeps its
+  own `ref`, which also reaches it through that of the trigger.
+- Every overlay takes `open` and reports the change in `onOpenChange`.
+  `onOpenChangeComplete` follows once it has come in or gone out. `initialFocus`
+  and `finalFocus` name where the focus goes, or a function that is asked at
+  that moment. When something else has taken the focus meanwhile, it stays there.
+  Give a button that opens a dialog `aria-haspopup="dialog"`, which also lets it
+  take the focus back in WebKit, where a pressed button has none.
+  Give a `Popover` or a `Tooltip` a `handle` to close it from outside.
 - Popups stand at one distance from their controls and never outgrow the room
   beside them. A `Popover.Dialog` is as wide as what it holds, up to a
   comfortable measure, and scrolls the rest. Give a popup a width only where its
   content has none of its own.
-- A `Popover` with `openOnHover` previews what its trigger stands for and leaves
-  the focus alone. Give it `onPress` when pressing the trigger goes somewhere,
-  and show nothing there that only a pointer could reach.
-- Give a `Dropdown.Item` its key in `shortcut`. A command that moves focus runs
-  in `onAfterClose`, once the menu has let go of it.
+- A `Popover.Trigger` with `openOnHover` previews what it stands for and leaves
+  the focus alone. Give it `onPress` when a press goes somewhere, and show
+  nothing there that only a pointer could reach.
+- Give a `Dropdown.Item` its `icon`, its key in `shortcut` and, where a name
+  alone does not say enough, a `description`. The row sets them in place and
+  tells a screen reader which is which. A command that moves focus runs in
+  `onAfterClose`, once the menu has let go of it.
 - Use `Tooltip.Button` for a short action hint. It shares the button's
   accessible name by default. Pass the current shortcut when available.
   Scope `Tooltip.Provider` to neighboring controls so moving between them
@@ -1950,15 +1989,16 @@ context menu with its own interaction model.
   `Input` or `TextArea` that becomes `disabled` turns read-only and keeps its
   focus, so a refused command returns the user to the field. Keep keyboard
   focus, selected value, current destination and disclosure state distinct.
-- Use the [tokens](src/tokens.stylex.ts) for fills, boundaries, spacing and
-  typography. `draft` holds the measures of a message being written, for what
-  has to line up with it. Defaults that a caller may change live in the
-  `components` cascade layer.
+- Use the [tokens](src/tokens.stylex.ts) for fills, shadows, boundaries,
+  spacing, typography and motion. `draft` holds the measures of a message being
+  written, for what has to line up with it.
 - Leave an icon at its default 16px in buttons, menus and rows. Use `sm`
   beside small text and in a control that sits inside a row, `xs` for a
   chevron or a close mark in a chip or tab, and `lg` for a large round action.
   Set it on `Icon`, never in a style. It follows the interface size and
-  chooses the optical drawing for the [size](src/icon-scale.ts).
+  chooses the optical drawing for the [size](src/icon-scale.ts). In a button
+  with words it is a little softer than they are, and `ink="full"` gives it
+  their strength.
 - Give one meaning one icon, and an icon one meaning.
 
   | Meaning                          | Icon                                |
@@ -1993,7 +2033,8 @@ context menu with its own interaction model.
 Each folder in `src` is a level, and imports only point down.
 
 - `basic` holds single controls, visual elements and layout primitives. No
-  other level touches Base UI, React Aria or Floating UI.
+  other level touches Base UI, React Aria or Floating UI, and no props name
+  their types.
 - `advanced` holds complete tasks, such as choosing a file, reviewing changes
   or following a conversation. They are composed of basic components.
 - Files directly in `src` are what both share: tokens, vocabulary, contexts
@@ -2004,14 +2045,31 @@ like a button is a `Button`. If a task needs a behavior that no basic
 component has yet, add that component first. Keep a helper at the lowest
 level that uses it.
 
+A component declares its own props: those that React has for its element, less
+what it decides itself, and choices with named values. A callback reports the
+new value and nothing about the event behind it. What the library knows is
+how things look and work, never what an app calls them: a folder, a draft and a
+message belong here, a model provider or a project do not.
+
+`className` is a string and `style` an object, and both only place the control:
+its size, its margins and its part in a row or a grid. No component takes
+styles to draw itself in another way. That is a choice with named values, which
+the component can then keep whole in every state and theme. Composed components
+hold to this as well. Where they place a basic one, its defaults for that live in
+the `components` cascade layer, which any class overrides. A component that is
+only a box around what others draw, such as `ScrollRegion`, `ScrollShadow`,
+`Retained` or `Popover.Content`, leaves the look of that box to its `className`.
+
 Components run in a browser window and nowhere else, so they never ask whether
 there is one. A module does nothing while it loads: what listens to the page
 starts in an effect. A [compiler](../../sdk/typescript/build/README.md#react-components)
 keeps what they compute, so they cache nothing by hand to save work.
 
-A component keeps its `data-slot` names and the variables behind its styles to
-itself, and a level knows only the marks of its own and of those below. Give
-others what they need under a name of its own:
+A component keeps its marks and the variables behind its styles to itself, its
+`data-slot` names as well as other `data-` attributes. A level knows only the
+marks of its own and of those below. The files at the root define the few that
+callers set, such as `data-copyable`. Give others what they need under a name of
+its own:
 
 - A choice of the caller is a prop with named values.
 - What a place gives to the parts in it is a token of
@@ -2021,6 +2079,8 @@ others what they need under a name of its own:
   more with `vocab.ground`, and the rest of the content paints none.
 - What a part takes from the text around it is a constant such as `prose.step`.
 - What code has to find in the page is a function such as `closestPanelBody`.
+- What stands over the page spreads `overlayMark` on its element, so that
+  `shownOverlays` and `overlayOf` know it.
 
 Write styles in the file of their component, and in a `.styles.ts` beside it
 once several files share them. CSS for what a component does not render itself,
@@ -2075,15 +2135,19 @@ like, and what should move jumps.
 
 A custom property written by its name belongs to the files of one folder that
 start with the same word, such as `reading-*`. What more of them share is
-declared in a `.stylex.ts` file. The variables and state attributes of Base UI
-stay in `basic`, which passes measures on under names such as `popup.width`.
+declared in a `.stylex.ts` file, in an app as well. The variables and state
+attributes of Base UI stay in `basic`, which passes measures on under names such
+as `popup.width`.
 
 Export components from `index.ts` alone. A subpath is for a module that hosts
 load apart or without React. The source check at the root refuses imports that
-point up, and marks and variables that cross a boundary:
+point up, marks and variables that cross a boundary, styles handed to a
+component and a theme read past its tokens. The check of the package refuses
+types of the libraries behind the controls:
 
 ```sh
 node tooling/check-source-boundaries.mjs
+npm run check --workspace @flame/ui
 ```
 
 Then show the component in the [Lab](../../apps/web/lab/README.md#extend).

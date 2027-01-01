@@ -10,22 +10,11 @@ import { Tooltip } from "../basic/tooltip";
 import { ZoomControls, ZoomSurface } from "./zoom-surface";
 
 const styles = stylex.create({
-  panel: {
-    display: "flex",
-    flexDirection: "column",
-    containerType: "inline-size",
-    width: "min(92vw, 1400px)",
-    height: "min(85dvh, 900px)",
-    maxWidth: "none",
-    maxHeight: "none",
-    padding: 0,
-    overflow: "hidden",
-  },
+  header: { flexShrink: 0, containerType: "inline-size" },
   bar: {
     display: "grid",
     gridTemplateColumns: "1fr auto 1fr",
     alignItems: "center",
-    flexShrink: 0,
     gap: space.s1,
     padding: space.s2,
   },
@@ -61,34 +50,36 @@ function Figure({
       hand={hand}
       focusRef={focusRef}
       header={
-        <div {...stylex.props(styles.bar)}>
-          <Tooltip>
-            <ToggleButton
-              aria-label={labels.pan}
-              pressed={hand}
-              onPressedChange={setHand}
+        <div {...stylex.props(styles.header)}>
+          <div {...stylex.props(styles.bar)}>
+            <Tooltip>
+              <ToggleButton
+                aria-label={labels.pan}
+                pressed={hand}
+                onPressedChange={setHand}
+                variant="ghost"
+                isIconOnly
+                size="md"
+                {...stylex.props(styles.pan)}
+              >
+                <Icon glyph={Hand} />
+              </ToggleButton>
+              <Tooltip.Content>{labels.pan}</Tooltip.Content>
+            </Tooltip>
+            <div {...stylex.props(styles.zoom)}>
+              <ZoomControls labels={labels} />
+            </div>
+            <Tooltip.Button
+              aria-label={labels.close}
               variant="ghost"
               isIconOnly
               size="md"
-              {...stylex.props(styles.pan)}
+              onClick={onClose}
+              {...stylex.props(styles.close)}
             >
-              <Icon glyph={Hand} />
-            </ToggleButton>
-            <Tooltip.Content>{labels.pan}</Tooltip.Content>
-          </Tooltip>
-          <div {...stylex.props(styles.zoom)}>
-            <ZoomControls labels={labels} />
+              <Icon glyph={X} />
+            </Tooltip.Button>
           </div>
-          <Tooltip.Button
-            aria-label={labels.close}
-            variant="ghost"
-            isIconOnly
-            size="md"
-            onClick={onClose}
-            {...stylex.props(styles.close)}
-          >
-            <Icon glyph={X} />
-          </Tooltip.Button>
         </div>
       }
     >
@@ -105,7 +96,7 @@ export function FigureViewer(props: FigureViewerProps) {
       open={open}
       onOpenChange={setOpen}
       title={props.label}
-      styles={styles.panel}
+      kind="viewer"
       initialFocus={focusRef}
       trigger={
         <Tooltip.Button

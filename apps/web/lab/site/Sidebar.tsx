@@ -28,6 +28,7 @@ import { catalog } from "../catalog";
 import { messages } from "../messages";
 import { LAB_KINDS, localize, type LabShelf } from "../story";
 import { amend, follow, PageLink } from "./navigation";
+import { site } from "./site.stylex";
 
 export const SEARCH_KEYS = "Mod+K";
 
@@ -38,7 +39,7 @@ const styles = stylex.create({
     insetInlineStart: 0,
     display: "flex",
     flexDirection: "column",
-    width: "var(--site-sidebar)",
+    width: site.sidebar,
     paddingBlockStart: space.s4,
     paddingInline: space.s3,
     "--density-row-height": "30px",
@@ -76,9 +77,11 @@ function DisplayButton({ address }: { address: LabAddress }) {
   const change = (next: Partial<LabAddress>) => amend(addressURL({ ...address, ...next }));
   return (
     <Popover>
-      <Button isIconOnly size="sm" variant="ghost" aria-label={t("display")}>
-        <Icon glyph={SlidersHorizontal} />
-      </Button>
+      <Popover.Trigger>
+        <Button isIconOnly size="sm" variant="ghost" aria-label={t("display")}>
+          <Icon glyph={SlidersHorizontal} />
+        </Button>
+      </Popover.Trigger>
       <Popover.Content placement="bottom end" aria-label={t("display")}>
         <Popover.Dialog>
           <div {...stylex.props(styles.display)}>
@@ -141,8 +144,7 @@ export function Sidebar({ address, onSearch }: { address: LabAddress; onSearch()
         icon={ComponentIcon}
         active={!storyId}
         aria-current={storyId ? undefined : "page"}
-        nativeButton={false}
-        render={<a role="link" href={home} />}
+        href={home}
         onClick={(event) => follow(event, home)}
       >
         {t("title")}
@@ -174,8 +176,7 @@ export function Sidebar({ address, onSearch }: { address: LabAddress; onSearch()
                     key={story.id}
                     active={current}
                     aria-current={current ? "page" : undefined}
-                    nativeButton={false}
-                    render={<a role="link" href={href} />}
+                    href={href}
                     onClick={(event) => follow(event, href)}
                   >
                     {localize(story.title, locale)}

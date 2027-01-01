@@ -6,15 +6,15 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { FilePath, pathClips } from "../basic/file-path";
+import { FilePath } from "../basic/file-path";
 import { FileName, splitPath } from "../basic/file-name";
 import { FileIcon } from "../basic/file-icon";
 import { DiffStat } from "../basic/diff-stat";
 import { useHeadingTag } from "../heading-level";
 import { RecordButton, RecordGroup } from "../basic/records";
 import { color, layout, space, type, weight } from "../tokens.stylex";
-import { workspaceLabels } from "../workspace-labels";
-import { useClampedText } from "../basic/text-clipping";
+import { distinctPathSuffixes } from "../distinct-names";
+import { clipsText, useClampedText } from "../basic/text-clipping";
 import { Tooltip } from "../basic/tooltip";
 
 export interface DiffFileSummary {
@@ -162,7 +162,7 @@ export function DiffFileTooltip({
   return (
     <Tooltip
       canOpen={(button) =>
-        Boolean(previous || status || shortened) || pathClips(button)
+        Boolean(previous || status || shortened) || clipsText(button)
       }
     >
       {children}
@@ -235,7 +235,7 @@ export function DiffFileList({
   ref?: Ref<HTMLElement>;
 }) {
   // Git paths use slash separators. A root prefix preserves literal backslashes.
-  const directories = workspaceLabels(
+  const directories = distinctPathSuffixes(
     files.map(({ path }) => `/${parentDirectory(path)}`),
   );
   return (
@@ -282,7 +282,7 @@ export function DiffFileHeader({
     heading,
     file.path,
     Tag,
-    compact ? pathClips : undefined,
+    compact ? clipsText : undefined,
   );
   return (
     <div {...stylex.props(styles.heading)}>
@@ -313,11 +313,9 @@ export function DiffFileHeader({
         (folder || file.previous || file.status || countsLines(file)) && (
           <div {...stylex.props(styles.identity)}>
             {folder && (
-              <FilePath
-                variant="wrap"
-                path={folder}
-                className={stylex.props(styles.state, type.uiSm).className}
-              />
+              <span {...stylex.props(styles.state, type.uiSm)}>
+                <FilePath variant="wrap" path={folder} />
+              </span>
             )}
             <FileState file={file} />
           </div>

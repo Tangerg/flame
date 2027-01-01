@@ -39,7 +39,7 @@ export const zh: Record<string, string> = {
   "providers.test.quotaExhausted":
     "已达到订阅额度上限，请检查重置时间和超额扣费设置。",
   "providers.goBalance":
-    "为避免额度用尽后扣除余额，请在 OpenCode 控制台关闭「Use balance」。Go Teams 默认开启此选项。",
+    "为避免额度用尽后扣除余额，请在 OpenCode 控制台关闭“Use balance”。Go Teams 默认开启此选项。",
   "providers.minimaxCredits":
     "请使用 M Plan 订阅密钥（sk-cp-）。套餐额度用尽后，MiniMax 可能会扣除已购积分。",
   "providers.mimoKeys":

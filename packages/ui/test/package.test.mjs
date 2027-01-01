@@ -77,10 +77,30 @@ test("the packed UI and icons build in a project that has neither the host nor a
     "--no-fund",
   );
 
+  const typescript = import.meta.resolve("typescript/package.json");
+  const tsc = fileURLToPath(new URL("bin/tsc", typescript));
   await t.test("its types are complete", () => {
-    const typescript = import.meta.resolve("typescript/package.json");
-    run(process.execPath, fileURLToPath(new URL("bin/tsc", typescript)));
+    run(process.execPath, tsc);
   });
+
+  await t.test(
+    "its types name none of the libraries behind its controls",
+    () => {
+      const files = execFileSync(process.execPath, [tsc, "--listFilesOnly"], {
+        cwd: project,
+        encoding: "utf8",
+      }).split("\n");
+      const controls =
+        /node_modules\/(?:@base-ui|@floating-ui|@react-(?:aria|stately|types)|react-(?:aria|stately))/;
+      assert.ok(
+        files.some((file) => file.includes("@flame/ui/dist/index.d.ts")),
+      );
+      assert.deepEqual(
+        files.filter((file) => controls.test(file)),
+        [],
+      );
+    },
+  );
 
   await t.test("its code and styles are complete", async () => {
     const bundle = await rolldown({

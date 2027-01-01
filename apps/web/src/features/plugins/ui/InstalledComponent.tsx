@@ -24,7 +24,7 @@ import {
 } from "@flame/ui";
 import { RealmError } from "@frame/runtime/browser";
 import { iconGlyph } from "@/ui/icons/index";
-import { FailureDetails } from "@/ui/index";
+import { FailureDetails } from "@/ui/atoms/index";
 import { Waiting } from "@/ui/deferred";
 import { failureDiagnostics } from "@/lib/diagnostics";
 import type {
@@ -679,7 +679,6 @@ export function RenderingComponent(
     >,
 ) {
   const locale = useLocale();
-  const t = useT();
   const agent = useAgent();
   const openRequest = useOpenRequest();
   const notificationAccess = useNotifications();

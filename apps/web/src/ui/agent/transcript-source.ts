@@ -1,3 +1,4 @@
+import { closestReadingPassage } from "@flame/ui";
 import { quoteOccurrence } from "./quoted-range";
 
 export interface TranscriptSource {
@@ -8,31 +9,47 @@ export interface TranscriptSource {
   readonly occurrence?: number;
 }
 
-export const TRANSCRIPT_MESSAGE_ITEM = "data-transcript-message";
-export const TRANSCRIPT_TOOL_ITEM = "data-transcript-tool";
-export const TRANSCRIPT_SESSION = "data-transcript-session";
+const ITEM = { message: "data-transcript-message", tool: "data-transcript-tool" };
+const SESSION = "data-transcript-session";
 const CHILD_RUN = "data-transcript-child-run";
 
+/** Marks a part of a conversation with where it comes from. */
 export function transcriptSourceScope(sessionId: string, childRunId?: string) {
-  return { [TRANSCRIPT_SESSION]: sessionId, [CHILD_RUN]: childRunId };
+  return { [SESSION]: sessionId, [CHILD_RUN]: childRunId };
 }
 
-function nearest(node: Node, selector: string): Element | null {
+export function closestTranscriptSource(element: Element): HTMLElement | null {
+  return element.closest<HTMLElement>(`[${SESSION}]`);
+}
+
+/** Marks where a conversation shows an Item. */
+export function transcriptItemMarker(kind: TranscriptSource["kind"], itemId: string | undefined) {
+  return { [ITEM[kind]]: itemId };
+}
+
+export function transcriptItemIn(
+  place: Element,
+  { kind, itemId }: Pick<TranscriptSource, "kind" | "itemId">,
+) {
+  return place.querySelector<HTMLElement>(`[${ITEM[kind]}="${CSS.escape(itemId)}"]`);
+}
+
+// The words can be in a shadow tree, and what they belong to is around it.
+function around<T extends Element>(node: Node, find: (element: Element) => T | null): T | null {
   const element = node instanceof Element ? node : node.parentElement;
-  const match = element?.closest(selector);
+  const match = element && find(element);
   if (match) return match;
   const root = node.getRootNode();
-  return root instanceof ShadowRoot ? nearest(root.host, selector) : null;
+  return root instanceof ShadowRoot ? around(root.host, find) : null;
 }
 
-// Start Tab at the quoted block's own actions, even when the words are in a shadow tree.
+/** Starts Tab at the quoted block's own actions. */
 export function focusTranscriptPassage(node: Node) {
-  const target = nearest(
+  const target = around(
     node,
-    `[data-reading-focus="passage"][tabindex="-1"],[${TRANSCRIPT_SESSION}]`,
+    (element) => closestReadingPassage(element) ?? closestTranscriptSource(element),
   );
-  if (!(target instanceof HTMLElement)) return;
-  target.focus({ preventScroll: true });
+  target?.focus({ preventScroll: true });
   return target;
 }
 
@@ -40,20 +57,20 @@ export function transcriptSourceAt(
   kind: TranscriptSource["kind"],
   origin: Node | { range: StaticRange; text: string },
 ): TranscriptSource | undefined {
-  const attribute = kind === "message" ? TRANSCRIPT_MESSAGE_ITEM : TRANSCRIPT_TOOL_ITEM;
-  const selector = `[${attribute}]`;
-  const start = nearest(origin instanceof Node ? origin : origin.range.startContainer, selector);
-  const end = origin instanceof Node ? start : nearest(origin.range.endContainer, selector);
+  const attribute = ITEM[kind];
+  const itemAround = (node: Node) => around(node, (element) => element.closest(`[${attribute}]`));
+  const start = itemAround(origin instanceof Node ? origin : origin.range.startContainer);
+  const end = origin instanceof Node ? start : itemAround(origin.range.endContainer);
   const itemId = start?.getAttribute(attribute);
-  const scope = start?.closest(`[${TRANSCRIPT_SESSION}]`);
-  const sessionId = scope?.getAttribute(TRANSCRIPT_SESSION);
+  const scope = start && closestTranscriptSource(start);
+  const sessionId = scope?.getAttribute(SESSION);
   if (
     !itemId ||
     !sessionId ||
     !scope ||
     !end ||
     end.getAttribute(attribute) !== itemId ||
-    end.closest(`[${TRANSCRIPT_SESSION}]`) !== scope
+    closestTranscriptSource(end) !== scope
   ) {
     return;
   }
@@ -65,7 +82,7 @@ export function transcriptSourceAt(
   };
   if (!(origin instanceof Node)) {
     // A prompt can hold several text blocks from the same Item.
-    const message = scope.querySelector<HTMLElement>(`[${attribute}="${CSS.escape(itemId)}"]`);
+    const message = transcriptItemIn(scope, source);
     const occurrence = message && quoteOccurrence(message, origin.text, origin.range);
     if (occurrence && occurrence > 1) return { ...source, occurrence };
   }

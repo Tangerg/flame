@@ -1,15 +1,25 @@
 import { Popover as BasePopover } from "@base-ui/react/popover";
 import * as stylex from "@stylexjs/stylex";
 import {
-  Children,
-  isValidElement,
+  createContext,
+  use,
+  useImperativeHandle,
+  useRef,
   type ComponentPropsWithRef,
-  type ReactElement,
   type ReactNode,
+  type Ref,
+  type RefObject,
 } from "react";
 import { clsx } from "clsx";
 import { composeClassName } from "../class-name";
-import { besideTrigger, type Placement } from "./overlay-placement";
+import { handoffFocus } from "../focus";
+import { overlayMark } from "../overlays";
+import type {
+  OverlayFocus,
+  OverlayProps,
+  OverlayTriggerProps,
+} from "./overlay";
+import { besideTrigger, type OverlayPlacement } from "./overlay-placement";
 import {
   useHiddenPopupRelease,
   useHiddenRootRetirement,
@@ -18,6 +28,7 @@ import { controlStyles } from "../control.styles";
 import { overlayMotion } from "./overlay.styles";
 import { popup } from "./popup.stylex";
 import { OVERLAY_SURFACE } from "../control-surface";
+import { useSharedRef } from "../shared-ref";
 import { OverlayContent } from "../surface-context";
 import { fontSize, radius, space } from "../tokens.stylex";
 
@@ -49,65 +60,127 @@ const styles = stylex.create({
 // Long enough to cross the gap between the trigger and its popover.
 const HOVER_CLOSE_DELAY = 100;
 
-export type PopoverProps<Payload = unknown> =
-  BasePopover.Root.Props<Payload> & {
-    /** Also opens while the pointer rests on the trigger, leaving the focus alone. */
-    openOnHover?: boolean;
-    /** What a press of the trigger does in place of opening. */
-    onPress?: (trigger: HTMLElement) => void;
-  };
+interface PopoverParts {
+  trigger: RefObject<HTMLButtonElement | null>;
+  popup: RefObject<HTMLDivElement | null>;
+  close(): void;
+}
 
-function PopoverRoot<Payload = unknown>({
+const PartsContext = createContext<PopoverParts>({
+  trigger: { current: null },
+  popup: { current: null },
+  close() {},
+});
+
+export interface PopoverHandle {
+  /** Closes it for what its content leads to, with the focus on the trigger. */
+  leave(): void;
+}
+
+export interface PopoverProps extends OverlayProps {
+  handle?: Ref<PopoverHandle>;
+  /** Tells whether Escape did something inside, so that the popover stays. */
+  onEscape?(): boolean;
+  children: ReactNode;
+}
+
+/** `Popover.Trigger` holds the control that opens the `Popover.Content`. */
+function PopoverRoot({
+  open,
+  onOpenChange,
+  onOpenChangeComplete,
+  handle,
+  onEscape,
+  children,
+}: PopoverProps) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
+  const { actionsRef, ...retirement } = useHiddenRootRetirement<
+    BasePopover.Root.Actions,
+    BasePopover.Root.ChangeEventDetails
+  >({
+    open,
+    onOpenChange(next, details) {
+      if (!next && details.reason === "escape-key" && onEscape?.()) {
+        details.cancel();
+        return;
+      }
+      onOpenChange?.(next);
+    },
+  });
+  const close = () => actionsRef.current?.close();
+  useImperativeHandle(handle, () => ({
+    leave() {
+      if (popupRef.current) handoffFocus(popupRef.current, trigger.current);
+      actionsRef.current?.close();
+    },
+  }));
+  return (
+    <PartsContext value={{ trigger, popup: popupRef, close }}>
+      <BasePopover.Root
+        open={open}
+        actionsRef={actionsRef}
+        {...retirement}
+        onOpenChangeComplete={onOpenChangeComplete}
+      >
+        {children}
+      </BasePopover.Root>
+    </PartsContext>
+  );
+}
+
+export interface PopoverTriggerProps extends OverlayTriggerProps {
+  /** Also opens while the pointer rests on the control, without the focus. */
+  openOnHover?: boolean;
+  /** What a press of the control does in place of opening. */
+  onPress?(trigger: HTMLElement): void;
+}
+
+function PopoverTrigger({
+  ref,
   children,
   openOnHover,
   onPress,
   ...props
-}: PopoverProps<Payload>) {
-  const retirement = useHiddenRootRetirement(props);
+}: PopoverTriggerProps) {
+  const { trigger, close } = use(PartsContext);
+  const sharedRef = useSharedRef(trigger, ref);
   const pressed: Partial<BasePopover.Trigger.Props> | undefined = onPress && {
     "aria-haspopup": undefined,
     "aria-expanded": undefined,
     "aria-controls": undefined,
     onClick(event) {
       event.preventBaseUIHandler();
-      retirement.actionsRef.current?.close();
+      close();
       onPress(event.currentTarget);
     },
   };
   return (
-    <BasePopover.Root {...props} {...retirement}>
-      {typeof children === "function"
-        ? children
-        : Children.map(children, (child) =>
-            isValidElement(child) &&
-            child.type !== PopoverContent &&
-            child.type !== BasePopover.Trigger ? (
-              <BasePopover.Trigger
-                openOnHover={openOnHover}
-                closeDelay={openOnHover ? HOVER_CLOSE_DELAY : undefined}
-                {...pressed}
-                render={child as ReactElement<Record<string, unknown>>}
-              />
-            ) : (
-              child
-            ),
-          )}
-    </BasePopover.Root>
+    <BasePopover.Trigger
+      {...props}
+      ref={sharedRef}
+      openOnHover={openOnHover}
+      closeDelay={openOnHover ? HOVER_CLOSE_DELAY : undefined}
+      {...pressed}
+      render={children}
+    />
   );
 }
 
-type PositionerProps = BasePopover.Positioner.Props;
-
 export interface PopoverContentProps extends Omit<
-  ComponentPropsWithRef<typeof BasePopover.Popup>,
+  ComponentPropsWithRef<"div">,
   "children"
 > {
   children: ReactNode;
-  placement?: Placement;
-  anchor?: PositionerProps["anchor"];
+  placement?: OverlayPlacement;
+  /** The control it stands beside, for a popover without a trigger. */
+  anchor?: RefObject<HTMLElement | null>;
+  initialFocus?: OverlayFocus;
+  finalFocus?: OverlayFocus;
 }
 
 function PopoverContent({
+  ref,
   children,
   className,
   placement = "bottom",
@@ -116,11 +189,14 @@ function PopoverContent({
   ...props
 }: PopoverContentProps) {
   const { visible, portalRef } = useHiddenPopupRelease();
+  const sharedRef = useSharedRef(use(PartsContext).popup, ref);
   return (
     <BasePopover.Portal ref={portalRef}>
       <BasePopover.Positioner {...besideTrigger(placement)} anchor={anchor}>
         <BasePopover.Popup
+          ref={sharedRef}
           data-slot="popover"
+          {...overlayMark("dialog")}
           {...props}
           // A hidden owner cannot take focus back from its retired popup.
           finalFocus={visible ? finalFocus : false}
@@ -154,8 +230,7 @@ function PopoverDialog({ className, ...props }: ComponentPropsWithRef<"div">) {
 }
 
 export const Popover = Object.assign(PopoverRoot, {
-  /** For a trigger that is not a direct child or that needs a ref. */
-  Trigger: BasePopover.Trigger,
+  Trigger: PopoverTrigger,
   Content: PopoverContent,
   Dialog: PopoverDialog,
 });

@@ -287,7 +287,7 @@ export class TerminalScreen {
     }
   }
 
-  /** Takes the font and the colors of the place, at first and after a change. */
+  /** Takes the font and the colors of the place, now and after a change. */
   async #dress() {
     const { fonts } = this.#box.ownerDocument;
     const face = readFont(this.#box);

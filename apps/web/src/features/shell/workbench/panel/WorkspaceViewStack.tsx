@@ -16,7 +16,7 @@ import {
   FileBrowserContext,
   FileReaderViewContext,
   WorkspaceFolderContext,
-  fileBrowserCompanionAttribute,
+  fileBrowserCompanion,
   type FileBrowserControls,
   type WorkspaceFolderVisit,
 } from "@/features/workspace/public/fileBrowser";
@@ -231,7 +231,7 @@ export function WorkspaceViewStack({
             id={isBrowser ? browserRegion : undefined}
             shown={visible}
             {...dockViewMarker(addressable ? viewId : undefined)}
-            {...(companion ? { [fileBrowserCompanionAttribute]: "" } : {})}
+            {...(companion && fileBrowserCompanion)}
             {...stylex.props(
               sh.overlay,
               focusBar.surface,

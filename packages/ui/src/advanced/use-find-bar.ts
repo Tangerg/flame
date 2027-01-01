@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { availableFocusTarget } from "../focus";
+import { focusRegion } from "../basic/record-focus";
+import { availableFocusTarget, ownsFocus } from "../focus";
 
 export interface FindBarInput {
   readonly value: string;
@@ -80,16 +81,11 @@ export function useFindBar({
   function close() {
     const bar = ref.current;
     dismiss();
-    if (!opening || !bar) return;
-    const page = bar.ownerDocument;
-    const active = page.activeElement;
-    if (active && active !== page.body && !bar.contains(active)) return;
+    if (!opening || !bar || !ownsFocus(bar)) return;
     if (returnFocus) {
       returnFocus();
     } else if (!opening.restoreFocus()) {
-      bar
-        .closest<HTMLElement>('[role="region"]')
-        ?.focus({ preventScroll: true });
+      focusRegion(bar)?.focus({ preventScroll: true });
     }
   }
 

@@ -7,15 +7,7 @@ import {
 } from "../basic/choice-primitive";
 import { controlStyles } from "../control.styles";
 import { ItemHighlight } from "../basic/item-highlight";
-import {
-  color,
-  leading,
-  radius,
-  space,
-  surface,
-  type,
-  weight,
-} from "../tokens.stylex";
+import { color, leading, radius, space, type, weight } from "../tokens.stylex";
 
 const styles = stylex.create({
   root: {
@@ -49,15 +41,6 @@ const styles = stylex.create({
       default: "var(--cursor-interactive)",
       ':is([aria-disabled="true"])': "default",
     },
-  },
-  highlight: {
-    borderRadius: radius.row,
-    backgroundColor: surface.default,
-    // Forced colors drop the fill, and draw this outline instead.
-    outlineWidth: 2,
-    outlineStyle: "solid",
-    outlineColor: "transparent",
-    outlineOffset: -2,
   },
   label: {
     lineHeight: leading.snug,
@@ -134,7 +117,7 @@ function StatSwitchItem({
       {...stylex.props(styles.item, controlStyles.ringInside)}
     >
       {chosen.value === value && (
-        <ItemHighlight layoutId={chosen.layoutId} styles={styles.highlight} />
+        <ItemHighlight layoutId={chosen.layoutId} look="chosen" />
       )}
       <span {...stylex.props(styles.label, type.uiSm)}>{label}</span>
       <bdi {...stylex.props(type.displaySm, styles.figure)}>{children}</bdi>
