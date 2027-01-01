@@ -65,12 +65,11 @@ func (c *QueryCoordinator) ResultOrigins(ctx context.Context, ids []string, incl
 
 type ItemRecord struct {
 	transcript.Item
-	HistoryID     string
-	Position      ItemPosition
-	Revision      int64
-	Delivery      *InputRecord
-	Children      []identity.RunID
-	ThroughItemID identity.ItemID
+	HistoryID string
+	Position  ItemPosition
+	Revision  int64
+	Delivery  *InputRecord
+	Children  []identity.RunID
 }
 
 // Final reports that nothing changes the record any more.

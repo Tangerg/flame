@@ -121,8 +121,7 @@ type ItemBody struct {
 	// never asked.
 	Resolution *Resolution `json:"resolution,omitzero"`
 
-	ThroughItemID string   `json:"throughItemId,omitempty"`
-	Content       *Content `json:"content,omitzero"`
+	Content *Content `json:"content,omitzero"`
 }
 
 type ListItemsRequest struct {

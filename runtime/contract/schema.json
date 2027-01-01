@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.c36394bd80ddca917b71c7b77c4a6fad82b2795c188f8fefb461f35298edb2ba",
+  "protocolVersion": "flame.rpc.d542f98269ba537db959526e3c03bab31728a0d080de9adb48249ca59f141d2d",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -5854,9 +5854,6 @@
         "target": {
           "type": "string"
         },
-        "throughItemId": {
-          "type": "string"
-        },
         "title": {
           "type": "string"
         },
@@ -5886,7 +5883,6 @@
             "structured": false,
             "summary": false,
             "target": false,
-            "throughItemId": false,
             "title": false,
             "tool": false,
             "type": {
@@ -5908,7 +5904,6 @@
             "phase": false,
             "plan": false,
             "summary": false,
-            "throughItemId": false,
             "type": {
               "const": "tool"
             }
@@ -5938,7 +5933,6 @@
             "structured": false,
             "summary": false,
             "target": false,
-            "throughItemId": false,
             "title": false,
             "tool": false,
             "type": {
@@ -5968,7 +5962,6 @@
             "structured": false,
             "summary": false,
             "target": false,
-            "throughItemId": false,
             "title": false,
             "tool": false,
             "type": {
@@ -6007,7 +6000,6 @@
           },
           "required": [
             "summary",
-            "throughItemId",
             "type"
           ]
         },
@@ -6030,7 +6022,6 @@
             "structured": false,
             "summary": false,
             "target": false,
-            "throughItemId": false,
             "title": false,
             "tool": false,
             "type": {
@@ -6062,7 +6053,6 @@
             "structured": false,
             "summary": false,
             "target": false,
-            "throughItemId": false,
             "title": false,
             "tool": false,
             "type": {

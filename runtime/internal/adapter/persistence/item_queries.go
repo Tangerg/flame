@@ -29,12 +29,7 @@ func itemRecordSQL(columns string) string {
 	return `SELECT h.seq,h.revision,s.history_id,` + columns + `,
     COALESCE(i.seq,0),COALESCE(i.accepted_at,0),r.updated_at,r.outcome,` + inputEvidence + `,
     (SELECT json_group_array(child.run_id ORDER BY child.seq) FROM runs child
-     WHERE child.parent_run_id=h.run_id AND child.spawned_by_item_id=h.item_id),
-    CASE WHEN h.kind='compaction' THEN
-        (SELECT prior.item_id FROM history_items prior JOIN runs prior_run ON prior_run.run_id=prior.run_id
-         WHERE prior.session_id=h.session_id AND prior.seq<h.seq AND prior.kind!='reasoning'
-           AND (prior.run_id=h.run_id OR (r.parent_run_id IS NULL AND prior_run.parent_run_id IS NULL))
-         ORDER BY prior.seq DESC LIMIT 1) END
+     WHERE child.parent_run_id=h.run_id AND child.spawned_by_item_id=h.item_id)
     ` + storedTranscriptFrom + `
     JOIN sessions s ON s.id=h.session_id
     JOIN runs r ON r.run_id=h.run_id
@@ -206,7 +201,7 @@ func readItemRecord(row scanRow) (sessions.ItemRecord, error) {
 	var children string
 	values := []any{&out.Position.Ordinal, &out.Revision, &out.HistoryID}
 	values = append(values, stored.fields()...)
-	values = append(values, &stored.displayBody, &input.Sequence, &accepted, &updated, &input.Outcome, &input.Evidence, &children, &out.ThroughItemID)
+	values = append(values, &stored.displayBody, &input.Sequence, &accepted, &updated, &input.Outcome, &input.Evidence, &children)
 	if err := row.Scan(values...); err != nil {
 		return out, fmt.Errorf("persistence: scan item record %q: %w", stored.ItemID, err)
 	}

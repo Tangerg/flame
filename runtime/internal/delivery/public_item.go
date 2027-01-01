@@ -146,7 +146,7 @@ func (p itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord)
 		}
 	case transcript.CompactionBody:
 		out.Kind = protocol.ItemCompaction
-		body.Type, body.ThroughItemID, body.Summary = protocol.BodyCompaction, row.ThroughItemID.String(), stored.Summary
+		body.Type, body.Summary = protocol.BodyCompaction, stored.Summary
 	default:
 		return out, fmt.Errorf("delivery: item %q is not public", out.ID)
 	}
@@ -203,7 +203,7 @@ func itemEvidenceDigest(item protocol.Item) (string, error) {
 	case protocol.BodyPlanReview:
 		body.Plan, body.Resolution = b.Plan, b.Resolution
 	case protocol.BodyCompaction:
-		body.ThroughItemID, body.Summary = b.ThroughItemID, b.Summary
+		body.Summary = b.Summary
 	default:
 		return "", nil
 	}

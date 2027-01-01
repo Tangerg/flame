@@ -239,7 +239,10 @@ the same open request and Item.
   final input after plugin transforms even without an output reservation.
   [Compaction](../internal/adapter/run/compaction) checks the durable prefix
   before proposing a summary. Dispatch commits one compaction Item with
-  the number of original messages covered and any mandatory replay. The
+  the number of original messages covered and any mandatory replay.
+  The public Item shows the summary. A recent exchange can precede that
+  Item and still fall outside the summary. Archives retain the message
+  count and replay for restoration. The
   [model view](../internal/adapter/persistence/conversation_store.go) uses
   the latest retained root summary and the messages after its prefix.
   Original messages and terminal Run positions remain intact. A fork or

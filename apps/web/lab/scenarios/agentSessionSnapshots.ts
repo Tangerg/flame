@@ -1680,7 +1680,6 @@ const NARRATIVE_COMPACTION: Item = {
   finishedAt: "2026-07-31T08:02:00.000Z",
   body: {
     type: "compaction",
-    throughItemId: "item_n_question",
     summary: "Earlier tool output folded into a summary.",
   },
 };
