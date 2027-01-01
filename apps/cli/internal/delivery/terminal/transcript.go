@@ -105,7 +105,7 @@ func (t *transcriptView) toggleAll(action keymap.Action) entryDisclosure {
 		switch entry.disclosure(t.content.Layout().Width()) {
 		case disclosureFixed:
 			continue
-		case disclosureCollapsed:
+		case disclosureCollapsed, disclosureListed:
 			next = disclosureExpanded
 		}
 		entries = append(entries, id)
@@ -121,6 +121,7 @@ func (t *transcriptView) toggleAll(action keymap.Action) entryDisclosure {
 	if t.Focused() && slices.Contains(entries, t.selectedID()) {
 		t.revealSelected()
 	}
+	t.page.Folded()
 	return next
 }
 

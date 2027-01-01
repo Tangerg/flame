@@ -312,10 +312,12 @@ editor. If the user has already written a draft, keep the input in history.
   before each frame how many rows the conversation fills. Oolong keeps the
   scroll position. The page draws the transcript in fewer rows than the
   window has and leaves the rest free, so the end of a short turn can stand
-  above the bottom. While the reader follows the end, rows that fold leave
-  their space free instead of pulling the text down. A streamed reply takes
-  the view along until its start reaches the upper third. Every scroll
-  command goes through the page, because only it knows about the free rows.
+  above the bottom. While the reader follows the end, rows that fold on their
+  own leave their space free instead of pulling the text down. A fold that the
+  reader closes brings earlier rows back if it would leave the window empty.
+  A streamed reply takes the view along until its start reaches the upper
+  third. Every scroll command goes through the page, because only it knows
+  about the free rows.
   The transcript paints before the header and composer so the pinned
   prompt and remaining row count come from the same visible window.
   Opening the reader preserves the selected entry without scrolling the

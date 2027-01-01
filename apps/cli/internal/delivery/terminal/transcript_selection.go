@@ -18,6 +18,8 @@ type entryDisclosure uint8
 const (
 	disclosureFixed entryDisclosure = iota
 	disclosureCollapsed
+	// A group of tools lists its calls before it shows what they returned.
+	disclosureListed
 	disclosureExpanded
 	// Only a subagent's reply follows a short tail while it arrives. Search
 	// temporarily requires all rows.
@@ -51,6 +53,10 @@ func (t *transcriptView) handleGesture(g base.TranscriptGesture) {
 		room := entryWidth(width, entry.subagent.depth)
 		if row < tool.heading().HeightForWidth(room) {
 			t.toggleSelected()
+		} else if member := tool.memberAt(row, room); member >= 0 && tool.rows[member].expandable() {
+			tool.rows[member].expanded = !tool.rows[member].expanded
+			t.projectEntry(g.Block)
+			t.page.Folded()
 		} else if !tool.expanded && tool.hasLog() && t.openOutput != nil {
 			t.openOutput(entry)
 		}
@@ -163,11 +169,15 @@ func (t *transcriptView) setSelectedExpanded(expanded bool) bool {
 	next := disclosureCollapsed
 	if expanded {
 		next = disclosureExpanded
+		if tool, ok := t.selectedBlock().(*toolBlock); ok && tool.grouped() && !tool.expanded {
+			next = disclosureListed
+		}
 	}
 	id := t.selectedID()
 	if t.selectedDisclosure() != disclosureFixed && t.entries[id].setDisclosure(next) {
 		t.projectEntry(id)
 		t.revealSelected()
+		t.page.Folded()
 	}
 	return true
 }

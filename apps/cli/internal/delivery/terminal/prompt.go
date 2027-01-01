@@ -778,7 +778,7 @@ func (p *promptView) readingHints() []control.Hint {
 	}
 	if !searching {
 		switch t.selectedDisclosure() {
-		case disclosureCollapsed:
+		case disclosureCollapsed, disclosureListed:
 			read(base.Expand, "expand")
 		case disclosureExpanded:
 			// Nobody folds away the answer they came to read.

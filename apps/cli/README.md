@@ -377,6 +377,8 @@ written into the free rows below it. The text stays where it is until they
 are full, also when output folds. After that the conversation follows new
 output. A long reply stops with its first line in view so you can read it
 from the start. `Ctrl+End` takes you to the end and follows from there.
+If you fold so much that little is left below, earlier messages come back
+into view.
 When a prompt scrolls out of view, its first line stays in the header.
 Click it to return to the start of the turn.
 By default the conversation uses up to 120 columns. At 156 columns and
@@ -478,12 +480,17 @@ transcript, including hidden lines. A text selection takes precedence.
 Expand a tool to inspect its command, requested changes, search hits with
 source locations or the requested lines of a file. An expanded plan lists
 its steps, a delegation shows its instructions, and a failed call states the
-problem once. Adjacent reads and searches share a fold that names their
-targets, or counts them when the list is long. Press `v` for the full
-reader. It opens on what the call returned. A running or retained command
-opens at its output. Press `r` to switch to the arguments, times and
-complete result. If you edited a shell command before approving it, the
-reader shows the reviewed command above the original proposal. The request
+problem once.
+
+Adjacent reads and searches share a fold that names their targets, or counts
+them when the list is long. Open it to list the calls, each with a fold of its
+own. Click a call to see what it returned, or press `Right` again to open them
+all. A call that failed says why in the list.
+
+Press `v` for the full reader. It opens on what the call returned. A running or
+retained command opens at its output. Press `r` to switch to the arguments,
+times and complete result. If you edited a shell command before approving it,
+the reader shows the reviewed command above the original proposal. The request
 total includes any time spent waiting for approval. Pressing `F9` just after
 approval follows the output as soon as the command starts. If Runtime moves
 the command to the background, the open reader keeps following the same

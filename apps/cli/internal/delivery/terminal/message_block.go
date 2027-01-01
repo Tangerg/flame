@@ -3,7 +3,6 @@ package terminal
 import (
 	"cmp"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -253,20 +252,11 @@ func newMarkdownBlock(look reading.Look) *markdownBlock {
 	return &markdownBlock{Markdown: look.Markdown(), theme: look.Theme, details: disclosureExpanded}
 }
 
-var headingMark = regexp.MustCompile(`^#{1,6}[ \t]+`)
-
-func (m *markdownBlock) folded() text.Line {
-	line := text.Of(m.theme.Glyphs.Collapsed+" "+m.label(), m.theme.Muted)
-	if lines := strings.Count(strings.TrimSpace(m.Source()), "\n") + 1; m.Source() != "" {
-		line = append(line, text.Of("  "+countedNoun(lines, "line"), m.theme.Subtle)...)
-	}
-	return line
-}
-
-// label stands for the message while its body is out of view.
-func (m *markdownBlock) label() string {
-	first, _, _ := strings.Cut(strings.TrimSpace(m.Source()), "\n")
-	return reading.OneLine(headingMark.ReplaceAllString(first, ""))
+// folded names the message by its first line while its body is out of view.
+func (m *markdownBlock) folded(width int, hidden string) kit.Split {
+	label := text.Of(m.theme.Glyphs.Collapsed+" "+m.FirstLine(width-m.insetBody(width).Left), m.theme.Muted)
+	rest := text.Of("  "+hidden, m.theme.Subtle)
+	return kit.Split{Start: append(label.Truncate(max(1, width-rest.Width()), m.theme.Glyphs.Ellipsis), rest...)}
 }
 
 // foldReport leaves one line of a long reply that was written for another
@@ -297,11 +287,10 @@ func (m *markdownBlock) previewRows(width int) int {
 
 func (m *markdownBlock) view(width int) kit.Stack {
 	if m.details == disclosureCollapsed {
-		return kit.Stack{kit.Split{Start: m.folded(), Ellipsis: m.theme.Glyphs.Ellipsis}}
+		return kit.Stack{m.folded(width, countedNoun(strings.Count(strings.TrimSpace(m.Source()), "\n")+1, "line"))}
 	}
 	if rows := m.previewRows(width); rows > 0 {
-		label := fmt.Sprintf("%s %s · latest %d/%d rows", m.theme.Glyphs.Collapsed, m.label(), messagePreviewRows, rows)
-		return kit.Stack{kit.Split{Start: text.Of(label, m.theme.Muted), Ellipsis: m.theme.Glyphs.Ellipsis}, messageTail{body: m.insetBody(width), rows: rows}}
+		return kit.Stack{m.folded(width, fmt.Sprintf("latest %d/%d rows", messagePreviewRows, rows)), messageTail{body: m.insetBody(width), rows: rows}}
 	}
 	return kit.Stack{m.insetBody(width)}
 }

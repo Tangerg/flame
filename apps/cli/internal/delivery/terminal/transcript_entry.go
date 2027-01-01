@@ -148,12 +148,7 @@ func (e *transcriptEntry) foldState() entryDisclosure {
 	case *markdownBlock:
 		return block.details
 	case *toolBlock:
-		if block.expandable() {
-			if block.expanded {
-				return disclosureExpanded
-			}
-			return disclosureCollapsed
-		}
+		return block.foldState()
 	}
 	return disclosureFixed
 }
@@ -168,7 +163,7 @@ func (e *transcriptEntry) setDisclosure(next entryDisclosure) bool {
 	case *markdownBlock:
 		block.details = next
 	case *toolBlock:
-		block.expanded = next == disclosureExpanded
+		block.fold(next)
 	}
 	return true
 }

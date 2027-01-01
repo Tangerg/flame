@@ -58,6 +58,20 @@ func (m *Markdown) Source() string { return m.source }
 
 func (m *Markdown) Live() bool { return m.live }
 
+// FirstLine is what the document says in its first row at a width.
+func (m *Markdown) FirstLine(width int) string {
+	if m.doc == nil {
+		return ""
+	}
+	rows := m.doc.RowSequence(width)
+	for i := range rows.Len() {
+		if line := OneLine(rows.At(i).Content.String()); line != "" {
+			return line
+		}
+	}
+	return ""
+}
+
 // Err is what kept part of the document from being shown.
 func (m *Markdown) Err() error { return m.failed }
 

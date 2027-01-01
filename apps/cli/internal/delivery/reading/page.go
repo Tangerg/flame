@@ -162,17 +162,43 @@ func (p *Page) Waiting() bool { return p.waiting }
 // Shown ends a frame that was drawn in the window.
 func (p *Page) Shown(window image.Point) { p.size, p.at = window, nil }
 
+// least is how many rows the window shows at the end of the conversation.
+func (p *Page) least() int {
+	if opened, ok := p.openedTop(p.size); ok {
+		return p.rowsFrom(opened, p.size.X, p.size.Y)
+	}
+	return p.size.Y
+}
+
 // showFrom puts a row at the top of the window and leaves it there.
 func (p *Page) showFrom(row, width int) {
 	p.waiting = false
 	p.Content.Scroll().Reveal(row, math.MaxInt)
+	p.at = p.placeAt(row, width)
+}
+
+func (p *Page) placeAt(row, width int) *place {
 	for i := range p.Content.Len() {
 		rows := p.itemRows(i, width)
 		if row < rows {
-			p.at = &place{p.Content.ItemAt(i).ID(), row}
-			break
+			return &place{p.Content.ItemAt(i).ID(), row}
 		}
 		row -= rows
+	}
+	return nil
+}
+
+// Folded brings earlier rows back where the reader has folded so much that the
+// rest would leave the window empty.
+func (p *Page) Folded() {
+	top, known := p.top()
+	if !known || p.size.Y <= 0 || p.rowsFrom(top, p.size.X, p.size.Y) >= p.least() {
+		return
+	}
+	p.ToEnd()
+	if p.at == nil {
+		all := p.rowsFrom(place{item: p.Content.FirstBlock()}, p.size.X, math.MaxInt)
+		p.at = p.placeAt(max(0, all-p.size.Y), p.size.X)
 	}
 }
 
@@ -216,12 +242,8 @@ func (p *Page) By(rows int) {
 		p.Content.Scroll().By(rows)
 		return
 	}
-	least := p.size.Y
-	if opened, ok := p.openedTop(p.size); ok {
-		least = p.rowsFrom(opened, p.size.X, least)
-	}
 	switch left := p.rowsFrom(top, p.size.X, p.size.Y+rows+1) - rows; {
-	case left <= least:
+	case left <= p.least():
 		p.ToEnd()
 	case left > p.size.Y:
 		p.Content.Scroll().By(rows)

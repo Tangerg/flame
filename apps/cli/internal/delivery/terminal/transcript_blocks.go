@@ -77,13 +77,16 @@ func (t *transcriptView) placeTool(block conversation.Block, state transcriptEnt
 	groupable := groupableTool(*block.Tool)
 	if group := t.activeToolGroup; groupable && group != nil && group.runID == block.RunID {
 		index := group.block.add(*block.Tool)
+		group.block.rows[index].expanded = t.details
 		t.projectEntry(group.id)
 		return liveTool{toolEntry: group, index: index}, nil
 	}
 
 	t.sealToolGroup()
 	tool := newToolBlock(t.blockPresentation, *block.Tool)
-	tool.expanded = t.details
+	if t.details {
+		tool.fold(disclosureExpanded)
+	}
 	entry := &toolEntry{runID: block.RunID, block: tool}
 	if groupable {
 		state = liveEntry

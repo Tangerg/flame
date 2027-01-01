@@ -1389,6 +1389,14 @@ func TestInteractiveReaderStepsThroughTheSectionsOfAReply(t *testing.T) {
 	waitForVisibleTerminalText(t, s, "Switch over", "switch 01", "switch 09")
 	writeTerminalInput(t, s, "[")
 	waitForVisibleTerminalText(t, s, "Prepare", "prepare 09")
+
+	writeTerminalInput(t, s, "\x1b")
+	waitForVisibleTerminalText(t, s, "tab prompt", "Reading 2/2")
+	writeTerminalInput(t, s, "\x1b[6~\x1b[6~")
+	waitForVisibleTerminalText(t, s, "Clean up", "switch 09")
+	// A closed reply leaves room for the prompt above it.
+	writeTerminalInput(t, s, "\x1b[D")
+	waitForVisibleTerminalText(t, s, "❯ explain the rollout", "▸ Three parts.", "completed")
 	quitInteractiveSession(t, s)
 }
 
@@ -4061,6 +4069,15 @@ func TestInteractiveTerminalExpandsOnlyTheRequestedReadWindows(t *testing.T) {
 	if strings.Contains(strings.Join(collapsed.Rows(), "\n"), "_WINDOW") {
 		t.Fatal("collapsed reads exposed the file contents")
 	}
+	writeTerminalInput(t, session, "\x1b[C")
+	listed := strings.Join(waitForVisibleTerminalText(t, session, "▾ 2 reads", "right expand").Rows(), "\n")
+	if strings.Count(listed, "▸ Read notes.txt") != 2 || strings.Contains(listed, "_WINDOW") {
+		t.Fatalf("an open group did not list its closed reads:\n%s", listed)
+	}
+	writeTerminalInput(t, session, "\x1b[C")
+	waitForVisibleTerminalText(t, session, "FIRST_WINDOW", "LAST_WINDOW", "left collapse")
+	writeTerminalInput(t, session, "\x1b[D")
+	waitForVisibleTerminalText(t, session, "branch completed", "Read notes.txt", "right expand")
 	writeTerminalInput(t, session, "\x0f")
 	expanded := waitForVisibleTerminalText(t, session, "FIRST_WINDOW", "LAST_WINDOW")
 	visible := strings.Join(expanded.Rows(), "\n")

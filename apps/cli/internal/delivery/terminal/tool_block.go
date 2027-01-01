@@ -38,6 +38,8 @@ type toolRow struct {
 	label    string
 	sections []toolSection
 	body     kit.Stack
+	// expanded shows what this call of an open group returned.
+	expanded bool
 }
 
 // changes is what the call asked for in each file.
@@ -57,7 +59,8 @@ func (r *toolRow) expandable() bool {
 
 type toolBlock struct {
 	blockPresentation
-	rows        []toolRow
+	rows []toolRow
+	// expanded shows the details of a single call, or the calls of a group.
 	expanded    bool
 	wrapPreview bool
 	onChange    func()
@@ -141,6 +144,35 @@ func (t *toolBlock) expandable() bool {
 
 func (t *toolBlock) showingDetails() bool { return t.expanded && t.expandable() }
 
+func (t *toolBlock) grouped() bool { return len(t.rows) > 1 }
+
+func (t *toolBlock) foldState() entryDisclosure {
+	switch {
+	case !t.expandable():
+		return disclosureFixed
+	case !t.expanded:
+		return disclosureCollapsed
+	case t.grouped() && slices.ContainsFunc(t.rows, func(row toolRow) bool { return row.expandable() && !row.expanded }):
+		return disclosureListed
+	default:
+		return disclosureExpanded
+	}
+}
+
+func (t *toolBlock) fold(next entryDisclosure) {
+	t.expanded = next != disclosureCollapsed
+	for i := range t.rows {
+		t.rows[i].expanded = next == disclosureExpanded
+	}
+}
+
+// foldLike opens the calls that were open in an earlier view of the group.
+func (t *toolBlock) foldLike(before *toolBlock) {
+	for i := range min(len(t.rows), len(before.rows)) {
+		t.rows[i].expanded = before.rows[i].expanded
+	}
+}
+
 func (t *toolBlock) HeightForWidth(width int) int { return t.view(0).HeightForWidth(width) }
 func (t *toolBlock) Draw(view grid.View)          { t.view(0).Draw(view) }
 func (t *toolBlock) Rows(width int) []text.Row    { return t.view(0).Rows(width) }
@@ -166,7 +198,7 @@ func (t *toolBlock) view(replayed int) kit.Stack {
 // heading measures the same rows for drawing and for clicks on the fold.
 func (t *toolBlock) heading() kit.Disclosure {
 	var header toolHeader
-	if len(t.rows) == 1 {
+	if !t.grouped() {
 		row := &t.rows[0]
 		header = t.rowHeader(row)
 		if t.expanded && row.call.Builtin() == builtin.Shell && row.call.Command != "" {
@@ -189,18 +221,57 @@ func (t *toolBlock) heading() kit.Disclosure {
 }
 
 func (t *toolBlock) details() kit.Stack {
-	if len(t.rows) == 1 {
+	if !t.grouped() {
 		return t.rowDetails(&t.rows[0])
 	}
 	var details kit.Stack
 	for i := range t.rows {
-		if i > 0 && t.rows[i-1].expandable() {
+		if t.apart(i) {
 			details = append(details, kit.Gap(1))
 		}
-		row := &t.rows[i]
-		details = append(details, t.summary(t.rowHeader(row), true), kit.Indent{Body: t.rowDetails(row), Left: toolContentInset})
+		details = append(details, t.member(&t.rows[i], t.rows[i].expanded)...)
 	}
 	return details
+}
+
+// apart leaves a heading in its place when a click opens it.
+func (t *toolBlock) apart(index int) bool { return index > 0 && t.rows[index-1].expanded }
+
+// member is one call of an open group, with a fold of its own.
+func (t *toolBlock) member(row *toolRow, expanded bool) kit.Stack {
+	heading := kit.Disclosure{Theme: t.Theme, Summary: t.summary(t.rowHeader(row), true), Open: expanded}
+	if row.expandable() {
+		heading.Details = kit.Stack{}
+		if expanded {
+			heading.Details = t.rowDetails(row)
+		}
+	}
+	if !expanded && row.call.Status == conversation.ToolError {
+		return kit.Stack{heading, kit.Indent{Body: t.rowPreview(row, 0), Left: toolContentInset}}
+	}
+	return kit.Stack{heading}
+}
+
+// memberAt is the call of an open group whose heading has the given row, or -1.
+func (t *toolBlock) memberAt(row, width int) int {
+	if !t.grouped() || !t.expanded {
+		return -1
+	}
+	row -= t.heading().HeightForWidth(width)
+	width -= toolContentInset
+	for i := range t.rows {
+		if t.apart(i) {
+			row--
+		}
+		member := &t.rows[i]
+		if row >= 0 && row < t.member(member, false).HeightForWidth(width) {
+			return i
+		}
+		if row -= t.member(member, member.expanded).HeightForWidth(width); row < 0 {
+			return -1
+		}
+	}
+	return -1
 }
 
 func (t *toolBlock) rowDetails(row *toolRow) kit.Stack {
@@ -256,7 +327,7 @@ func (t *toolBlock) replayedRows(before *toolBlock) int {
 
 func (t *toolBlock) preview(replayed int) kit.Stack {
 	for i := range t.rows {
-		if len(t.rows) == 1 || t.rows[i].call.Status == conversation.ToolError {
+		if !t.grouped() || t.rows[i].call.Status == conversation.ToolError {
 			return t.rowPreview(&t.rows[i], replayed)
 		}
 	}
