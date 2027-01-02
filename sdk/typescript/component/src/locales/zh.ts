@@ -18,7 +18,7 @@ export const zh: Record<string, string> = {
   "common.retry": "重试",
   "common.loading": "正在加载…",
   "common.outOfDate": "无法重新读取，显示的可能不是最新内容。",
-  "common.kept.read": "无法读取本机草稿。请先重试再编辑。",
+  "common.kept.read": "无法读取本机保存的内容。请先重试再编辑。",
   "common.kept.write": "修改仅保留在当前页面。请在关闭前重试。",
   "common.kept.clear": "本机的旧记录未能清除，下次打开时可能再次出现。",
   "common.kept.changed": "本机保存的内容有变化。关闭页面后，这里的修改会丢失。",

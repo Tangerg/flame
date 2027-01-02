@@ -5,22 +5,18 @@ an installed Notifications settings pane. It has no backend. The Host alone
 produces settled root-run facts and owns OS permission, actual delivery and
 notification-click navigation. The package chooses focus policy, copy and sound.
 
-Both components use the package's one preference boundary. It retains the current
-`flame.completion-sound` and `flame.system-notifications` records, including their
-`{state: {<name>: boolean}, version: 0}` encoding. Sound defaults off and system
-notifications default on. Missing or malformed records use those defaults.
-Unexpected storage failures remain failures. Settings write only the chosen
-preference. The pane rereads both records after a save, on activation and
-when another window changes either record or clears storage. Settlement
-handling reads those same records directly.
+Both components read the two preferences from the installation's kept records.
+Sound defaults off and system notifications default on, also where a record is
+missing or cannot be read. The SDK keeps both components and every window on
+the same records.
 
-The settings pane offers a retry when stored preferences cannot be read.
-Saving a preference, checking permission and previewing a sound report
+The settings pane says when this device refuses to read or keep a preference
+and offers a retry. Checking permission and previewing a sound report
 errors at the affected setting. Each operation clears only its own error.
-The system notification switch
-reflects both the saved preference and the current OS authorization. An explicit
-enable action requests authorization in context. Returning to the window
-refreshes authorization so system settings changes appear in the switch.
+The system notification switch reflects both the saved preference and the
+current OS authorization. An explicit enable action requests authorization in
+context. Returning to the window refreshes authorization so system settings
+changes appear in the switch.
 The preview plays the same completion chime once without enabling it or
 sending a notification. It is available when the platform supports Web Audio.
 
@@ -40,4 +36,4 @@ the audio clock is suspended. Playback and release failures keep their causes.
 
 Rebuild the public component SDK and graphical Host together, then select the
 current package bytes. Notification preferences appear under General in
-Settings. Existing preference records keep their values.
+Settings.

@@ -20,7 +20,7 @@ export const ko: Record<string, string> = {
   "common.outOfDate":
     "다시 읽을 수 없어 표시된 내용이 최신이 아닐 수 있습니다.",
   "common.kept.read":
-    "이 기기의 초안을 읽을 수 없습니다. 편집하기 전에 다시 시도하세요.",
+    "이 기기에 저장된 내용을 읽을 수 없습니다. 편집하기 전에 다시 시도하세요.",
   "common.kept.write":
     "변경 사항은 현재 화면에만 남아 있습니다. 닫기 전에 다시 시도하세요.",
   "common.kept.clear":

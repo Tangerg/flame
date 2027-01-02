@@ -2,8 +2,6 @@ export const es: Record<string, string> = {
   "settings.completionSound": "Sonido de finalización",
   "settings.preview": "Probar sonido",
   "settings.previewFailed": "No se ha podido reproducir el sonido.",
-  "settings.readFailed":
-    "No se ha podido leer la configuración de notificaciones.",
   "settings.permissionFailed":
     "No se ha podido comprobar el permiso de notificaciones.",
   "settings.background": "Cuando Flame está en segundo plano",
@@ -24,5 +22,4 @@ export const es: Record<string, string> = {
   "notify.canceled.body": "La ejecución del agente se canceló.",
   "notify.unconfirmed.title": "{{product}} terminó la ejecución",
   "notify.unconfirmed.body": "El turno terminó con un resultado sin confirmar.",
-  "settings.failed": "No se pudo guardar este ajuste.",
 };

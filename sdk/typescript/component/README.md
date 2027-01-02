@@ -250,8 +250,9 @@ through `context.interaction`. Use `context.message` for the original message.
   the parsed value back. Another release may have written it, so return
   `undefined` from `parse` for unrecognized data. Use a functional update
   to change only the entries you own, including when confirming a command.
-  For many separately keyed drafts, `useKeptRecords(prefix, parse)` reads
-  and updates individual records under an installation-specific prefix.
+  For many separately keyed values, or one that several components of the
+  plugin share, `useKeptRecords(prefix, parse)` reads and updates individual
+  records under an installation-specific prefix.
   Render `<KeptStateNotice issues={[issue]} t={t} />` where the user works.
   A failed write stays in the open view. Retry checks for a different
   stored value before writing and leaves it alone if it has changed.

@@ -20,7 +20,7 @@ export const es: Record<string, string> = {
   "common.outOfDate":
     "No se pudo actualizar. Lo que ves puede estar desactualizado.",
   "common.kept.read":
-    "No se pueden leer los borradores de este dispositivo. Vuelve a intentarlo antes de editar.",
+    "No se puede leer lo guardado en este dispositivo. Vuelve a intentarlo antes de editar.",
   "common.kept.write":
     "Los cambios solo se conservan en esta vista. Vuelve a intentarlo antes de cerrarla.",
   "common.kept.clear":

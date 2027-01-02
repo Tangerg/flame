@@ -2,8 +2,6 @@ export const de: Record<string, string> = {
   "settings.completionSound": "Abschlusston",
   "settings.preview": "Probehören",
   "settings.previewFailed": "Der Ton konnte nicht abgespielt werden.",
-  "settings.readFailed":
-    "Die Benachrichtigungseinstellungen konnten nicht gelesen werden.",
   "settings.permissionFailed":
     "Die Berechtigung für Mitteilungen konnte nicht überprüft werden.",
   "settings.background": "Wenn Flame im Hintergrund ist",
@@ -25,5 +23,4 @@ export const de: Record<string, string> = {
   "notify.canceled.body": "Der Agentenlauf wurde abgebrochen.",
   "notify.unconfirmed.title": "{{product}} hat den Lauf beendet",
   "notify.unconfirmed.body": "Der Durchlauf endete mit unbestätigtem Ergebnis.",
-  "settings.failed": "Diese Einstellung wurde nicht gespeichert.",
 };

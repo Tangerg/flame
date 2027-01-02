@@ -461,7 +461,6 @@ export const es = {
   "revision.tools": "Vista previa y comprobaciones",
   "viewed.done": "Visto",
   "viewed.pending": "Por ver",
-  "viewed.failed": "No se pudo guardar el estado de lectura.",
   "link.open": "Abrir",
   "link.openNamed": "Abrir {{title}}",
   "link.descriptionUnavailable":

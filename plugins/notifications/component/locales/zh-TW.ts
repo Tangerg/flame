@@ -2,7 +2,6 @@ export const zhTW: Record<string, string> = {
   "settings.completionSound": "完成提示音",
   "settings.preview": "試聽",
   "settings.previewFailed": "無法播放提示音。",
-  "settings.readFailed": "無法讀取通知設定。",
   "settings.permissionFailed": "無法確認通知權限。",
   "settings.background": "Flame 在背景時",
   "settings.notifications": "系統通知",
@@ -20,5 +19,4 @@ export const zhTW: Record<string, string> = {
   "notify.canceled.body": "代理執行已取消。",
   "notify.unconfirmed.title": "{{product}} 執行已結束",
   "notify.unconfirmed.body": "本輪已結束，結果未確認。",
-  "settings.failed": "這項設定未儲存。",
 };

@@ -1,69 +1,28 @@
-export interface Preferences {
-  completionSound: boolean;
-  systemNotifications: boolean;
-}
+import { useKeptRecords, type ComponentContext } from "@flame/component-sdk";
 
-const records = {
-  completionSound: { key: "flame.completion-sound", initial: false },
-  systemNotifications: { key: "flame.system-notifications", initial: true },
-} as const;
+const initial = { completionSound: false, systemNotifications: true };
 
-function read(name: keyof Preferences): boolean {
-  const record = records[name];
-  const text = localStorage.getItem(record.key);
-  if (text === null) return record.initial;
-  let stored: unknown;
-  try {
-    stored = JSON.parse(text);
-  } catch (error) {
-    if (!(error instanceof SyntaxError)) throw error;
-    console.warn(`[notifications] invalid ${record.key} preference`);
-    return record.initial;
-  }
-  if (
-    typeof stored === "object" &&
-    stored !== null &&
-    "version" in stored &&
-    stored.version === 0 &&
-    "state" in stored &&
-    typeof stored.state === "object" &&
-    stored.state !== null &&
-    name in stored.state
-  ) {
-    const value = (stored.state as Record<string, unknown>)[name];
-    if (typeof value === "boolean") return value;
-  }
-  console.warn(`[notifications] invalid ${record.key} preference`);
-  return record.initial;
-}
+export type Preferences = typeof initial;
 
-export function readPreferences(): Preferences {
-  return {
-    completionSound: read("completionSound"),
-    systemNotifications: read("systemNotifications"),
-  };
-}
-
-export function subscribePreferences(refresh: () => void) {
-  function changed(event: StorageEvent) {
-    if (
-      (event.key === null ||
-        Object.values(records).some(({ key }) => key === event.key)) &&
-      event.storageArea === localStorage
-    ) {
-      refresh();
-    }
-  }
-  window.addEventListener("storage", changed);
-  return () => window.removeEventListener("storage", changed);
-}
-
-export function writePreference(name: keyof Preferences, value: boolean): void {
-  if (typeof value !== "boolean") {
-    throw new Error("Notification preferences require boolean values.");
-  }
-  localStorage.setItem(
-    records[name].key,
-    JSON.stringify({ state: { [name]: value }, version: 0 }),
+/** What the settings write and the announcements follow. */
+export function usePreferences({
+  component: { installationId },
+}: Pick<ComponentContext, "component">) {
+  const kept = useKeptRecords(
+    `flame.notifications.${installationId}.`,
+    (value) => (typeof value === "boolean" ? value : undefined),
   );
+  const completionSound = kept.get("completionSound");
+  const systemNotifications = kept.get("systemNotifications");
+  return {
+    preferences: {
+      completionSound: completionSound.value ?? initial.completionSound,
+      systemNotifications:
+        systemNotifications.value ?? initial.systemNotifications,
+    },
+    issues: [systemNotifications.issue, completionSound.issue],
+    choose(name: keyof Preferences, value: boolean) {
+      kept.update(name, () => value);
+    },
+  };
 }

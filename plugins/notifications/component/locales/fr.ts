@@ -2,7 +2,6 @@ export const fr: Record<string, string> = {
   "settings.completionSound": "Son de fin",
   "settings.preview": "Écouter",
   "settings.previewFailed": "Impossible de lire le son.",
-  "settings.readFailed": "Impossible de lire les paramètres de notification.",
   "settings.permissionFailed":
     "Impossible de vérifier l’autorisation des notifications.",
   "settings.background": "Quand Flame est en arrière-plan",
@@ -25,5 +24,4 @@ export const fr: Record<string, string> = {
   "notify.unconfirmed.title": "{{product}} a terminé l’exécution",
   "notify.unconfirmed.body":
     "Le tour s’est terminé avec un résultat non confirmé.",
-  "settings.failed": "Impossible d’enregistrer ce réglage.",
 };

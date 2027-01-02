@@ -448,7 +448,6 @@ export const ja = {
   "revision.tools": "プレビューとチェック",
   "viewed.done": "確認済み",
   "viewed.pending": "未確認",
-  "viewed.failed": "確認状態を保存できませんでした。",
   "link.open": "開く",
   "link.openNamed": "{{title}}を開く",
   "link.descriptionUnavailable": "文書のプレビューを読み込めませんでした",

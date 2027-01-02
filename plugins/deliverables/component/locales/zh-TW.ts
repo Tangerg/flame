@@ -416,7 +416,6 @@ export const zhTW = {
   "revision.tools": "預覽與檢查",
   "viewed.done": "已查看",
   "viewed.pending": "待查看",
-  "viewed.failed": "無法儲存查看狀態。",
   "link.open": "開啟",
   "link.openNamed": "開啟 {{title}}",
   "link.descriptionUnavailable": "暫時無法讀取文件預覽",

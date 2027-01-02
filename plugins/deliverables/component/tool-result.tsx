@@ -19,7 +19,7 @@ import { catalogs } from "./catalogs";
 import type { MethodOutputs } from "./methods.generated";
 import { bindDeliverableOperations } from "./operations";
 import { DELIVERABLES_VIEW, encodeTarget } from "./targets";
-import { useViewedRevision } from "./viewed-revision";
+import { useViewedRevisions } from "./viewed-revisions";
 import { producedRevision } from "./produced-revision";
 
 /** A result this card cannot read is left to the host's default rendering. */
@@ -74,10 +74,7 @@ export function DeliverableResult({
     return () => attempt.abort();
   }, [context, current, produced, setDescription, visible]);
   const document = current?.value;
-  const { viewed } = useViewedRevision(
-    context,
-    document ? produced.id : undefined,
-  );
+  const { viewed } = useViewedRevisions(context).get(produced.id);
   const format = t(`format.${produced.format}`);
   const { views } = context;
   const open =

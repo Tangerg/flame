@@ -450,7 +450,6 @@ export const en = {
   "revision.tools": "Preview and checks",
   "viewed.done": "Viewed",
   "viewed.pending": "To view",
-  "viewed.failed": "Couldn’t save the viewed state.",
   "link.open": "Open",
   "link.openNamed": "Open {{title}}",
   "link.descriptionUnavailable": "Couldn’t read the document description",

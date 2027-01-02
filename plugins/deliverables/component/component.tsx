@@ -66,7 +66,7 @@ import {
   useRenderSelection,
 } from "./evidence";
 import { useDocumentDraft } from "./draft-storage";
-import { useViewedRevision } from "./viewed-revision";
+import { useViewedRevisions } from "./viewed-revisions";
 
 export { DeliverableResult } from "./tool-result";
 export { DeliverableReviews } from "./reviews";
@@ -219,12 +219,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
           {document.revision.format !== "pdf" && (
             <ResearchReference state={state} document={document} t={t} />
           )}
-          <ViewedRevision
-            key={document.revision.id}
-            state={state}
-            document={document}
-            t={t}
-          />
+          <ViewedRevision state={state} document={document} t={t} />
           <MoreMenu label={t("more")}>
             <MoreMenu.Item
               icon={Copy}
@@ -533,33 +528,21 @@ function ViewedRevision({
   document: DocumentRead;
   t: ReturnType<typeof useTranslator>;
 }) {
-  const { viewed, setViewed } = useViewedRevision(
-    state.context,
-    document.revision.id,
-  );
-  const [error, setError] = useState<unknown>();
+  const revisions = useViewedRevisions(state.context);
+  const revision = document.revision.id;
+  const { viewed, issue } = revisions.get(revision);
   if (viewed === undefined) return null;
   return (
     <>
       <Checkbox
         checked={viewed}
         onCheckedChange={(checked) => {
-          if (state.signal.aborted) return;
-          try {
-            setViewed(checked);
-            setError(undefined);
-          } catch (failure) {
-            setError(failure);
-          }
+          if (!state.signal.aborted) revisions.mark(revision, checked);
         }}
       >
         {t("viewed.done")}
       </Checkbox>
-      {error !== undefined && (
-        <Notice status="warning">
-          {t("viewed.failed")} {failureText(error, t)}
-        </Notice>
-      )}
+      <KeptStateNotice issues={[issue]} t={t} />
     </>
   );
 }

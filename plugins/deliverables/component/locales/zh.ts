@@ -414,7 +414,6 @@ export const zh = {
   "revision.tools": "预览与检查",
   "viewed.done": "已查看",
   "viewed.pending": "待查看",
-  "viewed.failed": "无法保存查看状态。",
   "link.open": "打开",
   "link.openNamed": "打开 {{title}}",
   "link.descriptionUnavailable": "暂时无法读取文档预览",

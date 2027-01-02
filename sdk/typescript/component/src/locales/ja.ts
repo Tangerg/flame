@@ -20,7 +20,7 @@ export const ja: Record<string, string> = {
   "common.outOfDate":
     "再読み込みできませんでした。表示内容が最新でない可能性があります。",
   "common.kept.read":
-    "この端末の下書きを読み込めません。編集する前にもう一度お試しください。",
+    "この端末に保存した内容を読み込めません。編集する前にもう一度お試しください。",
   "common.kept.write":
     "変更はこの画面にのみ残っています。閉じる前にもう一度お試しください。",
   "common.kept.clear":

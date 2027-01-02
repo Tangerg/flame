@@ -20,7 +20,7 @@ export const fr: Record<string, string> = {
   "common.outOfDate":
     "Actualisation impossible. Ces informations ne sont peut-être plus à jour.",
   "common.kept.read":
-    "Impossible de lire les brouillons sur cet appareil. Réessayez avant de les modifier.",
+    "Impossible de lire ce qui est enregistré sur cet appareil. Réessayez avant de modifier.",
   "common.kept.write":
     "Vos modifications restent uniquement dans cette vue. Réessayez avant de la fermer.",
   "common.kept.clear":

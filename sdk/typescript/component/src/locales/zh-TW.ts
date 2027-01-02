@@ -18,7 +18,7 @@ export const zhTW: Record<string, string> = {
   "common.retry": "重試",
   "common.loading": "正在載入…",
   "common.outOfDate": "無法重新讀取，顯示的可能不是最新內容。",
-  "common.kept.read": "無法讀取本機草稿。請先重試再編輯。",
+  "common.kept.read": "無法讀取本機儲存的內容。請先重試再編輯。",
   "common.kept.write": "修改僅保留在目前頁面。請在關閉前重試。",
   "common.kept.clear": "無法清除本機的舊記錄，下次開啟時可能會再次顯示。",
   "common.kept.changed":

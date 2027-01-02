@@ -445,7 +445,6 @@ export const ko = {
   "revision.tools": "미리보기 및 검사",
   "viewed.done": "확인함",
   "viewed.pending": "미확인",
-  "viewed.failed": "확인 상태를 저장할 수 없습니다.",
   "link.open": "열기",
   "link.openNamed": "{{title}} 열기",
   "link.descriptionUnavailable": "문서 미리보기를 읽지 못했습니다",

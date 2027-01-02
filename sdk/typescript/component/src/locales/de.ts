@@ -20,7 +20,7 @@ export const de: Record<string, string> = {
   "common.outOfDate":
     "Aktualisierung fehlgeschlagen. Die Angaben sind möglicherweise veraltet.",
   "common.kept.read":
-    "Die Entwürfe auf diesem Gerät lassen sich nicht lesen. Versuche es vor dem Bearbeiten erneut.",
+    "Das auf diesem Gerät Gespeicherte lässt sich nicht lesen. Versuche es vor dem Bearbeiten erneut.",
   "common.kept.write":
     "Die Änderungen bleiben nur in dieser Ansicht erhalten. Versuche es vor dem Schließen erneut.",
   "common.kept.clear":

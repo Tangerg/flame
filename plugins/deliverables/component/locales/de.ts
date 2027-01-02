@@ -462,7 +462,6 @@ export const de = {
   "revision.tools": "Vorschau und Prüfungen",
   "viewed.done": "Angesehen",
   "viewed.pending": "Noch anzusehen",
-  "viewed.failed": "Der Lesestatus konnte nicht gespeichert werden.",
   "link.open": "Öffnen",
   "link.openNamed": "{{title}} öffnen",
   "link.descriptionUnavailable": "Dokumentvorschau konnte nicht geladen werden",

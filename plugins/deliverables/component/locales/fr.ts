@@ -465,7 +465,6 @@ export const fr = {
   "revision.tools": "Aperçu et vérifications",
   "viewed.done": "Consulté",
   "viewed.pending": "À consulter",
-  "viewed.failed": "Impossible d’enregistrer l’état de consultation.",
   "link.open": "Ouvrir",
   "link.openNamed": "Ouvrir {{title}}",
   "link.descriptionUnavailable": "Impossible de charger l’aperçu du document",

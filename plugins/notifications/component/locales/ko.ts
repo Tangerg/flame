@@ -2,7 +2,6 @@ export const ko: Record<string, string> = {
   "settings.completionSound": "완료 소리",
   "settings.preview": "미리 듣기",
   "settings.previewFailed": "알림음을 재생할 수 없습니다.",
-  "settings.readFailed": "알림 설정을 불러올 수 없습니다.",
   "settings.permissionFailed": "알림 권한을 확인할 수 없습니다.",
   "settings.background": "Flame이 백그라운드에 있을 때",
   "settings.notifications": "시스템 알림",
@@ -22,5 +21,4 @@ export const ko: Record<string, string> = {
   "notify.canceled.body": "에이전트 실행이 취소되었습니다.",
   "notify.unconfirmed.title": "{{product}} 실행 종료",
   "notify.unconfirmed.body": "턴이 종료되었습니다. 결과는 미확인 상태입니다.",
-  "settings.failed": "이 설정을 저장하지 못했습니다.",
 };
