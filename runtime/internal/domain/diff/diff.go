@@ -39,28 +39,11 @@ type PatchFile struct {
 	Fragments []string
 }
 
-type RowType string
-
-const (
-	RowHunk    RowType = "hunk"
-	RowContext RowType = "context"
-	RowAdded   RowType = "added"
-	RowDeleted RowType = "deleted"
-)
-
-type Row struct {
-	Type      RowType
-	Text      string
-	LeftLine  int
-	RightLine int
-	NoNewline bool
-}
-
 type File struct {
+	// Patch is the unified diff of a displayable text file.
 	Patch                 string
 	LeftLines, RightLines int
 	Change
-	Rows []Row
 }
 
 type BaselineType string
@@ -103,7 +86,6 @@ const (
 
 type Budget struct {
 	Files int
-	Rows  int
 	Bytes int
 }
 

@@ -11,6 +11,7 @@ import (
 )
 
 const (
+	diffFileHeader  = "diff --git "
 	rawChangeFields = 5
 	numstatFields   = 3
 )

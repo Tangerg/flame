@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -394,4 +395,43 @@ func TestWorkspaceGitDiffProjectsTypeChangesAsOneFile(t *testing.T) {
 	if len(unified.Files) != 1 || strings.Count(unified.Files[0].Text, "diff --git ") != 2 {
 		t.Fatalf("type change lost a file fragment: %+v", unified)
 	}
+}
+
+func TestWorkspaceDiffCountsOnlyRowsSelectedForDisplay(t *testing.T) {
+	root, git := taskWorktreeTestRepository(t)
+	note := filepath.Join(root, "note.txt")
+	if err := os.WriteFile(note, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "note.txt")
+	git("commit", "--quiet", "-m", "old note")
+	if err := os.WriteFile(note, []byte("new"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	const lines = 1_000_001
+	if err := os.WriteFile(filepath.Join(root, "data.csv"), bytes.Repeat([]byte("1\n"), lines), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := poMCPOpen(t, testRuntimeConfig(t))
+	list := r.changes(root, protocol.CompareAll)
+	if len(list.Data) != 2 || list.Data[0].AddedLines == nil || *list.Data[0].AddedLines != lines || list.Data[1].Path != "note.txt" {
+		t.Fatalf("changes beside a large file = %+v", list.Data)
+	}
+	request := protocol.GetDiffRequest{WorkspaceID: list.Comparison.WorkspaceID, Revision: list.Comparison.Revision, Mode: list.Comparison.Mode, Format: protocol.DiffFormatSummary}
+	summary := r.must(delivery.WorkspaceDiffGet, request, "").(*protocol.Diff)
+	if !reflect.DeepEqual(diffChanges(summary), list.Data) {
+		t.Fatalf("diff summary lost file identity: %+v", summary)
+	}
+	request.Format = protocol.DiffFormatRows
+	request.ChangeIDs = []string{list.Data[1].ID}
+	view := r.must(delivery.WorkspaceDiffGet, request, "").(*protocol.Diff)
+	want := []protocol.DiffRow{
+		{Kind: protocol.DiffRowDeleted, LeftLine: 1, Text: "old", NoNewline: true},
+		{Kind: protocol.DiffRowAdded, RightLine: 1, Text: "new", NoNewline: true},
+	}
+	if len(view.Files) != 1 || view.Files[0].Change.ID != list.Data[1].ID || len(view.Files[0].Rows) != 3 || !slices.Equal(view.Files[0].Rows[1:], want) {
+		t.Fatalf("selected note lost its last lines: %+v", view.Files)
+	}
+	request.ChangeIDs = nil
+	r.mustFail(delivery.WorkspaceDiffGet, request, "", protocol.ErrInvalidParams)
 }

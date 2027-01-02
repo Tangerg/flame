@@ -225,9 +225,15 @@ func (c treeComparison) compare(budget diff.Budget) (diff.Result, error) {
 	if err != nil {
 		return result, err
 	}
-	result.Files, err = parseUnifiedDiff(summary, budget)
-	if err != nil {
-		return result, err
+	result.Files = make([]diff.File, len(summary))
+	for index, change := range summary {
+		file := &result.Files[index]
+		file.Change = change.Change
+		patch := strings.Join(change.Fragments, "")
+		file.NonUTF8Patch = !utf8.ValidString(patch)
+		if !file.Binary && !file.NonUTF8Patch {
+			file.Patch = patch
+		}
 	}
 	if err := c.attachDigests(result.Files, summary, budget.Bytes); err != nil {
 		return result, err

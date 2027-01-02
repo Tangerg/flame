@@ -979,6 +979,11 @@ changes in the selected directory. It can report local work even when
 the patch exceeds the display limits. Staging a change and reversing
 it on disk still counts as local work.
 
+The one-million-row limit applies to the files selected for a rows
+response. A large change outside that selection does not prevent
+review of another file. File and byte limits still apply to the
+comparison as a whole.
+
 A comparison names an untracked repository inside the working tree by its
 folder, with the diff reason `repository`. Its files belong to that repository.
 A handoff of a task worktree still refuses it, because no patch can carry it.

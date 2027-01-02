@@ -10,7 +10,6 @@ import (
 
 const (
 	maxWorkspaceDiffFiles = 10_000
-	maxWorkspaceDiffRows  = 1_000_000
 	maxWorkspaceDiffBytes = 64 << 20
 )
 
@@ -71,7 +70,7 @@ func (v *VCS) Status(ctx context.Context, workspaceID string) (*Status, error) {
 
 func (v *VCS) Compare(ctx context.Context, workspaceID string, mode diff.Mode) (*Comparison, error) {
 	return v.observe(ctx, workspaceID, func(ctx context.Context, dir string, checkout Checkout) (*Comparison, error) {
-		result, err := v.git.Compare(ctx, dir, checkout.Head, mode, diff.Budget{Files: maxWorkspaceDiffFiles, Rows: maxWorkspaceDiffRows, Bytes: maxWorkspaceDiffBytes})
+		result, err := v.git.Compare(ctx, dir, checkout.Head, mode, diff.Budget{Files: maxWorkspaceDiffFiles, Bytes: maxWorkspaceDiffBytes})
 		return &Comparison{Checkout: checkout, Result: result}, err
 	})
 }

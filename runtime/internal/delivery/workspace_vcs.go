@@ -19,9 +19,6 @@ var comparisonModes = wireVocabulary[diff.Mode, protocol.ComparisonMode]{
 var changeKinds = wireVocabulary[diff.Status, protocol.ChangeKind]{
 	{diff.StatusAdded, protocol.ChangeAdded}, {diff.StatusModified, protocol.ChangeModified}, {diff.StatusDeleted, protocol.ChangeDeleted}, {diff.StatusRenamed, protocol.ChangeRenamed}, {diff.StatusUntracked, protocol.ChangeUntracked}, {diff.StatusConflict, protocol.ChangeConflict},
 }
-var rowKinds = wireVocabulary[diff.RowType, protocol.DiffRowKind]{
-	{diff.RowHunk, protocol.DiffRowHunk}, {diff.RowContext, protocol.DiffRowContext}, {diff.RowAdded, protocol.DiffRowAdded}, {diff.RowDeleted, protocol.DiffRowDeleted},
-}
 
 func (h *handler) comparison(ctx context.Context, directory string, mode protocol.ComparisonMode) (protocol.Comparison, *workspace.Comparison, error) {
 	kind, ok := comparisonModes.domain(mode)
@@ -206,6 +203,7 @@ func (h *handler) GetDiff(ctx context.Context, in protocol.GetDiffRequest) (*pro
 		wanted[id] = true
 	}
 	out := &protocol.Diff{Comparison: comparison, Format: in.Format, Files: []protocol.DiffFile{}}
+	remaining := maxDiffRows
 	for _, file := range files {
 		change := presentChange(comparison, file.Change)
 		if in.ChangeIDs != nil && !wanted[change.ID] {
@@ -228,12 +226,14 @@ func (h *handler) GetDiff(ctx context.Context, in protocol.GetDiffRequest) (*pro
 			value.Reason = protocol.DiffReasonEmpty
 		case in.Format == protocol.DiffFormatUnified:
 			value.Text = file.Patch
-		case len(file.Rows) == 0:
-			value.Reason = protocol.DiffReasonEmpty
 		default:
-			value.Rows = make([]protocol.DiffRow, len(file.Rows))
-			for i, row := range file.Rows {
-				value.Rows[i] = protocol.DiffRow{Kind: rowKinds.mustWire(row.Type), LeftLine: row.LeftLine, RightLine: row.RightLine, Text: row.Text, NoNewline: row.NoNewline}
+			value.Rows, err = presentDiffRows(file.Patch, remaining)
+			if err != nil {
+				return nil, err
+			}
+			remaining -= len(value.Rows)
+			if len(value.Rows) == 0 {
+				value.Reason = protocol.DiffReasonEmpty
 			}
 		}
 		out.Files = append(out.Files, value)
