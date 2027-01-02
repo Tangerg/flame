@@ -61,48 +61,36 @@ func (i *interactionSession) publishWaitingBoundary() bool {
 	})
 }
 
-func (i *interactionSession) verifyWaitingCheckpoint(checkpoint runs.ExecutorCheckpoint) error {
-	i.state.mu.Lock()
-	defer i.state.mu.Unlock()
-	if i.state.phase == interactionFinished || i.state.process == nil {
+// The caller holds state.mu through the check and any change of owner.
+func (i *interactionSession) requireWaiting(checkpoint runs.ExecutorCheckpoint) error {
+	switch {
+	case i.state.phase == interactionFinished || i.state.process == nil || i.lifetime.releasing.Err() != nil:
 		return runs.ErrExecutorNotLive
-	}
-	if !i.state.waitingCheckpoint.Equal(checkpoint) {
+	case i.state.boundary != interactionBoundaryWaiting || i.state.observer != nil:
+		return runs.ErrExecutionClaimed
+	case !i.state.waitingCheckpoint.Equal(checkpoint):
 		return fmt.Errorf("%w: live interaction checkpoint differs from the claimed waiting boundary", runs.ErrInvalidExecutorCheckpoint)
 	}
-	return nil
-}
-
-func (i *interactionSession) stageAcceptedContinuation() error {
-	i.state.mu.Lock()
-	defer i.state.mu.Unlock()
-	if i.state.phase == interactionFinished || i.state.process == nil {
-		return runs.ErrExecutorNotLive
-	}
-	if i.state.boundary != interactionBoundaryWaiting || i.state.observer != nil {
-		return runs.ErrExecutionClaimed
-	}
-	i.state.boundary = interactionBoundaryAccepted
 	return nil
 }
 
 func (i *interactionSession) beginContinuation() (bool, error) {
 	i.state.mu.Lock()
 	defer i.state.mu.Unlock()
-	if i.state.phase == interactionFinished {
+	switch {
+	case i.state.phase == interactionFinished:
 		return false, runs.ErrExecutorNotLive
-	}
-	if i.state.boundary != interactionBoundaryAccepted || i.state.observer == nil {
-		return false, errors.New("execution: interaction continuation was not staged and observed")
-	}
-	if i.state.phase == interactionPending {
+	case i.state.observer == nil:
+		return false, errors.New("execution: continuation must be observed before begin")
+	case i.state.phase == interactionPending && i.state.boundary == interactionBoundaryAccepted:
 		i.state.phase = interactionBegun
 		return true, nil
+	case i.state.phase == interactionBegun && i.state.boundary == interactionBoundaryWaiting:
+		i.state.boundary = interactionBoundaryAccepted
+		return false, nil
+	default:
+		return false, runs.ErrExecutionClaimed
 	}
-	if i.state.process == nil {
-		return false, runs.ErrExecutorNotLive
-	}
-	return false, nil
 }
 
 func isInteractionWaitingBoundary(status scoperun.Status) bool {

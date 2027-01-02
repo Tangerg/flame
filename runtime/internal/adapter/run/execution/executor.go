@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"iter"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
@@ -155,26 +154,21 @@ func (i *InteractionExecutor) AwaitShutdown(ctx context.Context) error {
 func (i *InteractionExecutor) Observe(
 	ctx context.Context,
 	ref runs.ExecutorRef,
-) (iter.Seq[runs.ExecutorEvent], error) {
-	session, err := i.session(ref)
+) (runs.ExecutionObservation, error) {
+	session, err := i.sessions.require(ref)
 	if err != nil {
-		return nil, err
+		return runs.ExecutionObservation{}, err
 	}
 	detach, attached := session.state.attachObserver(ctx)
 	if !attached {
-		return nil, errors.New("execution: interaction execution already has an observer")
+		return runs.ExecutionObservation{}, errors.New("execution: interaction cannot accept an observer")
 	}
 	continuedTools, err := session.continuedDelegateTools()
 	if err != nil {
 		detach()
-		return nil, err
+		return runs.ExecutionObservation{}, err
 	}
-	stopDetach := context.AfterFunc(ctx, detach)
-	return func(yield func(runs.ExecutorEvent) bool) {
-		defer func() {
-			stopDetach()
-			detach()
-		}()
+	events := func(yield func(runs.ExecutorEvent) bool) {
 		// The fresh Segment's reducer must know every continued Delegate before
 		// it consumes buffered child results or new execution facts.
 		for _, event := range continuedTools {
@@ -192,13 +186,14 @@ func (i *InteractionExecutor) Observe(
 				return
 			}
 		}
-	}, nil
+	}
+	return runs.ExecutionObservation{Events: events, Detach: detach}, nil
 }
 
 // The accepted Run uses the staged session lifecycle rather than the request
 // context so a client disconnect cannot cancel durable execution.
 func (i *InteractionExecutor) beginRoot(ref runs.ExecutorRef, input scoperun.Payload) error {
-	session, err := i.session(ref)
+	session, err := i.sessions.require(ref)
 	if err != nil {
 		return err
 	}
@@ -247,7 +242,7 @@ func (i *InteractionExecutor) RequestRootCancellation(
 	ref runs.ExecutorRef,
 	reason string,
 ) error {
-	session, err := i.session(ref)
+	session, err := i.sessions.require(ref)
 	if err != nil {
 		return err
 	}
@@ -268,10 +263,6 @@ func (i *InteractionExecutor) RequestRootCancellation(
 		return fmt.Errorf("execution: submit interaction cancellation intent: %w", err)
 	}
 	return nil
-}
-
-func (i *InteractionExecutor) session(ref runs.ExecutorRef) (*interactionSession, error) {
-	return i.sessions.require(ref)
 }
 
 func clonedOptions(options *chat.Options) chat.Options {

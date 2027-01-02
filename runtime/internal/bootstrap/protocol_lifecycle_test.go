@@ -80,6 +80,22 @@ func TestAssemblyPreservesParkedQuestionAcrossCrashLikeRestart(t *testing.T) {
 	fixture.resumeAndCancel(pending.Data[0])
 }
 
+func TestRefusedResumeLeavesTheOriginalQuestionOpen(t *testing.T) {
+	p := newProtocolLifecycleFixture(t)
+	question := p.startAndPark(p.ctx)
+	execRuntimeSQL(t, p.home, "CREATE TRIGGER refuse_resume BEFORE INSERT ON accepted_continuations BEGIN SELECT RAISE(ABORT, 'resume refused'); END")
+	_, _, err := p.api.respondObserved(p.ctx, replyTo(question, "No"))
+	if !errors.Is(err, protocol.ErrInternal) {
+		t.Fatalf("refused answer: %v", err)
+	}
+	pending, err := p.api.query[*protocol.Page[protocol.Request]](p.ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: p.started.RunID})
+	if err != nil || len(pending.Data) != 1 || !reflect.DeepEqual(pending.Data[0], question) {
+		t.Fatalf("refused answer changed the original question: %+v, %v", pending, err)
+	}
+	execRuntimeSQL(t, p.home, "DROP TRIGGER refuse_resume")
+	p.resumeAndCancel(question)
+}
+
 func TestLostExecutionWithdrawsParkedQuestion(t *testing.T) {
 	for _, reason := range []protocol.LossReason{protocol.LossWaitingStateUnavailable, protocol.LossOtherBuild} {
 		t.Run(string(reason), func(t *testing.T) {

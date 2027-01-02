@@ -7,12 +7,57 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
+	scoperun "github.com/Tangerg/scope/agent/run"
 )
+
+type continuationTree struct {
+	continuation runs.ExecutionContinuation
+	checkpoint   interactionCheckpointState
+	members      map[scoperun.ProcessID]runs.ExecutionMember
+}
+
+func (c interactionCheckpointState) continuationTree(continuation runs.ExecutionContinuation) (continuationTree, error) {
+	members, err := c.handoff.survivors(continuation)
+	if err != nil {
+		return continuationTree{}, err
+	}
+	return continuationTree{continuation: continuation, checkpoint: c, members: members}, nil
+}
+
+func (i *InteractionExecutor) restoreSubtree(
+	ctx context.Context,
+	continuation runs.ExecutionContinuation,
+	boundary interactionBoundary,
+	subtree *subtreeCancellationRestore,
+) (*interactionSession, error) {
+	if err := validateRestoreWorkspace(continuation); err != nil {
+		return nil, err
+	}
+	checkpoint, err := i.loadCheckpointTree(ctx, continuation, nil)
+	if err != nil {
+		return nil, err
+	}
+	if boundary == interactionBoundaryWaiting {
+		if err := requireWaitingBoundary(checkpoint); err != nil {
+			return nil, err
+		}
+	}
+	if subtree != nil {
+		continuation, err = subtree.bindMembers(continuation, checkpoint)
+		if err != nil {
+			return nil, err
+		}
+	}
+	tree, err := checkpoint.continuationTree(continuation)
+	if err != nil {
+		return nil, err
+	}
+	return i.restoreContinuationTree(ctx, tree, boundary, subtree)
+}
 
 func (i *InteractionExecutor) restoreContinuationTree(
 	ctx context.Context,
-	ref runs.ExecutorRef,
-	continuation runs.ExecutionContinuation,
+	tree continuationTree,
 	boundary interactionBoundary,
 	subtree *subtreeCancellationRestore,
 ) (_ *interactionSession, err error) {
@@ -21,29 +66,8 @@ func (i *InteractionExecutor) restoreContinuationTree(
 		return nil, err
 	}
 	defer finishAssembly()
-	if err := validateRestoreWorkspace(continuation); err != nil {
-		return nil, err
-	}
-	checkpoint, err := i.loadCheckpointTree(ctx, continuation)
-	if err != nil {
-		return nil, err
-	}
-	switch boundary {
-	case interactionBoundaryWaiting:
-		if err := requireWaitingBoundary(checkpoint); err != nil {
-			return nil, err
-		}
-	case interactionBoundaryAccepted:
-	default:
-		return nil, errors.New("execution: invalid restored interaction boundary")
-	}
-	if subtree != nil {
-		continuation, err = subtree.bindMembers(continuation, checkpoint)
-		if err != nil {
-			return nil, err
-		}
-	}
-	session, err := i.restoreInteraction(ctx, ref, continuation, &checkpoint)
+	continuation, checkpoint := tree.continuation, tree.checkpoint
+	session, err := i.restoreInteraction(ctx, continuation, &checkpoint)
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +76,7 @@ func (i *InteractionExecutor) restoreContinuationTree(
 			err = errors.Join(err, i.discardInteraction(session))
 		}
 	}()
-	if err := session.bindContinuationTree(ctx, continuation, checkpoint, subtree == nil && boundary == interactionBoundaryAccepted); err != nil {
+	if err := session.bindContinuationTree(ctx, tree); err != nil {
 		return nil, fmt.Errorf("execution: validate continuation tree: %w", err)
 	}
 	session.stageRecovery(checkpoint, boundary)
@@ -83,7 +107,7 @@ func (i *InteractionExecutor) publishRestored(
 	return i.publishWaitingInteraction(ctx, session, checkpoint)
 }
 
-func (i *InteractionExecutor) loadCheckpointTree(ctx context.Context, continuation runs.ExecutionContinuation) (interactionCheckpointState, error) {
+func (i *InteractionExecutor) loadCheckpointTree(ctx context.Context, continuation runs.ExecutionContinuation, live *interactionSession) (interactionCheckpointState, error) {
 	checkpoint, err := decodeRunCheckpoint(continuation.Checkpoint, continuation.Session.ID(), continuation.Root().RunID)
 	if err != nil {
 		return interactionCheckpointState{}, fmt.Errorf("%w: parse interaction checkpoint: %w", runs.ErrExecutorStateLost, err)
@@ -96,9 +120,13 @@ func (i *InteractionExecutor) loadCheckpointTree(ctx context.Context, continuati
 	if !found {
 		return interactionCheckpointState{}, fmt.Errorf("%w: execution tree head is missing", runs.ErrExecutorStateLost)
 	}
-	checkpoint.history, err = readExecutionHistory(ctx, i.config.ExecutionTrees, head, rootID)
-	if err == nil {
-		checkpoint.tree, err = newExecutionTree(head, checkpoint.history)
+	if live != nil {
+		checkpoint.tree, err = live.treeAt(ctx, head, rootID)
+	} else {
+		checkpoint.history, err = readExecutionHistory(ctx, i.config.ExecutionTrees, head, rootID)
+		if err == nil {
+			checkpoint.tree, err = newExecutionTree(head, checkpoint.history)
+		}
 	}
 	if err != nil {
 		return interactionCheckpointState{}, fmt.Errorf("%w: %w", runs.ErrExecutorStateLost, err)

@@ -10,7 +10,8 @@ import (
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
-func (i *interactionSession) bindContinuationTree(ctx context.Context, continuation runs.ExecutionContinuation, checkpoint interactionCheckpointState, accepted bool) error {
+func (i *interactionSession) bindContinuationTree(ctx context.Context, tree continuationTree) error {
+	checkpoint := tree.checkpoint
 	inspection := checkpoint.tree.inspection
 	snapshots := make(map[scoperun.ProcessID]scoperun.ProcessInspection, len(inspection.Processes))
 	for _, snapshot := range inspection.Processes {
@@ -22,18 +23,9 @@ func (i *interactionSession) bindContinuationTree(ctx context.Context, continuat
 	if err := i.restorable(ctx, checkpoint.tree.segment); err != nil {
 		return err
 	}
-	members, err := checkpoint.handoff.survivors(continuation)
-	if err != nil {
-		return err
-	}
-	bindings, err := i.restoreBindings(checkpoint.history, snapshots, members)
+	bindings, err := i.restoreBindings(checkpoint.history, snapshots, tree.members)
 	if err != nil {
 		return fmt.Errorf("%w: waiting delegate bindings: %w", runs.ErrExecutorStateLost, err)
-	}
-	if accepted {
-		if err := acceptedReleaseBoundary(checkpoint.handoff, inspection, checkpoint.handoff.retired(members)); err != nil {
-			return err
-		}
 	}
 	// Recover commits activation without replaying admission. Its first Store
 	// callback must see precisely the bindings checked against this tree.
@@ -43,7 +35,7 @@ func (i *interactionSession) bindContinuationTree(ctx context.Context, continuat
 		return runs.ErrExecutionClaimed
 	}
 	i.state.bindings = bindings
-	i.state.waitingCheckpoint = continuation.Checkpoint.Clone()
+	i.state.waitingCheckpoint = tree.continuation.Checkpoint.Clone()
 	return nil
 }
 

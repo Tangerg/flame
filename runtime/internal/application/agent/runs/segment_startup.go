@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"iter"
 	"maps"
 	"slices"
 	"time"
@@ -24,17 +23,16 @@ func (s *Segments) openSegment(reqCtx context.Context, spec segmentSpec) (*runTr
 }
 
 type segmentStartup struct {
-	segments         *Segments
-	spec             segmentSpec
-	taskContext      context.Context
-	runContext       context.Context
-	cancelRun        context.CancelFunc
-	releaseTask      func()
-	executorEvents   iter.Seq[ExecutorEvent]
-	observationReady chan iter.Seq[ExecutorEvent]
-	treeOwner        *runTreeOwner
-	routes           *executorRoutes
-	commit           func(context.Context) error
+	segments    *Segments
+	spec        segmentSpec
+	taskContext context.Context
+	runContext  context.Context
+	cancelRun   context.CancelFunc
+	releaseTask func()
+	observation ExecutionObservation
+	treeOwner   *runTreeOwner
+	routes      *executorRoutes
+	commit      func(context.Context) error
 }
 
 func (s *Segments) prepareSegmentStartup(
@@ -57,24 +55,14 @@ func (s *Segments) prepareSegmentStartup(
 		cancelRun:   cancelRun,
 		releaseTask: releaseTask,
 	}
-	var err error
-	if _, deferred := spec.liveContinuationStage(); spec.Work != nil {
-		startup.executorEvents = spec.Work(runContext)
-	} else if !deferred {
-		startup.executorEvents, err = s.observations.Observe(runContext, spec.executorRef())
+	if spec.Work != nil {
+		startup.observation.Events = spec.Work(runContext)
+	} else {
+		observation, err := s.observations.Observe(runContext, spec.executorRef())
 		if err != nil {
 			return nil, startup.abort(err)
 		}
-	} else {
-		ready := make(chan iter.Seq[ExecutorEvent], 1)
-		startup.observationReady = ready
-		startup.executorEvents = func(yield func(ExecutorEvent) bool) {
-			select {
-			case events := <-ready:
-				events(yield)
-			case <-runContext.Done():
-			}
-		}
+		startup.observation = observation
 	}
 	if err := startup.prepareOpening(requestContext); err != nil {
 		return nil, startup.abort(err)
@@ -84,6 +72,9 @@ func (s *Segments) prepareSegmentStartup(
 
 func (s *segmentStartup) abort(cause error) error {
 	s.cancelRun()
+	if s.observation.Detach != nil {
+		s.observation.Detach()
+	}
 	cause = s.spec.staged.abandon(s.taskContext, cause, "unadmitted executor")
 	s.releaseTask()
 	return cause
@@ -123,7 +114,7 @@ func (s *segmentStartup) activate(requestContext context.Context) error {
 		segments:     s.segments,
 		ctx:          s.runContext,
 		ownerCtx:     s.taskContext,
-		events:       s.executorEvents,
+		observation:  s.observation,
 		owner:        owner,
 	}
 	// Activation can wait for a fact receipt from the pump.
@@ -154,7 +145,7 @@ func (s *segmentStartup) beginExecution() {
 		owner.activation.resolve(nil, nil)
 		return
 	}
-	if err := s.activateExecutor(s.taskContext); err != nil {
+	if err := s.spec.BeginExecution(s.taskContext); err != nil {
 		cause := fmt.Errorf("runs: activate execution: %w", err)
 		trace.SpanFromContext(s.taskContext).RecordError(cause)
 		s.cancelRun()
@@ -162,20 +153,6 @@ func (s *segmentStartup) beginExecution() {
 		return
 	}
 	owner.activation.resolve(new(s.spec.executorRef()), nil)
-}
-
-func (s *segmentStartup) activateExecutor(ctx context.Context) error {
-	if stage, deferred := s.spec.liveContinuationStage(); deferred {
-		if err := stage(ctx); err != nil {
-			return err
-		}
-		events, err := s.segments.observations.Observe(s.runContext, s.spec.executorRef())
-		if err != nil {
-			return err
-		}
-		s.observationReady <- events
-	}
-	return s.spec.BeginExecution(ctx)
 }
 
 func (s *segmentStartup) prepareOpening(ctx context.Context) error {

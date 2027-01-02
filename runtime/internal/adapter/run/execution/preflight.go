@@ -2,64 +2,100 @@ package execution
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
-func (i *InteractionExecutor) PrepareContinuation(ctx context.Context, continuation runs.ExecutionContinuation, answers []runs.InterruptAnswer) error {
-	planned, err := i.checkContinuation(ctx, continuation, answers)
+func (i *InteractionExecutor) StageContinuation(ctx context.Context, request runs.ContinuationRequest) (runs.StagedContinuation, error) {
+	plan, err := i.planContinuation(ctx, request)
 	if err != nil {
-		return err
+		return runs.StagedContinuation{}, err
 	}
-	for _, answer := range planned {
+	for _, answer := range plan.answers {
 		if !answer.pending {
-			return fmt.Errorf("%w: new answer has no current wait", runs.ErrExecutorStateLost)
+			return runs.StagedContinuation{}, fmt.Errorf("%w: new answer has no current wait", runs.ErrExecutorStateLost)
 		}
 	}
-	return nil
+	if plan.live != nil {
+		start := plan.live.continueWith(plan.answers, request.Input)
+		start.Borrowed = true
+		return start, nil
+	}
+	return i.stageRestoredContinuation(ctx, plan, request.Input)
 }
 
-func (i *InteractionExecutor) ValidateAcceptedContinuation(ctx context.Context, continuation runs.ExecutionContinuation, answers []runs.InterruptAnswer) error {
-	if _, err := i.checkContinuation(ctx, continuation, answers); err != nil {
-		return err
+func (i *InteractionExecutor) StageAcceptedContinuation(ctx context.Context, request runs.ContinuationRequest) (runs.StagedContinuation, error) {
+	plan, err := i.planContinuation(ctx, request)
+	if err != nil {
+		return runs.StagedContinuation{}, err
 	}
-	ref := runs.ExecutorRef{SessionID: continuation.Session.ID(), ExecutorID: continuation.ExecutorID}
-	if _, err := i.session(ref); !errors.Is(err, runs.ErrExecutorNotLive) {
-		return err
+	if plan.live != nil {
+		return plan.live.continueWith(plan.answers, request.Input), nil
 	}
-	return i.admitRecovery(ctx, continuation.Checkpoint.Plugins, continuation.Root().ModelSelection)
+	if err := i.admitRecovery(ctx, plan.tree.checkpoint.plugins, request.Execution.Root().ModelSelection); err != nil {
+		return runs.StagedContinuation{}, err
+	}
+	return i.stageRestoredContinuation(ctx, plan, request.Input)
 }
 
-func (i *InteractionExecutor) checkContinuation(ctx context.Context, continuation runs.ExecutionContinuation, answers []runs.InterruptAnswer) ([]continuationAnswer, error) {
+type continuationPlan struct {
+	live    *interactionSession
+	tree    continuationTree
+	answers []continuationAnswer
+}
+
+func (i *InteractionExecutor) planContinuation(ctx context.Context, request runs.ContinuationRequest) (continuationPlan, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return continuationPlan{}, err
 	}
-	if err := continuation.Validate(); err != nil {
-		return nil, err
-	}
+	continuation := request.Execution
 	if !i.acceptsBuild(continuation.Checkpoint.BuildID) {
-		return nil, fmt.Errorf("%w: continuation belongs to another build", runs.ErrExecutorStateLost)
+		return continuationPlan{}, fmt.Errorf("%w: continuation belongs to another build", runs.ErrExecutorStateLost)
 	}
-	ref := runs.ExecutorRef{SessionID: continuation.Session.ID(), ExecutorID: continuation.ExecutorID}
-	if _, err := i.session(ref); errors.Is(err, runs.ErrExecutorNotLive) {
-		if err := validateRestoreWorkspace(continuation); err != nil {
-			return nil, err
+	live, err := i.sessions.lookup(continuation.ExecutorRef())
+	if err != nil {
+		return continuationPlan{}, err
+	}
+	if live != nil {
+		live.state.mu.Lock()
+		err = live.requireWaiting(continuation.Checkpoint)
+		live.state.mu.Unlock()
+		if err != nil {
+			return continuationPlan{}, err
 		}
-	} else if err != nil {
-		return nil, err
+	} else if err := validateRestoreWorkspace(continuation); err != nil {
+		return continuationPlan{}, err
 	}
-	checkpoint, err := i.loadCheckpointTree(ctx, continuation)
+	checkpoint, err := i.loadCheckpointTree(ctx, continuation, live)
 	if err != nil {
-		return nil, err
+		return continuationPlan{}, err
 	}
-	survivors, err := checkpoint.handoff.survivors(continuation)
+	tree, err := checkpoint.continuationTree(continuation)
 	if err != nil {
-		return nil, err
+		return continuationPlan{}, err
 	}
-	return planContinuationRelease(checkpoint.handoff, checkpoint.tree.inspection, checkpoint.handoff.retired(survivors), answers)
+	answers, err := tree.planAnswers(request.Answers)
+	if err != nil {
+		return continuationPlan{}, err
+	}
+	return continuationPlan{live: live, tree: tree, answers: answers}, nil
+}
+
+func (i *InteractionExecutor) stageRestoredContinuation(ctx context.Context, plan continuationPlan, input *runs.ResumeInput) (runs.StagedContinuation, error) {
+	session, err := i.restoreContinuationTree(ctx, plan.tree, interactionBoundaryAccepted, nil)
+	if err != nil {
+		return runs.StagedContinuation{}, err
+	}
+	return session.continueWith(plan.answers, input), nil
+}
+
+// Keep the prepared payloads for activation without retaining the replay log.
+func (i *interactionSession) continueWith(answers []continuationAnswer, input *runs.ResumeInput) runs.StagedContinuation {
+	return runs.StagedContinuation{Ref: i.ref, Begin: func(ctx context.Context) error {
+		return i.releaseAnswers(ctx, answers, input)
+	}}
 }
 
 func (cut interactionHandoff) survivors(continuation runs.ExecutionContinuation) (map[scoperun.ProcessID]runs.ExecutionMember, error) {

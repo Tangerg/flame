@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql/driver"
 	json "encoding/json/v2"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -92,6 +93,34 @@ func startWaitingChild(t *testing.T, ctx context.Context, api *protocolFixture, 
 		t.Fatalf("requests = %+v, want one question of the child", waiting.Requests)
 	}
 	return opening.RunID, waiting.Requests[0].RunID
+}
+
+func TestRetryCancelingTheLastWaitingChildAfterRollback(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("FLAME_HOME", home)
+	host, api, _ := openProtocolRuntime(t, singleWaitingChildModel(nil, nil))
+	ctx := t.Context()
+	root, child := startWaitingChild(t, ctx, api, home)
+	request := cancelRequest(t, api, child, waitingChildRecoveryReason)
+	options := stopKey(waitingChildRecoveryKey)
+	execRuntimeSQL(t, home, `CREATE TRIGGER refuse_parent_resume BEFORE INSERT ON accepted_continuations
+ WHEN NEW.canceled_run_id IS NOT NULL
+ BEGIN SELECT RAISE(ABORT,'parent cannot resume'); END`)
+	reply, err := stopRun(ctx, host, request, options)
+	if !errors.Is(err, protocol.ErrInternal) {
+		t.Fatalf("refused parent resume: %+v, %v", reply, err)
+	}
+	current, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, child))
+	if err != nil || current.Run.Status != protocol.RunStatusWaiting {
+		t.Fatalf("refused cancellation changed the child: %+v, %v", current, err)
+	}
+	execRuntimeSQL(t, home, "DROP TRIGGER refuse_parent_resume")
+	reply, err = stopRun(ctx, host, request, options)
+	requireStopEnded(t, reply, err, child, runoutcome.Canceled, waitingChildRecoveryReason)
+	parent := waitForProtocolRunTerminal(t, ctx, api, root)
+	if parent.Run.Outcome == nil || parent.Run.Outcome.Kind != runoutcome.Completed {
+		t.Fatalf("the parent did not finish after retry: %+v", parent)
+	}
 }
 
 func TestCommittedChildStopSurvivesThePreparationDeadline(t *testing.T) {

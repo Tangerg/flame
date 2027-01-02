@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"iter"
 	"log/slog"
 
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
@@ -14,11 +13,11 @@ import (
 
 type segmentPump struct {
 	segmentScope
-	segments *Segments
-	ctx      context.Context
-	ownerCtx context.Context
-	events   iter.Seq[ExecutorEvent]
-	owner    *runTreeOwner
+	segments    *Segments
+	ctx         context.Context
+	ownerCtx    context.Context
+	observation ExecutionObservation
+	owner       *runTreeOwner
 
 	failure *ExecutorFailed
 }
@@ -29,7 +28,10 @@ func (s *segmentPump) run(releaseTask func()) {
 	defer close(s.owner.done)
 	defer s.finish()
 	defer s.recoverProjectionDefect()
-	for event := range s.events {
+	if s.observation.Detach != nil {
+		defer s.observation.Detach()
+	}
+	for event := range s.observation.Events {
 		if !s.processEvent(event) {
 			return
 		}

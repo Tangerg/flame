@@ -53,13 +53,12 @@ func (i *InteractionExecutor) StageAcceptedSubtreeCancellation(
 		return nil, err
 	}
 	control := stopCancellation(request.MemberID(), request.Reason())
-	ref := request.ExecutorRef()
 	boundary := interactionBoundaryWaiting
 	if disposition == runs.WaitingSubtreeResumesRunning {
 		boundary = interactionBoundaryAccepted
 	}
 	restore := subtreeCancellationRestore{control: control, disposition: disposition}
-	session, err := i.restoreContinuationTree(ctx, ref, continuation, boundary, &restore)
+	session, err := i.restoreSubtree(ctx, continuation, boundary, &restore)
 	if err != nil {
 		return nil, err
 	}
