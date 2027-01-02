@@ -132,6 +132,9 @@ func TestWorkspaceGitDiffRecognizesTheStoredLFSContent(t *testing.T) {
 		t.Fatal(err)
 	}
 	asset := filepath.Join(nested, path)
+	twin := filepath.Join(nested, "copy.bin")
+	other := filepath.Join(nested, "other.bin")
+	plain := filepath.Join(nested, "unconverted.bin")
 	write := func(path, data string) {
 		t.Helper()
 		if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
@@ -139,10 +142,18 @@ func TestWorkspaceGitDiffRecognizesTheStoredLFSContent(t *testing.T) {
 		}
 	}
 	write(filepath.Join(source, ".gitattributes"), "*.bin filter=lfs diff=lfs merge=lfs -text\n")
-	write(asset, fmt.Sprintf("version https://git-lfs.github.com/spec/v1\noid sha256:%x\nsize %d\n", sha256.Sum256([]byte(original)), len(original)))
+	pointer := func(data string) string {
+		return fmt.Sprintf("version https://git-lfs.github.com/spec/v1\noid sha256:%x\nsize %d\n", sha256.Sum256([]byte(data)), len(data))
+	}
+	write(asset, pointer(original))
+	write(twin, pointer(original))
+	write(other, pointer("other asset"))
+	write(plain, strings.Repeat("non-pointer", 200))
 	git("-c", "filter.lfs.process=", "-c", "filter.lfs.clean=", "-c", "filter.lfs.required=false", "add", ".")
 	git("commit", "--quiet", "-m", "track an LFS asset")
 	write(asset, original)
+	write(twin, original)
+	write(other, "other asset")
 	touched := time.Now().Add(-time.Hour)
 	if err := os.Chtimes(asset, touched, touched); err != nil {
 		t.Fatal(err)
@@ -158,6 +169,10 @@ func TestWorkspaceGitDiffRecognizesTheStoredLFSContent(t *testing.T) {
 	write(asset, "Hydrated LFS asset\n")
 	if listed := changes(); len(listed) != 1 || listed[0].Path != path || listed[0].Kind != protocol.ChangeModified || !listed[0].Binary {
 		t.Fatalf("the edited LFS asset disappeared or became a textual pointer diff: %+v", listed)
+	}
+	write(plain, "replaced")
+	if listed := changes(); len(listed) != 2 || listed[0].Path != path || listed[1].Path != "unconverted.bin" || !listed[1].Binary {
+		t.Fatalf("an ordinary file with an LFS attribute disappeared: %+v", listed)
 	}
 	if unchanged := git("-C", nested, "ls-files", "-v", "--", path); unchanged != "H "+path {
 		t.Fatalf("the comparison changed the user's source index: %q", unchanged)

@@ -56,7 +56,7 @@ func (w Workspace) withTrees[T any](ctx context.Context, dir, head string, mode 
 		return result, err
 	}
 	observed, err := w.Command.ObserveWorktree(ctx, dir, func(q process.WorktreeQuery) (process.Result, error) {
-		trees, err := captureTrees(q, dir, mode != diff.Staged)
+		trees, err := captureTrees(ctx, q, dir, mode != diff.Staged)
 		if err != nil {
 			return process.Result{}, err
 		}
@@ -123,7 +123,7 @@ func (t comparedTrees) digest() string {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(append([]string{t.worktree}, t.repositories...), "\x00"))))
 }
 
-func captureTrees(q process.WorktreeQuery, dir string, withWorktree bool) (comparedTrees, error) {
+func captureTrees(ctx context.Context, q process.WorktreeQuery, dir string, withWorktree bool) (comparedTrees, error) {
 	entries, err := privateRead(q, nil, "ls-files", "--stage", "-z", "--", comparedPaths)
 	if err != nil {
 		return comparedTrees{}, err
@@ -155,7 +155,7 @@ func captureTrees(q process.WorktreeQuery, dir string, withWorktree bool) (compa
 	})
 	if withWorktree {
 		reads.Go(func() (err error) {
-			files, err = readUnindexedFiles(q, dir, comparedPaths)
+			files, err = readUnindexedFiles(ctx, q, dir, comparedPaths)
 			return err
 		})
 	}

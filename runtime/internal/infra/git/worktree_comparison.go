@@ -43,7 +43,7 @@ func (w Workspace) WorktreePatch(ctx context.Context, dir, revision string, maxB
 	args = append(args, "--binary", "-M", "--relative", revision, "--", comparedPaths)
 	var untracked map[string]struct{}
 	result, err := w.Command.ObserveWorktree(ctx, dir, func(query process.WorktreeQuery) (process.Result, error) {
-		files, err := readUnindexedFiles(query, dir, comparedPaths)
+		files, err := readUnindexedFiles(ctx, query, dir, comparedPaths)
 		if err != nil {
 			return process.Result{}, err
 		}
@@ -86,10 +86,10 @@ func (p Patch) Files() ([]diff.PatchFile, error) {
 // repository inside the working tree to itself and names only its folder.
 type unindexedFiles struct{ unchangedLFS, untracked, repositories []string }
 
-func readUnindexedFiles(query process.WorktreeQuery, dir, pathspec string) (files unindexedFiles, err error) {
+func readUnindexedFiles(ctx context.Context, query process.WorktreeQuery, dir, pathspec string) (files unindexedFiles, err error) {
 	var reads errgroup.Group
 	reads.Go(func() (err error) {
-		files.unchangedLFS, err = unchangedLFSFiles(query, dir, pathspec)
+		files.unchangedLFS, err = unchangedLFSFiles(ctx, query, dir, pathspec)
 		return err
 	})
 	reads.Go(func() (err error) {
