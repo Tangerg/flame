@@ -68,7 +68,7 @@ func TestRecoveryKeepsEachConversationWithItsRunTree(t *testing.T) {
 		BEFORE UPDATE OF ending ON runs
 		WHEN NEW.outcome <> '' AND EXISTS (SELECT 1 FROM runs WHERE outcome <> '')
 		BEGIN SELECT RAISE(ABORT, '`+refusal+`'); END`)
-	if err := host.application.recoverUncertainExecutions(ctx); err == nil || !strings.Contains(err.Error(), refusal) {
+	if err := host.recoverExecutions(ctx); err == nil || !strings.Contains(err.Error(), refusal) {
 		t.Fatalf("recovery did not reach the second tree: %v", err)
 	}
 
@@ -93,7 +93,7 @@ func TestRecoveryKeepsEachConversationWithItsRunTree(t *testing.T) {
 	}
 
 	execRuntimeSQL(t, cfg.stores.DataDirectory, "DROP TRIGGER refuse_second_tree")
-	if err := host.application.recoverUncertainExecutions(ctx); err != nil {
+	if err := host.recoverExecutions(ctx); err != nil {
 		t.Fatal(err)
 	}
 	for _, tree := range trees {

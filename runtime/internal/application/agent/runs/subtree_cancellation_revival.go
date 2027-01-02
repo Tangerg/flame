@@ -12,44 +12,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 )
 
-func (c *Cancellations) ReviveAcceptedSubtreeCancellations(ctx context.Context) error {
-	roots, err := c.acceptedSubtreeCancellations.ListSubtreeCancellationRoots(ctx)
-	if err != nil {
-		return err
-	}
-	for _, root := range roots {
-		if c.segments.registry.owner(root.RunID) != nil {
-			continue
-		}
-		err := c.reviveAcceptedSubtreeCancellation(ctx, root)
-		switch {
-		case err == nil, errors.Is(err, run.ErrSessionBusy), errors.Is(err, ErrOriginalSourcePending):
-			continue
-		default:
-			return fmt.Errorf("runs: revive accepted cancellation in root %q: %w", root.RunID, err)
-		}
-	}
-	return nil
-}
-
-func (c *Cancellations) reviveAcceptedSubtreeCancellation(ctx context.Context, root ExecutionRoot) (err error) {
-	sess, err := c.sessionReader.Get(ctx, root.SessionID)
-	if err != nil {
-		return err
-	}
-	admission, acquired, err := c.admission.AcquireRecoveryRun(ctx, sess.ID(), sess.Workspace().Path())
-	if err != nil {
-		return err
-	}
-	if !acquired {
-		return run.ErrSessionBusy
-	}
-	defer admission.Discard()
-	accepted, found, err := c.acceptedSubtreeCancellations.FindSubtreeCancellation(ctx, root.RunID)
-	if err != nil || !found {
-		return err
-	}
-	revival, err := c.acceptedSubtreeRevival(ctx, accepted, sess)
+func (c *Cancellations) reviveAcceptedSubtreeCancellation(ctx context.Context, owner *recoveringRun, accepted AcceptedSubtreeCancellation) (err error) {
+	revival, err := c.acceptedSubtreeRevival(ctx, accepted, owner.session)
 	if err != nil {
 		return err
 	}
@@ -60,7 +24,7 @@ func (c *Cancellations) reviveAcceptedSubtreeCancellation(ctx context.Context, r
 		return revival.retire(ctx, c.acceptedSubtreeCancellations)
 	case errors.Is(err, ErrExecutorStateLost):
 		slog.WarnContext(ctx, "runs: accepted child cancellation cannot restore the original tree",
-			telemetry.RunID(root.RunID), telemetry.Error(err))
+			telemetry.RunID(accepted.RootRunID()), telemetry.Error(err))
 		return revival.retire(ctx, c.acceptedSubtreeCancellations)
 	case err != nil:
 		return err
@@ -73,7 +37,7 @@ func (c *Cancellations) reviveAcceptedSubtreeCancellation(ctx context.Context, r
 			return err
 		}
 		staged.transfer()
-	} else if err := c.reviveRunningSubtreeCancellation(ctx, revival, admission, recovered, staged); err != nil {
+	} else if err := c.reviveRunningSubtreeCancellation(ctx, revival, owner.admission, recovered, staged); err != nil {
 		return err
 	}
 	return revival.retire(ctx, c.acceptedSubtreeCancellations)

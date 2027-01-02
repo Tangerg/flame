@@ -102,13 +102,11 @@ type approvalRulePreparer interface {
 
 type acceptedContinuationStore interface {
 	ListRoots(ctx context.Context) ([]ExecutionRoot, error)
-	Find(ctx context.Context, rootRunID identity.RunID) (AcceptedContinuation, bool, error)
+	Find(ctx context.Context, rootRunID identity.RunID) (AcceptedTransition, bool, error)
 	Delete(ctx context.Context, rootRunID identity.RunID) error
 }
 
 type acceptedSubtreeCancellationStore interface {
-	ListSubtreeCancellationRoots(ctx context.Context) ([]ExecutionRoot, error)
-	FindSubtreeCancellation(ctx context.Context, rootRunID identity.RunID) (AcceptedSubtreeCancellation, bool, error)
 	DeleteSubtreeCancellation(ctx context.Context, rootRunID, targetRunID identity.RunID) error
 }
 

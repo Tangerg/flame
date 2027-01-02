@@ -58,7 +58,7 @@ func TestStartupRecoveryLeavesALiveModelCallOpen(t *testing.T) {
 	if original.State != protocol.ModelCallStarted {
 		t.Fatalf("live model call = %+v, want started", original)
 	}
-	if err := host.application.recoverUncertainExecutions(ctx); err != nil {
+	if err := host.recoverExecutions(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if after := read(); after.ID != original.ID || after.State != protocol.ModelCallStarted {

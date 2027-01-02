@@ -13,59 +13,58 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-func (c *Coordinator) ReviveAcceptedContinuations(ctx context.Context) (bool, error) {
-	roots, err := c.acceptedContinuations.ListRoots(ctx)
+func (r *Recovery) reviveAccepted(ctx context.Context) error {
+	roots, err := r.accepted.ListRoots(ctx)
 	if err != nil {
-		return false, fmt.Errorf("runs: list accepted continuations: %w", err)
+		return fmt.Errorf("runs: list accepted transitions: %w", err)
 	}
-	var pending bool
 	for _, root := range roots {
-		if c.segments.registry.owner(root.RunID) != nil {
-			continue
-		}
-		err := c.reviveAcceptedContinuation(ctx, root)
-		switch {
-		case err == nil:
-		case errors.Is(err, ErrOriginalSourcePending), errors.Is(err, ErrAdmissionBusy):
-			pending = true
-		default:
-			return false, fmt.Errorf("runs: revive accepted continuation %q: %w", root.RunID, err)
+		err := r.reviveTransition(ctx, root)
+		if err != nil && !errors.Is(err, ErrOriginalSourcePending) {
+			return fmt.Errorf("runs: revive accepted transition %q: %w", root.RunID, err)
 		}
 	}
-	return pending, nil
+	return nil
 }
 
-func (c *Coordinator) reviveAcceptedContinuation(ctx context.Context, candidate ExecutionRoot) (err error) {
-	sess, err := c.sessionReader.Get(ctx, candidate.SessionID)
-	if err != nil {
+func (r *Recovery) reviveTransition(ctx context.Context, root ExecutionRoot) error {
+	owner, err := r.claimRun(ctx, root)
+	if err != nil || owner == nil {
 		return err
 	}
-	admission, acquired, err := c.admission.AcquireRecoveryRun(ctx, candidate.SessionID, sess.Workspace().Path())
-	if err != nil {
-		return err
-	}
-	if !acquired {
-		return ErrAdmissionBusy
-	}
-	defer admission.Discard()
-	accepted, found, err := c.acceptedContinuations.Find(ctx, candidate.RunID)
+	defer owner.admission.Discard()
+	transition, found, err := r.accepted.Find(ctx, root.RunID)
 	if err != nil || !found {
 		return err
 	}
-	values, err := c.runs.Tree(ctx, candidate.RunID)
+	switch value := transition.(type) {
+	case AcceptedSubtreeCancellation:
+		return r.cancellations.reviveAcceptedSubtreeCancellation(ctx, owner, value)
+	case AcceptedContinuation:
+		err := r.coordinator.reviveAcceptedContinuation(ctx, owner, value)
+		if lost, ok := errors.AsType[unrestorableError](err); ok {
+			slog.WarnContext(ctx, "runs: accepted continuation is not restorable", telemetry.RunID(root.RunID), telemetry.Error(lost.cause))
+			return r.accepted.Delete(ctx, root.RunID)
+		}
+		return err
+	default:
+		return fmt.Errorf("unknown accepted transition %T", transition)
+	}
+}
+
+func (c *Coordinator) reviveAcceptedContinuation(ctx context.Context, owner *recoveringRun, accepted AcceptedContinuation) (err error) {
+	sess := owner.session
+	values, err := c.runs.Tree(ctx, accepted.RootRunID())
 	if err != nil {
 		return err
 	}
 	resumption, err := c.restoreAccepted(ctx, accepted, sess, values)
-	if lost, ok := errors.AsType[unrestorableError](err); ok {
-		return c.retireUnrestorableAccepted(ctx, accepted, lost.cause)
-	}
 	if err != nil {
 		return err
 	}
 	start, err := c.continuation.StageAcceptedContinuation(ctx, resumption.request)
 	if errors.Is(err, ErrExecutorStateLost) || errors.Is(err, ErrInvalidExecutorCheckpoint) {
-		return c.retireUnrestorableAccepted(ctx, accepted, err)
+		return unrestorableError{err}
 	}
 	if err != nil {
 		return err
@@ -77,7 +76,7 @@ func (c *Coordinator) reviveAcceptedContinuation(ctx context.Context, candidate 
 		segmentScope: segmentScope{
 			RunID: root.ID(), SegmentID: root.ActiveSegmentID(), SessionID: accepted.SessionID,
 			Workspace: sess.Workspace(), Isolated: sess.Isolated(), ExecutorID: start.Ref.ExecutorID,
-			admission: admission,
+			admission: owner.admission,
 		},
 		staged:         staged,
 		Opening:        treeResumption{Continuation: resumption.continuation},
@@ -156,11 +155,6 @@ func (c *Coordinator) acceptedInput(ctx context.Context, accepted AcceptedContin
 		return nil, unrestorableError{err}
 	}
 	return &input, nil
-}
-
-func (c *Coordinator) retireUnrestorableAccepted(ctx context.Context, accepted AcceptedContinuation, cause error) error {
-	slog.WarnContext(ctx, "runs: accepted continuation is not restorable", telemetry.RunID(accepted.RootRunID()), telemetry.Error(cause))
-	return c.acceptedContinuations.Delete(ctx, accepted.RootRunID())
 }
 
 func acceptedRunTree(sessionID identity.SessionID, rootID identity.RunID, segments []AcceptedSegment, values []run.Run) (activeTree, error) {

@@ -49,9 +49,9 @@ type recoveringRun struct {
 	admission ownership.RunAdmission
 }
 
-func (r *Recovery) claimRun(ctx context.Context, candidate RecoveryCandidate) (*recoveringRun, error) {
-	if running := r.deferred[candidate.ID]; running != nil {
-		delete(r.deferred, candidate.ID)
+func (r *Recovery) claimRun(ctx context.Context, candidate ExecutionRoot) (*recoveringRun, error) {
+	if running := r.deferred[candidate.RunID]; running != nil {
+		delete(r.deferred, candidate.RunID)
 		return running, nil
 	}
 	sess, err := r.store.SessionByID(ctx, candidate.SessionID)

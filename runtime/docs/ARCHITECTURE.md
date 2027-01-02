@@ -381,7 +381,10 @@ constructs execution and application services before recovery. Failed constructi
 unwinds acquired resources. [Startup](../internal/bootstrap/delivery.go) recovers
 worktree forks, Session resource retirement, Skill moves and workspace mutations,
 then reconciles interrupted model endpoints. Recovery that queries live backends
-requires published host services.
+requires published host services. Startup and the worker use the same
+recovery pass. Each pass looks up the accepted transition under admission,
+then checks remaining Run trees and finally Goals. While an original
+source or a claim is unavailable, the worker waits for a change notice.
 
 A filesystem or Git effect can survive a failed database commit. Keep its
 original intent until the receipt settles, and make repeating it finish what

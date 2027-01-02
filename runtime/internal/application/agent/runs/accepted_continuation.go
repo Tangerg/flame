@@ -8,6 +8,16 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
+// An accepted transition owns its root until execution takes it back.
+type AcceptedTransition interface {
+	acceptedTransition()
+	RootRunID() identity.RunID
+	Validate() error
+}
+
+func (AcceptedContinuation) acceptedTransition()        {}
+func (AcceptedSubtreeCancellation) acceptedTransition() {}
+
 type AcceptedContinuation struct {
 	SessionID   identity.SessionID
 	Pending     Pending

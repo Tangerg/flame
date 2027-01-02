@@ -295,7 +295,11 @@ func onlyAcceptedContinuation(t *testing.T, stores *persistence.Bundle) runs.Acc
 	if err != nil || !found {
 		t.Fatalf("accepted continuation for %q: found=%t err=%v", roots[0].RunID, found, err)
 	}
-	return value
+	accepted, ok := value.(runs.AcceptedContinuation)
+	if !ok {
+		t.Fatalf("expected an accepted answer, got %T", value)
+	}
+	return accepted
 }
 
 func testAcceptedContinuationSurvivesRestart(t *testing.T, phase acceptedCrashPoint) {

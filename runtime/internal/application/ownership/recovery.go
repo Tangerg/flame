@@ -15,9 +15,6 @@ import (
 
 const maxRecoveryRetry = 30 * time.Second
 
-// ErrRecoveryPending reports startup recovery that waits for an original source.
-var ErrRecoveryPending = errors.New("ownership recovery: waiting for an original source")
-
 type RunRecovery interface {
 	Reconcile(ctx context.Context) error
 }
@@ -29,13 +26,17 @@ type GoalRecovery interface {
 }
 
 type RecoveryCoordinator struct {
-	runs  RunRecovery
-	goals GoalRecovery
-	gate  *Gate
-	wake  chan struct{}
+	prepare func(context.Context) error
+	runs    RunRecovery
+	goals   GoalRecovery
+	gate    *Gate
+	wake    chan struct{}
 }
 
-func NewRecovery(runs RunRecovery, goals GoalRecovery, gate *Gate) (*RecoveryCoordinator, error) {
+func NewRecovery(prepare func(context.Context) error, runs RunRecovery, goals GoalRecovery, gate *Gate) (*RecoveryCoordinator, error) {
+	if prepare == nil {
+		return nil, errors.New("ownership recovery: preparation is required")
+	}
 	if lo.IsNil(runs) {
 		return nil, errors.New("ownership recovery: run reconciler is required")
 	}
@@ -45,7 +46,7 @@ func NewRecovery(runs RunRecovery, goals GoalRecovery, gate *Gate) (*RecoveryCoo
 	if gate == nil {
 		return nil, errors.New("ownership recovery: admission gate is required")
 	}
-	return &RecoveryCoordinator{runs: runs, goals: goals, gate: gate, wake: make(chan struct{}, 1)}, nil
+	return &RecoveryCoordinator{prepare: prepare, runs: runs, goals: goals, gate: gate, wake: make(chan struct{}, 1)}, nil
 }
 
 // Wake reports that an original source a parked or pending execution depends
@@ -57,10 +58,17 @@ func (c *RecoveryCoordinator) Wake() {
 	}
 }
 
-// Reconcile runs one pass over Runs and Goals whose owner is gone.
+// Startup calls Reconcile once before handing further passes to RunWorker.
+// Notices arriving during a pass stay queued for the next one.
 func (c *RecoveryCoordinator) Reconcile(ctx context.Context) error {
 	if err := frame.ContextError(ctx); err != nil {
 		return err
+	}
+	if c.prepare != nil {
+		if err := c.prepare(ctx); err != nil {
+			return err
+		}
+		c.prepare = nil
 	}
 	if err := c.runs.Reconcile(ctx); err != nil {
 		return fmt.Errorf("ownership recovery: reconcile runs: %w", errors.Join(err, frame.ContextError(ctx)))
@@ -74,34 +82,12 @@ func (c *RecoveryCoordinator) Reconcile(ctx context.Context) error {
 	return nil
 }
 
-// RunWorker repeats startup until it completes, then reconciles only when an
-// owner reports unsettled ownership, releases a Session that recovery skipped,
-// or a source changes. A failed pass is retried with backoff because nothing
-// announces that its cause has cleared.
-func (c *RecoveryCoordinator) RunWorker(ctx context.Context, startup func(context.Context) error) {
-	started := false
+// A busy owner or missing source will announce a change. Only a failed pass
+// needs a timer because nothing announces that its cause has cleared.
+func (c *RecoveryCoordinator) RunWorker(ctx context.Context) {
 	failures := 0
+	var retry <-chan time.Time
 	for {
-		var err error
-		if started {
-			err = c.pass(ctx, c.Reconcile)
-		} else {
-			err = c.pass(ctx, startup)
-			started = err == nil
-		}
-		var retry <-chan time.Time
-		switch {
-		case err == nil, errors.Is(err, ErrRecoveryPending):
-			failures = 0
-		case ctx.Err() != nil:
-			return
-		default:
-			if failures == 0 {
-				slog.ErrorContext(ctx, "ownership recovery: pass failed", telemetry.Error(err))
-			}
-			retry = time.After(min(time.Second<<min(failures, 5), maxRecoveryRetry))
-			failures++
-		}
 		select {
 		case <-ctx.Done():
 			return
@@ -110,14 +96,27 @@ func (c *RecoveryCoordinator) RunWorker(ctx context.Context, startup func(contex
 		case <-c.goals.Unsettled():
 		case <-retry:
 		}
+		err := c.pass(ctx)
+		if err == nil {
+			retry, failures = nil, 0
+			continue
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		if failures == 0 {
+			slog.ErrorContext(ctx, "ownership recovery: pass failed", telemetry.Error(err))
+		}
+		retry = time.After(min(time.Second<<min(failures, 5), maxRecoveryRetry))
+		failures++
 	}
 }
 
-func (c *RecoveryCoordinator) pass(ctx context.Context, reconcile func(context.Context) error) (err error) {
+func (c *RecoveryCoordinator) pass(ctx context.Context) (err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			err = fmt.Errorf("ownership recovery: pass panicked: %v\n%s", recovered, debug.Stack())
 		}
 	}()
-	return reconcile(ctx)
+	return c.Reconcile(ctx)
 }

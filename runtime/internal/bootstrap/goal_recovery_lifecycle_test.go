@@ -134,7 +134,7 @@ func TestGoalOwnedRunLostOnRestartIsChargedOnceAndHandedBackToTheUser(t *testing
 
 	host := reopenPluginRuntime(t, producer, &cfg).Instance
 
-	if err := host.application.recoverUncertainExecutions(ctx); err != nil {
+	if err := host.recoverExecutions(ctx); err != nil {
 		t.Fatalf("recover uncertain executions: %v", err)
 	}
 
@@ -171,7 +171,7 @@ func TestGoalOwnedRunLostOnRestartIsChargedOnceAndHandedBackToTheUser(t *testing
 	}
 	t.Cleanup(func() { _ = secondHost.Close() })
 
-	if err := secondHost.application.recoverUncertainExecutions(ctx); err != nil {
+	if err := secondHost.recoverExecutions(ctx); err != nil {
 		t.Fatalf("recover uncertain executions: %v", err)
 	}
 
@@ -207,7 +207,7 @@ func TestActiveGoalWithNoRunInFlightPausesAsInterrupted(t *testing.T) {
 	producer, _ := openRuntimeWithActiveGoal(t, cfg, sessionID, incarnationID, createdAt)
 	host := reopenPluginRuntime(t, producer, &cfg).Instance
 
-	if err := host.application.recoverUncertainExecutions(ctx); err != nil {
+	if err := host.recoverExecutions(ctx); err != nil {
 		t.Fatalf("recover uncertain executions: %v", err)
 	}
 

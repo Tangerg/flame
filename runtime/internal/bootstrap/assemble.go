@@ -95,7 +95,6 @@ func buildAssemblyCore(
 	if err != nil {
 		return nil, err
 	}
-	runCoordinator := runUseCases.coordinator
 	lifetime.runSegments = runUseCases.segments
 
 	toolCatalog, err := tools.New(execution.tools.tools.Resolver, cfg.stores.DisabledTools, policy.invalidations.publish)
@@ -132,7 +131,7 @@ func buildAssemblyCore(
 	}
 	execution.tools.tools.Resolver.UseCreateGoalTool(createGoalTool)
 
-	ownershipRecovery, err := buildBootRecovery(recoveryPersistence, execution, runUseCases, admissionGate, goalDriver, policy)
+	ownershipRecovery, err := buildRecovery(cfg.stores, recoveryPersistence, execution, runUseCases, admissionGate, goalDriver, policy)
 	if err != nil {
 		return nil, err
 	}
@@ -150,7 +149,6 @@ func buildAssemblyCore(
 		cfg.stores.Sessions, sessionStores.WorktreeForkPending, policy.invalidations.publish)
 	worktreeForks := sessions.NewWorktreeForks(sessionCoordinator, taskWorktrees, sessionStores,
 		taskWorktreeBackend, delivery.ForkReceipt(cfg.stores.Idempotency), delivery.EncodeTaskRefusal)
-	recoverUncertain := startupRunRecovery(cfg.stores, policy.packages.Sweep, runCoordinator, ownershipRecovery)
 	releaseCheckEvery := cfg.releaseCheckEvery
 	if releaseCheckEvery <= 0 {
 		releaseCheckEvery = 15 * time.Minute
@@ -172,7 +170,7 @@ func buildAssemblyCore(
 				Approvals:              policy.approvals,
 				Models:                 execution.models.coordinator,
 				Tools:                  toolCatalog,
-				Runs:                   runCoordinator,
+				Runs:                   runUseCases.coordinator,
 				RunOpenings:            runUseCases.openings,
 				RunCancellations:       runUseCases.cancellations,
 				RunStreams:             runUseCases.segments,
@@ -197,18 +195,17 @@ func buildAssemblyCore(
 			},
 			retirer:    retirer,
 			admissions: admissionGate,
+			recovery:   ownershipRecovery,
 			workers: runtimeWorkers{
 				expireStagedContent: cfg.stores.ExpireStagedContent,
-				recovery:            ownershipRecovery,
 				maintainRuns:        execution.runMaintenance.RunWorker,
 				followReleases: func(ctx context.Context) {
 					pluginCoordinator.RunReleaseTracking(ctx, releaseCheckEvery)
 				},
 			},
-			modelCalls:                 cfg.stores.ModelCalls,
-			hostUnits:                  policy.framework.hostUnits,
-			publishedServices:          execution.tools.publishedServices,
-			recoverUncertainExecutions: recoverUncertain,
+			modelCalls:        cfg.stores.ModelCalls,
+			hostUnits:         policy.framework.hostUnits,
+			publishedServices: execution.tools.publishedServices,
 		},
 		lifetime: lifetime,
 	}
@@ -317,19 +314,29 @@ func buildIntegrationComposition(cfg assemblyConfig, lifetime *runtimeLifetime, 
 	return integrationComposition{mcp: mcpCoordinator, plugins: pluginCoordinator, bindings: pluginBindings}, nil
 }
 
-func buildBootRecovery(recoveryPersistence *persistence.RecoveryStore, execution executionComposition, runUseCases runComposition, admissionGate *ownership.Gate, goalDriver *goals.Driver, policy policyComposition) (*ownership.RecoveryCoordinator, error) {
-	bootRecovery, err := runs.NewRecovery(
+func buildRecovery(stores *persistence.Bundle, recoveryPersistence *persistence.RecoveryStore, execution executionComposition, runUseCases runComposition, admissionGate *ownership.Gate, goalDriver *goals.Driver, policy policyComposition) (*ownership.RecoveryCoordinator, error) {
+	runRecovery, err := runs.NewRecovery(
 		recoveryPersistence,
+		stores.AcceptedContinuations,
 		runUseCases.coordinator,
 		runUseCases.cancellations,
 		execution.executor,
 		policy.invalidations.publish,
 	)
 	if err != nil {
-		return nil, fmt.Errorf("runtime: boot recovery: %w", err)
+		return nil, fmt.Errorf("runtime: run recovery: %w", err)
 	}
 
-	ownershipRecovery, err := ownership.NewRecovery(bootRecovery, goalDriver, admissionGate)
+	prepare := func(ctx context.Context) error {
+		if err := stores.Frame().Admission().RecoveryError(); err != nil {
+			return err
+		}
+		if err := policy.packages.Sweep(ctx); err != nil {
+			return fmt.Errorf("runtime: reclaim plugin content: %w", err)
+		}
+		return nil
+	}
+	ownershipRecovery, err := ownership.NewRecovery(prepare, runRecovery, goalDriver, admissionGate)
 	if err != nil {
 		return nil, fmt.Errorf("runtime: ownership recovery: %w", err)
 	}

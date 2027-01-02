@@ -64,23 +64,10 @@ func (s *acceptedContinuationStore) DeleteSubtreeCancellation(ctx context.Contex
 	})
 }
 
-const (
-	resumeFilter       = `canceled_run_id IS NULL`
-	cancellationFilter = `canceled_run_id IS NOT NULL`
-)
-
 func (s *acceptedContinuationStore) ListRoots(ctx context.Context) ([]runs.ExecutionRoot, error) {
-	return s.roots(ctx, resumeFilter)
-}
-
-func (s *acceptedContinuationStore) ListSubtreeCancellationRoots(ctx context.Context) ([]runs.ExecutionRoot, error) {
-	return s.roots(ctx, cancellationFilter)
-}
-
-func (s *acceptedContinuationStore) roots(ctx context.Context, filter string) ([]runs.ExecutionRoot, error) {
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]runs.ExecutionRoot, error) {
 		var roots []runs.ExecutionRoot
-		err := s.db.eachRow(ctx, `SELECT session_id, root_run_id FROM accepted_continuations WHERE `+filter+` ORDER BY root_run_id`, nil, func(row scanRow) error {
+		err := s.db.eachRow(ctx, `SELECT session_id, root_run_id FROM accepted_continuations ORDER BY root_run_id`, nil, func(row scanRow) error {
 			var root runs.ExecutionRoot
 			if err := row.Scan(&root.SessionID, &root.RunID); err != nil {
 				return err
@@ -95,25 +82,40 @@ func (s *acceptedContinuationStore) roots(ctx context.Context, filter string) ([
 	})
 }
 
-func (s *acceptedContinuationStore) find(ctx context.Context, rootRunID identity.RunID, filter string) (acceptedContinuationRecord, bool, error) {
-	return scopedPair(ctx, s.db.read, func(ctx context.Context) (acceptedContinuationRecord, bool, error) {
+func (s *acceptedContinuationStore) Find(ctx context.Context, rootRunID identity.RunID) (runs.AcceptedTransition, bool, error) {
+	return scopedPair(ctx, s.db.read, func(ctx context.Context) (runs.AcceptedTransition, bool, error) {
 		var record acceptedContinuationRecord
 		var pending runs.PendingRecord
 		err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT session_id, pending, segments, input_item_id,
-		  COALESCE(canceled_run_id, '') FROM accepted_continuations WHERE root_run_id = ? AND `+filter, rootRunID).
+		  COALESCE(canceled_run_id, '') FROM accepted_continuations WHERE root_run_id = ?`, rootRunID).
 			Scan(&record.SessionID, pendingSet.Into(&pending), acceptedSegments.Into(&record.Segments),
 				&record.InputItemID, &record.CanceledRunID)
 		if errors.Is(err, sql.ErrNoRows) {
-			return acceptedContinuationRecord{}, false, nil
+			return nil, false, nil
 		}
 		if err != nil {
-			return acceptedContinuationRecord{}, false, fmt.Errorf("persistence: read accepted continuation: %w", err)
+			return nil, false, fmt.Errorf("persistence: read accepted continuation: %w", err)
 		}
 		record.Pending, err = runs.NewPending(pending)
 		if err != nil {
-			return acceptedContinuationRecord{}, false, fmt.Errorf("persistence: accepted continuation: %w", err)
+			return nil, false, fmt.Errorf("persistence: accepted continuation: %w", err)
 		}
-		return record, true, nil
+		var transition runs.AcceptedTransition
+		if record.CanceledRunID.IsZero() {
+			transition = runs.AcceptedContinuation{
+				SessionID: record.SessionID, Pending: record.Pending,
+				Segments: record.Segments, InputItemID: record.InputItemID,
+			}
+		} else {
+			transition = runs.AcceptedSubtreeCancellation{
+				SessionID: record.SessionID, Pending: record.Pending,
+				Segments: record.Segments, TargetRunID: record.CanceledRunID,
+			}
+		}
+		if err := transition.Validate(); err != nil {
+			return nil, false, err
+		}
+		return transition, true, nil
 	})
 }
 
@@ -130,21 +132,6 @@ func (s *acceptedContinuationStore) Put(ctx context.Context, accepted runs.Accep
 	return s.saveContinuation(ctx, record)
 }
 
-func (s *acceptedContinuationStore) Find(ctx context.Context, rootRunID identity.RunID) (runs.AcceptedContinuation, bool, error) {
-	record, found, err := s.find(ctx, rootRunID, resumeFilter)
-	if err != nil || !found {
-		return runs.AcceptedContinuation{}, false, err
-	}
-	value := runs.AcceptedContinuation{
-		SessionID: record.SessionID, Pending: record.Pending, InputItemID: record.InputItemID,
-		Segments: record.Segments,
-	}
-	if err := value.Validate(); err != nil {
-		return runs.AcceptedContinuation{}, false, err
-	}
-	return value, true, nil
-}
-
 func (s *acceptedContinuationStore) PutSubtreeCancellation(ctx context.Context, accepted runs.AcceptedSubtreeCancellation) error {
 	if err := accepted.Validate(); err != nil {
 		return err
@@ -153,19 +140,4 @@ func (s *acceptedContinuationStore) PutSubtreeCancellation(ctx context.Context, 
 		SessionID: accepted.SessionID, Pending: accepted.Pending,
 		Segments: accepted.Segments, CanceledRunID: accepted.TargetRunID,
 	})
-}
-
-func (s *acceptedContinuationStore) FindSubtreeCancellation(ctx context.Context, rootRunID identity.RunID) (runs.AcceptedSubtreeCancellation, bool, error) {
-	record, found, err := s.find(ctx, rootRunID, cancellationFilter)
-	if err != nil || !found {
-		return runs.AcceptedSubtreeCancellation{}, false, err
-	}
-	value := runs.AcceptedSubtreeCancellation{
-		SessionID: record.SessionID, Pending: record.Pending, TargetRunID: record.CanceledRunID,
-		Segments: record.Segments,
-	}
-	if err := value.Validate(); err != nil {
-		return runs.AcceptedSubtreeCancellation{}, false, err
-	}
-	return value, true, nil
 }

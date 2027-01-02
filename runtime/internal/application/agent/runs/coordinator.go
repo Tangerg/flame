@@ -6,33 +6,31 @@ import (
 )
 
 type Coordinator struct {
-	commandAcceptances    commandAcceptanceReader
-	continuation          ExecutionContinuer
-	approvalRules         approvalRulePreparer
-	acceptedContinuations acceptedContinuationStore
-	steering              RunningExecutionSteerer
-	sessionReader         sessionReader
-	interrupts            requestStore
-	checkpoints           CheckpointReader
-	runs                  Projection
-	items                 ItemProjection
-	admission             *ownership.Gate
-	segments              *Segments
+	commandAcceptances commandAcceptanceReader
+	continuation       ExecutionContinuer
+	approvalRules      approvalRulePreparer
+	steering           RunningExecutionSteerer
+	sessionReader      sessionReader
+	interrupts         requestStore
+	checkpoints        CheckpointReader
+	runs               Projection
+	items              ItemProjection
+	admission          *ownership.Gate
+	segments           *Segments
 }
 
 type Dependencies struct {
-	CommandAcceptances    commandAcceptanceReader
-	Continuation          ExecutionContinuer
-	ApprovalRules         approvalRulePreparer
-	AcceptedContinuations acceptedContinuationStore
-	Steering              RunningExecutionSteerer
-	Sessions              sessionReader
-	Interrupts            requestStore
-	Checkpoints           CheckpointReader
-	Segments              *Segments
-	Runs                  Projection
-	Items                 ItemProjection
-	Admissions            *ownership.Gate
+	CommandAcceptances commandAcceptanceReader
+	Continuation       ExecutionContinuer
+	ApprovalRules      approvalRulePreparer
+	Steering           RunningExecutionSteerer
+	Sessions           sessionReader
+	Interrupts         requestStore
+	Checkpoints        CheckpointReader
+	Segments           *Segments
+	Runs               Projection
+	Items              ItemProjection
+	Admissions         *ownership.Gate
 }
 
 func NewCoordinator(deps Dependencies) (*Coordinator, error) {
@@ -40,7 +38,6 @@ func NewCoordinator(deps Dependencies) (*Coordinator, error) {
 		"command acceptance reader":   deps.CommandAcceptances,
 		"waiting execution continuer": deps.Continuation,
 		"approval rule preparer":      deps.ApprovalRules,
-		"accepted continuation store": deps.AcceptedContinuations,
 		"running execution steerer":   deps.Steering,
 		"session reader":              deps.Sessions,
 		"request store":               deps.Interrupts,
@@ -53,17 +50,16 @@ func NewCoordinator(deps Dependencies) (*Coordinator, error) {
 		return nil, err
 	}
 	return &Coordinator{
-		commandAcceptances:    deps.CommandAcceptances,
-		continuation:          deps.Continuation,
-		approvalRules:         deps.ApprovalRules,
-		acceptedContinuations: deps.AcceptedContinuations,
-		steering:              deps.Steering,
-		sessionReader:         deps.Sessions,
-		interrupts:            deps.Interrupts,
-		checkpoints:           deps.Checkpoints,
-		runs:                  deps.Runs,
-		items:                 deps.Items,
-		admission:             deps.Admissions,
-		segments:              deps.Segments,
+		commandAcceptances: deps.CommandAcceptances,
+		continuation:       deps.Continuation,
+		approvalRules:      deps.ApprovalRules,
+		steering:           deps.Steering,
+		sessionReader:      deps.Sessions,
+		interrupts:         deps.Interrupts,
+		checkpoints:        deps.Checkpoints,
+		runs:               deps.Runs,
+		items:              deps.Items,
+		admission:          deps.Admissions,
+		segments:           deps.Segments,
 	}, nil
 }

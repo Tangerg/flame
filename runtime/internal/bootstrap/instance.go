@@ -13,7 +13,6 @@ import (
 
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
-	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/config"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	framehost "github.com/Tangerg/frame/runtime/host"
@@ -203,11 +202,12 @@ func (i *Instance) Endpoint() *delivery.Endpoint {
 
 func (i *Instance) PluginControl() http.Handler { return i.application.pluginControl }
 
-// recoverExecutions leaves an execution whose source is not available yet to
-// the recovery worker.
+// If Frame is still restoring installations, the worker takes the first
+// pass after plugin activation.
 func (i *Instance) recoverExecutions(ctx context.Context) error {
-	err := i.application.recoverUncertainExecutions(ctx)
-	if errors.Is(err, framehost.ErrRecoveryRequired) || errors.Is(err, ownership.ErrRecoveryPending) {
+	err := i.application.recovery.Reconcile(ctx)
+	if errors.Is(err, framehost.ErrRecoveryRequired) {
+		i.application.recovery.Wake()
 		return nil
 	}
 	return err

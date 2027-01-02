@@ -43,6 +43,7 @@ type recoveryExecutor interface {
 
 type Recovery struct {
 	store         RecoveryStore
+	accepted      acceptedContinuationStore
 	coordinator   *Coordinator
 	cancellations *Cancellations
 	executor      recoveryExecutor
@@ -52,9 +53,12 @@ type Recovery struct {
 	deferred map[identity.RunID]*recoveringRun
 }
 
-func NewRecovery(store RecoveryStore, coordinator *Coordinator, cancellations *Cancellations, executor recoveryExecutor, invalidations invalidation.Publish) (*Recovery, error) {
+func NewRecovery(store RecoveryStore, accepted acceptedContinuationStore, coordinator *Coordinator, cancellations *Cancellations, executor recoveryExecutor, invalidations invalidation.Publish) (*Recovery, error) {
 	if lo.IsNil(store) {
 		return nil, errors.New("runs: recovery store is required")
+	}
+	if lo.IsNil(accepted) {
+		return nil, errors.New("runs: accepted continuation store is required")
 	}
 	if coordinator == nil {
 		return nil, errors.New("runs: execution coordinator is required")
@@ -69,14 +73,14 @@ func NewRecovery(store RecoveryStore, coordinator *Coordinator, cancellations *C
 		return nil, errors.New("runs: recovery invalidations are required")
 	}
 	return &Recovery{
-		store: store, coordinator: coordinator, cancellations: cancellations,
+		store: store, accepted: accepted, coordinator: coordinator, cancellations: cancellations,
 		executor: executor, invalidations: invalidations,
 		deferred: make(map[identity.RunID]*recoveringRun),
 	}, nil
 }
 
 func (r *Recovery) Reconcile(ctx context.Context) error {
-	if err := r.cancellations.ReviveAcceptedSubtreeCancellations(ctx); err != nil {
+	if err := r.reviveAccepted(ctx); err != nil {
 		return err
 	}
 	if err := r.reconcileTrees(ctx); err != nil {
@@ -94,7 +98,7 @@ func (r *Recovery) reconcileTrees(ctx context.Context) error {
 	for _, candidate := range candidates {
 		var running *recoveringRun
 		if candidate.State() == run.Running {
-			running, err = r.claimRun(ctx, candidate)
+			running, err = r.claimRun(ctx, ExecutionRoot{SessionID: candidate.SessionID, RunID: candidate.ID})
 			if err != nil {
 				return fmt.Errorf("runs: claim recovering run %q: %w", candidate.ID, err)
 			}

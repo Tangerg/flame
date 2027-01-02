@@ -24,14 +24,11 @@ type runtimeApplication struct {
 	modelCalls        *persistence.ModelCallStore
 	hostUnits         *backendadapter.Host
 	publishedServices []frame.Implementation
-	// recoverUncertainExecutions queries live backends, whose host units open
-	// only in publishHostServices, so its owner must invoke it only after that.
-	recoverUncertainExecutions func(context.Context) error
+	recovery          *ownership.RecoveryCoordinator
 }
 
 type runtimeWorkers struct {
 	expireStagedContent func(context.Context)
-	recovery            *ownership.RecoveryCoordinator
 	maintainRuns        func(context.Context)
 	followReleases      func(context.Context)
 }
@@ -79,7 +76,7 @@ func (i *Instance) startWorkers() {
 			return
 		case <-h.pluginsReady:
 		}
-		workers.Go(func() { h.workers.recovery.RunWorker(ctx, h.recoverUncertainExecutions) })
+		workers.Go(func() { h.recovery.RunWorker(ctx) })
 		workers.Go(func() { h.workers.maintainRuns(ctx) })
 		workers.Go(func() { h.workers.followReleases(ctx) })
 	}()

@@ -86,7 +86,7 @@ func poMCPOpenWithHostFault(t *testing.T, cfg assemblyConfig, decorate func(host
 	if err := host.application.hostUnits.Publish(decorate(host.Endpoint()), host.application.publishedServices...); err != nil {
 		t.Fatal(err)
 	}
-	if err := host.application.recoverUncertainExecutions(t.Context()); err != nil {
+	if err := host.recoverExecutions(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	return r

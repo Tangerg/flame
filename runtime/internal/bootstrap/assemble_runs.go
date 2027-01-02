@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"context"
 	"fmt"
-	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/adapter/run/segment"
@@ -104,17 +103,16 @@ func buildRunComposition(
 		Invalidations: policy.invalidations.publish,
 	}
 	runDependencies := runs.Dependencies{
-		CommandAcceptances:    cfg.stores.CommandAcceptances,
-		Continuation:          composition.executor,
-		ApprovalRules:         policy.approvals,
-		AcceptedContinuations: cfg.stores.AcceptedContinuations,
-		Steering:              composition.executor,
-		Sessions:              foundation.sessions,
-		Interrupts:            cfg.stores.Interrupts,
-		Checkpoints:           cfg.stores.ExecutorCheckpoints,
-		Runs:                  cfg.stores.Runs,
-		Items:                 cfg.stores.Transcript,
-		Admissions:            foundation.admissions,
+		CommandAcceptances: cfg.stores.CommandAcceptances,
+		Continuation:       composition.executor,
+		ApprovalRules:      policy.approvals,
+		Steering:           composition.executor,
+		Sessions:           foundation.sessions,
+		Interrupts:         cfg.stores.Interrupts,
+		Checkpoints:        cfg.stores.ExecutorCheckpoints,
+		Runs:               cfg.stores.Runs,
+		Items:              cfg.stores.Transcript,
+		Admissions:         foundation.admissions,
 	}
 	openingDependencies := runs.OpeningDependencies{
 		CommandAcceptances: cfg.stores.CommandAcceptances,
@@ -182,45 +180,4 @@ func newRunComposition(
 		return runComposition{}, fmt.Errorf("runtime: construct run cancellations: %w", err)
 	}
 	return runComposition{coordinator: coordinator, openings: openings, cancellations: cancellations, segments: segments}, nil
-}
-
-type startupRunPhase uint8
-
-const (
-	startupRunPreparation startupRunPhase = iota
-	startupRunRevival
-	startupRunRecovered
-)
-
-func startupRunRecovery(stores *persistence.Bundle, sweepPluginContent func(context.Context) error, runCoordinator *runs.Coordinator, ownershipRecovery *ownership.RecoveryCoordinator) func(context.Context) error {
-	var recoveryMu sync.Mutex
-	phase := startupRunPreparation
-	return func(ctx context.Context) error {
-		recoveryMu.Lock()
-		defer recoveryMu.Unlock()
-		if phase == startupRunRecovered {
-			return nil
-		}
-		if err := stores.Frame().Admission().RecoveryError(); err != nil {
-			return err
-		}
-		if phase == startupRunPreparation {
-			if err := sweepPluginContent(ctx); err != nil {
-				return fmt.Errorf("runtime: reclaim plugin content: %w", err)
-			}
-			phase = startupRunRevival
-		}
-		acceptedPending, err := runCoordinator.ReviveAcceptedContinuations(ctx)
-		if err != nil {
-			return fmt.Errorf("runtime: revive accepted continuations: %w", err)
-		}
-		if err := ownershipRecovery.Reconcile(ctx); err != nil {
-			return fmt.Errorf("runtime: reconcile abandoned ownership: %w", err)
-		}
-		if acceptedPending {
-			return ownership.ErrRecoveryPending
-		}
-		phase = startupRunRecovered
-		return nil
-	}
 }
