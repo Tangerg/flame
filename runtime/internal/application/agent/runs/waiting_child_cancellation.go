@@ -63,8 +63,8 @@ func (c *Cancellations) settleWaitingChild(ctx context.Context, target Cancellat
 	if err != nil {
 		return false, err
 	}
+	state.CommitID = newRunCommitID()
 	if plan.staysWaiting() {
-		state.CommitID = newRunCommitID()
 		if err := c.commitWaitingChildCancellation(ctx, state); err != nil {
 			return false, err
 		}
@@ -138,12 +138,8 @@ func (c *Cancellations) resumeAfterWaitingChildCancellation(
 			ExecutorID: plan.pending.ExecutorID,
 			admission:  runAdmission,
 		},
-		Opening: treeResumption{Continuation: continuation, CommitOpening: func(commitCtx context.Context, opening OpeningCommit) error {
-			resume, ok := opening.Resume()
-			if !ok {
-				return errors.New("runs: waiting child cancellation requires a resumed tree")
-			}
-			state.CommitID, state.Resume, state.OpeningEvents = opening.CommitID(), &resume, opening.Events()
+		Opening: treeResumption{Continuation: continuation, CommitResume: func(commitCtx context.Context, resume run.TreeResumeDraft) error {
+			state.Resume = &resume
 			err := c.commitWaitingChildCancellation(commitCtx, state)
 			committed = err == nil
 			return err

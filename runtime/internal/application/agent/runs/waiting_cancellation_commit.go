@@ -22,7 +22,6 @@ type waitingSubtreeCancellationState struct {
 	TerminalRuns  []run.Replacement
 	TerminalItems []transcript.Replacement
 	Resume        *run.TreeResumeDraft
-	OpeningEvents []EventCommit
 }
 
 func newWaitingSubtreeCancellationCommit(
@@ -35,7 +34,6 @@ func newWaitingSubtreeCancellationCommit(
 		resume := cloneOpeningResume(*state.Resume)
 		state.Resume = &resume
 	}
-	state.OpeningEvents = cloneEventCommits(state.OpeningEvents)
 	commit := WaitingSubtreeCancellationCommit{state: state}
 	if err := commit.Validate(); err != nil {
 		return WaitingSubtreeCancellationCommit{}, err
@@ -97,13 +95,9 @@ func (w WaitingSubtreeCancellationCommit) ResumedRuns() []run.Replacement {
 	return slices.Clone(w.state.Resume.Runs)
 }
 
-func (w WaitingSubtreeCancellationCommit) OpeningEvents() []EventCommit {
-	return cloneEventCommits(w.state.OpeningEvents)
-}
-
 func (w WaitingSubtreeCancellationCommit) ResultRoot() run.Run {
 	if resume := w.state.Resume; resume != nil {
-		return resume.Runs[len(resume.Runs)-1].State()
+		return resume.Root()
 	}
 	return w.state.partition.root
 }
@@ -129,7 +123,7 @@ func (w WaitingSubtreeCancellationCommit) Validate() error {
 		return err
 	}
 	if c.partition.staysWaiting() {
-		if c.Resume != nil || len(c.OpeningEvents) != 0 {
+		if c.Resume != nil {
 			return errors.New("runs: cancellation with surviving input requests cannot open segments")
 		}
 		return nil
@@ -148,7 +142,7 @@ func (w WaitingSubtreeCancellationCommit) Validate() error {
 			return fmt.Errorf("runs: cancellation resume[%d] must open surviving run %q", index, member.RunID)
 		}
 	}
-	return validation.validateOpeningEvents()
+	return nil
 }
 
 func (w *waitingCancellationValidation) validateTerminalRuns() error {
@@ -262,28 +256,6 @@ func validateAbandonedToolReplacement(replacement transcript.Replacement, finish
 	}
 	if !call.FinishedAt.Equal(finishedAt) {
 		return errors.New("tool replacement finishes at another time than its run")
-	}
-	return nil
-}
-
-func (w *waitingCancellationValidation) validateOpeningEvents() error {
-	c := w.commit
-	for index, event := range c.OpeningEvents {
-		if !event.CommitID.IsZero() {
-			return fmt.Errorf("runs: waiting cancellation opening event[%d] carries a top-level event commit identity", index)
-		}
-		if err := event.Validate(); err != nil {
-			return fmt.Errorf("runs: waiting cancellation opening event[%d]: %w", index, err)
-		}
-		if err := validateOpeningProjection(event); err != nil {
-			return fmt.Errorf("runs: waiting cancellation opening event[%d]: %w", index, err)
-		}
-		if event.SessionID != c.partition.root.SessionID() || len(event.Items) == 0 || len(event.ConversationMessages) != 0 {
-			return fmt.Errorf("runs: waiting cancellation opening event[%d] is not item-only", index)
-		}
-		if _, exists := c.partition.survivingRuns[event.RunID]; !exists {
-			return fmt.Errorf("runs: waiting cancellation opening event[%d] names removed run %q", index, event.RunID)
-		}
 	}
 	return nil
 }

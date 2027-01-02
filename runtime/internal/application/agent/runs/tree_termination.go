@@ -91,7 +91,11 @@ func (t TreeTermination) ItemReplacements() iter.Seq[transcript.Replacement] {
 }
 
 func (t TreeTermination) ConversationClosure() (int, []chat.Message) {
-	return t.previousCount, cloneCommitMessages(t.messages)
+	messages := make([]chat.Message, len(t.messages))
+	for index, message := range t.messages {
+		messages[index] = message.Clone()
+	}
+	return t.previousCount, messages
 }
 
 // PRAGMA data_version cannot observe a commit through the Runtime's own

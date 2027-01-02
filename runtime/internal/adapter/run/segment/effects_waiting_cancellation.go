@@ -132,11 +132,6 @@ func (e *Effects) persistWaitingCancellationDisposition(
 			return fmt.Errorf("segment: resume surviving run %q: %w", resumed.ID(), err)
 		}
 	}
-	for _, event := range commit.OpeningEvents() {
-		if err := e.applyCommit(ctx, event); err != nil {
-			return fmt.Errorf("segment: persist opening projection for surviving run %q: %w", event.RunID, err)
-		}
-	}
 	if err := e.runState.RecordRunCommit(
 		ctx, commit.SessionID(), commit.RootRunID(), commit.ResultRoot().ActiveSegmentID(), commit.CommitID(),
 	); err != nil {

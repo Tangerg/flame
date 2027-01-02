@@ -7,10 +7,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
-	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/scope/core/chat"
 )
 
 var (
@@ -53,46 +50,6 @@ func (r *reducer) clone() *reducer {
 	cloned.tools = maps.Clone(r.tools)
 	cloned.resume.callItems = maps.Clone(r.resume.callItems)
 	return &cloned
-}
-
-func (r *reducer) open(opening segmentOpening) (reduction, error) {
-	if r.cfg.Opened.State() != run.Running {
-		return reduction{}, fmt.Errorf("%w: opening a %s run", errReducerInvariant, r.cfg.Opened.State())
-	}
-	var out reduction
-	var conversation *chat.Message
-	var id identity.ItemID
-	var input []transcript.ContentBlock
-	var origin transcript.UserInputOrigin
-	switch opening := opening.(type) {
-	case rootOpening:
-		if r.cfg.Opened.Lineage().IsRoot() {
-			conversation = opening.ConversationInput
-			if !opening.ModelOnlyInput && len(opening.Input) > 0 {
-				id, input, origin = NewItemID(), opening.Input, transcript.UserInputOpening
-			}
-		}
-	case treeResumption:
-		if r.cfg.Opened.Lineage().IsRoot() && opening.Input != nil {
-			id, input, origin = opening.Input.itemID, opening.Input.content, transcript.UserInputResume
-		}
-	default:
-		return reduction{}, fmt.Errorf("%w: unknown segment opening %T", errReducerInvariant, opening)
-	}
-	if len(input) != 0 || conversation != nil {
-		out.commit = r.newEventCommit()
-	}
-	if len(input) != 0 {
-		item, err := transcript.NewUserMessage(r.itemIdentity(id), origin, input)
-		if err != nil {
-			return reduction{}, err
-		}
-		out.completeItem(ItemWrite{item: item})
-	}
-	if conversation != nil {
-		out.commit.ConversationMessages = []chat.Message{*conversation}
-	}
-	return out, out.validate(run.Running)
 }
 
 func (r *reducer) reduce(ev ExecutionFact) (reduction, error) {

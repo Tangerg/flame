@@ -160,6 +160,12 @@ interval. After a clock correction the next transition follows the committed
 times in its own tree, including the start of any Tool being recovered.
 A restart begins measuring active work again only when execution resumes.
 
+Only the root can receive user input. Its [opening](../internal/application/agent/runs/opening_commit.go)
+commits the user's Item and the composed model message with the Run.
+A Goal may supply a message just for the model. A resume commits the user's
+Item with the answers and adds its message to the conversation at dispatch.
+Canceling a waiting child admits no user input.
+
 The Segment pump routes each delta to an admitted, active member. Deltas
 alone append to the live streams. Only assistant text and Tool output can
 reach preview readers. Each execution fact stages at most one durable write.

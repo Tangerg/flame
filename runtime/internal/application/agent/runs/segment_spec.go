@@ -65,7 +65,7 @@ type treeResumption struct {
 	Input                 *ResumeInput
 	ResumeAcceptance      *ResumeAcceptance
 	StageLiveContinuation func(context.Context) error
-	CommitOpening         func(context.Context, OpeningCommit) error
+	CommitResume          func(context.Context, run.TreeResumeDraft) error
 }
 
 func (o rootOpening) draft(spec segmentSpec) run.Draft {

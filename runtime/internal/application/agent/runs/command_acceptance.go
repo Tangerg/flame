@@ -162,32 +162,23 @@ type commandAcceptanceReader interface {
 	Lookup(ctx context.Context, key string) (CommandAcceptanceRecord, error)
 }
 
-func acceptCommand(key, requestFingerprint, requestID string, opening OpeningCommit) (CommandAcceptance, error) {
+func acceptCommand(command CommandIdentity, opening OpeningCommit) (CommandAcceptance, error) {
 	acceptance := CommandAcceptance{
-		Key:         key,
-		Fingerprint: requestFingerprint,
-		RequestID:   requestID,
+		Key: command.Key, Fingerprint: command.Fingerprint, RequestID: command.RequestID,
+		UserItemID: opening.input.ID(),
 	}
-	if admission, present := opening.Admission(); present {
-		acceptance.Operation = startOperation(key, admission.GoalIncarnationID)
-		if admission.Compaction != nil {
+	switch action := opening.action.(type) {
+	case admissionOpening:
+		acceptance.Operation = startOperation(command.Key, action.draft.GoalIncarnationID)
+		if action.draft.Compaction != nil {
 			acceptance.Operation = CommandCompactionOpening
 		}
-	} else if _, present := opening.Resume(); present {
+	case resumeOpening:
 		acceptance.Operation = CommandResumeOpening
-	} else {
+	default:
 		return CommandAcceptance{}, errors.New("runs: command acceptance has no opening")
 	}
-	sessionID, runID, segmentID, err := opening.OwnerIdentity()
-	if err != nil {
-		return CommandAcceptance{}, err
-	}
-	acceptance.SessionID, acceptance.RunID, acceptance.SegmentID = sessionID, runID, segmentID
-	userItemID, err := opening.UserInputItemID()
-	if err != nil {
-		return CommandAcceptance{}, err
-	}
-	acceptance.UserItemID = userItemID
+	acceptance.SessionID, acceptance.RunID, acceptance.SegmentID = opening.action.owner()
 	if err := acceptance.Validate(); err != nil {
 		return CommandAcceptance{}, err
 	}

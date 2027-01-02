@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	framehost "github.com/Tangerg/frame/runtime/host"
+	"github.com/Tangerg/scope/core/chat"
 )
 
 func (e *Effects) CommitOpening(ctx context.Context, opening runs.OpeningCommit) error {
@@ -28,32 +29,37 @@ func (e *Effects) CommitOpening(ctx context.Context, opening runs.OpeningCommit)
 }
 
 func (e *Effects) commitOpening(ctx context.Context, opening runs.OpeningCommit) error {
-	_, admitting := opening.Admission()
-	resume, resuming := opening.Resume()
-	switch {
-	case admitting:
-		if err := e.admitOpening(ctx, opening); err != nil {
+	sessionID, runID, segmentID, err := opening.OwnerIdentity()
+	if err != nil {
+		return err
+	}
+	input, hasInput := opening.UserInput()
+	if admission, ok := opening.Admission(); ok {
+		if err := e.admitOpening(ctx, opening, admission); err != nil {
 			return err
 		}
-	case resuming:
-		if err := e.acceptResumeAnswers(ctx, opening); err != nil {
+	} else if resume, answers, ok := opening.Resume(); ok {
+		if err := e.acceptResumeAnswers(ctx, answers, resume, input.ID()); err != nil {
 			return err
 		}
 		if err := e.resumeTree(ctx, resume); err != nil {
 			return err
 		}
 	}
-	if err := e.applyEvents(ctx, opening.Events()); err != nil {
-		return err
+	if hasInput {
+		if err := e.transcript.AppendItem(ctx, input); err != nil {
+			return err
+		}
+	}
+	if message, ok := opening.ConversationInput(); ok {
+		if err := e.appendConversation(ctx, sessionID, []chat.Message{message}); err != nil {
+			return err
+		}
 	}
 	if acceptance, present := opening.CommandAcceptance(); present {
 		if err := e.commandAcceptances.Save(ctx, acceptance); err != nil {
 			return fmt.Errorf("segment: record command acceptance: %w", err)
 		}
-	}
-	sessionID, runID, segmentID, err := opening.OwnerIdentity()
-	if err != nil {
-		return err
 	}
 	if err := e.runState.RecordRunCommit(ctx, sessionID, runID, segmentID, opening.CommitID()); err != nil {
 		return fmt.Errorf("segment: record opening commit receipt: %w", err)
@@ -69,11 +75,7 @@ func (e *Effects) reconcileOpeningCommit(ctx context.Context, opening runs.Openi
 	return e.reconcileRunCommit(ctx, sessionID, runID, segmentID, opening.CommitID())
 }
 
-func (e *Effects) admitOpening(ctx context.Context, opening runs.OpeningCommit) error {
-	admission, found := opening.Admission()
-	if !found {
-		return errors.New("segment: opening admission is required")
-	}
+func (e *Effects) admitOpening(ctx context.Context, opening runs.OpeningCommit, admission run.Draft) error {
 	// The Run row references its Session, so a created Session is inserted first.
 	if initial, ok := opening.InitialSession(); ok {
 		if err := e.sessions.Insert(ctx, initial); err != nil {
@@ -222,11 +224,7 @@ func (e *Effects) reconcileBoundary(ctx context.Context, root runs.EventCommit, 
 	return errors.Join(err, settleErr)
 }
 
-func (e *Effects) acceptResumeAnswers(ctx context.Context, opening runs.OpeningCommit) error {
-	acceptance, present := opening.ResumeAcceptance()
-	if !present {
-		return nil
-	}
+func (e *Effects) acceptResumeAnswers(ctx context.Context, acceptance runs.ResumeAcceptance, resume run.TreeResumeDraft, inputItemID identity.ItemID) error {
 	if err := e.interrupts.Accept(ctx, acceptance); err != nil {
 		return fmt.Errorf("segment: accept interrupt set: %w", err)
 	}
@@ -237,11 +235,6 @@ func (e *Effects) acceptResumeAnswers(ctx context.Context, opening runs.OpeningC
 	}
 	if err := e.rememberedRules.Remember(ctx, acceptance.RememberedRules()); err != nil {
 		return fmt.Errorf("segment: persist remembered approval decisions: %w", err)
-	}
-	resume, _ := opening.Resume()
-	inputItemID, err := opening.UserInputItemID()
-	if err != nil {
-		return fmt.Errorf("segment: derive accepted continuation input: %w", err)
 	}
 	accepted, err := runs.NewAcceptedContinuation(acceptance.SessionID(), acceptance.Pending(), resume, inputItemID)
 	if err != nil {
@@ -254,9 +247,6 @@ func (e *Effects) acceptResumeAnswers(ctx context.Context, opening runs.OpeningC
 }
 
 func (e *Effects) resumeTree(ctx context.Context, resume run.TreeResumeDraft) error {
-	if err := resume.Validate(); err != nil {
-		return fmt.Errorf("segment: invalid tree resume: %w", err)
-	}
 	for _, member := range resume.Runs {
 		if err := e.runState.Resume(ctx, member); err != nil {
 			return fmt.Errorf("segment: resume run %q state: %w", member.State().ID(), err)

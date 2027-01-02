@@ -11,29 +11,23 @@ type TreeResumeDraft struct {
 	Runs []Replacement
 }
 
-func (t TreeResumeDraft) RootRunID() identity.RunID {
+func (t TreeResumeDraft) Root() Run {
 	if len(t.Runs) == 0 {
-		return identity.RunID{}
+		return Run{}
 	}
-	return t.Runs[len(t.Runs)-1].State().ID()
-}
-
-func (t TreeResumeDraft) SessionID() identity.SessionID {
-	if len(t.Runs) == 0 {
-		return identity.SessionID{}
-	}
-	return t.Runs[len(t.Runs)-1].State().SessionID()
+	return t.Runs[len(t.Runs)-1].State()
 }
 
 func (t TreeResumeDraft) ValidateForTree(expectedSessionID identity.SessionID, expectedRootRunID identity.RunID) error {
 	if err := t.Validate(); err != nil {
 		return err
 	}
-	if t.SessionID() != expectedSessionID {
-		return fmt.Errorf("run: tree resume session %q does not match requested identity %q", t.SessionID(), expectedSessionID)
+	root := t.Root()
+	if root.SessionID() != expectedSessionID {
+		return fmt.Errorf("run: tree resume session %q does not match requested identity %q", root.SessionID(), expectedSessionID)
 	}
-	if t.RootRunID() != expectedRootRunID {
-		return fmt.Errorf("run: tree resume root %q does not match requested identity %q", t.RootRunID(), expectedRootRunID)
+	if root.ID() != expectedRootRunID {
+		return fmt.Errorf("run: tree resume root %q does not match requested identity %q", root.ID(), expectedRootRunID)
 	}
 	return nil
 }
@@ -42,7 +36,7 @@ func (t TreeResumeDraft) Validate() error {
 	if len(t.Runs) == 0 {
 		return errors.New("run: tree resume has no runs")
 	}
-	root := t.Runs[len(t.Runs)-1].State()
+	root := t.Root()
 	if !root.Lineage().IsRoot() {
 		return fmt.Errorf("run: tree resume final run %q is not a root", root.ID())
 	}

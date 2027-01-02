@@ -3,7 +3,6 @@ package runs
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
@@ -175,8 +174,7 @@ type EventCommit struct {
 	RunID            identity.RunID
 	SessionID        identity.SessionID
 	SegmentID        identity.SegmentID
-	// Nested opening and tree-barrier projections leave it empty: their parent commit
-	// owns the transaction identity.
+	// At a tree barrier only the root carries the commit identity.
 	CommitID             CommitID
 	Items                []ItemWrite
 	ConversationMessages []chat.Message
@@ -184,47 +182,6 @@ type EventCommit struct {
 	ToolInvocations      []ToolInvocationCommit
 	// Run is set when the commit parks or ends it.
 	Run *run.Run
-}
-
-func cloneEventCommits(commits []EventCommit) []EventCommit {
-	owned := make([]EventCommit, len(commits))
-	for index, commit := range commits {
-		owned[index] = commit.clone()
-	}
-	return owned
-}
-
-func (e EventCommit) clone() EventCommit {
-	if e.ExecutionContext != nil {
-		e.ExecutionContext = new(e.ExecutionContext.Clone())
-	}
-	e.Items = slices.Clone(e.Items)
-	e.ConversationMessages = cloneCommitMessages(e.ConversationMessages)
-	if e.InputDispatch != nil {
-		e.InputDispatch = new(*e.InputDispatch)
-		e.InputDispatch.Items = slices.Clone(e.InputDispatch.Items)
-	}
-	e.ToolInvocations = slices.Clone(e.ToolInvocations)
-	for index := range e.ToolInvocations {
-		if publication := e.ToolInvocations[index].Publication; publication != nil {
-			e.ToolInvocations[index].Publication = new(publication.clone())
-		}
-		if e.ToolInvocations[index].Caller != nil {
-			e.ToolInvocations[index].Caller = new(*e.ToolInvocations[index].Caller)
-		}
-	}
-	if e.Run != nil {
-		e.Run = new(*e.Run)
-	}
-	return e
-}
-
-func cloneCommitMessages(messages []chat.Message) []chat.Message {
-	owned := make([]chat.Message, len(messages))
-	for index, message := range messages {
-		owned[index] = message.Clone()
-	}
-	return owned
 }
 
 func (e EventCommit) Validate() error {

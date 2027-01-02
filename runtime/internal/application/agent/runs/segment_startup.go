@@ -180,74 +180,34 @@ func (s *Segments) commitOpening(ctx context.Context, spec segmentSpec, routes *
 	if spec.restoresSegments() {
 		return nil
 	}
-	ordered, err := routes.unfinishedInPostorder()
-	if err != nil {
-		return fmt.Errorf("runs: order opening tree: %w", err)
+	var opening OpeningCommit
+	var err error
+	switch value := spec.Opening.(type) {
+	case rootOpening:
+		opening, err = newAdmissionOpeningCommit(spec, value)
+	case treeResumption:
+		// The continuation already carries the validated postorder.
+		resume := run.TreeResumeDraft{Runs: make([]run.Replacement, 0, len(value.Continuation.continuations))}
+		for _, member := range value.Continuation.continuations {
+			route := routes.byMember[member.MemberID]
+			resume.Runs = append(resume.Runs, *route.resumed)
+		}
+		if value.CommitResume != nil {
+			return value.CommitResume(ctx, resume)
+		}
+		opening, err = newResumeOpeningCommit(resume, value)
+	default:
+		return fmt.Errorf("runs: unknown segment opening %T", spec.Opening)
 	}
-	events, err := reduceOpenings(spec, ordered)
-	if err != nil {
-		return err
-	}
-	opening, commit, err := s.openingCommit(spec, ordered, events)
 	if err != nil {
 		return err
 	}
 	if spec.CommandAcceptance != nil {
-		acceptance, err := acceptCommand(spec.CommandAcceptance.Key, spec.CommandAcceptance.Fingerprint, spec.CommandAcceptance.RequestID, opening)
+		acceptance, err := acceptCommand(*spec.CommandAcceptance, opening)
 		if err != nil {
 			return err
 		}
-		opening, err = opening.WithCommandAcceptance(acceptance)
-		if err != nil {
-			return err
-		}
+		opening.commandAcceptance = &acceptance
 	}
-	return commit(ctx, opening)
-}
-
-func reduceOpenings(spec segmentSpec, ordered []*executorRoute) ([]EventCommit, error) {
-	events := make([]EventCommit, 0, len(ordered))
-	for _, route := range ordered {
-		projected, err := route.reducer.open(spec.Opening)
-		if err != nil {
-			return nil, fmt.Errorf("runs: reduce opening for run %q: %w", route.runID, err)
-		}
-		if err := projected.validateRoute(route, spec.SessionID); err != nil {
-			return nil, err
-		}
-		if projected.commit != nil {
-			events = append(events, *projected.commit)
-		}
-	}
-	return events, nil
-}
-
-func (s *Segments) openingCommit(spec segmentSpec, ordered []*executorRoute, events []EventCommit) (OpeningCommit, func(context.Context, OpeningCommit) error, error) {
-	commitID := newRunCommitID()
-	switch value := spec.Opening.(type) {
-	case rootOpening:
-		opening, err := newAdmissionOpeningCommit(
-			commitID, value.draft(spec), value.InitialSession, value.Basis, value.Actor, events,
-		)
-		return opening, s.publications.openings.CommitOpening, err
-	case treeResumption:
-		resume := run.TreeResumeDraft{Runs: make([]run.Replacement, 0, len(ordered))}
-		for _, route := range ordered {
-			if route.resumed == nil {
-				return OpeningCommit{}, nil, fmt.Errorf("runs: resumed tree route for run %q has no resume", route.runID)
-			}
-			resume.Runs = append(resume.Runs, *route.resumed)
-		}
-		opening, err := newResumeOpeningCommit(commitID, resume, events)
-		if err == nil && value.ResumeAcceptance != nil {
-			opening, err = opening.WithResumeAcceptance(*value.ResumeAcceptance)
-		}
-		commit := s.publications.openings.CommitOpening
-		if value.CommitOpening != nil {
-			commit = value.CommitOpening
-		}
-		return opening, commit, err
-	default:
-		return OpeningCommit{}, nil, fmt.Errorf("runs: unknown segment opening %T", spec.Opening)
-	}
+	return s.publications.openings.CommitOpening(ctx, opening)
 }
