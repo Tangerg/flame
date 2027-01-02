@@ -151,16 +151,19 @@ func testOAuthCodeExchange(t *testing.T, admit bool) {
 	resolve := func(context.Context, mcpserver.Name) (*launch, error) {
 		return &launch{server: config}, nil
 	}
-	current, err := owner.beginConnect(ctx, config, resolve, replaceConnection)
+	published := make(chan struct{})
+	close(published)
+	err = owner.beginConnect(ctx, config, resolve, replaceConnection, published)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := current.Run(); err != nil {
-		t.Fatal(err)
-	}
+	owner.attempts.Wait()
 	owner.mu.Lock()
 	originalSession := owner.findLocked(target.Name).session
 	owner.mu.Unlock()
+	if originalSession == nil {
+		t.Fatal("the original session did not connect")
+	}
 
 	fetch := func(ctx context.Context, args *auth.AuthorizationArgs) (*auth.AuthorizationResult, error) {
 		return flow.waitForCallback(ctx, args.URL, func(ctx context.Context, address string) error {
@@ -184,7 +187,9 @@ func testOAuthCodeExchange(t *testing.T, admit bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	candidate, err := owner.begin(ctx, connectionPlan{
+	result := make(chan error, 1)
+	err = owner.begin(ctx, connectionPlan{
+		published: published, report: func(err error) { result <- err },
 		name: config.Name, accepts: config.SameConnection, retainSession: true,
 		launch: func(owner *connections, candidate *attempt, prepared *launch) error {
 			return owner.dialAndSwap(signInCtx, candidate, prepared, handler)
@@ -193,7 +198,11 @@ func testOAuthCodeExchange(t *testing.T, admit bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = candidate.Run()
+	select {
+	case err = <-result:
+	case <-ctx.Done():
+		t.Fatal("candidate verification did not finish")
+	}
 	finish()
 	if (err == nil) != admit {
 		t.Fatalf("candidate verification returned %v, want admission=%t", err, admit)

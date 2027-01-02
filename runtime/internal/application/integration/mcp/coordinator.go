@@ -13,24 +13,21 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-type Attempt interface {
-	Run() error
-	Close()
-}
-
-// Connections owns the live connections of the servers.
+// Connections owns the live connections. A successful begin reserves the
+// server synchronously. Network work starts after the mutation is published
+// and follows the pool's lifetime. Only an accepted sign-in reports an outcome.
 type Connections interface {
 	Statuses() []mcpserver.ConnectionStatus
-	BeginReconnect(ctx context.Context, target mcpserver.Server) (Attempt, error)
-	// A matching attempt keeps its ownership, so there is no new attempt to run.
-	EnsureConnection(ctx context.Context, target mcpserver.Server) (Attempt, error)
+	BeginReconnect(ctx context.Context, target mcpserver.Server, published <-chan struct{}) error
+	// Keep an existing connection or attempt for the same configuration.
+	EnsureConnection(ctx context.Context, target mcpserver.Server, published <-chan struct{}) error
 	Refuse(ctx context.Context, name mcpserver.Name, failure mcpserver.ConnectionFailure) error
 	Detach(name mcpserver.Name) error
 	ConfirmDirectory()
 	ReserveDeletion(mcpserver.Name) (func(), error)
 	Programs(context.Context) ([]Program, error)
 	CheckLaunch(context.Context, mcpserver.Server) error
-	BeginAuthorize(ctx context.Context, name mcpserver.Name, grant AuthorizationGrant) (Attempt, error)
+	BeginAuthorize(ctx context.Context, name mcpserver.Name, grant AuthorizationGrant, published <-chan struct{}, report func(error)) error
 	AuthorizationURL(context.Context, mcpserver.Name, AuthorizationAttemptID) string
 	// Probe fails only when it could not ask the server.
 	Probe(ctx context.Context, server mcpserver.Server) (mcpserver.ConnectionStatus, error)
@@ -108,6 +105,7 @@ type mutationScope struct {
 	coordinator *Coordinator
 	requestCtx  context.Context
 	ownerCtx    context.Context
+	published   chan struct{}
 	finish      func()
 	locked      bool
 }
@@ -136,6 +134,7 @@ func (c *Coordinator) beginMutation(ctx context.Context) (*mutationScope, error)
 		coordinator: c,
 		requestCtx:  requestCtx,
 		ownerCtx:    ownerCtx,
+		published:   make(chan struct{}),
 		finish: func() {
 			releaseRequest()
 			releaseOwner()
@@ -156,6 +155,7 @@ func (m *mutationScope) close() {
 		return
 	}
 	m.unlock()
+	close(m.published)
 	m.finish()
 	m.finish = nil
 }

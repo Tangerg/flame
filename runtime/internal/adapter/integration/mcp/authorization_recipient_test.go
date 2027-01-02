@@ -49,14 +49,21 @@ func TestAuthorizationUsesTheAdmittedRecipient(t *testing.T) {
 	if !eligible {
 		t.Fatal("the original recipient is not OAuth eligible")
 	}
-	attempt, err := owner.beginAuthorize(t.Context(), original.Name, mcpapp.AuthorizationGrant{Recipient: recipient.Fingerprint()}, func(context.Context, mcpserver.Name) (*launch, error) {
+	published := make(chan struct{})
+	result := make(chan error, 1)
+	err = owner.beginAuthorize(t.Context(), original.Name, mcpapp.AuthorizationGrant{Recipient: recipient.Fingerprint()}, func(context.Context, mcpserver.Name) (*launch, error) {
 		return &launch{server: current}, nil
-	})
+	}, published, func(err error) { result <- err })
 	if err != nil {
 		t.Fatal(err)
 	}
 	current.Connection = mcpserver.HTTPConnection{URL: upstream.URL + "/replacement"}
-	err = attempt.Run()
+	close(published)
+	select {
+	case err = <-result:
+	case <-t.Context().Done():
+		t.Fatal("no authorization result")
+	}
 	if contacts.Load() != 0 {
 		t.Fatalf("authorization contacted a replacement recipient: %v", err)
 	}

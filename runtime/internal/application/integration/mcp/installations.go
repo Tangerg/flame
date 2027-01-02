@@ -99,8 +99,6 @@ func (c *Coordinator) reconcile(ctx context.Context) error {
 	}
 	defer write.close()
 	var result error
-	start := make(chan struct{})
-	defer close(start)
 	listed := make([]mcpserver.Name, 0, len(definitions))
 	for _, definition := range definitions {
 		name := definition.Name
@@ -111,7 +109,7 @@ func (c *Coordinator) reconcile(ctx context.Context) error {
 		case err != nil:
 			result = errors.Join(result, err, c.connections.Refuse(write.ownerCtx, name, mcpserver.FailureConfiguration))
 		case found:
-			result = errors.Join(result, c.realizeServer(write.ownerCtx, server, start))
+			result = errors.Join(result, c.realizeServer(write, server))
 		default:
 			result = errors.Join(result, c.connections.Detach(name))
 		}

@@ -64,12 +64,10 @@ func (c *Coordinator) saveServer(write *mutationScope, previous *mcpserver.Serve
 	if err != nil {
 		return err
 	}
-	start := make(chan struct{})
-	defer close(start)
 	accepted.Connector = settlement.Connector
 	authorityChanged := previous == nil || previous.AuthorityFingerprint() != accepted.AuthorityFingerprint()
-	return c.completeDirectoryChange(write, settlement, authorityChanged, func(ctx context.Context) error {
-		return c.realizeServer(ctx, accepted, start)
+	return c.completeDirectoryChange(write, settlement, authorityChanged, func() error {
+		return c.realizeServer(write, accepted)
 	})
 }
 
@@ -92,7 +90,7 @@ func (c *Coordinator) DeleteServer(ctx context.Context, target DirectoryTarget, 
 	if err != nil {
 		return err
 	}
-	return c.completeDirectoryChange(write, settlement, true, func(context.Context) error {
+	return c.completeDirectoryChange(write, settlement, true, func() error {
 		return c.connections.Detach(target.Server)
 	})
 }
@@ -128,28 +126,26 @@ func (c *Coordinator) RecoverDirectoryChange(ctx context.Context, receipt operat
 }
 
 func (c *Coordinator) completeRecoveredDirectoryChange(write *mutationScope, settlement *DirectorySettlement) error {
-	start := make(chan struct{})
-	defer close(start)
-	return c.completeDirectoryChange(write, settlement, true, func(ctx context.Context) error {
-		current, found, err := c.connector.Get(ctx, settlement.Name)
+	return c.completeDirectoryChange(write, settlement, true, func() error {
+		current, found, err := c.connector.Get(write.ownerCtx, settlement.Name)
 		if err != nil {
 			return err
 		}
 		if !found {
 			return c.connections.Detach(settlement.Name)
 		}
-		return c.realizeServer(ctx, current, start)
+		return c.realizeServer(write, current)
 	})
 }
 
-func (c *Coordinator) completeDirectoryChange(write *mutationScope, settlement *DirectorySettlement, authorityChanged bool, project func(context.Context) error) error {
+func (c *Coordinator) completeDirectoryChange(write *mutationScope, settlement *DirectorySettlement, authorityChanged bool, project func() error) error {
 	if settlement.Refusal != nil {
 		if err := settlement.Complete(write.ownerCtx); err != nil {
 			return err
 		}
 		return settlement.Refusal
 	}
-	if err := project(write.ownerCtx); err != nil {
+	if err := project(); err != nil {
 		slog.ErrorContext(write.ownerCtx, "mcp: realize accepted directory change", telemetry.MCPServer(settlement.Name.String()), telemetry.Error(err))
 	}
 	err := settlement.Complete(write.ownerCtx)

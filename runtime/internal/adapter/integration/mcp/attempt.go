@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"runtime/debug"
-	"sync"
 
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/completion"
@@ -32,6 +31,8 @@ type launch struct {
 }
 
 type connectionPlan struct {
+	published     <-chan struct{}
+	report        func(error)
 	authorization mcpapp.AuthorizationGrant
 	name          mcpserver.Name
 	accepts       func(mcpserver.Server) bool
@@ -49,16 +50,12 @@ type attempt struct {
 	resolve   func(context.Context) (*launch, error)
 	plan      connectionPlan
 	withdrawn *teardown
-	start     chan struct{}
-	done      chan struct{}
-	once      sync.Once
-	err       error
 }
 
-func (c *connections) beginConnect(ctx context.Context, target mcpserver.Server, resolve launchSource, policy connectionPolicy) (*attempt, error) {
+func (c *connections) beginConnect(ctx context.Context, target mcpserver.Server, resolve launchSource, policy connectionPolicy, published <-chan struct{}) error {
 	target = target.Clone()
 	plan := connectionPlan{
-		name: target.Name, accepts: target.SameConnection,
+		name: target.Name, accepts: target.SameConnection, published: published,
 		launch: (*connections).configure, superseded: errSourceWithdrawn,
 	}
 	return c.begin(ctx, plan, resolve, func(current *server) bool {
@@ -69,12 +66,13 @@ func (c *connections) beginConnect(ctx context.Context, target mcpserver.Server,
 	})
 }
 
-func (c *connections) beginAuthorize(ctx context.Context, name mcpserver.Name, grant mcpapp.AuthorizationGrant, resolve launchSource) (*attempt, error) {
+func (c *connections) beginAuthorize(ctx context.Context, name mcpserver.Name, grant mcpapp.AuthorizationGrant, resolve launchSource, published <-chan struct{}, report func(error)) error {
 	if grant.Recipient.IsZero() {
-		return nil, errors.New("mcp: authorization requires an admitted recipient")
+		return errors.New("mcp: authorization requires an admitted recipient")
 	}
 	return c.begin(ctx, connectionPlan{
 		name: name, authorization: grant,
+		published: published, report: report,
 		accepts: func(server mcpserver.Server) bool {
 			target, eligible := server.OAuthTarget()
 			return eligible && target.Fingerprint() == grant.Recipient
@@ -85,25 +83,25 @@ func (c *connections) beginAuthorize(ctx context.Context, name mcpserver.Name, g
 	}, resolve, nil)
 }
 
-func (c *connections) begin(ctx context.Context, plan connectionPlan, resolve launchSource, choose func(*server) bool) (*attempt, error) {
+func (c *connections) begin(ctx context.Context, plan connectionPlan, resolve launchSource, choose func(*server) bool) error {
 	name := plan.name
 	if ctx == nil || resolve == nil {
-		return nil, errors.New("mcp: attempt context and configuration source are required")
+		return errors.New("mcp: attempt context and configuration source are required")
 	}
 	if err := name.Validate(); err != nil {
-		return nil, fmt.Errorf("mcp: connection server: %w", err)
+		return fmt.Errorf("mcp: connection server: %w", err)
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.closed {
-		return nil, errConnectionsClosed
+		return errConnectionsClosed
 	}
 	if err := c.cancellationErr(ctx); err != nil {
-		return nil, err
+		return err
 	}
 	target := c.findLocked(name)
 	if choose != nil && !choose(target) {
-		return nil, nil
+		return nil
 	}
 	if target == nil {
 		target = &server{name: name}
@@ -112,17 +110,11 @@ func (c *connections) begin(ctx context.Context, plan connectionPlan, resolve la
 	if target.attempt != nil {
 		target.attempt.cancel()
 	}
-	ctx, cancelCause := context.WithCancelCause(ctx)
-	stopOwner := context.AfterFunc(c.lifetime, func() { cancelCause(c.cancellationErr(ctx)) })
-	cancel := func() {
-		stopOwner()
-		cancelCause(nil)
-	}
+	ctx, cancel := context.WithCancel(c.lifetime)
 	next := &attempt{
 		owner: c, target: target, ctx: ctx, cancel: cancel,
 		resolve: func(ctx context.Context) (*launch, error) { return resolve(ctx, name) },
 		plan:    plan,
-		start:   make(chan struct{}), done: make(chan struct{}),
 	}
 	target.attempt = next
 	if !plan.retainSession || target.session == nil || !plan.accepts(target.config) {
@@ -133,40 +125,30 @@ func (c *connections) begin(ctx context.Context, plan connectionPlan, resolve la
 		target.clearConnection()
 		c.publishToolsLocked(name)
 	}
-	c.attempts.Add(1)
-	go next.run()
-	return next, nil
+	c.attempts.Go(next.run)
+	return nil
 }
-
-func (a *attempt) Run() error {
-	a.startExecution()
-	<-a.done
-	return a.err
-}
-
-func (a *attempt) startExecution() { a.once.Do(func() { close(a.start) }) }
-
-func (a *attempt) Close() { a.cancel() }
 
 func (a *attempt) run() {
-	defer a.owner.attempts.Done()
-	defer close(a.done)
 	defer a.cancel()
-	a.err = a.execute()
-	if a.err != nil && !errors.Is(a.err, context.Canceled) {
-		slog.ErrorContext(a.ctx, "mcp: connection attempt failed", telemetry.MCPServer(a.target.name.String()), telemetry.Error(a.err))
+	err := a.execute()
+	if err != nil && !errors.Is(err, context.Canceled) {
+		slog.ErrorContext(a.ctx, "mcp: connection attempt failed", telemetry.MCPServer(a.target.name.String()), telemetry.Error(err))
 	}
 	c := a.owner
 	c.mu.Lock()
 	if c.currentAttemptLocked(a) {
-		if errors.Is(a.err, errSourceWithdrawn) {
+		if errors.Is(err, errSourceWithdrawn) {
 			// Detach by attempt identity; a stale source read cannot remove its successor.
 			c.removeLocked(a.target)
 		} else {
-			c.rejectAttemptLocked(a, a.err, mcpserver.FailureConfiguration)
+			c.rejectAttemptLocked(a, err, mcpserver.FailureConfiguration)
 		}
 	}
 	c.mu.Unlock()
+	if a.plan.report != nil {
+		a.plan.report(err)
+	}
 }
 
 func (a *attempt) execute() (err error) {
@@ -181,7 +163,7 @@ func (a *attempt) execute() (err error) {
 	select {
 	case <-a.ctx.Done():
 		return a.owner.cancellationErr(a.ctx)
-	case <-a.start:
+	case <-a.plan.published:
 		return a.connect()
 	}
 }

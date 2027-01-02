@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"encoding/json/jsontext"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -85,4 +86,36 @@ func TestMCPReconnectRequiresACommittedReceipt(t *testing.T) {
 	defer releaseReplay()
 	host.must(delivery.MCPServersReconnect, request, key)
 	requireVisible("after replaying the accepted reconnect")
+}
+
+func TestShutdownCancelsTheMCPHandshake(t *testing.T) {
+	arrived, canceled := make(chan struct{}), make(chan struct{})
+	release := make(chan struct{})
+	defer close(release)
+	upstream := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, req *http.Request) {
+		if _, err := io.Copy(io.Discard, req.Body); err != nil {
+			return
+		}
+		close(arrived)
+		select {
+		case <-req.Context().Done():
+			close(canceled)
+		case <-release:
+		}
+	}))
+	t.Cleanup(upstream.Close)
+	host := poMCPOpen(t, testRuntimeConfig(t))
+	installExternalConnector(host)
+	host.createUserServer(protocol.MCPServerDraft{
+		Name: "pending-handshake", Enabled: true,
+		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: upstream.URL},
+		HandshakeMS: 300_000,
+	}, fixtureCommandKey("connect-before-shutdown"))
+	waitForSignal(t, arrived, "the pending MCP handshake")
+	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
+	defer cancel()
+	if err := host.Shutdown(ctx); err != nil {
+		t.Fatalf("shut down during MCP handshake: %v", err)
+	}
+	waitForSignal(t, canceled, "the server to observe handshake cancellation")
 }

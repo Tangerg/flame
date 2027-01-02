@@ -58,28 +58,16 @@ func (p *Pool) Statuses() []mcpserver.ConnectionStatus {
 	return p.inner.statuses()
 }
 
-func (p *Pool) EnsureConnection(ctx context.Context, target mcpserver.Server) (mcpapp.Attempt, error) {
-	attempt, err := p.inner.beginConnect(ctx, target, p.connectionLaunch, keepMatchingConnection)
-	if err != nil || attempt == nil {
-		return nil, err
-	}
-	return attempt, nil
+func (p *Pool) EnsureConnection(ctx context.Context, target mcpserver.Server, published <-chan struct{}) error {
+	return p.inner.beginConnect(ctx, target, p.connectionLaunch, keepMatchingConnection, published)
 }
 
-func (p *Pool) BeginReconnect(ctx context.Context, target mcpserver.Server) (mcpapp.Attempt, error) {
-	attempt, err := p.inner.beginConnect(ctx, target, p.connectionLaunch, replaceConnection)
-	if err != nil {
-		return nil, err
-	}
-	return attempt, nil
+func (p *Pool) BeginReconnect(ctx context.Context, target mcpserver.Server, published <-chan struct{}) error {
+	return p.inner.beginConnect(ctx, target, p.connectionLaunch, replaceConnection, published)
 }
 
-func (p *Pool) BeginAuthorize(ctx context.Context, name mcpserver.Name, grant mcpapp.AuthorizationGrant) (mcpapp.Attempt, error) {
-	attempt, err := p.inner.beginAuthorize(ctx, name, grant, p.connectionLaunch)
-	if err != nil {
-		return nil, err
-	}
-	return attempt, nil
+func (p *Pool) BeginAuthorize(ctx context.Context, name mcpserver.Name, grant mcpapp.AuthorizationGrant, published <-chan struct{}, report func(error)) error {
+	return p.inner.beginAuthorize(ctx, name, grant, p.connectionLaunch, published, report)
 }
 
 func (p *Pool) Probe(ctx context.Context, server mcpserver.Server) (mcpserver.ConnectionStatus, error) {

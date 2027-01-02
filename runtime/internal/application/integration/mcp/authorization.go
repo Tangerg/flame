@@ -117,17 +117,13 @@ func (c *Coordinator) authorizationTarget(ctx context.Context, server DirectoryT
 
 func (c *Coordinator) launchAuthorization(write *mutationScope, settlement *AuthorizationStartSettlement) {
 	server, attempt, transport := settlement.Attempt.Server, settlement.Attempt.ID, settlement.Transport
+	ctx := context.WithoutCancel(write.ownerCtx)
 	finish := func(status AuthorizationAttemptStatus) {
-		if err := transport.Report(context.WithoutCancel(write.ownerCtx), status); err != nil {
-			slog.ErrorContext(write.ownerCtx, "mcp: record authorization outcome", slog.String("attempt", attempt.String()), telemetry.Error(err))
+		if err := transport.Report(ctx, status); err != nil {
+			slog.ErrorContext(ctx, "mcp: record authorization outcome", slog.String("attempt", attempt.String()), telemetry.Error(err))
 		}
 	}
-	begin := func(ctx context.Context) (Attempt, error) {
-		return c.connections.BeginAuthorize(ctx, server, transport.Grant)
-	}
-	start := make(chan struct{})
-	defer close(start)
-	err := c.dispatchConnection(write.ownerCtx, server, begin, start, func(err error) {
+	err := c.connections.BeginAuthorize(write.ownerCtx, server, transport.Grant, write.published, func(err error) {
 		finish(authorizationEnd(err))
 	})
 	if err != nil {

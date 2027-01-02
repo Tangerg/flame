@@ -386,6 +386,11 @@ recovery pass. Each pass looks up the accepted transition under admission,
 then checks remaining Run trees and finally Goals. While an original
 source or a claim is unavailable, the worker waits for a change notice.
 
+The MCP directory reserves a connection before it publishes a change.
+The pool starts the network handshake after publication. It owns the attempt
+through replacement or shutdown and announces connection status changes.
+An authorization outcome goes to the connector that accepted the sign-in.
+
 A filesystem or Git effect can survive a failed database commit. Keep its
 original intent until the receipt settles, and make repeating it finish what
 an earlier attempt left behind. A Git process can outlive the one that started
