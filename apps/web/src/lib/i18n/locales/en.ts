@@ -17,7 +17,6 @@ export const en = {
   "common.secret.hide": "Hide entered value",
   "common.cancel": "Cancel",
   "common.close": "Close",
-  "approval.what.generic": "Run {{tool}}",
   "approval.reason.hook": "A check before running asks for your approval",
   "approval.reason.networkAccess": "Uses the network",
   "approval.reason.outsideWorkspace": "Reaches outside the project folder",

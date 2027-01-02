@@ -11,7 +11,6 @@
   "common.secret.hide": "Eingabe verbergen",
   "common.cancel": "Abbrechen",
   "common.close": "Schließen",
-  "approval.what.generic": "{{tool}} ausführen",
   "approval.reason.hook": "Eine Prüfung vor dem Ausführen verlangt deine Freigabe",
   "approval.reason.networkAccess": "Greift auf das Netzwerk zu",
   "approval.reason.outsideWorkspace": "Betrifft Dateien außerhalb des Projektordners",

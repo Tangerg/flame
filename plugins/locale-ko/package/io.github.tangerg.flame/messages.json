@@ -11,7 +11,6 @@
   "common.secret.hide": "입력한 값 숨기기",
   "common.cancel": "취소",
   "common.close": "닫기",
-  "approval.what.generic": "{{tool}} 실행",
   "approval.reason.hook": "실행 전 확인 절차에서 승인을 요청했습니다",
   "approval.reason.networkAccess": "네트워크를 사용합니다",
   "approval.reason.outsideWorkspace": "프로젝트 폴더 밖의 위치를 사용합니다",

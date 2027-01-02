@@ -24,11 +24,3 @@ export function toolActionLabel(t: Translate, tool: ToolLabel, tense: Tense): To
   if (name !== undefined) return { kind: "prose", value: builtinLabel(t, name, tense) };
   return tool.title ? { kind: "prose", value: tool.title } : { kind: "machine", value: tool.name };
 }
-
-export function approvalHeadline(t: Translate, tool: ToolLabel): string {
-  const name = builtinToolName(tool);
-  if (name !== undefined) return builtinLabel(t, name, "action");
-  return tool.title
-    ? `${tool.title} · ${tool.name}`
-    : t("approval.what.generic", { tool: tool.name });
-}

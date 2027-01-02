@@ -11,7 +11,6 @@
   "common.secret.hide": "Masquer la valeur saisie",
   "common.cancel": "Annuler",
   "common.close": "Fermer",
-  "approval.what.generic": "Exécuter {{tool}}",
   "approval.reason.hook": "Un contrôle préalable demande votre accord",
   "approval.reason.networkAccess": "Utilise le réseau",
   "approval.reason.outsideWorkspace": "Sort du dossier du projet",
