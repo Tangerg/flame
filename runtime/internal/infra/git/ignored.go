@@ -34,20 +34,22 @@ func (w Workspace) IgnoredChildren(ctx context.Context, dir string, names []stri
 	// check-ignore treats names such as "cache*" as patterns when matching
 	// the index and rejects literal pathspecs. Consult the same private index
 	// explicitly so only the named child or its tracked descendants count.
-	ignored := make(map[string]bool)
-	result, err := w.Command.ObserveWorktree(ctx, dir, func(query process.WorktreeQuery) (process.Result, error) {
-		result, err := query.Run(strings.NewReader(input.String()), "check-ignore", "--no-index", "--stdin", "-z")
-		if err != nil || result.ExitCode != 0 {
-			return result, err
+	return w.Command.ObserveWorktree(ctx, dir, func(query process.WorktreeQuery) (map[string]bool, error) {
+		args := []string{"check-ignore", "--no-index", "--stdin", "-z"}
+		result, err := query.Run(strings.NewReader(input.String()), args...)
+		out, err := readCommandOutput(args, result, err, noIgnoredPaths)
+		if err != nil {
+			return nil, err
 		}
+		ignored := make(map[string]bool)
 		var candidates []string
-		for value := range bytes.SplitSeq(result.Stdout, []byte{0}) {
+		for value := range bytes.SplitSeq(out, []byte{0}) {
 			if len(value) == 0 {
 				continue
 			}
 			name, ok := strings.CutPrefix(string(value), workingDirectoryPrefix)
 			if !ok {
-				return process.Result{}, fmt.Errorf("git check-ignore: unqualified path %q", value)
+				return nil, fmt.Errorf("git check-ignore: unqualified path %q", value)
 			}
 			ignored[name] = true
 			candidates = append(candidates, name)
@@ -60,7 +62,7 @@ func (w Workspace) IgnoredChildren(ctx context.Context, dir string, names []stri
 			tracked, err := query.Run(nil, args...)
 			output, err := readCommandOutput([]string{"ls-files"}, tracked, err, 0)
 			if err != nil {
-				return process.Result{}, err
+				return nil, err
 			}
 			for entry := range bytes.SplitSeq(output, []byte{0}) {
 				for name := string(entry); name != "" && name != "."; name = path.Dir(name) {
@@ -68,10 +70,6 @@ func (w Workspace) IgnoredChildren(ctx context.Context, dir string, names []stri
 				}
 			}
 		}
-		return process.Result{}, nil
+		return ignored, nil
 	})
-	if _, err := readCommandOutput([]string{"check-ignore"}, result, err, noIgnoredPaths); err != nil {
-		return nil, err
-	}
-	return ignored, nil
 }

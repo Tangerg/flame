@@ -31,11 +31,8 @@ func (w Workspace) Worktree(ctx context.Context, dir string) (*process.Worktree,
 }
 
 func (w Workspace) readWorktree(ctx context.Context, dir string) (*process.Worktree, error) {
-	worktree, answer, err := w.Command.WorktreeAt(ctx, dir)
-	if err == nil && string(answer.Stdout) == process.OutsideWorktree {
-		return nil, nil
-	}
-	if _, err := readCommandOutput([]string{"rev-parse"}, answer, err, process.UnbornExit); err != nil {
+	worktree, err := w.Command.WorktreeAt(ctx, dir)
+	if err != nil || worktree == nil {
 		return nil, err
 	}
 	worktree.Root, err = filesystem.CanonicalDirectory(worktree.Root)
@@ -50,7 +47,7 @@ func (w Workspace) readWorktree(ctx context.Context, dir string) (*process.Workt
 	if err != nil {
 		return nil, err
 	}
-	return &worktree, nil
+	return worktree, nil
 }
 
 func (w Workspace) IsRepo(ctx context.Context, dir string) (bool, error) {

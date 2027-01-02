@@ -46,8 +46,10 @@ func (q WorktreeQuery) Stream(input io.Reader, consume func(io.Reader) error, ar
 	return q.git.run(q.ctx, command, consume)
 }
 
-// ObserveWorktree lets related queries share a private index and object store.
-func (e Executable) ObserveWorktree(ctx context.Context, dir string, inspect func(WorktreeQuery) (Result, error)) (_ Result, err error) {
+// ObserveWorktree lends inspect a private index and object store. All queries
+// must finish before inspect returns. Its result belongs to the caller.
+func (e Executable) ObserveWorktree[T any](ctx context.Context, dir string, inspect func(WorktreeQuery) (T, error)) (_ T, err error) {
+	var zero T
 	prefix, env := worktreeInvocation(dir)
 	q := WorktreeQuery{git: e, ctx: ctx, env: env, prefix: prefix}
 	var settings Result
@@ -56,32 +58,35 @@ func (e Executable) ObserveWorktree(ctx context.Context, dir string, inspect fun
 		settings, err = q.Run(nil, "config", "--null", "--get-regexp", comparisonSettings)
 		return err
 	})
-	worktree, answer, err := q.worktree()
+	worktree, err := q.worktree()
 	settingsErr := reads.Wait()
-	if err != nil || worktree.Root == "" {
-		return answer, err
+	if err != nil {
+		return zero, err
+	}
+	if worktree == nil {
+		return zero, ErrNotRepo
 	}
 	if settingsErr != nil {
-		return Result{}, settingsErr
+		return zero, settingsErr
 	}
 	view, err := newReadDirectory(worktree.Root)
 	if err != nil {
-		return Result{}, err
+		return zero, err
 	}
 	defer func() { err = errors.Join(err, os.RemoveAll(view)) }()
 	env, err = installReadConfig(view, readViewEnvironment(env, view), settings)
 	if err != nil {
-		return Result{}, err
+		return zero, err
 	}
 	head := unbornHead
 	if worktree.Commit != "" {
 		head = worktree.Commit + "\n"
 	}
 	if err := os.WriteFile(filepath.Join(view, "HEAD"), []byte(head), filesystem.PrivateFileMode); err != nil {
-		return Result{}, err
+		return zero, err
 	}
 	if err := installWorktreeMetadata(view, worktree.WorktreeRefs); err != nil {
-		return Result{}, err
+		return zero, err
 	}
 	objects := strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(filepath.Join(worktree.CommonDir, objectsDirectory))
 	q.env = append(env, "GIT_WORK_TREE="+worktree.Root, `GIT_ALTERNATE_OBJECT_DIRECTORIES="`+objects+`"`)

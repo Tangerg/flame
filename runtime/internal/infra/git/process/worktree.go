@@ -13,42 +13,40 @@ type Worktree struct {
 	Commit string
 }
 
-// UnbornExit is what Git answers with when HEAD names no commit yet.
-const UnbornExit = 1
-
-// OutsideWorktree is Git's first answer in a bare repository or in the
-// metadata of any repository. It refuses the other questions there.
-const OutsideWorktree = "false\n"
-
-// WorktreeAt asks for everything that locates a checkout in one process.
-// Without a checkout the Worktree is empty and the Result holds Git's refusal.
-func (e Executable) WorktreeAt(ctx context.Context, dir string) (Worktree, Result, error) {
+// WorktreeAt reads the paths and HEAD together. A bare repository or a
+// directory inside Git's metadata has no worktree.
+func (e Executable) WorktreeAt(ctx context.Context, dir string) (*Worktree, error) {
 	prefix, env := worktreeInvocation(dir)
 	return WorktreeQuery{git: e, ctx: ctx, env: env, prefix: prefix}.worktree()
 }
 
-func (q WorktreeQuery) worktree() (Worktree, Result, error) {
+func (q WorktreeQuery) worktree() (*Worktree, error) {
 	r, err := q.Run(nil, "rev-parse", "--is-inside-work-tree", "--show-toplevel", "--absolute-git-dir", "--path-format=absolute", "--git-common-dir", "--verify", "--quiet", "HEAD")
 	if err != nil {
-		return Worktree{}, r, err
+		return nil, fmt.Errorf("git rev-parse: %w", err)
 	}
+	// Outside a checkout Git answers the first question and refuses the rest.
+	if string(r.Stdout) == "false\n" {
+		return nil, nil
+	}
+	const unbornExit = 1
 	answers := 5
 	switch r.ExitCode {
 	case 0:
-	case UnbornExit:
+	case unbornExit:
 		answers--
 	default:
-		return Worktree{}, r, nil
+		return nil, r.ExitError("rev-parse")
 	}
 	facts, err := Lines(r.Stdout, answers)
 	if err != nil {
-		return Worktree{}, r, err
+		return nil, err
 	}
 	worktree := Worktree{Root: facts[1], WorktreeRefs: WorktreeRefs{GitDir: facts[2], CommonDir: facts[3]}}
 	if r.ExitCode == 0 {
 		worktree.Commit = facts[4]
 	}
-	return worktree, r, nil
+	return &worktree, nil
 }
 
 // Lines separates the answers of one rev-parse. A line break inside a path

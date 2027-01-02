@@ -26,7 +26,8 @@ const (
 )
 
 var (
-	ErrOutputTooLarge = errors.New("process: output too large")
+	ErrResultTooLarge = errors.New("git: result too large")
+	ErrNotRepo        = errors.New("git: not a repository")
 	ErrUnavailable    = errors.New("git: executable unavailable")
 )
 
@@ -90,6 +91,16 @@ type Result struct {
 	Stdout   []byte
 	Stderr   string
 	ExitCode int
+}
+
+func (r Result) ExitError(command string) error {
+	if r.ExitCode == 0 {
+		return nil
+	}
+	if diagnostic := strings.TrimSpace(r.Stderr); diagnostic != "" {
+		return fmt.Errorf("git %s: %s: exit code %d", command, diagnostic, r.ExitCode)
+	}
+	return fmt.Errorf("git %s: exit code %d", command, r.ExitCode)
 }
 
 func (e Executable) Run(ctx context.Context, overrides []string, input io.Reader, args ...string) (Result, error) {
@@ -210,7 +221,7 @@ func readOutput(ctx context.Context, source io.Reader, consume func(io.Reader) e
 		err = fmt.Errorf("process: read stdout: %w", err)
 	}
 	if reader.N == 0 {
-		err = errors.Join(err, fmt.Errorf("%w: stdout exceeds %d bytes", ErrOutputTooLarge, maxOutputBytes))
+		err = errors.Join(err, fmt.Errorf("%w: stdout exceeds %d bytes", ErrResultTooLarge, maxOutputBytes))
 	}
 	return output, err
 }

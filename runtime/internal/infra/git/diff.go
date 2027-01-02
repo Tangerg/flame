@@ -47,36 +47,33 @@ func (w Workspace) Compare(ctx context.Context, dir, head string, mode diff.Mode
 
 // All reads of these objects must finish before Git releases the private store.
 func (w Workspace) withTrees[T any](ctx context.Context, dir, head string, mode diff.Mode, read func(treeComparison) (T, error)) (T, error) {
-	var result T
+	var zero T
 	baseline, err := w.baseline(ctx, dir, head, mode)
 	if err != nil {
-		return result, err
+		return zero, err
 	}
 	if err := baseline.Validate(); err != nil {
-		return result, err
+		return zero, err
 	}
-	observed, err := w.Command.ObserveWorktree(ctx, dir, func(q process.WorktreeQuery) (process.Result, error) {
+	return w.Command.ObserveWorktree(ctx, dir, func(q process.WorktreeQuery) (T, error) {
 		trees, err := captureTrees(ctx, q, dir, mode != diff.Staged)
 		if err != nil {
-			return process.Result{}, err
+			return zero, err
 		}
 		base := baseline.Commit
 		if baseline.Type == diff.BaselineEmptyTree {
 			empty, err := privateRead(q, nil, "hash-object", "-w", "-t", "tree", "--stdin")
 			if err != nil {
-				return process.Result{}, err
+				return zero, err
 			}
 			base = strings.TrimSpace(string(empty))
 			head = base
 		}
-		result, err = read(treeComparison{
+		return read(treeComparison{
 			query: q, trees: trees, head: head, base: base, mode: mode,
 			revision: diff.Revision{Baseline: baseline, IndexDigest: trees.indexDigest, TreeDigest: trees.digest()},
 		})
-		return process.Result{}, err
 	})
-	_, err = readCommandOutput([]string{"rev-parse", "--show-toplevel"}, observed, err, 0)
-	return result, err
 }
 
 type treeComparison struct {

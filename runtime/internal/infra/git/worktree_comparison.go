@@ -23,51 +23,47 @@ const maxUntrackedDiffPaths = 10_000
 // MatchesTree checks the index and the tracked files against a single index
 // snapshot. A concurrent git add must not let the files match a different index.
 func (w Workspace) MatchesTree(ctx context.Context, dir, tree string) (bool, error) {
-	const different = 1
-	result, err := w.Command.ObserveWorktree(ctx, dir, func(query process.WorktreeQuery) (process.Result, error) {
-		index, err := query.Run(nil, "diff", "--quiet", "--cached", tree, "--")
-		if err != nil || index.ExitCode != 0 {
-			return index, err
+	return w.Command.ObserveWorktree(ctx, dir, func(query process.WorktreeQuery) (bool, error) {
+		const different = 1
+		for _, args := range [][]string{{"diff", "--quiet", "--cached", tree, "--"}, {"diff", "--quiet", "--"}} {
+			result, err := query.Run(nil, args...)
+			if _, err := readCommandOutput(args, result, err, different); err != nil || result.ExitCode == different {
+				return false, err
+			}
 		}
-		return query.Run(nil, "diff", "--quiet", "--")
+		return true, nil
 	})
-	if _, err := readCommandOutput([]string{"diff"}, result, err, different); err != nil {
-		return false, err
-	}
-	return result.ExitCode == 0, nil
 }
 
 func (w Workspace) WorktreePatch(ctx context.Context, dir, revision string, maxBytes int) (Patch, error) {
 	args := []string{"-c", "diff." + lfsDriver + ".binary=true", "diff", "--no-ext-diff", "--no-textconv", "--no-color"}
 	args = append(args, changeSummaryFlags()...)
 	args = append(args, "--binary", "-M", "--relative", revision, "--", comparedPaths)
-	var untracked map[string]struct{}
-	result, err := w.Command.ObserveWorktree(ctx, dir, func(query process.WorktreeQuery) (process.Result, error) {
+	return w.Command.ObserveWorktree(ctx, dir, func(query process.WorktreeQuery) (Patch, error) {
 		files, err := readUnindexedFiles(ctx, query, dir, comparedPaths)
 		if err != nil {
-			return process.Result{}, err
+			return Patch{}, err
 		}
 		if len(files.repositories) > 0 {
-			return process.Result{}, fmt.Errorf("%w: repository %q inside the working tree", ErrUnpatchablePath, files.repositories[0])
+			return Patch{}, fmt.Errorf("%w: repository %q inside the working tree", ErrUnpatchablePath, files.repositories[0])
 		}
-		untracked, err = files.admit(query)
+		untracked, err := files.admit(query)
 		if err != nil {
-			return process.Result{}, err
+			return Patch{}, err
 		}
-		return query.Run(nil, args...)
+		data, err := privateRead(query, nil, args...)
+		if err != nil {
+			return Patch{}, err
+		}
+		patch := splitComparison(data, untracked)
+		if len(patch.Bytes) > maxBytes {
+			return Patch{}, fmt.Errorf("%w: diff exceeds %d bytes", ErrResultTooLarge, maxBytes)
+		}
+		if !utf8.Valid(data) {
+			return Patch{}, ErrPatchEncoding
+		}
+		return patch, nil
 	})
-	data, err := readCommandOutput(args, result, err, 0)
-	if err != nil {
-		return Patch{}, err
-	}
-	patch := splitComparison(data, untracked)
-	if len(patch.Bytes) > maxBytes {
-		return Patch{}, fmt.Errorf("%w: diff exceeds %d bytes", ErrResultTooLarge, maxBytes)
-	}
-	if !utf8.Valid(data) {
-		return Patch{}, ErrPatchEncoding
-	}
-	return patch, nil
 }
 
 func (p Patch) Files() ([]diff.PatchFile, error) {
@@ -117,8 +113,7 @@ func (f unindexedFiles) admit(query process.WorktreeQuery) (map[string]struct{},
 
 func untrackedPaths(query process.WorktreeQuery, pathspec string) (files, repositories []string, err error) {
 	args := []string{"ls-files", "--others", "--exclude-standard", "-z", "--", pathspec}
-	result, err := query.Run(nil, args...)
-	out, err := readCommandOutput(args, result, err, 0)
+	out, err := privateRead(query, nil, args...)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -152,7 +147,7 @@ func includeUntrackedPaths(query process.WorktreeQuery, paths []string) error {
 		return gitProcessError(args, err)
 	}
 	if result.ExitCode != 0 {
-		return errors.Join(ErrUnpatchablePath, gitExitError(args, result.ExitCode, strings.TrimSpace(result.Stderr)))
+		return errors.Join(ErrUnpatchablePath, result.ExitError(strings.Join(args, " ")))
 	}
 	return nil
 }

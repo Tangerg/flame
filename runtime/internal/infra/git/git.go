@@ -13,8 +13,8 @@ import (
 
 var (
 	ErrUnavailable    = process.ErrUnavailable
-	ErrNotRepo        = errors.New("git: not a repository")
-	ErrResultTooLarge = errors.New("git: result too large")
+	ErrNotRepo        = process.ErrNotRepo
+	ErrResultTooLarge = process.ErrResultTooLarge
 )
 
 type Workspace struct{ Command process.Executable }
@@ -46,10 +46,10 @@ func readCommandOutput(args []string, result process.Result, err error, allowedE
 	if err != nil {
 		return nil, gitProcessError(args, err)
 	}
-	if result.ExitCode == 0 || result.ExitCode == allowedExitCode {
+	if result.ExitCode == allowedExitCode {
 		return result.Stdout, nil
 	}
-	return result.Stdout, gitExitError(args, result.ExitCode, strings.TrimSpace(result.Stderr))
+	return result.Stdout, result.ExitError(strings.Join(args, " "))
 }
 
 func gitProcessError(args []string, err error) error {
@@ -57,18 +57,7 @@ func gitProcessError(args []string, err error) error {
 	if errors.Is(err, exec.ErrNotFound) {
 		err = errors.Join(ErrUnavailable, err)
 	}
-	if errors.Is(err, process.ErrOutputTooLarge) {
-		err = errors.Join(ErrResultTooLarge, err)
-	}
 	return fmt.Errorf("git %s: %w", command, err)
-}
-
-func gitExitError(args []string, exitCode int, diagnostic string) error {
-	command := strings.Join(args, " ")
-	if diagnostic != "" {
-		return fmt.Errorf("git %s: %s: exit code %d", command, diagnostic, exitCode)
-	}
-	return fmt.Errorf("git %s: exit code %d", command, exitCode)
 }
 
 func (w Workspace) ListFiles(ctx context.Context, dir, relPath string) ([]string, error) {

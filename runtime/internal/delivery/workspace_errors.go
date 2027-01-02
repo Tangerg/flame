@@ -34,6 +34,8 @@ func workspaceFailure(err error) (protocol.Failure, bool) {
 		return protocol.NewFailure(protocol.ErrWorkspaceChanged, ""), true
 	case errors.Is(err, workspace.ErrVCSBaseUnknown):
 		return protocol.NewFailure(protocol.ErrVcsUnavailable, "git could not find a base commit for this comparison", err), true
+	case errors.Is(err, workspace.ErrVCSResultTooLarge):
+		return protocol.NewFailure(protocol.ErrInvalidParams, workspace.ErrVCSResultTooLarge.Error(), err), true
 	case errors.Is(err, tool.ErrInvalidArguments),
 		errors.Is(err, workspace.ErrPathRequired),
 		errors.Is(err, workspace.ErrWatchLimit),
@@ -46,7 +48,6 @@ func workspaceFailure(err error) (protocol.Failure, bool) {
 		errors.Is(err, workspace.ErrGrepResultTooLarge),
 		errors.Is(err, workspace.ErrInvalidFileReadLimit),
 		errors.Is(err, workspace.ErrFileListTooLarge),
-		errors.Is(err, workspace.ErrVCSResultTooLarge),
 		errors.Is(err, workspace.ErrVCSUnpatchablePath):
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err), true
 	case errors.Is(err, workspace.ErrVCSUnavailable):

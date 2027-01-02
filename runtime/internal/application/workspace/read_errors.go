@@ -11,6 +11,6 @@ var (
 	ErrPageCursor           = errors.New("workspace: page cursor invalid")
 	ErrVCSUnavailable       = errors.New("workspace: VCS unavailable")
 	ErrVCSBaseUnknown       = errors.New("workspace: VCS base unknown")
-	ErrVCSResultTooLarge    = errors.New("workspace: VCS result too large")
+	ErrVCSResultTooLarge    = errors.New("the workspace comparison is too large")
 	ErrVCSUnpatchablePath   = errors.New("workspace: a selected path cannot be included in the diff")
 )

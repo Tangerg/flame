@@ -129,3 +129,28 @@ func TestWorkspaceCheckoutDoesNotRequireADisplayablePatch(t *testing.T) {
 		t.Fatalf("checkout with a large change = %+v", checkout)
 	}
 }
+
+func TestWorkspaceChangesReportTheComparisonLimitAndLeaveCheckoutAvailable(t *testing.T) {
+	source, git := taskWorktreeTestRepository(t)
+	git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
+	asset := filepath.Join(source, "asset.bin")
+	if err := os.WriteFile(asset, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(asset, (64<<20)+1); err != nil {
+		t.Fatal(err)
+	}
+	cfg := testRuntimeConfig(t)
+	cfg.defaultWorkspacePath = source
+	r := poMCPOpen(t, cfg)
+	id := testWorkspaceID(t, r.api, source)
+	in := protocol.ListChangesRequest{WorkspaceID: id, Mode: protocol.CompareAll}
+	_, err := r.api.query[*protocol.Changes](t.Context(), delivery.WorkspaceChangesList, in)
+	if !errors.Is(err, protocol.ErrInvalidParams) || err.Error() != "the workspace comparison is too large" {
+		t.Fatalf("oversized binary comparison = %v", err)
+	}
+	checkout := r.must(delivery.WorkspaceCheckoutGet, protocol.WorkspaceRequest{WorkspaceID: id}, "").(*protocol.Checkout)
+	if !checkout.Dirty || checkout.Head != git("rev-parse", "HEAD") {
+		t.Fatalf("checkout after rejected comparison = %+v", checkout)
+	}
+}
