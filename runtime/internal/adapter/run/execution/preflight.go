@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
@@ -34,7 +35,7 @@ func (i *InteractionExecutor) StageAcceptedContinuation(ctx context.Context, req
 	if plan.live != nil {
 		return plan.live.continueWith(plan.answers, request.Input), nil
 	}
-	if err := i.admitRecovery(ctx, plan.tree.checkpoint.plugins, request.Execution.Root().ModelSelection); err != nil {
+	if err := i.admitRecovery(ctx, plan.tree.checkpoint.plugins, request.Execution.Root().ModelSelection()); err != nil {
 		return runs.StagedContinuation{}, err
 	}
 	return i.stageRestoredContinuation(ctx, plan, request.Input)
@@ -65,14 +66,14 @@ func (i *InteractionExecutor) planContinuation(ctx context.Context, request runs
 		if err != nil {
 			return continuationPlan{}, err
 		}
-	} else if err := validateRestoreWorkspace(continuation); err != nil {
+	} else if err := validateRestoreWorkspace(continuation.Session); err != nil {
 		return continuationPlan{}, err
 	}
 	checkpoint, err := i.loadCheckpointTree(ctx, continuation, live)
 	if err != nil {
 		return continuationPlan{}, err
 	}
-	tree, err := checkpoint.continuationTree(continuation)
+	tree, err := checkpoint.continuationTree(continuation, nil)
 	if err != nil {
 		return continuationPlan{}, err
 	}
@@ -98,28 +99,23 @@ func (i *interactionSession) continueWith(answers []continuationAnswer, input *r
 	}}
 }
 
-func (cut interactionHandoff) survivors(continuation runs.ExecutionContinuation) (map[scoperun.ProcessID]runs.ExecutionMember, error) {
-	survivors := make(map[scoperun.ProcessID]runs.ExecutionMember, len(continuation.Members))
-	for _, member := range continuation.Members {
-		id := member.MemberID
+func (cut interactionHandoff) checkMembers(members map[scoperun.ProcessID]executionMember, root run.Run) error {
+	if members[cut.rootID].RunID != root.ID() {
+		return fmt.Errorf("%w: root lineage changed", runs.ErrExecutorStateLost)
+	}
+	for id, member := range members {
 		captured := cut.progress[id]
 		if captured.Status != scoperun.StatusPaused || !captured.Member {
-			return nil, fmt.Errorf("%w: continuation member has no captured paused owner", runs.ErrExecutorStateLost)
+			return fmt.Errorf("%w: continuation member has no captured paused owner", runs.ErrExecutorStateLost)
 		}
-		survivors[id] = member
-	}
-	if survivors[cut.rootID].RunID != continuation.Root().RunID {
-		return nil, fmt.Errorf("%w: root lineage changed", runs.ErrExecutorStateLost)
-	}
-	for id, member := range survivors {
 		if id == cut.rootID {
 			continue
 		}
 		parent, _ := id.Parent()
 		owner, found := cut.progress.member(parent)
-		if !found || survivors[owner].RunID != member.Lineage.ParentRunID() {
-			return nil, fmt.Errorf("%w: child lineage changed", runs.ErrExecutorStateLost)
+		if !found || members[owner].RunID != member.Lineage.ParentRunID() {
+			return fmt.Errorf("%w: child lineage changed", runs.ErrExecutorStateLost)
 		}
 	}
-	return survivors, nil
+	return nil
 }

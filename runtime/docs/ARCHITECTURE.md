@@ -180,8 +180,11 @@ own block. Context estimates use the resulting frames to identify sources.
 
 A [Run admission](../internal/domain/run/admission.go) supplies the same
 opened Run to its executor route and the store. The Goal revision guards
-that write only. A [tree resume](../internal/domain/run/resume.go) opens
-the waiting members together in continuation order. Its replacements
+that write only. At resume, the [active tree](../internal/application/agent/runs/active_tree.go)
+determines which Runs are still waiting and in what order. Execution and
+routing share those bindings. The executor checks each process and its
+parent against Scope's checkpoint. A [tree resume](../internal/domain/run/resume.go)
+opens the waiting members together in that order. Its replacements
 supply the routes, the accepted segment identities and the database
 update. The store checks workspace availability once for that Session
 and compares every parked Run inside the transaction. After a restart,

@@ -27,7 +27,7 @@ func (e *executorRoutes) bindResumedTools(continuation *treeContinuation) error 
 			return err
 		}
 	}
-	for _, member := range continuation.continuations {
+	for _, member := range continuation.postorder {
 		route := e.byRunID[member.RunID]
 		for _, ref := range member.DrainedTools {
 			if err := route.bindTool(continuation, ref); err != nil {

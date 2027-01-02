@@ -33,12 +33,9 @@ func parkedTreeLoss(
 	if err != nil {
 		return "", false, fmt.Errorf("runs: load executor checkpoint %q for recovery: %w", rootContinuation.MemberID, err)
 	}
-	if err := checkpoint.ValidateOwnership(rootContinuation.MemberID, tree.root.SessionID()); err != nil {
-		return lostWaitingState(ctx, tree, rootContinuation.MemberID, err), true, nil
-	}
-	continuation, err := executionContinuationFromPending(pending, checkpoint, tree.orderedRuns(), sess)
+	continuation, err := pending.execution(sess, checkpoint, tree.runsByID)
 	if err != nil {
-		return "", false, fmt.Errorf("runs: build execution continuation %q for recovery: %w", rootContinuation.MemberID, err)
+		return lostWaitingState(ctx, tree, rootContinuation.MemberID, err), true, nil
 	}
 	loss, lost, err = waiting.WaitingLoss(ctx, continuation)
 	if err != nil {

@@ -92,7 +92,7 @@ func (c *Cancellations) waitingChildCancellationContinuation(
 	checkpoint, err := c.checkpoints.LoadCheckpoint(ctx, plan.root.ID())
 	if errors.Is(err, ErrExecutorStateLost) || errors.Is(err, ErrExecutorCheckpointNotFound) {
 		slog.ErrorContext(ctx, "runs: waiting tree lost its execution state", telemetry.RunID(plan.root.ID()), telemetry.Error(err))
-		if lostErr := c.endParkedTree(ctx, plan.parkedRuns, plan.pending,
+		if lostErr := c.endParkedTree(ctx, plan.activeTree, plan.pending,
 			run.Lost{Loss: run.Loss{Reason: run.LossWaitingStateUnavailable}},
 		); lostErr != nil {
 			return ExecutionContinuation{}, errors.Join(
@@ -105,7 +105,7 @@ func (c *Cancellations) waitingChildCancellationContinuation(
 	if err != nil {
 		return ExecutionContinuation{}, err
 	}
-	return executionContinuationFromPending(plan.pending, checkpoint, plan.parkedRuns, sess)
+	return plan.pending.execution(sess, checkpoint, plan.runsByID)
 }
 
 func (c *Cancellations) commitWaitingChildCancellation(ctx context.Context, state waitingSubtreeCancellationState) error {
@@ -124,9 +124,9 @@ func (c *Cancellations) resumeAfterWaitingChildCancellation(
 	change WaitingSubtreeChange,
 	runAdmission ownership.RunAdmission,
 ) (committed bool, err error) {
-	continuation, err := plan.treeContinuation()
-	if err != nil {
-		return false, err
+	continuation := &treeContinuation{
+		continuationMembers: continuationMembers{postorder: plan.survivingContinuations, runs: plan.survivingRuns},
+		items:               plan.items,
 	}
 	_, err = c.segments.openSegment(ctx, segmentSpec{
 		segmentScope: segmentScope{

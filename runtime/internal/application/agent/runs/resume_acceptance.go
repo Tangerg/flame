@@ -3,6 +3,7 @@ package runs
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
@@ -85,7 +86,7 @@ func (c *Coordinator) prepareResumeAcceptance(ctx context.Context, workspaceID s
 		stamps[i] = stamp
 		answers[i] = pending.record.Interrupts[i].answer(response.Resolution, request.Approval)
 	}
-	at := treeTime(slices.Values(parked.runs))
+	at := treeTime(maps.Values(parked.runs))
 	result.itemChanges = make([]transcript.Replacement, len(requests))
 	for i, request := range requests {
 		id := request.Item.ID()

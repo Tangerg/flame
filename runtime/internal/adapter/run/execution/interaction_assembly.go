@@ -125,14 +125,13 @@ func (i *InteractionExecutor) assembleInteraction(
 }
 
 // restoreInteraction assembles the execution that a checkpoint describes.
-func (i *InteractionExecutor) restoreInteraction(ctx context.Context, continuation runs.ExecutionContinuation, checkpoint *interactionCheckpointState) (*interactionSession, error) {
+func (i *InteractionExecutor) restoreInteraction(ctx context.Context, ref runs.ExecutorRef, start runs.RootExecutionStart, checkpoint *interactionCheckpointState) (*interactionSession, error) {
 	// A cold resume must be able to load its provider before consuming the
 	// answer. The next request still resolves its own release and connection.
-	start := checkpoint.restoredStart(continuation)
 	if _, err := i.config.ChatResolver.ResolveChat(ctx, flamemodel.Interaction, start.ModelSelection, start.ChatOrigin); err != nil {
 		return nil, restorationError(err)
 	}
-	session, err := i.assembleInteraction(ctx, continuation.ExecutorRef(), start, checkpoint)
+	session, err := i.assembleInteraction(ctx, ref, start, checkpoint)
 	return session, restorationError(err)
 }
 

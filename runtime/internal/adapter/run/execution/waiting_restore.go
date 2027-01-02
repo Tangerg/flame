@@ -6,19 +6,34 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
+type executionMember struct {
+	run.TreeMember
+	drainedTools []runs.DrainedTool
+}
+
 type continuationTree struct {
 	continuation runs.ExecutionContinuation
 	checkpoint   interactionCheckpointState
-	members      map[scoperun.ProcessID]runs.ExecutionMember
+	members      map[scoperun.ProcessID]executionMember
 }
 
-func (c interactionCheckpointState) continuationTree(continuation runs.ExecutionContinuation) (continuationTree, error) {
-	members, err := c.handoff.survivors(continuation)
-	if err != nil {
+func (c interactionCheckpointState) continuationTree(continuation runs.ExecutionContinuation, subtree *subtreeCancellationRestore) (continuationTree, error) {
+	members := make(map[scoperun.ProcessID]executionMember)
+	for member, value := range continuation.Members() {
+		members[member.MemberID] = executionMember{TreeMember: value.TreeMember(), drainedTools: member.DrainedTools}
+	}
+	if subtree != nil {
+		if err := subtree.bindMembers(members, c); err != nil {
+			return continuationTree{}, err
+		}
+	}
+	if err := c.handoff.checkMembers(members, continuation.Root()); err != nil {
 		return continuationTree{}, err
 	}
 	return continuationTree{continuation: continuation, checkpoint: c, members: members}, nil
@@ -30,7 +45,7 @@ func (i *InteractionExecutor) restoreSubtree(
 	boundary interactionBoundary,
 	subtree *subtreeCancellationRestore,
 ) (*interactionSession, error) {
-	if err := validateRestoreWorkspace(continuation); err != nil {
+	if err := validateRestoreWorkspace(continuation.Session); err != nil {
 		return nil, err
 	}
 	checkpoint, err := i.loadCheckpointTree(ctx, continuation, nil)
@@ -42,13 +57,7 @@ func (i *InteractionExecutor) restoreSubtree(
 			return nil, err
 		}
 	}
-	if subtree != nil {
-		continuation, err = subtree.bindMembers(continuation, checkpoint)
-		if err != nil {
-			return nil, err
-		}
-	}
-	tree, err := checkpoint.continuationTree(continuation)
+	tree, err := checkpoint.continuationTree(continuation, subtree)
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +76,8 @@ func (i *InteractionExecutor) restoreContinuationTree(
 	}
 	defer finishAssembly()
 	continuation, checkpoint := tree.continuation, tree.checkpoint
-	session, err := i.restoreInteraction(ctx, continuation, &checkpoint)
+	start := checkpoint.restoredStart(continuation.Session, continuation.Root())
+	session, err := i.restoreInteraction(ctx, continuation.ExecutorRef(), start, &checkpoint)
 	if err != nil {
 		return nil, err
 	}
@@ -108,12 +118,12 @@ func (i *InteractionExecutor) publishRestored(
 }
 
 func (i *InteractionExecutor) loadCheckpointTree(ctx context.Context, continuation runs.ExecutionContinuation, live *interactionSession) (interactionCheckpointState, error) {
-	checkpoint, err := decodeRunCheckpoint(continuation.Checkpoint, continuation.Session.ID(), continuation.Root().RunID)
+	checkpoint, err := decodeRunCheckpoint(continuation.Checkpoint, continuation.Session.ID(), continuation.Root().ID())
 	if err != nil {
 		return interactionCheckpointState{}, fmt.Errorf("%w: parse interaction checkpoint: %w", runs.ErrExecutorStateLost, err)
 	}
 	rootID := checkpoint.handoff.rootID
-	head, found, err := i.config.ExecutionTrees.LoadExecutionTree(ctx, continuation.Root().RunID)
+	head, found, err := i.config.ExecutionTrees.LoadExecutionTree(ctx, continuation.Root().ID())
 	if err != nil {
 		return interactionCheckpointState{}, err
 	}
@@ -160,11 +170,11 @@ func (i *InteractionExecutor) publishWaitingInteraction(ctx context.Context, ses
 	return nil
 }
 
-func validateRestoreWorkspace(continuation runs.ExecutionContinuation) error {
-	if continuation.Session.Isolated() {
+func validateRestoreWorkspace(sess session.Session) error {
+	if sess.Isolated() {
 		return fmt.Errorf("%w: isolated workspaces are not restorable after executor loss", runs.ErrExecutorStateLost)
 	}
-	bound := continuation.Session.Workspace()
+	bound := sess.Workspace()
 	if err := directoryid.Verify(bound); err != nil {
 		if errors.Is(err, directoryid.ErrChanged) {
 			return fmt.Errorf("%w: restore workspace %q: %w", runs.ErrExecutorStateLost, bound.Path(), err)

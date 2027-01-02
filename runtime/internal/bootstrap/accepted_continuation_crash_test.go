@@ -55,12 +55,7 @@ func TestAcceptedContinuationCrashHelper(t *testing.T) {
 	}
 	predicate := phase.treePredicate()
 	if predicate != "" {
-		if err := modernsqlite.RegisterScalarFunction("test_accepted_release_crash", 0, func(_ *modernsqlite.FunctionContext, _ []driver.Value) (driver.Value, error) {
-			os.Exit(commandCrashExit)
-			return nil, nil
-		}); err != nil {
-			t.Fatal(err)
-		}
+		registerAcceptedTreeCrash(t)
 	}
 	home := os.Getenv("FLAME_HOME")
 	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
@@ -341,14 +336,7 @@ func acceptedCrashStores(t *testing.T, phase acceptedCrashPoint, environment ...
 	env := append([]string{"FLAME_TEST_ACCEPTED_CRASH=" + string(phase)}, environment...)
 	requireCrash(t, "TestAcceptedContinuationCrashHelper", env...)
 	if phase.treePredicate() != "" {
-		db, err := persistencefixture.OpenRawSQL(home)
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, err = db.ExecContext(t.Context(), `DROP TRIGGER accepted_release_crash`)
-		if err := errors.Join(err, db.Close()); err != nil {
-			t.Fatal(err)
-		}
+		dropAcceptedTreeCrashTrigger(t, home)
 	}
 	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
 	if err != nil {
@@ -440,6 +428,28 @@ func installAcceptedTreeCrashTrigger(t *testing.T, home, predicate string) {
 		t.Fatal(err)
 	}
 	_, err = db.ExecContext(t.Context(), `CREATE TRIGGER accepted_release_crash BEFORE INSERT ON execution_log WHEN `+predicate+` BEGIN SELECT test_accepted_release_crash(); END`)
+	if err := errors.Join(err, db.Close()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func registerAcceptedTreeCrash(t *testing.T) {
+	t.Helper()
+	if err := modernsqlite.RegisterScalarFunction("test_accepted_release_crash", 0, func(_ *modernsqlite.FunctionContext, _ []driver.Value) (driver.Value, error) {
+		os.Exit(commandCrashExit)
+		return nil, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func dropAcceptedTreeCrashTrigger(t *testing.T, home string) {
+	t.Helper()
+	db, err := persistencefixture.OpenRawSQL(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.ExecContext(t.Context(), `DROP TRIGGER accepted_release_crash`)
 	if err := errors.Join(err, db.Close()); err != nil {
 		t.Fatal(err)
 	}

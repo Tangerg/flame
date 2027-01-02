@@ -3,6 +3,7 @@ package runs
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
@@ -13,8 +14,8 @@ import (
 
 // The Session claim holds this partition fixed from executor preparation through the durable commit.
 type waitingCancellationTree struct {
-	root, target           run.Run
-	parkedRuns             []run.Run
+	activeTree
+	target                 run.Run
 	pending                Pending
 	targetSubtree          []run.Run
 	canceledMembers        map[scoperun.ProcessID]identity.RunID
@@ -69,8 +70,8 @@ func partitionWaitingCancellation(targetID identity.RunID, values []run.Run, pen
 	}
 	target := tree.runsByID[targetID]
 	partition := waitingCancellationTree{
-		root: tree.root, target: target, parkedRuns: slices.Clone(values), pending: pending,
-		survivingRuns: tree.runsByID, canceledMembers: make(map[scoperun.ProcessID]identity.RunID, len(subtree)),
+		activeTree: tree, target: target, pending: pending,
+		survivingRuns: maps.Clone(tree.runsByID), canceledMembers: make(map[scoperun.ProcessID]identity.RunID, len(subtree)),
 	}
 	for _, id := range subtree {
 		partition.targetSubtree = append(partition.targetSubtree, partition.survivingRuns[id])

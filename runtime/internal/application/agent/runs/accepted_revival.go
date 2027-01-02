@@ -103,7 +103,11 @@ type acceptedResumption struct {
 }
 
 func (c *Coordinator) restoreAccepted(ctx context.Context, accepted AcceptedContinuation, sess session.Session, root run.Run, values []run.Run) (acceptedResumption, error) {
-	if err := validateAcceptedSegments(accepted.SessionID, accepted.Segments, values); err != nil {
+	tree, err := acceptedRunTree(accepted.SessionID, root.ID(), accepted.Segments, values)
+	if err != nil {
+		return acceptedResumption{}, unrestorableError{err}
+	}
+	if err := accepted.Pending.checkCapabilities(tree.root); err != nil {
 		return acceptedResumption{}, unrestorableError{err}
 	}
 	items, err := accepted.Pending.readItems(ctx, c.items)
@@ -118,21 +122,19 @@ func (c *Coordinator) restoreAccepted(ctx context.Context, accepted AcceptedCont
 	if err != nil {
 		return acceptedResumption{}, err
 	}
-	member := accepted.Pending.Root()
-	checkpoint, err := c.checkpoints.LoadCheckpoint(ctx, member.RunID)
+	checkpoint, err := c.checkpoints.LoadCheckpoint(ctx, root.ID())
 	if errors.Is(err, ErrExecutorCheckpointNotFound) || errors.Is(err, ErrInvalidExecutorCheckpoint) {
 		return acceptedResumption{}, unrestorableError{err}
 	}
 	if err != nil {
 		return acceptedResumption{}, err
 	}
-	execution, err := executionContinuationFromPending(accepted.Pending, checkpoint, values, sess)
+	execution, err := accepted.Pending.execution(sess, checkpoint, tree.runsByID)
 	if err != nil {
 		return acceptedResumption{}, unrestorableError{err}
 	}
-	continuation, err := treeContinuationForAnswers(accepted.Pending, values, items)
-	if err != nil {
-		return acceptedResumption{}, unrestorableError{err}
+	continuation := &treeContinuation{
+		continuationMembers: execution.continuationMembers, answered: accepted.Pending.record.Interrupts, items: items,
 	}
 	return acceptedResumption{
 		request:      ContinuationRequest{Execution: execution, Answers: answers, Input: input},
@@ -167,21 +169,19 @@ func (c *Coordinator) retireUnrestorableAccepted(ctx context.Context, accepted A
 	return c.acceptedContinuations.Delete(ctx, accepted.RootRunID())
 }
 
-func validateAcceptedSegments(sessionID identity.SessionID, segments []AcceptedSegment, values []run.Run) error {
-	active := make(map[identity.RunID]run.Run)
-	for _, value := range values {
-		if !value.State().IsTerminal() {
-			active[value.ID()] = value
+func acceptedRunTree(sessionID identity.SessionID, rootID identity.RunID, segments []AcceptedSegment, values []run.Run) (activeTree, error) {
+	tree, err := newActiveTree(rootID, values)
+	if err != nil {
+		return activeTree{}, err
+	}
+	if tree.root.SessionID() != sessionID || len(tree.runsByID) != len(segments) {
+		return activeTree{}, errors.New("runs: accepted continuation member set changed")
+	}
+	for index, runID := range tree.topology.Postorder() {
+		segment := segments[index]
+		if segment.RunID != runID || !tree.runsByID[runID].Executes(segment.SegmentID) {
+			return activeTree{}, errors.New("runs: accepted continuation segment changed")
 		}
 	}
-	if len(active) != len(segments) {
-		return errors.New("runs: accepted continuation member set changed")
-	}
-	for _, segment := range segments {
-		value, found := active[segment.RunID]
-		if !found || value.SessionID() != sessionID || !value.Executes(segment.SegmentID) {
-			return errors.New("runs: accepted continuation segment changed")
-		}
-	}
-	return nil
+	return tree, nil
 }

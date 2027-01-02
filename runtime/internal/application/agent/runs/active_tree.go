@@ -41,14 +41,6 @@ func newActiveTree(rootID identity.RunID, values []run.Run) (activeTree, error) 
 	return activeTree{root: root, topology: topology, runsByID: active}, nil
 }
 
-func (t activeTree) orderedRuns() []run.Run {
-	values := make([]run.Run, 0, len(t.runsByID))
-	for _, id := range t.topology.Postorder() {
-		values = append(values, t.runsByID[id])
-	}
-	return values
-}
-
 // A transition follows the prior commits in this tree even when the wall
 // clock moved back during a pause. Other trees have independent histories.
 func treeTime(members iter.Seq[run.Run]) time.Time {

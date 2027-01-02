@@ -52,17 +52,10 @@ func (i *InteractionExecutor) WaitingLoss(ctx context.Context, continuation runs
 		return "", false, err
 	}
 	defer finishAssembly()
-	continuation = continuation.Clone()
-	if err := continuation.Validate(); err != nil {
-		return lostWaiting(ctx, continuation, run.LossWaitingStateUnavailable, "continuation is malformed", err)
-	}
 	if !i.acceptsBuild(continuation.Checkpoint.BuildID) {
 		return lostWaiting(ctx, continuation, run.LossOtherBuild, "checkpoint belongs to another build", nil)
 	}
-	if continuation.Session.Isolated() {
-		return lostWaiting(ctx, continuation, run.LossIsolatedWorkspace, "isolated workspace does not survive executor loss", nil)
-	}
-	if err := validateRestoreWorkspace(continuation); err != nil {
+	if err := validateRestoreWorkspace(continuation.Session); err != nil {
 		if errors.Is(err, runs.ErrExecutorStateLost) {
 			return lostWaiting(ctx, continuation, run.LossWorkspaceUnavailable, "restore workspace is unavailable", err)
 		}
@@ -90,14 +83,15 @@ func (i *InteractionExecutor) WaitingLoss(ctx context.Context, continuation runs
 }
 
 func (i *InteractionExecutor) probeWaiting(ctx context.Context, continuation runs.ExecutionContinuation, checkpoint interactionCheckpointState) (err error) {
-	if err := i.admitRecovery(ctx, checkpoint.plugins, continuation.Root().ModelSelection); err != nil {
+	if err := i.admitRecovery(ctx, checkpoint.plugins, continuation.Root().ModelSelection()); err != nil {
 		return err
 	}
-	tree, err := checkpoint.continuationTree(continuation)
+	tree, err := checkpoint.continuationTree(continuation, nil)
 	if err != nil {
 		return err
 	}
-	probe, err := i.restoreInteraction(ctx, continuation, &checkpoint)
+	start := checkpoint.restoredStart(continuation.Session, continuation.Root())
+	probe, err := i.restoreInteraction(ctx, continuation.ExecutorRef(), start, &checkpoint)
 	if err != nil {
 		return fmt.Errorf("execution: assemble interaction checkpoint probe: %w", err)
 	}

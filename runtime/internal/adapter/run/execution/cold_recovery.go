@@ -43,15 +43,15 @@ func (i *InteractionExecutor) recoverUncertain(ctx context.Context, active runs.
 }
 
 type uncertainRecoveryPlan struct {
-	checkpoint   interactionCheckpointState
-	proofs       map[scoperun.EffectID]toolCallCapture
-	tools        []runs.RecoveredTool
-	continuation runs.ExecutionContinuation
+	checkpoint interactionCheckpointState
+	proofs     map[scoperun.EffectID]toolCallCapture
+	tools      []runs.RecoveredTool
+	start      runs.RootExecutionStart
 }
 
 func (i *InteractionExecutor) planUncertainRecovery(ctx context.Context, active runs.ActiveExecution) (uncertainRecoveryPlan, bool, error) {
 	root := active.Run
-	retained, checkpoint, available, err := i.loadRetainedRootCheckpoint(ctx, root)
+	checkpoint, available, err := i.loadRetainedRootCheckpoint(ctx, root)
 	if err != nil || !available {
 		return uncertainRecoveryPlan{}, false, err
 	}
@@ -63,19 +63,7 @@ func (i *InteractionExecutor) planUncertainRecovery(ctx context.Context, active 
 	if err != nil || !receipted {
 		return uncertainRecoveryPlan{}, false, err
 	}
-	ref := newExecutorRef(root.SessionID())
-	continuation, err := runs.NewExecutionContinuation(runs.ExecutionContinuation{
-		Session: active.Session, ExecutorID: ref.ExecutorID,
-		Checkpoint: retained, Capabilities: root.Capabilities(), GoalIncarnationID: root.GoalIncarnationID(),
-		Members: []runs.ExecutionMember{{
-			TreeMember: root.TreeMember(), MemberID: checkpoint.handoff.rootID,
-			ModelSelection: root.ModelSelection(),
-		}},
-	})
-	if err != nil {
-		return uncertainRecoveryPlan{}, false, err
-	}
-	if err := validateRestoreWorkspace(continuation); err != nil {
+	if err := validateRestoreWorkspace(active.Session); err != nil {
 		return uncertainRecoveryPlan{}, false, err
 	}
 	if err := i.admitRecovery(ctx, checkpoint.plugins, root.ModelSelection()); err != nil {
@@ -86,34 +74,34 @@ func (i *InteractionExecutor) planUncertainRecovery(ctx context.Context, active 
 	}
 	return uncertainRecoveryPlan{
 		checkpoint: checkpoint, proofs: proofs,
-		tools: tools, continuation: continuation,
+		tools: tools, start: checkpoint.restoredStart(active.Session, root),
 	}, true, nil
 }
 
-func (i *InteractionExecutor) loadRetainedRootCheckpoint(ctx context.Context, root run.Run) (runs.ExecutorCheckpoint, interactionCheckpointState, bool, error) {
+func (i *InteractionExecutor) loadRetainedRootCheckpoint(ctx context.Context, root run.Run) (interactionCheckpointState, bool, error) {
 	retained, err := i.config.ExecutionTrees.LoadCheckpoint(ctx, root.ID())
 	if errors.Is(err, runs.ErrExecutorCheckpointNotFound) {
-		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, false, nil
+		return interactionCheckpointState{}, false, nil
 	}
 	if err != nil || !i.acceptsBuild(retained.BuildID) {
-		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, false, err
+		return interactionCheckpointState{}, false, err
 	}
 	checkpoint, err := decodeRunCheckpoint(retained, root.SessionID(), root.ID())
 	if err != nil {
-		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, false, err
+		return interactionCheckpointState{}, false, err
 	}
 	head, found, err := i.config.ExecutionTrees.LoadExecutionTree(ctx, root.ID())
 	if err != nil {
-		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, false, err
+		return interactionCheckpointState{}, false, err
 	}
 	if !found {
-		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, false, errors.New("execution: retained context has no acknowledged tree")
+		return interactionCheckpointState{}, false, errors.New("execution: retained context has no acknowledged tree")
 	}
 	checkpoint.tree, err = readExecutionTree(ctx, i.config.ExecutionTrees, head, checkpoint.handoff.rootID)
 	if err != nil {
-		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, false, err
+		return interactionCheckpointState{}, false, err
 	}
-	return retained, checkpoint, true, nil
+	return checkpoint, true, nil
 }
 
 func (i *InteractionExecutor) stageUncertainRecovery(ctx context.Context, plan uncertainRecoveryPlan) (_ runs.UncertainRecovery, resultErr error) {
@@ -123,7 +111,7 @@ func (i *InteractionExecutor) stageUncertainRecovery(ctx context.Context, plan u
 	}
 	defer finish()
 	checkpoint := plan.checkpoint
-	session, err := i.restoreInteraction(ctx, plan.continuation, &checkpoint)
+	session, err := i.restoreInteraction(ctx, newExecutorRef(plan.start.SessionID), plan.start, &checkpoint)
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +133,7 @@ func (i *InteractionExecutor) stageUncertainRecovery(ctx context.Context, plan u
 	if err := i.publishInteraction(ctx, session); err != nil {
 		return nil, restorationError(err)
 	}
-	return runs.StagedRecovery{Ref: session.ref, MemberID: checkpoint.handoff.rootID, Tools: plan.tools}, nil
+	return runs.StagedRecovery{Ref: session.ref, Tools: plan.tools}, nil
 }
 
 func recoverSegmentTools(active runs.ActiveExecution, checkpoint interactionCheckpointState) ([]runs.RecoveredTool, bool, error) {

@@ -83,7 +83,7 @@ func (i *interactionSession) recoverInputHandoff(ctx context.Context) error {
 func (i *interactionSession) restoreBindings(
 	history scoperun.Log,
 	snapshots map[scoperun.ProcessID]scoperun.ProcessInspection,
-	members map[scoperun.ProcessID]runs.ExecutionMember,
+	members map[scoperun.ProcessID]executionMember,
 ) (runBindings, error) {
 	deployments := i.state.deployments
 	for id, process := range snapshots {
@@ -121,7 +121,7 @@ func (i *interactionSession) restoreBindings(
 // even when the child has already ended.
 func (b runBindings) restoreDelegate(
 	deployments *interactionDeploymentSet,
-	members map[scoperun.ProcessID]runs.ExecutionMember,
+	members map[scoperun.ProcessID]executionMember,
 	parent, child scoperun.ProcessInspection,
 	attribution interaction.DelegateAttribution,
 ) error {
@@ -140,7 +140,7 @@ func (b runBindings) restoreDelegate(
 	}
 	pending := newDelegateCall(child.ID, attribution.ModelCallSequence(), attribution.ToolCallIndex(), call, arguments)
 	owner := interactionMember(parent.ID)
-	for _, drained := range members[owner].DrainedTools {
+	for _, drained := range members[owner].drainedTools {
 		if drained.CallID != pending.start.CallID {
 			continue
 		}

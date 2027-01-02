@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
@@ -24,31 +25,7 @@ func TestReviewToolRecoversCommittedReplyBeforeContinuingAfterResponseLoss(t *te
 	evidencePath := probeBackend(t, source, messageFault{method: "call", tool: "reviews_update_review", mode: "response"})
 	var modelCalls atomic.Int32
 	var observed atomic.Value
-	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
-		if len(request.Tools) == 0 {
-			return completedTextResponse("review"), nil
-		}
-		modelCalls.Add(1)
-		conversation := withoutDeferredCatalog(request)
-		for _, part := range conversation[len(conversation)-1].Parts {
-			if result := part.ToolResult; result != nil && result.Name == "reviews_update_review" {
-				text, ok := result.Output.Text()
-				if result.IsError || !ok {
-					return nil, errors.New("expected the committed review result")
-				}
-				observed.Store(text)
-				return completedTextResponse("review updated"), nil
-			}
-		}
-		call := loadToolsCall("provider-reused", "reviews_update_review")
-		for _, definition := range request.Tools {
-			if definition.Name == "reviews_update_review" {
-				call.Name, call.Arguments = definition.Name, `{"id":"example-review","expected_revision":1,"status":"resolved"}`
-			}
-		}
-		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
-		return chat.NewResponse(&message, chat.FinishReasonToolCalls, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
-	})
+	model := reviewUpdateModel(&modelCalls, &observed)
 	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = scriptedProviders{model: model}
 	runtime := poMCPOpen(t, cfg)
@@ -133,5 +110,88 @@ func TestReviewToolRecoversCommittedReplyBeforeContinuingAfterResponseLoss(t *te
 	}
 	if current := readReview(runtime, installed); current.Revision != 2 || current.Status != "resolved" {
 		t.Fatalf("the lost update did not commit exactly once: %+v", current)
+	}
+}
+
+func reviewUpdateModel(modelCalls *atomic.Int32, observed *atomic.Value) chat.Model {
+	return chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+		if len(request.Tools) == 0 {
+			return completedTextResponse("review"), nil
+		}
+		modelCalls.Add(1)
+		conversation := withoutDeferredCatalog(request)
+		for _, part := range conversation[len(conversation)-1].Parts {
+			if result := part.ToolResult; result != nil && result.Name == "reviews_update_review" {
+				text, ok := result.Output.Text()
+				if result.IsError || !ok {
+					return nil, errors.New("expected the committed review result")
+				}
+				observed.Store(text)
+				return completedTextResponse("review updated"), nil
+			}
+		}
+		call := loadToolsCall("provider-reused", "reviews_update_review")
+		for _, definition := range request.Tools {
+			if definition.Name == "reviews_update_review" {
+				call.Name, call.Arguments = definition.Name, `{"id":"example-review","expected_revision":1,"status":"resolved"}`
+			}
+		}
+		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
+		return chat.NewResponse(&message, chat.FinishReasonToolCalls, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
+	})
+}
+
+const reviewCrashRun = "FLAME_TEST_REVIEW_CRASH_RUN"
+const reviewCrashRunner = "FLAME_TEST_REVIEW_CRASH_RUNNER"
+
+func TestReviewSettlementCrashHelper(t *testing.T) {
+	runID := os.Getenv(reviewCrashRun)
+	if runID == "" {
+		return
+	}
+	registerAcceptedTreeCrash(t)
+	home := os.Getenv("FLAME_HOME")
+	runtime := poMCPOpen(t, testRuntimeConfigAt(t, home, os.Getenv(reviewCrashRunner)))
+	request := runtime.reviewApproval(runID)
+	installAcceptedTreeCrashTrigger(t, home, crashAtToolSettlement.treePredicate())
+	runtime.respond(request, fixtureCommandKey("approved"))
+	t.Fatal("review tool settlement did not reach the crash point")
+}
+
+// The backend owns the result before Scope can record its settlement.
+// Reopening must deliver the original result without running the update again.
+func TestReviewToolRestoresItsCommittedResultAfterCrash(t *testing.T) {
+	home, runner := disttest.TempDirectory(t), disttest.TempDirectory(t)
+	cfg := testRuntimeConfigAt(t, home, runner)
+	var modelCalls atomic.Int32
+	var observed atomic.Value
+	cfg.modelProviders = scriptedProviders{model: reviewUpdateModel(&modelCalls, &observed)}
+	runtime := poMCPOpen(t, cfg)
+	installed := poMCPActivate(runtime, reviewExamplePackage(t))
+	runtime.awaitTools(installed.ID, toolCount(3))
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Review recovery"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+	runID := runtime.runText(session.ID, "Resolve the inspected review", fixtureCommandKey("start"))
+	request := runtime.reviewApproval(runID)
+	runtime.close()
+	if err := cfg.stores.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	requireCrash(t, "TestReviewSettlementCrashHelper", "FLAME_HOME="+home, reviewCrashRun+"="+runID, reviewCrashRunner+"="+runner)
+	dropAcceptedTreeCrashTrigger(t, home)
+
+	cfg.stores = openTestStores(t, home)
+	runtime = poMCPOpen(t, cfg)
+	runtime.startWorkers()
+	finished := waitForProtocolRunTerminal(t, t.Context(), runtime.api, runID).Run
+	if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed || observed.Load() == nil || modelCalls.Load() != 3 {
+		t.Fatalf("recovered review outcome=%+v calls=%d result=%v", finished.Outcome, modelCalls.Load(), observed.Load())
+	}
+	replay := runtime.invoke(delivery.RunsRespond, request, fixtureCommandKey("approved"))
+	if replay.Failure != nil || replay.Events != nil || modelCalls.Load() != 3 {
+		t.Fatalf("original answer was not replayed: %+v", replay)
+	}
+	if current := readReview(runtime, installed); current.Revision != 2 || current.Status != "resolved" {
+		t.Fatalf("review update after recovery = %+v", current)
 	}
 }

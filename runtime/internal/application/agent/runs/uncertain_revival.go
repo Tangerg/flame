@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
 type uncertainRevivalSource interface {
@@ -38,9 +37,8 @@ type RecoveryUnavailable struct{}
 type RecoveryDeferred struct{}
 
 type StagedRecovery struct {
-	Ref      ExecutorRef
-	MemberID scoperun.ProcessID
-	Tools    []RecoveredTool
+	Ref   ExecutorRef
+	Tools []RecoveredTool
 }
 
 func (RecoveryUnavailable) uncertainRecovery() {}
@@ -142,18 +140,19 @@ func (c *Coordinator) openRevivedSegment(ctx context.Context, active ActiveExecu
 	defer func() { err = staged.abandon(ctx, err, "staged recovery") }()
 
 	root := active.Run
-	member := Continuation{RunID: root.ID(), MemberID: recovered.MemberID}
+	owner := ExecutionRoot{SessionID: root.SessionID(), RunID: root.ID()}
+	member := Continuation{RunID: root.ID(), MemberID: owner.MemberID()}
 	for _, call := range recovered.Tools {
 		member.DrainedTools = append(member.DrainedTools, DrainedTool{
 			ItemID: call.Invocation.ItemID, CallID: call.Invocation.CallID, SourceCallID: call.Start.SourceCallID,
 		})
 	}
-	handoff, err := newTreeContinuation(treeContinuation{
-		rootRunID: root.ID(), runs: map[identity.RunID]run.Run{root.ID(): root}, items: active.Items,
-		continuations: []Continuation{member}, recoveredTools: recovered.Tools,
-	})
-	if err != nil {
+	if err := member.validate(); err != nil {
 		return err
+	}
+	handoff := &treeContinuation{
+		continuationMembers: continuationMembers{postorder: []Continuation{member}, runs: map[identity.RunID]run.Run{root.ID(): root}},
+		items:               active.Items, recoveredTools: recovered.Tools,
 	}
 	_, err = c.segments.openSegment(ctx, segmentSpec{
 		segmentScope: segmentScope{

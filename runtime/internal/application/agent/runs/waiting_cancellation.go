@@ -3,7 +3,6 @@ package runs
 import (
 	"fmt"
 	"maps"
-	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
@@ -17,7 +16,7 @@ func (p waitingCancellationPlan) cancellation(
 	if err := p.matchSubtree(prepared); err != nil {
 		return waitingSubtreeCancellationState{}, err
 	}
-	finishedAt := treeTime(slices.Values(p.parkedRuns))
+	finishedAt := treeTime(maps.Values(p.runsByID))
 	items, err := p.canceled.withdraw(transcript.ResolutionOwnerCancel, finishedAt, nil)
 	if err != nil {
 		return waitingSubtreeCancellationState{}, err
@@ -59,13 +58,4 @@ func (p waitingCancellationPlan) matchSubtree(prepared PreparedWaitingSubtreeCan
 		return fmt.Errorf("runs: executor omitted %d surviving input requests", len(expected))
 	}
 	return nil
-}
-
-func (p waitingCancellationPlan) treeContinuation() (*treeContinuation, error) {
-	return newTreeContinuation(treeContinuation{
-		rootRunID:     p.root.ID(),
-		continuations: p.survivingContinuations,
-		runs:          p.survivingRuns,
-		items:         p.items,
-	})
 }

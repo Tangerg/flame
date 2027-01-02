@@ -106,7 +106,7 @@ func (p PendingRecord) validatedMembers() (map[scoperun.ProcessID]identity.RunID
 	items := make(map[identity.ItemID]struct{}, len(p.Interrupts))
 	toolCalls := make(map[memberToolCallIdentity]struct{})
 	for index, member := range p.Continuations {
-		if err := member.Validate(); err != nil {
+		if err := member.validate(); err != nil {
 			return nil, fmt.Errorf("pending continuation[%d]: %w", index, err)
 		}
 		if _, duplicate := members[member.MemberID]; duplicate {
@@ -172,24 +172,14 @@ func (a ApprovalReview) validate() error {
 	return nil
 }
 
-func (c Continuation) Validate() error {
-	if err := c.validateRun(); err != nil {
-		return err
-	}
-	return validateDrainedTools(c.DrainedTools)
-}
-
-func (c Continuation) validateRun() error {
+func (c Continuation) validate() error {
 	if err := c.RunID.Validate(); err != nil {
 		return err
 	}
 	if !c.MemberID.Valid() {
 		return errors.New("continuation member has no process ID")
 	}
-	return nil
-}
-
-func validateDrainedTools(tools []DrainedTool) error {
+	tools := c.DrainedTools
 	items := make(map[identity.ItemID]struct{}, len(tools))
 	calls := make(map[string]struct{}, len(tools))
 	for index, tool := range tools {

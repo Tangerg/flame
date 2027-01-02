@@ -53,10 +53,6 @@ func (w WaitingSubtreeCancellationCommit) SessionID() identity.SessionID {
 	return w.state.partition.root.SessionID()
 }
 
-func (w WaitingSubtreeCancellationCommit) ParkedRuns() []run.Run {
-	return slices.Clone(w.state.partition.parkedRuns)
-}
-
 func (w WaitingSubtreeCancellationCommit) ExpectedPending() Pending {
 	return w.state.partition.pending
 }

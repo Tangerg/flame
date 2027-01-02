@@ -129,7 +129,11 @@ func (c *Cancellations) prepareAcceptedSubtreeRevival(ctx context.Context, reviv
 	if err != nil {
 		return err
 	}
-	continuation, err := executionContinuationFromPending(accepted.Pending, checkpoint, revival.tree, revival.session)
+	original, err := accepted.Pending.beforeCancellation(revival.tree)
+	if err != nil {
+		return err
+	}
+	continuation, err := accepted.Pending.execution(revival.session, checkpoint, original)
 	if err != nil {
 		return err
 	}
@@ -165,25 +169,22 @@ func (c *Cancellations) reviveRunningSubtreeCancellation(
 	staged *stagedExecutionHandoff,
 ) error {
 	accepted, sess, root := revival.accepted, revival.session, revival.root
-	if err := validateAcceptedSegments(sess.ID(), accepted.Segments, revival.tree); err != nil {
+	tree, err := acceptedRunTree(sess.ID(), root.ID(), accepted.Segments, revival.tree)
+	if err != nil {
 		return err
 	}
 	items, err := accepted.Pending.readItems(ctx, c.items)
 	if err != nil {
 		return err
 	}
-	members := parkedRunsByID(revival.tree)
 	var running []Continuation
 	for _, member := range accepted.Pending.record.Continuations {
-		if current, found := members[member.RunID]; found && current.State() == run.Running {
+		if _, active := tree.runsByID[member.RunID]; active {
 			running = append(running, member)
 		}
 	}
-	handoff, err := newTreeContinuation(treeContinuation{
-		rootRunID: root.ID(), runs: members, items: items, continuations: running,
-	})
-	if err != nil {
-		return err
+	handoff := &treeContinuation{
+		continuationMembers: continuationMembers{postorder: running, runs: tree.runsByID}, items: items,
 	}
 	_, err = c.segments.openSegment(ctx, segmentSpec{
 		segmentScope: segmentScope{

@@ -14,14 +14,10 @@ func (s *segmentStartup) prepareResumption(ctx context.Context, value treeResump
 	if err := validateResumedRouteRequest(s.spec, continuation); err != nil {
 		return err
 	}
-	s.routes = newExecutorRoutes(len(continuation.continuations))
-	restoring := continuation.runs[s.spec.RunID].State() == run.Running
+	s.routes = newExecutorRoutes(len(continuation.postorder))
+	restoring := continuation.Root().State() == run.Running
 	if restoring {
-		for _, member := range continuation.continuations {
-			opened := continuation.runs[member.RunID]
-			if opened.State() != run.Running {
-				return errors.New("runs: accepted member is not running")
-			}
+		for member, opened := range continuation.Members() {
 			s.routes.add(s.spec.newRoute(member.MemberID, opened))
 		}
 	} else if err := s.resumeWaitingTree(value); err != nil {
@@ -42,8 +38,8 @@ func (s *segmentStartup) prepareResumption(ctx context.Context, value treeResump
 
 func (s *segmentStartup) resumeWaitingTree(value treeResumption) error {
 	continuation := value.Continuation
-	members := make([]run.ResumeMember, len(continuation.continuations))
-	for index, member := range continuation.continuations {
+	members := make([]run.ResumeMember, len(continuation.postorder))
+	for index, member := range continuation.postorder {
 		parked := continuation.runs[member.RunID]
 		segmentID := s.spec.SegmentID
 		if parked.Lineage().IsChild() {
@@ -56,7 +52,7 @@ func (s *segmentStartup) resumeWaitingTree(value treeResumption) error {
 		return err
 	}
 	for index, change := range resume.Replacements() {
-		s.routes.add(s.spec.newRoute(continuation.continuations[index].MemberID, change.State()))
+		s.routes.add(s.spec.newRoute(continuation.postorder[index].MemberID, change.State()))
 	}
 	if commit := value.CommitResume; commit != nil {
 		s.commit = func(ctx context.Context) error { return commit(ctx, resume) }
@@ -73,13 +69,14 @@ func validateResumedRouteRequest(spec segmentSpec, continuation *treeContinuatio
 	if continuation == nil {
 		return errors.New("runs: resumed routes require a tree continuation")
 	}
-	if continuation.rootRunID != spec.RunID || continuation.sessionID() != spec.SessionID {
+	root := continuation.Root()
+	if root.ID() != spec.RunID || root.SessionID() != spec.SessionID {
 		return fmt.Errorf(
 			"runs: resumed route scope %q/%q does not match continuation %q/%q",
 			spec.SessionID,
 			spec.RunID,
-			continuation.sessionID(),
-			continuation.rootRunID,
+			root.SessionID(),
+			root.ID(),
 		)
 	}
 	if spec.SegmentID.IsZero() {

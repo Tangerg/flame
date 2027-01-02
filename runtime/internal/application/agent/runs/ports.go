@@ -5,7 +5,6 @@ import (
 	"iter"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
@@ -219,20 +218,11 @@ type MemberBinding struct {
 	SpawnedByItemID identity.ItemID
 }
 
-type ExecutionMember struct {
-	run.TreeMember
-	MemberID       scoperun.ProcessID
-	ModelSelection flamemodel.Selection
-	DrainedTools   []DrainedTool
-}
-
 type ExecutionContinuation struct {
-	Session           session.Session
-	ExecutorID        string
-	Members           []ExecutionMember
-	Checkpoint        ExecutorCheckpoint
-	Capabilities      run.Capabilities
-	GoalIncarnationID goalref.IncarnationID
+	Session    session.Session
+	ExecutorID string
+	Checkpoint ExecutorCheckpoint
+	continuationMembers
 }
 
 type isolationProvider interface {

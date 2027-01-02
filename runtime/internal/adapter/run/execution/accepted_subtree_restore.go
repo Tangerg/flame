@@ -3,7 +3,7 @@ package execution
 import (
 	"context"
 	"fmt"
-	"slices"
+	"maps"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	scoperun "github.com/Tangerg/scope/agent/run"
@@ -14,25 +14,25 @@ type subtreeCancellationRestore struct {
 	disposition runs.WaitingSubtreeDisposition
 }
 
-func (s subtreeCancellationRestore) bindMembers(continuation runs.ExecutionContinuation, checkpoint interactionCheckpointState) (runs.ExecutionContinuation, error) {
+func (s subtreeCancellationRestore) bindMembers(members map[scoperun.ProcessID]executionMember, checkpoint interactionCheckpointState) error {
 	inspection := checkpoint.tree.inspection
 	retired := retiredSubtrees{s.control.Target: {}}
 	if err := acceptedReleaseBoundary(checkpoint.handoff, inspection, retired); err != nil {
 		// Only a settled cancellation releases the tree, so a survivor that went on
 		// leaves nothing of it to restore.
 		if s.disposition == runs.WaitingSubtreeResumesRunning && checkpoint.handoff.rootID == inspection.Root && !treeHeld(inspection) {
-			return runs.ExecutionContinuation{}, runs.ErrSubtreeCancellationReleased
+			return runs.ErrSubtreeCancellationReleased
 		}
-		return runs.ExecutionContinuation{}, err
+		return err
 	}
-	continuation.Members = slices.DeleteFunc(slices.Clone(continuation.Members), func(member runs.ExecutionMember) bool {
-		if !retired.contains(member.MemberID) {
+	maps.DeleteFunc(members, func(id scoperun.ProcessID, _ executionMember) bool {
+		if !retired.contains(id) {
 			return false
 		}
-		process, held := inspection.Process(member.MemberID)
+		process, held := inspection.Process(id)
 		return !held || process.Status.Terminal()
 	})
-	return runs.NewExecutionContinuation(continuation)
+	return nil
 }
 
 type stagedSubtreeCancellation struct {
@@ -49,7 +49,7 @@ func (i *InteractionExecutor) StageAcceptedSubtreeCancellation(
 	if !i.acceptsBuild(continuation.Checkpoint.BuildID) {
 		return nil, fmt.Errorf("%w: accepted subtree cancellation belongs to another build", runs.ErrExecutorStateLost)
 	}
-	if err := i.admitRecovery(ctx, continuation.Checkpoint.Plugins, continuation.Root().ModelSelection); err != nil {
+	if err := i.admitRecovery(ctx, continuation.Checkpoint.Plugins, continuation.Root().ModelSelection()); err != nil {
 		return nil, err
 	}
 	control := stopCancellation(request.MemberID(), request.Reason())

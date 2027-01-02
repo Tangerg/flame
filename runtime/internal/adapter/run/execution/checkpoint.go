@@ -4,13 +4,14 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
@@ -41,18 +42,19 @@ type interactionCheckpointState struct {
 	instructions     string
 }
 
-func (i interactionCheckpointState) restoredStart(continuation runs.ExecutionContinuation) runs.RootExecutionStart {
+func (i interactionCheckpointState) restoredStart(sess session.Session, root run.Run) runs.RootExecutionStart {
+	capabilities := root.Capabilities()
 	return runs.RootExecutionStart{
 		ChatOrigin: i.chatOrigin,
 		ExecutionScope: runs.ExecutionScope{
-			SessionID: continuation.Session.ID(), Workspace: continuation.Session.Workspace(),
-			Project: continuation.Session.Project(), GoalIncarnationID: continuation.GoalIncarnationID,
+			SessionID: sess.ID(), Workspace: sess.Workspace(),
+			Project: sess.Project(), GoalIncarnationID: root.GoalIncarnationID(),
 		},
-		RunID:                    continuation.Root().RunID,
+		RunID:                    root.ID(),
 		RestrictedTools:          i.restrictedTools,
-		ModelSelection:           continuation.Root().ModelSelection,
-		InterruptTypes:           slices.Clone(continuation.Capabilities.InterruptTypes),
-		ChildRunAdmissionEnabled: continuation.Capabilities.ChildRuns,
+		ModelSelection:           root.ModelSelection(),
+		InterruptTypes:           capabilities.InterruptTypes,
+		ChildRunAdmissionEnabled: capabilities.ChildRuns,
 		Instructions:             i.instructions,
 		Options:                  new(i.options.Clone()),
 	}

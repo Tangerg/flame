@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
+	"maps"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
@@ -38,14 +38,14 @@ func (c *Cancellations) cancelParkedRoot(ctx context.Context, root run.Run, reas
 	if !found {
 		return fmt.Errorf("runs: waiting root run %q has no open interrupt", root.ID())
 	}
-	return c.endParkedTree(ctx, values, pending, run.Canceled{Detail: reason})
-}
-
-func (c *Cancellations) endParkedTree(ctx context.Context, values []run.Run, pending Pending, ending run.Ending) error {
 	tree, err := pending.parkedTree(values)
 	if err != nil {
 		return fmt.Errorf("runs: end waiting tree %q: %w", pending.Root().RunID, err)
 	}
+	return c.endParkedTree(ctx, tree, pending, run.Canceled{Detail: reason})
+}
+
+func (c *Cancellations) endParkedTree(ctx context.Context, tree activeTree, pending Pending, ending run.Ending) error {
 	items, err := c.terminations.OpenItems(ctx, tree.root.SessionID())
 	if err != nil {
 		return err
@@ -54,7 +54,7 @@ func (c *Cancellations) endParkedTree(ctx context.Context, values []run.Run, pen
 	if err != nil {
 		return fmt.Errorf("runs: end waiting tree %q: %w", tree.root.ID(), err)
 	}
-	at := treeTime(slices.Values(values))
+	at := treeTime(maps.Values(tree.runsByID))
 	change, err := tree.terminate(ctx, c.terminations, ending, at, work, nil)
 	if err != nil {
 		return err

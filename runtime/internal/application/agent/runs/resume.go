@@ -2,7 +2,6 @@ package runs
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
@@ -44,7 +43,7 @@ func (c *Coordinator) Resume(ctx context.Context, cmd ResumeCommand) error {
 type parkedTree struct {
 	pending Pending
 	items   map[identity.ItemID]transcript.Item
-	runs    []run.Run
+	runs    map[identity.RunID]run.Run
 }
 
 func (c *Coordinator) readParkedTree(ctx context.Context, cmd ResumeCommand) (parkedTree, error) {
@@ -66,13 +65,14 @@ func (c *Coordinator) readParkedTree(ctx context.Context, cmd ResumeCommand) (pa
 	if err != nil {
 		return parkedTree{}, err
 	}
-	if err := validatePendingRunTree(pending, runs); err != nil {
+	tree, err := pending.parkedTree(runs)
+	if err != nil {
 		return parkedTree{}, err
 	}
-	if err := checkResumeCapabilities(pending, runs, cmd); err != nil {
-		return parkedTree{}, err
+	if err := tree.root.CheckResumeCapabilities(cmd.CallerCapabilities); err != nil {
+		return parkedTree{}, fmt.Errorf("runs: run %q: %w", cmd.RunID, err)
 	}
-	return parkedTree{pending: pending, items: items, runs: runs}, nil
+	return parkedTree{pending: pending, items: items, runs: tree.runsByID}, nil
 }
 
 type preparedResume struct {
@@ -101,13 +101,12 @@ func (c *Coordinator) prepareResume(ctx context.Context, sess session.Session, p
 	if err != nil {
 		return preparedResume{}, err
 	}
-	execution, err := executionContinuationFromPending(pending, checkpoint, parked.runs, sess)
+	execution, err := pending.execution(sess, checkpoint, parked.runs)
 	if err != nil {
 		return preparedResume{}, fmt.Errorf("runs: prepare execution continuation: %w", err)
 	}
-	continuation, err := treeContinuationForAnswers(pending, parked.runs, parked.items)
-	if err != nil {
-		return preparedResume{}, err
+	continuation := &treeContinuation{
+		continuationMembers: execution.continuationMembers, answered: pending.record.Interrupts, items: parked.items,
 	}
 	return preparedResume{
 		acceptance: acceptance, continuation: continuation, segmentID: segmentID,
@@ -191,15 +190,4 @@ func (c *Coordinator) claimResume(ctx context.Context, runID identity.RunID) (se
 		return session.Session{}, ownership.RunAdmission{}, err
 	}
 	return sess, runAdmission, nil
-}
-
-func checkResumeCapabilities(pending Pending, parkedRuns []run.Run, cmd ResumeCommand) error {
-	root, ok := runByID(parkedRuns, pending.Root().RunID)
-	if !ok {
-		return errors.New("runs: pending interrupt set has no parked root run")
-	}
-	if err := root.CheckResumeCapabilities(cmd.CallerCapabilities); err != nil {
-		return fmt.Errorf("runs: run %q: %w", cmd.RunID, err)
-	}
-	return nil
 }
