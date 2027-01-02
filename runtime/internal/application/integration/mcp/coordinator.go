@@ -23,7 +23,6 @@ type Connections interface {
 	EnsureConnection(ctx context.Context, target mcpserver.Server, published <-chan struct{}) error
 	Refuse(ctx context.Context, name mcpserver.Name, failure mcpserver.ConnectionFailure) error
 	Detach(name mcpserver.Name) error
-	ConfirmDirectory()
 	ReserveDeletion(mcpserver.Name) (func(), error)
 	Programs(context.Context) ([]Program, error)
 	CheckLaunch(context.Context, mcpserver.Server) error
@@ -49,7 +48,8 @@ type DirectorySettlement struct {
 type Connector interface {
 	Invalidate()
 	Selected(context.Context, identity.InstallationID) (bool, error)
-	List(context.Context) ([]mcpserver.Server, error)
+	LaunchDirectory(context.Context) (map[mcpserver.Name]ServerDefinition, error)
+	List(context.Context, *mcpserver.Name) ([]ListedServer, error)
 	Get(context.Context, mcpserver.Name) (mcpserver.Server, bool, error)
 	Save(context.Context, mcpserver.Server, operation.WorkflowSubmission) (*DirectorySettlement, error)
 	Remove(context.Context, mcpserver.Server, operation.WorkflowSubmission) (*DirectorySettlement, error)
@@ -59,7 +59,6 @@ type Connector interface {
 	RecoverAuthorizationStart(context.Context, operation.ReplayClaim) (*AuthorizationStartSettlement, error)
 	RestoreCommands(context.Context) error
 	RunAuthorizationDelivery(context.Context)
-	CurrentAuthorizations(context.Context) (map[mcpserver.Name]AuthorizationAttemptID, error)
 	ReadAuthorization(context.Context, AuthorizationAttemptID) (AuthorizationAttempt, error)
 }
 

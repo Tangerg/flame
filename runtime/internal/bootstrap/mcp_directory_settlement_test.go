@@ -185,3 +185,32 @@ func TestMCPReplacementLaunchUsesTheConnectorReceipt(t *testing.T) {
 	host.must(delivery.MCPServersUpdate, change, key)
 	expectTool("replacement")
 }
+
+func TestMCPRestoresEachServerWithItsOwnGrant(t *testing.T) {
+	servers := []struct{ name, url string }{
+		{"first", poMCPRemote(t, "first")},
+		{"second", poMCPRemote(t, "second")},
+	}
+	cfg := testRuntimeConfig(t)
+	r := poMCPOpen(t, cfg)
+	installExternalConnector(r)
+	for _, server := range servers {
+		r.createUserServer(protocol.MCPServerDraft{
+			Name: server.name, Enabled: true, HandshakeMS: 5000,
+			Connection: protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: server.url},
+		}, fixtureCommandKey("create-"+server.name))
+		r.awaitTool(server.name, server.name)
+	}
+	before := r.serverTarget("second")
+	r.close()
+	execRuntimeSQL(t, cfg.stores.DataDirectory, "DELETE FROM mcp_launch_grants WHERE server='first'")
+	reopenTestStores(t, &cfg)
+	r = poMCPOpen(t, cfg)
+	if got := r.serverTarget("second"); got != before {
+		t.Fatalf("unrelated launch grant changed server: got %+v, want %+v", got, before)
+	}
+	r.awaitTool("second", "second")
+	if tools, err := r.api.toolsFrom(t.Context(), "first"); err != nil || len(tools) != 0 {
+		t.Fatalf("tools of a server without its grant = %+v, %v", tools, err)
+	}
+}

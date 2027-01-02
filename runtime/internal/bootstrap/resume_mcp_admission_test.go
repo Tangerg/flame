@@ -14,6 +14,15 @@ import (
 )
 
 func TestColdResumeWaitsForItsOriginalMCPBeforeAcceptance(t *testing.T) {
+	t.Run("automatic", func(t *testing.T) {
+		testColdResumeWithOriginalMCP(t, false)
+	})
+	t.Run("reconnect_after_directory_failure", func(t *testing.T) {
+		testColdResumeWithOriginalMCP(t, true)
+	})
+}
+
+func testColdResumeWithOriginalMCP(t *testing.T, breakDirectory bool) {
 	upstream := newHeldMCPReconnect(t, acceptedCrashMCPTool)
 	defer upstream.release()
 	cfg := testRuntimeConfig(t)
@@ -21,7 +30,7 @@ func TestColdResumeWaitsForItsOriginalMCPBeforeAcceptance(t *testing.T) {
 	cfg.approvalMode = approval.ModeSafe
 	cfg.modelProviders = scriptedProviders{model: acceptedCrashModel(t, home)}
 	r := poMCPOpen(t, cfg)
-	server := r.registerContinuationMCP(upstream.url)
+	server, connector := r.registerContinuationMCP(upstream.url)
 	ctx := acceptedCrashContext(t)
 	session, err := r.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		Title:       "Resume with the original MCP catalog",
@@ -42,8 +51,21 @@ func TestColdResumeWaitsForItsOriginalMCPBeforeAcceptance(t *testing.T) {
 	itemID := pending.Data[0].ItemID
 	request := acceptedResumeRequest(t, ctx, r.api, pending.Data[0])
 	r.close()
+	if breakDirectory {
+		store := connectorStore(t, home, connector.ID)
+		if _, err := store.ExecContext(ctx, `INSERT INTO entries(name,revision,grant,enabled,description,handshake_ms)
+			VALUES ('broken-entry','','missing',0,'',5000)`); err != nil {
+			t.Fatal(err)
+		}
+	}
 	upstream.cold.Store(true)
 	r = reopenPluginRuntime(t, r, &cfg)
+	if breakDirectory {
+		if _, err := r.api.query[*protocol.Page[protocol.MCPServer]](ctx, "mcp.servers", protocol.ListMCPServersRequest{}); !errors.Is(err, protocol.ErrInvalidParams) {
+			t.Fatalf("listing the malformed directory: %v", err)
+		}
+		r.must(delivery.MCPServersReconnect, r.serverTarget(server), "reconnect-original-connector")
+	}
 	waitForSignal(t, upstream.connecting, "the original MCP source to reach the held connection")
 	options := runCommandOptions(r.Endpoint(), acceptedCommandKey)
 	where := protocol.GetCommandRequest{Key: options.IdempotencyKey}

@@ -35,7 +35,7 @@ type connectorStore interface {
 	PendingAuthorizationStarts(context.Context) ([]mcpapp.PendingAuthorizationStart, error)
 	CompleteAuthorizationStart(context.Context, mcpapp.PendingAuthorizationStart, bool, []byte) error
 	AuthorizationRoute(context.Context, mcpapp.AuthorizationAttemptID) (mcpapp.AuthorizationRoute, bool, error)
-	LatestAuthorizations(context.Context, plugin.BindingChoice, string) (map[mcpserver.Name]mcpapp.AuthorizationAttemptID, error)
+	LatestAuthorizations(context.Context, plugin.BindingChoice, string, *mcpserver.Name) (map[mcpserver.Name]mcpapp.AuthorizationAttemptID, error)
 	AuthorizationConnectors(context.Context) ([]plugin.BindingChoice, error)
 	RecordAuthorizationFinish(context.Context, mcpapp.AuthorizationFinish) error
 	PendingAuthorizationFinishes(context.Context) ([]mcpapp.PendingAuthorizationFinish, error)
@@ -167,34 +167,30 @@ func connectorQuery[P, R any](ctx context.Context, u *connectorUse, m frame.Type
 	return backendadapter.Invoke(ctx, u.lease, u.source.Contribution, m, input)
 }
 
-func (c *Connector) entries(ctx context.Context, u *connectorUse, name string) (mcpconnector.Directory, error) {
+func (c *Connector) entries(ctx context.Context, u *connectorUse, name string) (map[mcpserver.Name]mcpconnector.Entry, error) {
 	directory, err := connectorQuery(ctx, u, c.methods.List, mcpconnector.Selector{Name: name})
 	if err != nil {
-		return mcpconnector.Directory{}, err
+		return nil, err
 	}
-	seen := make(map[mcpserver.Name]struct{}, len(directory.Entries))
+	entries := make(map[mcpserver.Name]mcpconnector.Entry, len(directory.Entries))
 	for _, entry := range directory.Entries {
 		serverName, err := mcpserver.ParseName(entry.Name)
 		if err != nil {
-			return mcpconnector.Directory{}, errors.Join(mcpapp.ErrInvalidServerConfiguration, err)
+			return nil, errors.Join(mcpapp.ErrInvalidServerConfiguration, err)
 		}
 		if entry.Revision == "" || entry.LaunchGrant == "" || name != "" && entry.Name != name {
-			return mcpconnector.Directory{}, mcpapp.ErrInvalidServerConfiguration
+			return nil, mcpapp.ErrInvalidServerConfiguration
 		}
-		if _, duplicate := seen[serverName]; duplicate {
-			return mcpconnector.Directory{}, mcpapp.ErrInvalidServerConfiguration
+		if _, duplicate := entries[serverName]; duplicate {
+			return nil, mcpapp.ErrInvalidServerConfiguration
 		}
-		seen[serverName] = struct{}{}
+		entries[serverName] = entry
 	}
-	return directory, nil
+	return entries, nil
 }
 
-func (c *Connector) materialize(ctx context.Context, u *connectorUse, e mcpconnector.Entry) (mcpserver.Server, error) {
-	name, err := mcpserver.ParseName(e.Name)
-	if err != nil {
-		return mcpserver.Server{}, err
-	}
-	grant, found, err := c.vault.OpenGrant(ctx, u.source.Installation, name, e.LaunchGrant)
+func (c *Connector) materialize(ctx context.Context, u *connectorUse, name mcpserver.Name, revision string, settings mcpconnector.Settings) (mcpserver.Server, error) {
+	grant, found, err := c.vault.OpenGrant(ctx, u.source.Installation, name, settings.LaunchGrant)
 	if err != nil {
 		return mcpserver.Server{}, err
 	}
@@ -202,13 +198,13 @@ func (c *Connector) materialize(ctx context.Context, u *connectorUse, e mcpconne
 		return mcpserver.Server{}, fmt.Errorf("%w: %s has no launch grant", mcpapp.ErrInvalidServerConfiguration, name)
 	}
 	if grant.Proposal != nil {
-		if err := c.verifyGrant(ctx, u, *grant.Proposal, e.LaunchGrant, e.Revision); err != nil {
+		if err := c.verifyGrant(ctx, u, *grant.Proposal, settings.LaunchGrant, revision); err != nil {
 			return mcpserver.Server{}, err
 		}
 	}
 	s := mcpserver.Server{
-		DirectoryRevision: e.Revision, Name: name, Connector: u.source.Installation, Connection: grant.Connection,
-		Enabled: e.Enabled, Description: e.Description, HandshakeMS: e.HandshakeMS,
+		DirectoryRevision: revision, Name: name, Connector: u.source.Installation, Connection: grant.Connection,
+		Enabled: settings.Enabled, Description: settings.Description, HandshakeMS: settings.HandshakeMS,
 	}
 	if err := s.Validate(); err != nil {
 		return mcpserver.Server{}, errors.Join(mcpapp.ErrInvalidServerConfiguration, err)
@@ -231,26 +227,59 @@ func (c *Connector) use(ctx context.Context, operate func(*connectorUse) error) 
 	return operate(u)
 }
 
-func (c *Connector) List(ctx context.Context) ([]mcpserver.Server, error) {
-	var servers []mcpserver.Server
-	if err := c.use(ctx, func(u *connectorUse) error {
-		d, err := c.entries(ctx, u, "")
+func (c *Connector) LaunchDirectory(ctx context.Context) (map[mcpserver.Name]mcpapp.ServerDefinition, error) {
+	var definitions map[mcpserver.Name]mcpapp.ServerDefinition
+	err := c.use(ctx, func(u *connectorUse) error {
+		entries, err := c.entries(ctx, u, "")
 		if err != nil {
 			return err
 		}
-		servers = make([]mcpserver.Server, 0, len(d.Entries))
-		for _, e := range d.Entries {
-			s, err := c.materialize(ctx, u, e)
+		definitions = make(map[mcpserver.Name]mcpapp.ServerDefinition, len(entries))
+		for name, entry := range entries {
+			server, err := c.materialize(ctx, u, name, entry.Revision, entry.Settings)
+			definitions[name] = mcpapp.ServerDefinition{Server: server, Err: err}
+		}
+		return nil
+	})
+	return definitions, err
+}
+
+func (c *Connector) List(ctx context.Context, only *mcpserver.Name) ([]mcpapp.ListedServer, error) {
+	var servers []mcpapp.ListedServer
+	err := c.use(ctx, func(u *connectorUse) error {
+		var selector string
+		if only != nil {
+			selector = only.String()
+		}
+		entries, err := c.entries(ctx, u, selector)
+		if err != nil || len(entries) == 0 {
+			return err
+		}
+		latest, err := c.vault.LatestAuthorizations(ctx, u.source.Choice(), u.epoch, only)
+		if err != nil {
+			return err
+		}
+		servers = make([]mcpapp.ListedServer, 0, len(entries))
+		for name, entry := range entries {
+			server, err := c.materialize(ctx, u, name, entry.Revision, entry.Settings)
 			if err != nil {
 				return err
 			}
-			servers = append(servers, s)
+			listed := mcpapp.ListedServer{Server: server}
+			if id, ok := latest[name]; ok {
+				attempt, err := c.readAuthorization(ctx, u, id, name, u.epoch)
+				if err != nil && !errors.Is(err, mcpapp.ErrAuthorizationAttemptNotFound) {
+					return err
+				}
+				if attempt.Status == mcpapp.AuthorizationAttemptPending {
+					listed.CurrentAttemptID = id
+				}
+			}
+			servers = append(servers, listed)
 		}
 		return nil
-	}); err != nil {
-		return nil, err
-	}
-	return servers, nil
+	})
+	return servers, err
 }
 
 func (c *Connector) Get(ctx context.Context, name mcpserver.Name) (mcpserver.Server, bool, error) {
@@ -261,7 +290,7 @@ func (c *Connector) Get(ctx context.Context, name mcpserver.Name) (mcpserver.Ser
 		if err != nil || !ok {
 			return err
 		}
-		server, err = c.materialize(ctx, u, e)
+		server, err = c.materialize(ctx, u, name, e.Revision, e.Settings)
 		found = err == nil
 		return err
 	})
@@ -269,11 +298,9 @@ func (c *Connector) Get(ctx context.Context, name mcpserver.Name) (mcpserver.Ser
 }
 
 func (c *Connector) find(ctx context.Context, u *connectorUse, name mcpserver.Name) (mcpconnector.Entry, bool, error) {
-	d, err := c.entries(ctx, u, name.String())
-	if err != nil || len(d.Entries) == 0 {
-		return mcpconnector.Entry{}, false, err
-	}
-	return d.Entries[0], true, nil
+	entries, err := c.entries(ctx, u, name.String())
+	entry, found := entries[name]
+	return entry, found, err
 }
 
 // Selected reports whether the user chose this plugin to keep the servers.

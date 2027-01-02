@@ -80,9 +80,6 @@ func (p *Pool) tools(catalog []listedTool) []Tool {
 // ServerTools lists the Tools of a server while it has this authority. It fails
 // with a NotConnectedError while the server is not connected.
 func (p *Pool) ServerTools(ctx context.Context, name mcpserver.Name, authority framevalue.Digest) ([]Tool, error) {
-	if !p.directoryReady.Load() {
-		return nil, &mcpserver.NotConnectedError{Server: name}
-	}
 	server, found, err := p.directory.Get(ctx, name)
 	if err != nil {
 		return nil, fmt.Errorf("mcp: read server %s: %w", name, err)

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
+	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
@@ -42,7 +44,7 @@ func (c *Coordinator) Restore(ctx context.Context, ready <-chan struct{}) {
 			slog.WarnContext(ctx, "mcp: earlier commands could not be settled", telemetry.Error(err))
 		}
 		if err := c.reconcile(ctx); err != nil && ctx.Err() == nil {
-			slog.WarnContext(ctx, "mcp: the server directory could not be restored", telemetry.Error(err))
+			slog.WarnContext(ctx, "mcp: server recovery was incomplete", telemetry.Error(err))
 		}
 		c.connector.RunAuthorizationDelivery(ctx)
 	})
@@ -86,35 +88,36 @@ func (c *Coordinator) withdraw() error {
 	return err
 }
 
+// A directory can name a server whose launch grant is unavailable. That
+// failure belongs to this server and must not withdraw the other connections.
+type ServerDefinition struct {
+	Server mcpserver.Server
+	Err    error
+}
+
 func (c *Coordinator) reconcile(ctx context.Context) error {
-	definitions, err := c.connector.List(ctx)
-	if err != nil {
-		// Readers must discard the withdrawn directory even if its replacement is unavailable.
-		c.invalidations.Notify(invalidation.ForMCP())
-		return err
-	}
 	write, err := c.beginMutation(ctx)
 	if err != nil {
 		return err
 	}
 	defer write.close()
-	var result error
-	listed := make([]mcpserver.Name, 0, len(definitions))
-	for _, definition := range definitions {
-		name := definition.Name
-		listed = append(listed, name)
-		// A newer directory command may have replaced the configuration before this reconcile.
-		server, found, err := c.connector.Get(write.ownerCtx, name)
-		switch {
-		case err != nil:
-			result = errors.Join(result, err, c.connections.Refuse(write.ownerCtx, name, mcpserver.FailureConfiguration))
-		case found:
-			result = errors.Join(result, c.realizeServer(write, server))
-		default:
-			result = errors.Join(result, c.connections.Detach(name))
-		}
+	definitions, err := c.connector.LaunchDirectory(write.requestCtx)
+	if err != nil {
+		write.unlock()
+		// Readers must discard the withdrawn directory even if its replacement is unavailable.
+		c.invalidations.Notify(invalidation.ForMCP())
+		return err
 	}
-	c.connections.ConfirmDirectory()
+	var result error
+	listed := slices.SortedFunc(maps.Keys(definitions), mcpserver.Name.Compare)
+	for _, name := range listed {
+		definition := definitions[name]
+		if definition.Err != nil {
+			result = errors.Join(result, definition.Err, c.connections.Refuse(write.ownerCtx, name, mcpserver.FailureConfiguration))
+			continue
+		}
+		result = errors.Join(result, c.realizeServer(write, definition.Server))
+	}
 	write.unlock()
 	// An empty restored directory resolves pending bindings too. The earlier
 	// connector notification can arrive before recovery may inspect the directory.

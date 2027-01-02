@@ -54,7 +54,7 @@ func (c *Connector) prepareAuthorizationStart(ctx context.Context, u *connectorU
 	if !found {
 		return mcpapp.AuthorizationIntent{}, mcpapp.ErrUnknownServer
 	}
-	current, err := c.materialize(ctx, u, e)
+	current, err := c.materialize(ctx, u, server.Name, e.Revision, e.Settings)
 	if err != nil {
 		return mcpapp.AuthorizationIntent{}, err
 	}
@@ -135,28 +135,4 @@ func (c *Connector) readAuthorization(ctx context.Context, u *connectorUse, id m
 		return mcpapp.AuthorizationAttempt{}, mcpapp.ErrInvalidServerConfiguration
 	}
 	return value, nil
-}
-
-func (c *Connector) CurrentAuthorizations(ctx context.Context) (map[mcpserver.Name]mcpapp.AuthorizationAttemptID, error) {
-	current := make(map[mcpserver.Name]mcpapp.AuthorizationAttemptID)
-	err := c.use(ctx, func(u *connectorUse) error {
-		latest, err := c.vault.LatestAuthorizations(ctx, u.source.Choice(), u.epoch)
-		if err != nil {
-			return err
-		}
-		for name, id := range latest {
-			attempt, err := c.readAuthorization(ctx, u, id, name, u.epoch)
-			if errors.Is(err, mcpapp.ErrAuthorizationAttemptNotFound) {
-				continue
-			}
-			if err != nil {
-				return err
-			}
-			if attempt.Status == mcpapp.AuthorizationAttemptPending {
-				current[name] = id
-			}
-		}
-		return nil
-	})
-	return current, err
 }

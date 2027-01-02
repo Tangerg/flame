@@ -509,11 +509,12 @@ func TestMCPInstallationAndExternalServerWithdrawIndependently(t *testing.T) {
 
 	source := poMCPPackage(t, backendPackage(t, echoBackend(t, "reviews_record")))
 	authorPluginPackage(t, source)
+	remote := poMCPRemote(t, "record")
 	current := poMCPOpen(t, cfg)
 	connector := installExternalConnector(current)
 	external := current.createUserServer(protocol.MCPServerDraft{
 		Name: "reviews", Enabled: true,
-		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: poMCPRemote(t, "record")},
+		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: remote},
 		HandshakeMS: 5000,
 	}, fixtureCommandKey("create-external"))
 	installed := poMCPActivate(current, source).ID

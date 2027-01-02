@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
@@ -23,13 +22,12 @@ type Host struct {
 
 // Pool connects the servers of the directory.
 type Pool struct {
-	activityMu     sync.Mutex
-	activity       map[mcpserver.Name]serverActivity
-	programs       []string
-	directoryReady atomic.Bool
-	directory      directory
-	inner          *connections
-	publish        invalidation.Publish
+	activityMu sync.Mutex
+	activity   map[mcpserver.Name]serverActivity
+	programs   []string
+	directory  directory
+	inner      *connections
+	publish    invalidation.Publish
 }
 
 var _ mcpapp.Connections = (*Pool)(nil)
@@ -116,10 +114,6 @@ func (p *Pool) SetToolSink(sink func([]Tool) bool) error {
 	})
 	return nil
 }
-
-// ConfirmDirectory reports that every enabled server of the directory has a
-// connection or an attempt. The connector needs the plugins to recover first.
-func (p *Pool) ConfirmDirectory() { p.directoryReady.Store(true) }
 
 func (p *Pool) BeginShutdown() {
 	p.inner.beginShutdown()

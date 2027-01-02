@@ -26,15 +26,20 @@ func (h *handler) ListExecutables(ctx context.Context, in protocol.PageQuery) (*
 }
 
 func (h *handler) ListMCPServers(ctx context.Context, in protocol.ListMCPServersRequest) (*protocol.Page[protocol.MCPServer], error) {
-	servers, err := h.MCP.Servers(ctx)
+	var only *mcpserver.Name
+	if in.Server != "" {
+		name, err := mcpserver.ParseName(in.Server)
+		if err != nil {
+			return nil, protocol.InvalidParameters(err)
+		}
+		only = &name
+	}
+	servers, err := h.MCP.Servers(ctx, only)
 	if err != nil {
 		return nil, wireMCPError(err)
 	}
 	out := make([]protocol.MCPServer, 0, len(servers))
 	for _, server := range servers {
-		if in.Server != "" && in.Server != server.Name.String() {
-			continue
-		}
 		value, err := presentMCPServer(server)
 		if err != nil {
 			return nil, err

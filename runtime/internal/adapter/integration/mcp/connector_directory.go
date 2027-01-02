@@ -137,7 +137,7 @@ func (c *Connector) settleDirectory(ctx context.Context, u *connectorUse, pendin
 	}
 	result := mcpapp.DirectoryResult{Name: name, RemovedAt: removed}
 	if refusal == nil && intent.Change.Replacement != nil {
-		granted, err := c.materialize(ctx, u, mcpconnector.Entry{Name: name.String(), Revision: decision.Revision(), Settings: *intent.Change.Replacement})
+		granted, err := c.materialize(ctx, u, name, decision.Revision(), *intent.Change.Replacement)
 		if err != nil {
 			return nil, errors.Join(operation.ErrOutcomePending, err)
 		}

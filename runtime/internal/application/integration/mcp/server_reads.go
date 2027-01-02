@@ -3,18 +3,17 @@ package mcp
 import (
 	"context"
 	"errors"
-	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 )
 
-func (c *Coordinator) Servers(ctx context.Context) ([]Server, error) {
-	servers, err := c.connector.List(ctx)
-	if err != nil {
-		return nil, err
-	}
-	slices.SortFunc(servers, func(first, second mcpserver.Server) int { return first.Name.Compare(second.Name) })
-	active, err := c.connector.CurrentAuthorizations(ctx)
+type ListedServer struct {
+	Server           mcpserver.Server
+	CurrentAttemptID AuthorizationAttemptID
+}
+
+func (c *Coordinator) Servers(ctx context.Context, only *mcpserver.Name) ([]Server, error) {
+	servers, err := c.connector.List(ctx, only)
 	if err != nil {
 		return nil, err
 	}
@@ -23,12 +22,13 @@ func (c *Coordinator) Servers(ctx context.Context) ([]Server, error) {
 		statuses[status.Server] = status
 	}
 	out := make([]Server, 0, len(servers))
-	for _, server := range servers {
+	for _, listed := range servers {
+		server := listed.Server
 		view := AcceptedServer(server)
 		if status, realized := statuses[server.Name]; realized && server.Enabled {
 			view.Status = status
 		}
-		view.CurrentAttemptID = active[server.Name].String()
+		view.CurrentAttemptID = listed.CurrentAttemptID.String()
 		if view.Connection.Program.ID != "" {
 			err := c.connections.CheckLaunch(ctx, server)
 			if err != nil && !errors.Is(err, mcpserver.ErrLaunchForbidden) {

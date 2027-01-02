@@ -146,10 +146,14 @@ func (m *MCPServerStore) AuthorizationConnectors(ctx context.Context) ([]plugin.
 	})
 }
 
-func (m *MCPServerStore) LatestAuthorizations(ctx context.Context, connector plugin.BindingChoice, epoch string) (map[mcpserver.Name]mcpapp.AuthorizationAttemptID, error) {
+func (m *MCPServerStore) LatestAuthorizations(ctx context.Context, connector plugin.BindingChoice, epoch string, only *mcpserver.Name) (map[mcpserver.Name]mcpapp.AuthorizationAttemptID, error) {
 	return scopedValue(ctx, m.db.read, func(ctx context.Context) (map[mcpserver.Name]mcpapp.AuthorizationAttemptID, error) {
+		var nameFilter *string
+		if only != nil {
+			nameFilter = new(only.String())
+		}
 		rows, err := m.db.connection(ctx).QueryContext(ctx, `SELECT name,attempt FROM mcp_authorization_routes WHERE rowid IN (
- SELECT max(rowid) FROM mcp_authorization_routes WHERE connector=? AND epoch=? GROUP BY name)`, authorizingConnector.Of(connector), epoch)
+ SELECT max(rowid) FROM mcp_authorization_routes WHERE connector=?1 AND epoch=?2 AND (?3 IS NULL OR name=?3) GROUP BY name)`, authorizingConnector.Of(connector), epoch, nameFilter)
 		if err != nil {
 			return nil, err
 		}

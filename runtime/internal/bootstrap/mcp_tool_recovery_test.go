@@ -67,11 +67,12 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 			})
 			cfg := testRuntimeConfig(t)
 			cfg.modelProviders = scriptedProviders{model: model}
-			r := poMCPOpen(t, cfg)
+			var r *poMCPRuntime
 			var source string
 			var connector *installedFixture
 			if tc.origin == protocol.ToolMCP {
 				remote := poMCPRemote(t, tool)
+				r = poMCPOpen(t, cfg)
 				connector = installExternalConnector(r)
 				source = r.createUserServer(protocol.MCPServerDraft{
 					Name:        "waiting-catalog-source",
@@ -82,6 +83,7 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 			} else {
 				pkg := poMCPPackage(t, backendPackage(t, echoBackend(t, tool)))
 				authorPluginPackage(t, pkg)
+				r = poMCPOpen(t, cfg)
 				source = poMCPActivate(r, pkg).ID
 			}
 			listedTool := r.awaitTool(source, tool)

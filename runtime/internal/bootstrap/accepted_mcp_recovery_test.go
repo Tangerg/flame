@@ -68,9 +68,9 @@ func newHeldMCPReconnect(t *testing.T, restoredTool string) *heldMCPReconnect {
 	return fixture
 }
 
-func (r *poMCPRuntime) registerContinuationMCP(url string) string {
+func (r *poMCPRuntime) registerContinuationMCP(url string) (string, *installedFixture) {
 	r.t.Helper()
-	installExternalConnector(r)
+	connector := installExternalConnector(r)
 	server := r.createUserServer(protocol.MCPServerDraft{
 		Name:        "accepted-continuation-source",
 		Enabled:     true,
@@ -78,7 +78,7 @@ func (r *poMCPRuntime) registerContinuationMCP(url string) string {
 		HandshakeMS: 5000,
 	}, "register-continuation-source")
 	r.awaitTool(server, acceptedCrashMCPTool)
-	return server
+	return server, connector
 }
 
 func TestAcceptedContinuationKeepsOwnershipWhileMCPReconnects(t *testing.T) {

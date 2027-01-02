@@ -14,7 +14,7 @@ func TestWaitingChildCancellationWaitsForItsOriginalMCP(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = scriptedProviders{model: singleWaitingChildModel(nil, nil)}
 	r := poMCPOpen(t, cfg)
-	server := r.registerContinuationMCP(upstream.url)
+	server, _ := r.registerContinuationMCP(upstream.url)
 
 	ctx := t.Context()
 	session, err := r.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Cancel a waiting child"}})

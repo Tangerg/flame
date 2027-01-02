@@ -390,6 +390,11 @@ The MCP directory reserves a connection before it publishes a change.
 The pool starts the network handshake after publication. It owns the attempt
 through replacement or shutdown and announces connection status changes.
 An authorization outcome goes to the connector that accepted the sign-in.
+A named lookup reads the server and its pending sign-in from the same
+connector. Recovery reads one directory and admits each server against
+its own launch grant. A missing grant blocks only that connection.
+A waiting Run can resume once its original server and catalog are
+verified, even if the full directory could not be restored.
 
 A filesystem or Git effect can survive a failed database commit. Keep its
 original intent until the receipt settles, and make repeating it finish what
