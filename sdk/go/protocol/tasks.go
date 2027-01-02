@@ -40,10 +40,17 @@ type HandoffFile struct {
 	Fragments []string `json:"fragments"`
 }
 
+// HandoffTarget identifies the clean destination reviewed with this patch.
+// A detached HEAD has no branch.
+type HandoffTarget struct {
+	Head   string `json:"head"`
+	Branch string `json:"branch,omitempty"`
+}
+
 type Handoff struct {
 	Preview Preview       `json:"preview"`
 	Task    TaskTree      `json:"task"`
-	Target  Checkout      `json:"target"`
+	Target  HandoffTarget `json:"target"`
 	Digest  string        `json:"digest"`
 	Files   []HandoffFile `json:"files"`
 }

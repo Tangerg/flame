@@ -138,6 +138,42 @@ func testHandoffWhileSwitchingBranch(t *testing.T, boundary taskGitBoundary) {
 	}
 }
 
+func TestTaskWorktreeHandoffProtectsAnIndexChangeReversedOnDisk(t *testing.T) {
+	source, git := taskWorktreeTestRepository(t)
+	git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
+	cfg := testRuntimeConfig(t)
+	cfg.defaultWorkspacePath = source
+	r := poMCPOpen(t, cfg)
+	task := r.must(delivery.TaskWorktreesCreate, taskCreation(t, r, testWorkspaceID(t, r.api, source), "HEAD", ""), fixtureCommandKey("create")).(*protocol.TaskTree)
+	checkout := testWorkspace(t, r.api, task.WorkspaceID).Root.HostPath
+	if err := os.WriteFile(filepath.Join(checkout, "task.txt"), []byte("from the task\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	key := protocol.TaskKey{TaskID: task.ID, Version: task.Version}
+	preview := r.must(delivery.TaskWorktreesPreview, key, "").(*protocol.Handoff)
+
+	draft := filepath.Join(source, "draft.txt")
+	if err := os.WriteFile(draft, []byte("staged draft\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "draft.txt")
+	if err := os.Remove(draft); err != nil {
+		t.Fatal(err)
+	}
+	refused := r.Endpoint().Invoke(t.Context(), delivery.TaskWorktreesPreview, key, protocol.CommandOptions{})
+	if !errors.Is(refused.Failure, protocol.ErrWorkspaceChanged) {
+		t.Fatalf("preview over a staged draft = %+v", refused)
+	}
+	apply := protocol.HandoffRequest{Preview: preview.Preview, Digest: preview.Digest}
+	refused = r.Endpoint().Invoke(t.Context(), delivery.TaskWorktreesApply, apply, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("preserve-staged-draft")})
+	if !errors.Is(refused.Failure, protocol.ErrWorkspaceChanged) {
+		t.Fatalf("handoff over a staged draft = %+v", refused)
+	}
+	if status := git("status", "--porcelain"); status != "AD draft.txt" || git("show", ":draft.txt") != "staged draft" {
+		t.Fatalf("handoff changed the destination: %q", status)
+	}
+}
+
 func TestTaskWorktreeHandoffTargetsTheOriginalCheckoutHead(t *testing.T) {
 	source, git := taskWorktreeTestRepository(t)
 	git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
@@ -152,7 +188,7 @@ func TestTaskWorktreeHandoffTargetsTheOriginalCheckoutHead(t *testing.T) {
 	}
 	request := protocol.TaskKey{TaskID: child.ID, Version: child.Version}
 	detached := r.must(delivery.TaskWorktreesPreview, request, "").(*protocol.Handoff)
-	if detached.Target.Head != parent.BaseCommit || !detached.Target.Detached || detached.Task.SourceID != parent.WorkspaceID {
+	if detached.Target.Head != parent.BaseCommit || detached.Target.Branch != "" || detached.Task.SourceID != parent.WorkspaceID {
 		t.Fatalf("detached handoff targets %+v; want checkout %s at %s", detached, testWorkspace(t, r.api, parent.WorkspaceID).Root.HostPath, parent.BaseCommit)
 	}
 	apply := protocol.HandoffRequest{Preview: detached.Preview, Digest: detached.Digest}

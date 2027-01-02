@@ -29,7 +29,8 @@ func (t *taskCheckout) PreviewHandoff(ctx context.Context) (workspace.WorktreeHa
 		return workspace.WorktreeHandoff{}, vcsError(err)
 	}
 	return workspace.WorktreeHandoff{
-		Worktree: t.record.view(true), Branch: review.head.branch(), Head: review.head.Commit,
+		Worktree: t.record.view(true),
+		Branch:   strings.TrimPrefix(review.head.Reference, process.BranchRefPrefix), Head: review.head.Commit,
 		Digest: review.digest, Files: files,
 	}, nil
 }
@@ -73,13 +74,6 @@ func (t *taskCheckout) reviewHandoff(ctx context.Context) (reviewedHandoff, erro
 type handoffHead struct {
 	Commit    string `json:"commit"`
 	Reference string `json:"reference,omitzero"`
-}
-
-func (h handoffHead) branch() *string {
-	if h.Reference == "" {
-		return nil
-	}
-	return new(strings.TrimPrefix(h.Reference, process.BranchRefPrefix))
 }
 
 // Switching branches can keep the current commit, so both come from one Git worktree entry.

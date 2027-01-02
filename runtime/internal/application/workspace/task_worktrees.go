@@ -74,7 +74,7 @@ type TaskFilter struct{ SourceID, WorkspaceID, TaskID string }
 
 type WorktreeHandoff struct {
 	Worktree TaskWorktree
-	Branch   *string
+	Branch   string
 	Head     string
 	Digest   string
 	Files    []diff.PatchFile
@@ -86,7 +86,7 @@ type taskWorktreeBackend interface {
 	List(context.Context, TaskFilter) (TaskCatalog, error)
 	Classify(string, string) (TaskState, error)
 	CheckoutPath(string) (string, error)
-	OpenCheckout(string) (TaskCheckout, error)
+	OpenReadyCheckout(id, version string) (TaskCheckout, error)
 	PreviewFork(context.Context, session.Workspace, string) (WorktreeFork, error)
 	RequireVacantCheckout(string) error
 }
@@ -94,7 +94,6 @@ type taskWorktreeBackend interface {
 // The checkout admission must stay live from opening through an admitted write.
 type TaskCheckout interface {
 	SourcePath() string
-	RequireReady(string) error
 	PreviewHandoff(context.Context) (WorktreeHandoff, error)
 	PrepareHandoff(context.Context, string) ([]byte, error)
 	PrepareRelease(context.Context) ([]byte, error)
@@ -177,11 +176,8 @@ func (w *TaskWorktrees) Classify(location session.Workspace) (TaskState, error) 
 }
 
 func (w *TaskWorktrees) Preview(ctx context.Context, id, version string) (WorktreeHandoff, error) {
-	task, err := w.backend.OpenCheckout(id)
+	task, err := w.backend.OpenReadyCheckout(id, version)
 	if err != nil {
-		return WorktreeHandoff{}, err
-	}
-	if err := task.RequireReady(version); err != nil {
 		return WorktreeHandoff{}, err
 	}
 	return task.PreviewHandoff(ctx)
@@ -199,11 +195,8 @@ func (w *TaskWorktrees) ApplyHandoff(ctx context.Context, id, version, digest st
 		return err
 	}
 	defer release()
-	task, err := w.backend.OpenCheckout(id)
+	task, err := w.backend.OpenReadyCheckout(id, version)
 	if err != nil {
-		return err
-	}
-	if err := task.RequireReady(version); err != nil {
 		return err
 	}
 	releaseSource, err := w.claim(task.SourcePath())
@@ -238,11 +231,8 @@ func (w *TaskWorktrees) Release(ctx context.Context, id, version string, commit 
 	if pending {
 		return ErrTaskWorktreeBusy
 	}
-	task, err := w.backend.OpenCheckout(id)
+	task, err := w.backend.OpenReadyCheckout(id, version)
 	if err != nil {
-		return err
-	}
-	if err := task.RequireReady(version); err != nil {
 		return err
 	}
 	paths, err := w.sessions.BoundWorkspacePaths(ctx)

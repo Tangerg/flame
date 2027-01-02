@@ -176,6 +176,7 @@ export type WireTypeName =
   | "Handoff"
   | "HandoffFile"
   | "HandoffRequest"
+  | "HandoffTarget"
   | "HistoryKind"
   | "HistoryOperationRequest"
   | "HistoryPreview"
@@ -1959,7 +1960,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     digest: text(),
     files: array(ref(() => CHECKS.HandoffFile)),
     preview: ref(() => CHECKS.Preview),
-    target: ref(() => CHECKS.Checkout),
+    target: ref(() => CHECKS.HandoffTarget),
     task: ref(() => CHECKS.TaskTree),
   }, ["digest", "files", "preview", "target", "task"]),
   HandoffFile: object({
@@ -1974,6 +1975,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     digest: allOf([text(), minLength(1)]),
     preview: ref(() => CHECKS.Preview),
   }, ["digest", "preview"]),
+  HandoffTarget: object({
+    branch: text(),
+    head: text(),
+  }, ["head"]),
   HistoryKind: enumOf(["fork", "rollback"]),
   HistoryOperationRequest: object({
     operationId: allOf([text(), minLength(1)]),

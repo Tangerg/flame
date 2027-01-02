@@ -151,9 +151,9 @@ func (h *handler) ListTasks(ctx context.Context, in protocol.ListTasksRequest) (
 }
 
 type handoffIntent struct {
-	Key              protocol.TaskKey
-	Target           protocol.WorkspaceRequest
-	Revision, Digest string
+	Key      protocol.TaskKey
+	SourceID string
+	Digest   string
 }
 
 func (h *handler) PreviewTaskHandoff(ctx context.Context, in protocol.TaskKey) (*protocol.Handoff, error) {
@@ -161,20 +161,8 @@ func (h *handler) PreviewTaskHandoff(ctx context.Context, in protocol.TaskKey) (
 	if err != nil {
 		return nil, wireTaskWorktreeError(err)
 	}
-	target := protocol.WorkspaceRequest{WorkspaceID: result.Worktree.SourceID}
-	checkout, err := h.checkout(ctx, target)
-	if err != nil {
-		return nil, err
-	}
-	if checkout == nil || checkout.Head != result.Head || checkout.Dirty {
-		return nil, protocol.ErrWorkspaceChanged
-	}
-	sameBranch := checkout.Detached
-	if result.Branch != nil {
-		sameBranch = checkout.Branch == *result.Branch
-	}
-	if !sameBranch {
-		return nil, protocol.ErrWorkspaceChanged
+	if _, err := h.WorkspaceDiscovery.Require(ctx, result.Worktree.SourceID); err != nil {
+		return nil, wireComparisonError(err)
 	}
 	files := make([]protocol.HandoffFile, len(result.Files))
 	for i, file := range result.Files {
@@ -183,11 +171,15 @@ func (h *handler) PreviewTaskHandoff(ctx context.Context, in protocol.TaskKey) (
 			AddedLines: file.Added, DeletedLines: file.Removed, Fragments: file.Fragments,
 		}
 	}
-	preview, err := h.issuePreview(ctx, TaskWorktreesApply, nil, handoffIntent{Key: in, Target: target, Revision: checkout.Revision, Digest: result.Digest})
+	preview, err := h.issuePreview(ctx, TaskWorktreesApply, nil, handoffIntent{Key: in, SourceID: result.Worktree.SourceID, Digest: result.Digest})
 	if err != nil {
 		return nil, err
 	}
-	return &protocol.Handoff{Preview: preview, Task: presentTask(result.Worktree), Target: *checkout, Digest: result.Digest, Files: files}, nil
+	return &protocol.Handoff{
+		Preview: preview, Task: presentTask(result.Worktree),
+		Target: protocol.HandoffTarget{Head: result.Head, Branch: result.Branch},
+		Digest: result.Digest, Files: files,
+	}, nil
 }
 
 func (h *handler) applyWorktreeHandoff(ctx context.Context, in protocol.HandoffRequest, commit operation.CommitPlan) error {
@@ -198,12 +190,8 @@ func (h *handler) applyWorktreeHandoff(ctx context.Context, in protocol.HandoffR
 	if intent.Digest != in.Digest {
 		return protocol.ErrPreviewChanged
 	}
-	err := h.checkCheckoutRevision(ctx, intent.Target.WorkspaceID, intent.Revision)
-	if errors.Is(err, protocol.ErrVcsUnavailable) {
-		return protocol.ErrWorkspaceChanged
-	}
-	if err != nil {
-		return err
+	if _, err := h.WorkspaceDiscovery.Require(ctx, intent.SourceID); err != nil {
+		return wireComparisonError(err)
 	}
 	return h.TaskWorktrees.ApplyHandoff(ctx, intent.Key.TaskID, intent.Key.Version, in.Digest, commit)
 }

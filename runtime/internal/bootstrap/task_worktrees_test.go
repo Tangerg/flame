@@ -240,10 +240,12 @@ exec %q "$@"
 	}
 	requireContents(source, "shared.txt", []byte("base\n"))
 	chosen = preview(b)
-	// Losing access to remote tracking metadata cannot invalidate an
-	// already reviewed local handoff.
+	// Local review and staging do not depend on remote tracking metadata.
 	if err := os.WriteFile(offline, nil, 0o600); err != nil {
 		t.Fatal(err)
+	}
+	if local := preview(b); local.Digest != chosen.Digest || local.Target.Head != chosen.Target.Head || local.Target.Branch != chosen.Target.Branch {
+		t.Fatalf("review without upstream metadata = %+v, want %+v", local, chosen)
 	}
 	r.must(delivery.TaskWorktreesApply, protocol.HandoffRequest{Preview: chosen.Preview, Digest: chosen.Digest}, "apply-worktree-handoff")
 	r.must(delivery.TaskWorktreesApply, protocol.HandoffRequest{Preview: chosen.Preview, Digest: chosen.Digest}, "apply-worktree-handoff")

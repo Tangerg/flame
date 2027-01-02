@@ -467,7 +467,7 @@ export class VisualWorktrees {
         expiresAt: new Date(Date.now() + 600_000).toISOString(),
       },
       task,
-      target: visualCheckout(task.sourceId),
+      target: { head: task.baseCommit, branch: "main" },
       digest: task.version.padEnd(64, "0"),
       files,
     };

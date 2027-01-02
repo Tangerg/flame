@@ -178,12 +178,22 @@ func (w *TaskWorktrees) taskRecords(ctx context.Context) ([]taskRecord, error) {
 	return records, nil
 }
 
-func (w *TaskWorktrees) OpenCheckout(id string) (workspace.TaskCheckout, error) {
-	checkout, err := w.openCheckout(id)
+func (w *TaskWorktrees) OpenReadyCheckout(id, version string) (workspace.TaskCheckout, error) {
+	task, err := w.openCheckout(id)
 	if err != nil {
 		return nil, err
 	}
-	return checkout, nil
+	switch task.record.State {
+	case workspace.Ready:
+		if version != task.record.Version {
+			return nil, workspace.ErrTaskVersionConflict
+		}
+		return task, nil
+	case workspace.Released:
+		return nil, workspace.ErrTaskWorktreeNotFound
+	default:
+		return nil, workspace.ErrTaskNotReady
+	}
 }
 
 func (w *TaskWorktrees) openCheckout(id string) (*taskCheckout, error) {
@@ -232,20 +242,6 @@ func (w *TaskWorktrees) checkout(record taskRecord) *taskCheckout {
 }
 
 func (t *taskCheckout) SourcePath() string { return t.record.Source }
-
-func (t *taskCheckout) RequireReady(version string) error {
-	switch t.record.State {
-	case workspace.Ready:
-		if version != t.record.Version {
-			return workspace.ErrTaskVersionConflict
-		}
-		return nil
-	case workspace.Released:
-		return workspace.ErrTaskWorktreeNotFound
-	default:
-		return workspace.ErrTaskNotReady
-	}
-}
 
 func (t *taskCheckout) Inspect(ctx context.Context) (workspace.TaskWorktree, error) {
 	if t.record.State != workspace.Ready {

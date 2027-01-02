@@ -979,8 +979,11 @@ folder, with the diff reason `repository`. Its files belong to that repository.
 A handoff of a task worktree still refuses it, because no patch can carry it.
 
 Task worktrees bind Git writes and receipts to the captured checkout and exact command key.
-Handoff requires a current preview of the original branch and commit.
-`tasks.previewHandoff` returns `files` in Git order. Each entry has its
+Handoff requires a current preview of the clean destination and the patch.
+`tasks.previewHandoff` names that checkout by `task.sourceId`, `target.head`
+and, unless detached, `target.branch`. A change of branch at the same commit
+invalidates the review. Tracking a remote is independent of local staging.
+The response lists `files` in Git order. Each entry has its
 path, previous path on rename, kind, line counts and patch `fragments`.
 Concatenating the fragments in order yields the exact reviewed patch,
 including Git binary patches. The 512 KiB limit applies to that patch.

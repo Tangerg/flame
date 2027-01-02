@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.350470c647bb6e49a9e26de7febc00504f75ade1931fe05d8131a0b576ae690f";
+export const PROTOCOL_VERSION = "flame.rpc.777cd55ac1211aff7fcc6d8140b3293ffd8d407f9e2a2429bcb56f8c190cbebd";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -1327,7 +1327,7 @@ export interface Handoff {
   digest: string;
   files: HandoffFile[];
   preview: Preview;
-  target: Checkout;
+  target: HandoffTarget;
   task: TaskTree;
 }
 
@@ -1343,6 +1343,11 @@ export interface HandoffFile {
 export interface HandoffRequest {
   digest: string;
   preview: Preview;
+}
+
+export interface HandoffTarget {
+  branch?: string;
+  head: string;
 }
 
 export type HistoryKind = "fork" | "rollback";
