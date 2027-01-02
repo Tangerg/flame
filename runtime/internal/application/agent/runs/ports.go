@@ -59,7 +59,7 @@ type modelAdmitter interface {
 
 type WorkingContextInput struct {
 	ExecutionScope
-	Message  chat.Message
+	Prompt   UserPrompt
 	FirstRun bool
 }
 

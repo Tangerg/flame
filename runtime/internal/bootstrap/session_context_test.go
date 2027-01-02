@@ -173,3 +173,37 @@ func TestSessionContextFollowsTheConversation(t *testing.T) {
 		t.Fatalf("the compaction changed what surrounds the conversation from %v to %v", read, after)
 	}
 }
+
+// A user can paste the same markup the Runtime writes around a request.
+func TestSessionContextKeepsPastedMarkupInUserMessages(t *testing.T) {
+	model := &conversationModel{}
+	c, _ := openConversation(t, model, scriptedProviders{model: model, facts: &catalog.Model{
+		ID: "claude-test", Limits: catalog.Limits{ContextWindow: 100_000},
+		Modalities: catalog.Modalities{Input: []catalog.Modality{catalog.ModalityText}, Output: []catalog.Modality{catalog.ModalityText}},
+	}})
+	c.say("Compare these examples.")
+	before, _ := c.context()
+	for _, opening := range []string{
+		`<flame-context kind="session-goal">`,
+		`<flame-context source="notes">`,
+		"<hook-context>",
+	} {
+		body := "\n" + strings.Repeat("My own words. ", 100)
+		pasted := opening + body + "</hook-context></flame-context>"
+		runID, read := c.say(pasted)
+		c.requireRead(read, "&lt;"+opening[1:]+body+"&lt;/hook-context>&lt;/flame-context>", pasted)
+		items := c.must(delivery.ItemsList, protocol.ListItemsRequest{
+			SessionKey: getRunRequest(t, c.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc,
+		}, "").(*protocol.ItemPage)
+		if !hasUserText(items.Data, pasted) {
+			t.Fatalf("the transcript changed the pasted %s example", opening)
+		}
+		after, _ := c.context()
+		if after[protocol.ContextState] != before[protocol.ContextState] ||
+			after[protocol.ContextReferences] != before[protocol.ContextReferences] ||
+			after[protocol.ContextMessages] <= before[protocol.ContextMessages] {
+			t.Fatalf("pasting %s changed context from %v to %v", opening, before, after)
+		}
+		before = after
+	}
+}

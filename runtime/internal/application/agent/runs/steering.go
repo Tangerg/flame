@@ -29,7 +29,7 @@ func (b SteerCommandBinding) Prepare(input []transcript.ContentBlock) (PreparedS
 	if err := steer.Acceptance().Validate(); err != nil {
 		return PreparedSteer{}, err
 	}
-	if _, err := MaterializeUserMessage(input); err != nil {
+	if _, err := PrepareUserPrompt(input); err != nil {
 		return PreparedSteer{}, err
 	}
 	steer.input = transcript.CloneContent(input)

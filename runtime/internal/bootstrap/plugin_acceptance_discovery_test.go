@@ -14,9 +14,9 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
-	"github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	runconversation "github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
@@ -152,7 +152,7 @@ func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) 
 	}
 }
 
-var poDeferredCatalogMarker = execution.RuntimeContextOpening(execution.RuntimeContextDeferredTools)
+var poDeferredCatalogMarker = runconversation.DeferredTools.Opening()
 
 func deferredCatalogOf(request *chat.Request) (string, error) {
 	count := 0

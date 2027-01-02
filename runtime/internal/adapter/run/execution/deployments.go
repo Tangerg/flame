@@ -9,6 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
@@ -176,7 +177,7 @@ func deferredCatalogMessage(manifest toolset.Manifest) []chat.Message {
 	if catalog == "" {
 		return nil
 	}
-	return []chat.Message{runtimeContextMessage(RuntimeContextDeferredTools, catalog)}
+	return []chat.Message{conversation.DeferredTools.Message(catalog)}
 }
 
 func layerIdentity(depth int) (group tool.Group, name, description string) {

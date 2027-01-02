@@ -102,11 +102,11 @@ func steerSignal(id identity.ItemID, content []transcript.ContentBlock) (scoperu
 	if err != nil {
 		return scoperun.Signal{}, fmt.Errorf("execution: construct interaction steer identity: %w", err)
 	}
-	message, err := runs.MaterializeUserMessage(content)
+	prompt, err := runs.PrepareUserPrompt(content)
 	if err != nil {
 		return scoperun.Signal{}, err
 	}
-	signal, err := interaction.NewSteerSignal(signalID, message)
+	signal, err := interaction.NewSteerSignal(signalID, prompt.Message)
 	if err != nil {
 		return scoperun.Signal{}, fmt.Errorf("execution: construct interaction steer signal: %w", err)
 	}

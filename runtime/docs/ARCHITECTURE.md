@@ -166,6 +166,12 @@ A Goal may supply a message just for the model. A resume commits the user's
 Item with the answers and adds its message to the conversation at dispatch.
 Canceling a waiting child admits no user input.
 
+The [conversation](../internal/domain/run/conversation/context.go) reserves
+context tags for Runtime. Opening, steering and resume quote literal tags
+only in the model message. The Item, prompt hooks and context contributors
+keep the original text. The same quoting keeps a contribution inside its
+own block. Context estimates use the resulting frames to identify sources.
+
 A [Run admission](../internal/domain/run/admission.go) supplies the same
 opened Run to its executor route and the store. The Goal revision guards
 that write only. A [tree resume](../internal/domain/run/resume.go) opens

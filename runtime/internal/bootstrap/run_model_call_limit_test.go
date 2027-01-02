@@ -12,8 +12,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	runconversation "github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
@@ -44,7 +44,7 @@ func TestSessionCardReportsOnlyConfiguredCallLimits(t *testing.T) {
 
 func checkCallBudget(t *testing.T, request *chat.Request, remaining, limit int) {
 	t.Helper()
-	marker := execution.RuntimeContextOpening(execution.RuntimeContextCallBudget)
+	marker := runconversation.CallBudget.Opening()
 	if limit == 0 {
 		if requestContainsText(request, marker) {
 			t.Error("a per-call budget leaked into a summary or an unlimited run")

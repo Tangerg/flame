@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"math"
-	"strings"
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
@@ -101,15 +100,16 @@ func (c contextWeights) addSurroundings(request *chat.Request) []chat.Message {
 	}
 	messages := request.Messages[1:]
 	for len(messages) > 0 {
-		text := messages[len(messages)-1].Text()
-		if !strings.HasPrefix(text, runtimeContextTag) {
+		last := messages[len(messages)-1]
+		contextKind, ok := conversation.ContextOf(last)
+		if !ok {
 			break
 		}
 		kind := sessions.ContextState
-		if strings.HasPrefix(text, RuntimeContextOpening(RuntimeContextDeferredTools)) {
+		if contextKind == conversation.DeferredTools {
 			kind = sessions.ContextTools
 		}
-		c.addText(kind, text)
+		c.addText(kind, last.Text())
 		messages = messages[:len(messages)-1]
 	}
 	return messages
@@ -143,7 +143,7 @@ func (c contextWeights) addParts(kind sessions.ContextKind, parts []chat.Part) {
 			c.addOutput(kind, part.ToolResult.Output)
 		case part.Discovery != nil:
 			c.addText(sessions.ContextTools, string(part.Discovery.Wire))
-		case kind == sessions.ContextMessages && isAddedContext(part.Text):
+		case kind == sessions.ContextMessages && conversation.IsAddedContext(part.Text):
 			c.addText(sessions.ContextReferences, part.Text)
 		default:
 			c.addText(kind, part.Text)
