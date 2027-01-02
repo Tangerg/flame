@@ -26,7 +26,7 @@ func (w Workspace) RemoveWorktree(ctx context.Context, commonDir, registration, 
 		// untracked files from that check.
 		args := []string{"-c", "status.showUntrackedFiles=normal", "worktree", "remove", "--", checkout}
 		result, err := write(nil, args...)
-		_, err = readCommandOutput(args, result, err, -1)
+		_, err = readCommandOutput(args, result, err, 0)
 		return err
 	})
 }
@@ -34,7 +34,7 @@ func (w Workspace) RemoveWorktree(ctx context.Context, commonDir, registration, 
 // Output returns stdout for a successful command, preserving Git's
 // diagnostic and the cause of any process or output failure.
 func (w Workspace) Output(ctx context.Context, dir string, args ...string) ([]byte, error) {
-	return w.runAllowingExitCode(ctx, dir, -1, args...)
+	return w.runAllowingExitCode(ctx, dir, 0, args...)
 }
 
 func (w Workspace) runAllowingExitCode(ctx context.Context, dir string, allowedExitCode int, args ...string) ([]byte, error) {

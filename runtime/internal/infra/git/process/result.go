@@ -87,6 +87,8 @@ func (e Executable) Leased(directory string) Executable {
 	return e
 }
 
+// Result describes a completed Git command. Termination by a signal is a
+// process failure and has no Git exit status.
 type Result struct {
 	Stdout   []byte
 	Stderr   string
@@ -198,7 +200,7 @@ func (e Executable) run(ctx context.Context, command *exec.Cmd, consume func(io.
 	if waitErr == nil {
 		return result, nil
 	}
-	if exit, ok := errors.AsType[*exec.ExitError](waitErr); ok {
+	if exit, ok := errors.AsType[*exec.ExitError](waitErr); ok && exit.Exited() {
 		result.ExitCode = exit.ExitCode()
 		return result, nil
 	}

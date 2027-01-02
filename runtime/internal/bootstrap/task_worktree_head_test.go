@@ -57,6 +57,29 @@ func TestInterruptedHandoffReadDoesNotInvalidateTheWorktree(t *testing.T) {
 	}
 }
 
+func TestTaskWorktreeHandoffRequiresACompletedStatusCheck(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the Git signal fixture uses a POSIX shell")
+	}
+	source, git := taskWorktreeTestRepository(t)
+	git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
+	cfg := testRuntimeConfig(t)
+	cfg.defaultWorkspacePath = source
+	armGit := prepareTaskGitBoundary(t, &cfg)
+	r := poMCPOpen(t, cfg)
+	task := r.must(delivery.TaskWorktreesCreate, taskCreation(t, r, testWorkspaceID(t, r.api, source), "HEAD", ""), fixtureCommandKey("create")).(*protocol.TaskTree)
+	request := protocol.TaskKey{TaskID: task.ID, Version: task.Version}
+	if err := os.WriteFile(filepath.Join(source, "local.txt"), []byte("local change\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	armGit(terminateStatus)
+	if preview, err := r.api.query[*protocol.Handoff](t.Context(), delivery.TaskWorktreesPreview, request); err == nil {
+		t.Fatalf("a terminated Git process certified a dirty destination as clean: %+v", preview)
+	}
+	armGit("")
+	r.mustFail(delivery.TaskWorktreesPreview, request, "", protocol.ErrWorkspaceChanged)
+}
+
 func TestTaskWorktreeHandoffBindsTheDestinationAtWriteTime(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the Git timing fixture uses a POSIX shell")
