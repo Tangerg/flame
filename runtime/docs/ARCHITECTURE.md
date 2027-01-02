@@ -269,9 +269,11 @@ the same open request and Item.
   the provider, model, options and source that will execute each operation.
 - **On request** the same compactor writes the summary between two messages.
   [Compact](../internal/application/agent/runs/compaction.go) opens a root Run
-  whose only work is that summary, under the admission of a start. The Item and
-  the end of the Run are one commit, so a stop or a failure leaves the
-  conversation as it was.
+  whose only work is that summary, under the admission of a start. The same
+  conversation view establishes eligibility, the transcript and the covered
+  prefix. Only the committed Run may send the transcript to the utility model.
+  The Item and the end of the Run are one commit, so a stop or a failure
+  leaves the conversation as it was.
   The [shares of a request](../internal/adapter/run/execution/session_context.go)
   are read from the last recorded request and the current model view. They inform
   people and never decide when to compact.

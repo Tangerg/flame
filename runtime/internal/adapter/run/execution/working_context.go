@@ -198,7 +198,7 @@ func (w *WorkingContextComposer) afterToolUse(
 	return err
 }
 
-func (w *WorkingContextComposer) authorizeCompaction(
+func (w *WorkingContextComposer) AuthorizeCompaction(
 	ctx context.Context,
 	sessionID identity.SessionID, workspace session.Workspace,
 ) error {

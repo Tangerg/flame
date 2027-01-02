@@ -16,13 +16,13 @@ import (
 
 var ErrNothingToCompact = errors.New("runs: the session has no conversation to compact")
 
-// ContextCompactor writes the summary that takes the place of a Session's
-// conversation in later model calls.
+// Preparation borrows the admitted conversation. Only the committed Run
+// may start the model call, using the Segment's cancellation context.
 type ContextCompactor interface {
-	// AuthorizeCompaction lets the hooks of the workspace refuse it.
-	AuthorizeCompaction(ctx context.Context, scope ExecutionScope) error
-	CompactContext(ctx context.Context, input ContextCompaction) (conversation.Compaction, error)
+	PrepareCompaction(input ContextCompaction, history conversation.View) (CompactionWork, error)
 }
+
+type CompactionWork func(context.Context) (conversation.Compaction, error)
 
 type ContextCompaction struct {
 	ExecutionScope
@@ -77,10 +77,15 @@ func (o *Openings) Compact(ctx context.Context, cmd CompactCommand) error {
 		return err
 	}
 	scope := ExecutionScope{SessionID: sess.ID(), Workspace: sess.Workspace(), Project: sess.Project()}
-	if err := o.compactor.AuthorizeCompaction(ctx, scope); err != nil {
+	if err := o.workingContexts.AuthorizeCompaction(ctx, scope.SessionID, scope.Workspace); err != nil {
 		return err
 	}
 	input := ContextCompaction{ExecutionScope: scope, CompactionRequest: request, RunID: NewRunID()}
+	compact, err := o.compactor.PrepareCompaction(input, history)
+	if err != nil {
+		return err
+	}
+	root := ExecutionRoot{SessionID: input.SessionID, RunID: input.RunID}
 	if _, err := o.segments.openSegment(ctx, segmentSpec{
 		segmentScope: segmentScope{
 			RunID: input.RunID, SegmentID: newSegmentID(), SessionID: sess.ID(),
@@ -93,18 +98,17 @@ func (o *Openings) Compact(ctx context.Context, cmd CompactCommand) error {
 		},
 		CommandAcceptance: &cmd.Acceptance,
 		DetachActivation:  true,
-		Work:              o.compaction(input),
+		Work:              compactionEvents(root.MemberID(), compact),
 	}); err != nil {
 		return o.resolveOpeningError(ctx, sess.ID(), err)
 	}
 	return nil
 }
 
-func (o *Openings) compaction(input ContextCompaction) func(context.Context) iter.Seq[ExecutorEvent] {
-	member := ExecutionRoot{SessionID: input.SessionID, RunID: input.RunID}.MemberID()
+func compactionEvents(member scoperun.ProcessID, compact CompactionWork) func(context.Context) iter.Seq[ExecutorEvent] {
 	return func(ctx context.Context) iter.Seq[ExecutorEvent] {
 		return func(yield func(ExecutorEvent) bool) {
-			compacted, err := o.compactor.CompactContext(ctx, input)
+			compacted, err := compact(ctx)
 			if err == nil {
 				err = yieldFact(ctx, yield, member, CompactionCompleted{Compaction: compacted})
 			}

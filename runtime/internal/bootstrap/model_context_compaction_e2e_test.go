@@ -29,6 +29,8 @@ import (
 
 const modelCallsBeforeMidRunCompaction = 12
 
+const replayEvidence = "first exchange <research & estimates>"
+
 const longContextCompactionSummary = "## Goal\nKeep the long Run stable.\n\n## Progress\nTool rounds completed."
 
 func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T) {
@@ -630,7 +632,7 @@ func (l *longContextModel) Call(_ context.Context, request *chat.Request) (*chat
 			chat.NewToolCallPart(call),
 		)
 		if l.mainCalls == 1 {
-			if err := message.Metadata.Set("provider/replay", "first-exchange"); err != nil {
+			if err := message.Metadata.Set("provider/replay", replayEvidence); err != nil {
 				return nil, err
 			}
 		}
@@ -659,7 +661,7 @@ func (l *longContextModel) Call(_ context.Context, request *chat.Request) (*chat
 			continue
 		}
 		calls := message.ToolCalls()
-		if evidence != "first-exchange" || message.Text() != modelContextPressurePayload || len(calls) != 1 || calls[0].ID != "call_goal_01" {
+		if evidence != replayEvidence || message.Text() != modelContextPressurePayload || len(calls) != 1 || calls[0].ID != "call_goal_01" {
 			return nil, errors.New("compaction changed the provider's original exchange")
 		}
 		retained++

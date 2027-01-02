@@ -198,7 +198,7 @@ func (i *interactionModel) review(
 		proposal := compaction.Request{
 			History: history, Protected: protected,
 			NativeDiscovery: request.Discovery != nil,
-			Authorize:       func() error { return i.composer.authorizeCompaction(ctx, s.start.SessionID, s.start.Workspace) },
+			Authorize:       func() error { return i.composer.AuthorizeCompaction(ctx, s.start.SessionID, s.start.Workspace) },
 			Measure:         measure, Tokens: count, Budget: budget.InputBudget,
 		}
 		if process.IsRoot() {

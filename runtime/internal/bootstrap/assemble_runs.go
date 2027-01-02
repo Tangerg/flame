@@ -124,6 +124,8 @@ func buildRunComposition(
 		Releases:           composition.executor,
 		Conversation:       cfg.stores.Conversations,
 		WorkingContexts:    composition.workingContexts,
+		Compactor:          composition.compactor,
+		Isolation:          composition.isolation,
 		Models:             composition.models.coordinator,
 		ModelSelector:      composition.tools.callComposition,
 		Sessions:           foundation.sessions,
@@ -148,8 +150,6 @@ func buildRunComposition(
 		Items:                              cfg.stores.Transcript,
 		Admissions:                         foundation.admissions,
 	}
-	openingDependencies.Isolation = composition.isolation
-	openingDependencies.Compactor = composition.compactor
 	return newRunComposition(runDependencies, openingDependencies, cancellationDependencies, runSegmentDependencies)
 }
 

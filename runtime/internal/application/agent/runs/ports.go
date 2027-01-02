@@ -46,10 +46,11 @@ type ConversationReader interface {
 	View(ctx context.Context, sessionID identity.SessionID) (conversation.View, error)
 }
 
-// ComposeWorkingContext takes ownership of the newly materialized user message.
-// Execution and recovery use the composed snapshot without invoking this port again.
 type WorkingContextComposer interface {
+	// ComposeWorkingContext takes ownership of the newly materialized user message.
+	// Execution and recovery use the composed snapshot without invoking this port again.
 	ComposeWorkingContext(ctx context.Context, input WorkingContextInput) (WorkingContext, error)
+	AuthorizeCompaction(ctx context.Context, sessionID identity.SessionID, workspace session.Workspace) error
 }
 
 type modelAdmitter interface {
