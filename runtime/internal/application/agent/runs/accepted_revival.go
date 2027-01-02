@@ -70,26 +70,24 @@ func (c *Coordinator) reviveAcceptedContinuation(ctx context.Context, sessionID 
 	if err != nil {
 		return err
 	}
-	ref, err := c.continuation.StageAcceptedContinuation(ctx, resumption.execution)
+	start, err := c.continuation.StageAcceptedContinuation(ctx, resumption.request)
 	if errors.Is(err, ErrExecutorStateLost) || errors.Is(err, ErrInvalidExecutorCheckpoint) {
 		return c.retireUnrestorableAccepted(ctx, accepted, err)
 	}
 	if err != nil {
 		return err
 	}
-	staged := ownStagedExecution(c.segments.releases, ref)
+	staged := ownStagedExecution(c.segments.releases, start.Ref)
 	defer func() { err = staged.abandon(ctx, err, "staged continuation") }()
 	_, err = c.segments.openSegment(ctx, segmentSpec{
 		segmentScope: segmentScope{
 			RunID: root.ID(), SegmentID: root.ActiveSegmentID(), SessionID: accepted.SessionID,
-			Workspace: sess.Workspace(), Isolated: sess.Isolated(), ExecutorID: ref.ExecutorID,
+			Workspace: sess.Workspace(), Isolated: sess.Isolated(), ExecutorID: start.Ref.ExecutorID,
 			admission: admission,
 		},
-		staged:  staged,
-		Opening: treeResumption{Continuation: resumption.continuation},
-		BeginExecution: func(beginCtx context.Context) error {
-			return c.continuation.BeginContinuation(beginCtx, ref, resumption.answers, resumption.input)
-		},
+		staged:         staged,
+		Opening:        treeResumption{Continuation: resumption.continuation},
+		BeginExecution: start.Begin,
 	})
 	return err
 }
@@ -100,9 +98,7 @@ func (e unrestorableError) Error() string { return e.cause.Error() }
 func (e unrestorableError) Unwrap() error { return e.cause }
 
 type acceptedResumption struct {
-	answers      []InterruptAnswer
-	input        *ResumeInput
-	execution    ExecutionContinuation
+	request      ContinuationRequest
 	continuation *treeContinuation
 }
 
@@ -138,14 +134,10 @@ func (c *Coordinator) restoreAccepted(ctx context.Context, accepted AcceptedCont
 	if err != nil {
 		return acceptedResumption{}, unrestorableError{err}
 	}
-	err = c.continuation.ValidateAcceptedContinuation(ctx, execution, answers)
-	if errors.Is(err, ErrExecutorStateLost) || errors.Is(err, ErrInvalidExecutorCheckpoint) {
-		return acceptedResumption{}, unrestorableError{err}
-	}
-	if err != nil {
-		return acceptedResumption{}, err
-	}
-	return acceptedResumption{answers: answers, input: input, execution: execution, continuation: continuation}, nil
+	return acceptedResumption{
+		request:      ContinuationRequest{Execution: execution, Answers: answers, Input: input},
+		continuation: continuation,
+	}, nil
 }
 
 func (c *Coordinator) acceptedInput(ctx context.Context, accepted AcceptedContinuation, rootRunID identity.RunID) (*ResumeInput, error) {

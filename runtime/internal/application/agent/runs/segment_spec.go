@@ -61,11 +61,10 @@ type rootOpening struct {
 }
 
 type treeResumption struct {
-	Continuation          *treeContinuation
-	Input                 *ResumeInput
-	ResumeAcceptance      *ResumeAcceptance
-	StageLiveContinuation func(context.Context) error
-	CommitResume          func(context.Context, run.TreeResume) error
+	Continuation     *treeContinuation
+	Input            *ResumeInput
+	ResumeAcceptance *ResumeAcceptance
+	CommitResume     func(context.Context, run.TreeResume) error
 }
 
 func (o rootOpening) draft(spec segmentSpec) run.Draft {
@@ -83,14 +82,6 @@ func (o rootOpening) draft(spec segmentSpec) run.Draft {
 
 func (rootOpening) segmentOpening()    {}
 func (treeResumption) segmentOpening() {}
-
-func (s segmentSpec) liveContinuationStage() (func(context.Context) error, bool) {
-	resumption, ok := s.Opening.(treeResumption)
-	if !ok || resumption.StageLiveContinuation == nil {
-		return nil, false
-	}
-	return resumption.StageLiveContinuation, true
-}
 
 func (s segmentScope) executorRef() ExecutorRef {
 	return ExecutorRef{SessionID: s.SessionID, ExecutorID: s.ExecutorID}

@@ -299,6 +299,13 @@ the same open request and Item.
   member on that process path owns the request. Clients answer a request ID
   derived from the Item. On recovery the original wait ID lets Scope check
   the receipt even if it has already accepted the answer.
+  [Staging a continuation](../internal/adapter/run/execution/preflight.go)
+  checks the answers against one committed tree under Run admission. A parked
+  writer must match the whole checkpoint and can reuse its view at the stored
+  head. Recovery binds the writer from the same log it inspected. Only after
+  the Segment commits may the writer deliver the prepared answers.
+  Startup attaches the observer before committing. A failed opening detaches
+  it before returning the Session. After commit the event pump owns it.
   Subtree cancellation closes the calls made inside that path.
   The surviving parent still receives its own delegate result.
   The [build identity](../internal/bootstrap/build_identity.go)

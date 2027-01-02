@@ -18,9 +18,9 @@ func (i *InteractionExecutor) PrepareWaitingSubtreeCancellation(
 	control := stopCancellation(request.MemberID(), request.Reason())
 	continuation := request.Continuation()
 	ref := request.ExecutorRef()
-	session, err := i.session(ref)
-	if errors.Is(err, runs.ErrExecutorNotLive) {
-		session, err = i.restoreContinuationTree(ctx, ref, continuation, interactionBoundaryWaiting, nil)
+	session, err := i.sessions.lookup(ref)
+	if err == nil && session == nil {
+		session, err = i.restoreSubtree(ctx, continuation, interactionBoundaryWaiting, nil)
 	}
 	if err != nil {
 		return runs.PreparedWaitingSubtreeCancellation{}, err
@@ -40,14 +40,10 @@ func (i *InteractionExecutor) PrepareWaitingSubtreeCancellation(
 func (i *interactionSession) claimSubtree(checkpoint runs.ExecutorCheckpoint, control scoperun.Cancellation) (*subtreeClaim, error) {
 	i.state.mu.Lock()
 	defer i.state.mu.Unlock()
-	switch {
-	case i.state.phase == interactionFinished || i.state.process == nil || i.lifetime.releasing.Err() != nil:
-		return nil, runs.ErrExecutorNotLive
-	case i.state.boundary != interactionBoundaryWaiting || i.state.observer != nil:
-		return nil, runs.ErrExecutionClaimed
-	case !i.state.waitingCheckpoint.Equal(checkpoint):
-		return nil, fmt.Errorf("%w: live interaction checkpoint differs from the waiting subtree request", runs.ErrInvalidExecutorCheckpoint)
-	case control.Target == i.rootID || i.state.bindings.members[control.Target].IsZero():
+	if err := i.requireWaiting(checkpoint); err != nil {
+		return nil, err
+	}
+	if control.Target == i.rootID || i.state.bindings.members[control.Target].IsZero() {
 		return nil, errors.New("execution: waiting subtree target has no delegate binding")
 	}
 	claim := &subtreeClaim{session: i, control: control, done: make(chan struct{})}

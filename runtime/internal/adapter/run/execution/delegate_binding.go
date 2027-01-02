@@ -141,7 +141,7 @@ func (i *interactionSession) continuedDelegateTools() ([]runs.ExecutorEvent, err
 	defer i.state.mu.Unlock()
 	var canceled scoperun.ProcessID
 	switch i.state.boundary {
-	case interactionBoundaryAccepted:
+	case interactionBoundaryWaiting, interactionBoundaryAccepted:
 	case interactionBoundarySubtreePrepared:
 		canceled = i.state.subtree.control.Target
 	default:

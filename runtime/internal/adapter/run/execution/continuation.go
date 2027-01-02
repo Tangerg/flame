@@ -10,23 +10,11 @@ import (
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
-// Called only after the fresh Segment opening commits, so accepting the Signal
-// cannot start work ahead of the durable lifecycle boundary.
-func (i *InteractionExecutor) BeginContinuation(
-	ctx context.Context,
-	ref runs.ExecutorRef,
-	answers []runs.InterruptAnswer,
-	input *runs.ResumeInput,
+// The Segment must commit before Scope can accept the answers.
+func (session *interactionSession) releaseAnswers(
+	ctx context.Context, planned []continuationAnswer, input *runs.ResumeInput,
 ) error {
-	session, err := i.session(ref)
-	if err != nil {
-		return err
-	}
 	restore, err := session.beginContinuation()
-	if err != nil {
-		return err
-	}
-	planned, err := session.prepareContinuationRelease(ctx, answers)
 	if err != nil {
 		return err
 	}
@@ -53,34 +41,15 @@ func (i *InteractionExecutor) BeginContinuation(
 	return nil
 }
 
-func (i *interactionSession) prepareContinuationRelease(
-	ctx context.Context,
-	answers []runs.InterruptAnswer,
-) ([]continuationAnswer, error) {
-	i.state.mu.Lock()
-	checkpoint := i.state.waitingCheckpoint.Clone()
-	i.state.mu.Unlock()
-	checkpointState, err := decodeExecutorCheckpoint(checkpoint)
-	if err != nil {
-		return nil, fmt.Errorf("%w: decode staged interaction checkpoint: %w", runs.ErrExecutorStateLost, err)
-	}
-	inspection, err := i.inspectCommittedTree(ctx)
-	if err != nil {
-		return nil, err
-	}
-	i.state.mu.Lock()
-	retired := checkpointState.handoff.retired(i.state.bindings.members)
-	i.state.mu.Unlock()
-	return planContinuationRelease(checkpointState.handoff, inspection, retired, answers)
-}
-
 type continuationAnswer struct {
 	target  scoperun.WaitID
 	payload scoperun.Payload
 	pending bool
 }
 
-func planContinuationRelease(cut interactionHandoff, inspection scoperun.TreeInspection, retired retiredSubtrees, answers []runs.InterruptAnswer) ([]continuationAnswer, error) {
+func (tree continuationTree) planAnswers(answers []runs.InterruptAnswer) ([]continuationAnswer, error) {
+	cut, inspection := tree.checkpoint.handoff, tree.checkpoint.tree.inspection
+	retired := cut.retired(tree.members)
 	if err := acceptedReleaseBoundary(cut, inspection, retired); err != nil {
 		return nil, err
 	}

@@ -123,7 +123,7 @@ func (i *interactionState) attachObserver(ctx context.Context) (func(), bool) {
 	if i.observer != nil || i.phase == interactionFinished {
 		return nil, false
 	}
-	if i.phase == interactionBegun && i.boundary != interactionBoundaryAccepted &&
+	if i.phase == interactionBegun && i.boundary != interactionBoundaryWaiting &&
 		i.boundary != interactionBoundarySubtreePrepared {
 		return nil, false
 	}
@@ -132,10 +132,8 @@ func (i *interactionState) attachObserver(ctx context.Context) (func(), bool) {
 	return func() {
 		cancel()
 		i.mu.Lock()
-		defer i.mu.Unlock()
-		if i.observer == observer {
-			i.observer = nil
-		}
+		i.observer = nil
+		i.mu.Unlock()
 	}, true
 }
 

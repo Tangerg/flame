@@ -68,7 +68,7 @@ func (i *InteractionExecutor) WaitingLoss(ctx context.Context, continuation runs
 		}
 		return "", false, err
 	}
-	checkpoint, err := i.loadCheckpointTree(ctx, continuation)
+	checkpoint, err := i.loadCheckpointTree(ctx, continuation, nil)
 	if err == nil {
 		err = requireWaitingBoundary(checkpoint)
 	}
@@ -93,13 +93,16 @@ func (i *InteractionExecutor) probeWaiting(ctx context.Context, continuation run
 	if err := i.admitRecovery(ctx, checkpoint.plugins, continuation.Root().ModelSelection); err != nil {
 		return err
 	}
-	ref := runs.ExecutorRef{SessionID: continuation.Session.ID(), ExecutorID: continuation.ExecutorID}
-	probe, err := i.restoreInteraction(ctx, ref, continuation, &checkpoint)
+	tree, err := checkpoint.continuationTree(continuation)
+	if err != nil {
+		return err
+	}
+	probe, err := i.restoreInteraction(ctx, continuation, &checkpoint)
 	if err != nil {
 		return fmt.Errorf("execution: assemble interaction checkpoint probe: %w", err)
 	}
 	defer func() { err = errors.Join(err, i.discardInteraction(probe)) }()
-	return probe.bindContinuationTree(ctx, continuation, checkpoint, false)
+	return probe.bindContinuationTree(ctx, tree)
 }
 
 var _ runs.WaitingExecutions = (*InteractionExecutor)(nil)

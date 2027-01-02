@@ -20,7 +20,7 @@ func (i *InteractionExecutor) CancelRunningSubtree(
 	processID scoperun.ProcessID,
 	reason string,
 ) error {
-	session, err := i.session(ref)
+	session, err := i.sessions.require(ref)
 	if err != nil {
 		return err
 	}

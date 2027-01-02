@@ -18,7 +18,11 @@ type WaitingSubtreeCancellationRequest struct {
 }
 
 func (r WaitingSubtreeCancellationRequest) ExecutorRef() ExecutorRef {
-	return ExecutorRef{SessionID: r.continuation.Session.ID(), ExecutorID: r.continuation.ExecutorID}
+	return r.continuation.ExecutorRef()
+}
+
+func (c ExecutionContinuation) ExecutorRef() ExecutorRef {
+	return ExecutorRef{SessionID: c.Session.ID(), ExecutorID: c.ExecutorID}
 }
 
 func (c ExecutionContinuation) cancelChild(target identity.RunID, reason string) (WaitingSubtreeCancellationRequest, error) {

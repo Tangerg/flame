@@ -30,8 +30,15 @@ type RootExecutionStarter interface {
 	StageRoot(ctx context.Context, start RootExecutionStart, messages []chat.Message) (StagedRoot, error)
 }
 
+// ExecutionObservation belongs to startup until the Segment commits, then to its
+// pump. Either owner detaches before giving up Run admission.
+type ExecutionObservation struct {
+	Events iter.Seq[ExecutorEvent]
+	Detach func()
+}
+
 type ExecutionObserver interface {
-	Observe(ctx context.Context, ref ExecutorRef) (iter.Seq[ExecutorEvent], error)
+	Observe(ctx context.Context, ref ExecutorRef) (ExecutionObservation, error)
 }
 
 type ExecutionReleaser interface {
@@ -70,25 +77,23 @@ type WorkingContext struct {
 	Message      chat.Message
 }
 
+type ContinuationRequest struct {
+	Execution ExecutionContinuation
+	Answers   []InterruptAnswer
+	Input     *ResumeInput
+}
+
+type StagedContinuation struct {
+	Ref   ExecutorRef
+	Begin func(context.Context) error
+	// A borrowed writer stays parked if the new Segment cannot commit.
+	Borrowed bool
+}
+
 type ExecutionContinuer interface {
-	PrepareContinuation(
-		ctx context.Context,
-		continuation ExecutionContinuation,
-		answers []InterruptAnswer,
-	) error
-	// Rules were already committed with the answers. Recovery can see a
-	// partially delivered set of waits and must not prepare rules again.
-	ValidateAcceptedContinuation(ctx context.Context, continuation ExecutionContinuation, answers []InterruptAnswer) error
-	// Live continuation proves its checkpoint before acceptance while its writer
-	// stays parked until the acceptance commits.
-	StageColdContinuation(ctx context.Context, continuation ExecutionContinuation) (*ExecutorRef, error)
-	StageAcceptedContinuation(ctx context.Context, continuation ExecutionContinuation) (ExecutorRef, error)
-	BeginContinuation(
-		ctx context.Context,
-		ref ExecutorRef,
-		answers []InterruptAnswer,
-		input *ResumeInput,
-	) error
+	StageContinuation(ctx context.Context, request ContinuationRequest) (StagedContinuation, error)
+	// Recovery may find some of the committed answers already delivered.
+	StageAcceptedContinuation(ctx context.Context, request ContinuationRequest) (StagedContinuation, error)
 }
 
 type approvalRulePreparer interface {

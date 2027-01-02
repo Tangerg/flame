@@ -46,7 +46,6 @@ type uncertainRecoveryPlan struct {
 	checkpoint   interactionCheckpointState
 	proofs       map[scoperun.EffectID]toolCallCapture
 	tools        []runs.RecoveredTool
-	ref          runs.ExecutorRef
 	continuation runs.ExecutionContinuation
 }
 
@@ -87,7 +86,7 @@ func (i *InteractionExecutor) planUncertainRecovery(ctx context.Context, active 
 	}
 	return uncertainRecoveryPlan{
 		checkpoint: checkpoint, proofs: proofs,
-		tools: tools, ref: ref, continuation: continuation,
+		tools: tools, continuation: continuation,
 	}, true, nil
 }
 
@@ -124,12 +123,12 @@ func (i *InteractionExecutor) stageUncertainRecovery(ctx context.Context, plan u
 	}
 	defer finish()
 	checkpoint := plan.checkpoint
-	session, err := i.restoreInteraction(ctx, plan.ref, plan.continuation, &checkpoint)
+	session, err := i.restoreInteraction(ctx, plan.continuation, &checkpoint)
 	if err != nil {
 		return nil, err
 	}
 	defer func() {
-		if session != nil {
+		if resultErr != nil {
 			resultErr = errors.Join(resultErr, i.discardInteraction(session))
 		}
 	}()
@@ -146,8 +145,7 @@ func (i *InteractionExecutor) stageUncertainRecovery(ctx context.Context, plan u
 	if err := i.publishInteraction(ctx, session); err != nil {
 		return nil, restorationError(err)
 	}
-	session = nil
-	return runs.StagedRecovery{Ref: plan.ref, MemberID: checkpoint.handoff.rootID, Tools: plan.tools}, nil
+	return runs.StagedRecovery{Ref: session.ref, MemberID: checkpoint.handoff.rootID, Tools: plan.tools}, nil
 }
 
 func recoverSegmentTools(active runs.ActiveExecution, checkpoint interactionCheckpointState) ([]runs.RecoveredTool, bool, error) {
@@ -174,7 +172,7 @@ func recoverSegmentTools(active runs.ActiveExecution, checkpoint interactionChec
 }
 
 func (i *InteractionExecutor) BeginUncertainExecution(ctx context.Context, ref runs.ExecutorRef) error {
-	session, err := i.session(ref)
+	session, err := i.sessions.require(ref)
 	if err != nil {
 		return err
 	}
