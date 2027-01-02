@@ -90,7 +90,7 @@ func (r *reducer) open(opening segmentOpening) (reduction, error) {
 		out.completeItem(ItemWrite{item: item})
 	}
 	if conversation != nil {
-		out.commit.ConversationMessages = []chat.Message{conversation.Clone()}
+		out.commit.ConversationMessages = []chat.Message{*conversation}
 	}
 	return out, out.validate(run.Running)
 }

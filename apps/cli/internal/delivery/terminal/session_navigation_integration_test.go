@@ -188,6 +188,8 @@ func TestPausedQueueNeedsAttentionOnlyWhileItsSessionIsIdle(t *testing.T) {
 	defer cancel()
 	target := targetAfterStop(t, ctx, connection, session.ID, func() { pressTerminalStop(t, host) })
 	host.Shows(t, "Canceled")
+	// The generated title advances the version required by deletion.
+	host.Shows(t, "Flame  "+runtimefixture.MaintenanceReply)
 	invokeTerminalAction(t, host, "/new")
 	host.Shows(t, "Quick actions")
 	host.Shows(t, "1 session waiting")

@@ -16,6 +16,7 @@ import (
 )
 
 type Selector interface {
+	// SelectModel borrows the request for the duration of the routing decision.
 	SelectModel(context.Context, SelectionInput) (flamemodel.Selection, error)
 }
 

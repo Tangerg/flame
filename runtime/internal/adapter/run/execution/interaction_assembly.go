@@ -20,59 +20,61 @@ import (
 func (i *InteractionExecutor) StageRoot(
 	ctx context.Context,
 	start runs.RootExecutionStart,
-) (_ runs.ExecutorRef, err error) {
+	messages []chat.Message,
+) (_ runs.StagedRoot, err error) {
 	finishAssembly, err := i.sessions.beginAssembly()
 	if err != nil {
-		return runs.ExecutorRef{}, err
+		return runs.StagedRoot{}, err
 	}
 	defer finishAssembly()
-	start = start.Clone()
 	if err := start.SessionID.Validate(); err != nil {
-		return runs.ExecutorRef{}, fmt.Errorf("execution: interaction: %w", err)
+		return runs.StagedRoot{}, fmt.Errorf("execution: interaction: %w", err)
 	}
 	if err := start.RunID.Validate(); err != nil {
-		return runs.ExecutorRef{}, fmt.Errorf("execution: interaction: %w", err)
+		return runs.StagedRoot{}, fmt.Errorf("execution: interaction: %w", err)
 	}
 	if !start.Root().StartID().Valid() {
-		return runs.ExecutorRef{}, fmt.Errorf("%w: invalid Scope start identity", runs.ErrInvalidStart)
+		return runs.StagedRoot{}, fmt.Errorf("%w: invalid Scope start identity", runs.ErrInvalidStart)
 	}
-	if err := start.Validate(); err != nil {
-		return runs.ExecutorRef{}, err
+	if err := start.Validate(messages); err != nil {
+		return runs.StagedRoot{}, err
 	}
 	if start.Options != nil && start.Options.MaxOutputTokens != nil {
 		selected, err := i.config.ChatResolver.ResolveChat(ctx, flamemodel.Interaction, start.ModelSelection, start.ChatOrigin)
 		if err != nil {
-			return runs.ExecutorRef{}, fmt.Errorf("execution: resolve interaction chat: %w", err)
+			return runs.StagedRoot{}, fmt.Errorf("execution: resolve interaction chat: %w", err)
 		}
 		if _, err := selected.TokenLimits().InputCeiling(start.Options.MaxOutputTokens); err != nil {
-			return runs.ExecutorRef{}, fmt.Errorf("%w: %w", runs.ErrInvalidRunOptions, err)
+			return runs.StagedRoot{}, fmt.Errorf("%w: %w", runs.ErrInvalidRunOptions, err)
 		}
 	}
 	ref := newExecutorRef(start.SessionID)
 	session, err := i.assembleInteraction(ctx, ref, start, nil)
 	if err != nil {
-		return runs.ExecutorRef{}, err
+		return runs.StagedRoot{}, err
 	}
 	defer func() {
 		if err != nil {
 			err = errors.Join(err, i.discardInteraction(session))
 		}
 	}()
-	messages := slices.Concat([]chat.Message{start.SystemMessage()}, start.Conversation)
+	session.openingIndex = len(messages) - 1
+	messages = slices.Concat([]chat.Message{start.SystemMessage()}, messages)
 	if err := session.state.deployments.toolGroups[tool.GroupRoot].manifest.RebindDisclosures(messages); err != nil {
-		return runs.ExecutorRef{}, fmt.Errorf("execution: interaction: %w", err)
+		return runs.StagedRoot{}, fmt.Errorf("execution: interaction: %w", err)
 	}
 	input, err := scoperun.EncodePayload(interaction.Input{
 		Messages: messages, Options: executionOptions(start.ModelSelection, start.Options),
 	})
 	if err != nil {
-		return runs.ExecutorRef{}, fmt.Errorf("execution: encode interaction input: %w", err)
+		return runs.StagedRoot{}, fmt.Errorf("execution: encode interaction input: %w", err)
 	}
-	session.input = input
 	if err := i.publishInteraction(ctx, session); err != nil {
-		return runs.ExecutorRef{}, err
+		return runs.StagedRoot{}, err
 	}
-	return ref, nil
+	return runs.StagedRoot{Ref: ref, Begin: func(context.Context) error {
+		return i.beginRoot(ref, input)
+	}}, nil
 }
 
 func (i *InteractionExecutor) assembleInteraction(

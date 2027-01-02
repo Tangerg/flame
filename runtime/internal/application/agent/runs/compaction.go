@@ -82,14 +82,16 @@ func (o *Openings) Compact(ctx context.Context, cmd CompactCommand) error {
 	}
 	input := ContextCompaction{ExecutionScope: scope, CompactionRequest: request, RunID: NewRunID()}
 	if _, err := o.segments.openSegment(ctx, segmentSpec{
-		RunID: input.RunID, SegmentID: newSegmentID(), SessionID: sess.ID(),
-		Workspace: sess.Workspace(), Isolated: sess.Isolated(),
+		segmentScope: segmentScope{
+			RunID: input.RunID, SegmentID: newSegmentID(), SessionID: sess.ID(),
+			Workspace: sess.Workspace(), Isolated: sess.Isolated(),
+			admission: admission,
+		},
 		Opening: rootOpening{
 			ModelSelection: sess.Defaults().EffectiveModel(o.sessionCreator.DefaultModelSelection()),
 			Basis:          &cmd.Basis, Actor: cmd.Actor, CreatedAt: time.Now().UTC(), Compaction: &request,
 		},
 		CommandAcceptance: &cmd.Acceptance,
-		admission:         admission,
 		DetachActivation:  true,
 		Work:              o.compaction(input),
 	}); err != nil {

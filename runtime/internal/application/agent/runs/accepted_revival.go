@@ -80,9 +80,12 @@ func (c *Coordinator) reviveAcceptedContinuation(ctx context.Context, sessionID 
 	staged := ownStagedExecution(c.segments.releases, ref)
 	defer func() { err = staged.abandon(ctx, err, "staged continuation") }()
 	_, err = c.segments.openSegment(ctx, segmentSpec{
-		RunID: root.ID(), SegmentID: root.ActiveSegmentID(), SessionID: accepted.SessionID,
-		Workspace: sess.Workspace(), Isolated: sess.Isolated(), ExecutorID: ref.ExecutorID,
-		admission: admission, staged: staged,
+		segmentScope: segmentScope{
+			RunID: root.ID(), SegmentID: root.ActiveSegmentID(), SessionID: accepted.SessionID,
+			Workspace: sess.Workspace(), Isolated: sess.Isolated(), ExecutorID: ref.ExecutorID,
+			admission: admission,
+		},
+		staged:  staged,
 		Opening: treeResumption{Continuation: resumption.continuation},
 		BeginExecution: func(beginCtx context.Context) error {
 			return c.continuation.BeginContinuation(beginCtx, ref, resumption.answers, resumption.input)

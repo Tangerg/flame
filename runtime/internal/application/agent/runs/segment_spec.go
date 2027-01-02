@@ -16,16 +16,22 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 )
 
+// The pump owns the admitted tree until its boundary. The messages,
+// checkpoints and callbacks needed to open it end with activation.
+type segmentScope struct {
+	RunID      identity.RunID
+	SegmentID  identity.SegmentID
+	SessionID  identity.SessionID
+	Workspace  session.Workspace
+	Isolated   bool
+	ExecutorID string
+	admission  ownership.RunAdmission
+}
+
 type segmentSpec struct {
-	RunID             identity.RunID
-	SegmentID         identity.SegmentID
-	SessionID         identity.SessionID
-	Workspace         session.Workspace
-	Isolated          bool
-	ExecutorID        string
+	segmentScope
 	Opening           segmentOpening
 	CommandAcceptance *CommandIdentity
-	admission         ownership.RunAdmission
 	staged            *stagedExecutionHandoff
 	BeginExecution    func(context.Context) error
 	// Work replaces the executor of a Run that only Runtime itself carries out.
@@ -96,6 +102,6 @@ func (s segmentSpec) liveContinuationStage() (func(context.Context) error, bool)
 	return resumption.StageLiveContinuation, true
 }
 
-func (s segmentSpec) executorRef() ExecutorRef {
+func (s segmentScope) executorRef() ExecutorRef {
 	return ExecutorRef{SessionID: s.SessionID, ExecutorID: s.ExecutorID}
 }

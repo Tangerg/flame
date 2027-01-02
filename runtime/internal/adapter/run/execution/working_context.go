@@ -89,7 +89,7 @@ func (w *WorkingContextComposer) ComposeWorkingContext(
 	if err != nil {
 		return runs.WorkingContext{}, err
 	}
-	message := input.Message.Clone()
+	message := input.Message
 	if injected != "" {
 		message.Parts = slices.Insert(message.Parts, 0, chat.NewTextPart(frameHookContext(injected)))
 	}

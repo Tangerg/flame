@@ -27,10 +27,10 @@ func (s *segmentPump) finish() {
 	// for callers waiting on the owner.
 	defer s.finishBoundary()
 	defer s.releaseExecutorTree()
-	for _, route := range s.routes.byMember {
-		s.segments.publications.previews.discard(s.spec.SessionID, route.runID)
+	for _, route := range s.owner.routes.byMember {
+		s.segments.publications.previews.discard(s.SessionID, route.runID)
 	}
-	if s.routes.root.boundary == nil && s.owner.completionErr == nil {
+	if s.owner.routes.root.boundary == nil && s.owner.completionErr == nil {
 		if err := s.endUnfinished(); err != nil {
 			s.owner.completionErr = fmt.Errorf("runs: end unfinished tree: %w", err)
 		}
@@ -39,7 +39,7 @@ func (s *segmentPump) finish() {
 }
 
 func (s *segmentPump) releaseExecutorTree() {
-	if s.spec.Work == nil && !s.routes.root.parked() {
+	if s.ExecutorID != "" && !s.owner.routes.root.parked() {
 		s.tearDownExecutor()
 	}
 }
@@ -47,7 +47,7 @@ func (s *segmentPump) releaseExecutorTree() {
 // Without an Exit append the Segment still owns every admitted member.
 // No reader may see one part of this ending without the rest.
 func (s *segmentPump) endUnfinished() error {
-	ordered, err := s.routes.unfinishedInPostorder()
+	ordered, err := s.owner.routes.unfinishedInPostorder()
 	if err != nil {
 		return err
 	}
@@ -62,7 +62,7 @@ func (s *segmentPump) endUnfinished() error {
 		projections = append(projections, p)
 	}
 
-	s.spec.admission.BeginSettlement()
+	s.admission.BeginSettlement()
 	if err := s.commitBoundary(events, func(ctx context.Context) error {
 		return s.segments.publications.events.CommitTreeEnd(ctx, events)
 	}); err != nil {
@@ -83,7 +83,7 @@ func (s *segmentPump) unfinishedEnding(route *executorRoute) SegmentEnded {
 		return SegmentEnded{Ending: run.Failed{Failure: failure}, unknownCalls: fault.UnknownCalls}
 	}
 	var canceled run.Canceled
-	if stop := s.segments.registry.cancellation(route.runID, s.spec.RunID); stop != nil {
+	if stop := s.owner.registry.cancellation(route.runID, s.RunID); stop != nil {
 		canceled.Detail = stop.reason
 	}
 	return SegmentEnded{Ending: canceled}
@@ -92,8 +92,8 @@ func (s *segmentPump) unfinishedEnding(route *executorRoute) SegmentEnded {
 func (s *segmentPump) tearDownExecutor() {
 	ctx, cancel := runCleanupContext(s.ownerCtx)
 	defer cancel()
-	if err := s.segments.releases.Release(ctx, s.spec.executorRef()); err != nil && !errors.Is(err, ErrExecutorNotLive) {
-		err = fmt.Errorf("runs: tear down executor %q: %w", s.spec.ExecutorID, err)
+	if err := s.segments.releases.Release(ctx, s.executorRef()); err != nil && !errors.Is(err, ErrExecutorNotLive) {
+		err = fmt.Errorf("runs: tear down executor %q: %w", s.ExecutorID, err)
 		s.owner.completionErr = errors.Join(s.owner.completionErr, err)
 		recordRunCleanupError(ctx, err)
 	}
@@ -101,15 +101,15 @@ func (s *segmentPump) tearDownExecutor() {
 
 func (s *segmentPump) finishBoundary() {
 	// Goal driving and cancellation wait for both retirement and admission release.
-	defer s.spec.admission.Finish()
-	defer s.segments.registry.remove(s.owner)
+	defer s.admission.Finish()
+	defer s.owner.registry.remove(s.owner)
 	s.settleMaintenanceFence()
 }
 
 // Maintenance runs while admission still holds the Session and working tree so a
 // following Run cannot write into this Run's snapshot.
 func (s *segmentPump) settleMaintenanceFence() {
-	root := s.routes.root
+	root := s.owner.routes.root
 	if !root.parked() {
 		s.owner.cancel()
 	}
@@ -119,7 +119,7 @@ func (s *segmentPump) settleMaintenanceFence() {
 	}
 	ctx, cancel := runCleanupContext(s.ownerCtx)
 	defer cancel()
-	finish := Finish{SessionID: s.spec.SessionID, RunID: s.spec.RunID, Workspace: s.spec.Workspace}
+	finish := Finish{SessionID: s.SessionID, RunID: s.RunID, Workspace: s.Workspace}
 	finish.ending, _ = root.boundary.Ending()
 	if err := s.segments.finalizer.Finish(ctx, finish); err != nil {
 		recordRunCleanupError(ctx, err)

@@ -153,9 +153,12 @@ func (c *Coordinator) openRevivedSegment(ctx context.Context, active ActiveExecu
 		continuations: []Continuation{member}, recoveredTools: recovered.Tools,
 	}
 	_, err = c.segments.openSegment(ctx, segmentSpec{
-		RunID: root.ID(), SegmentID: root.ActiveSegmentID(), SessionID: root.SessionID(),
-		ExecutorID: recovered.Ref.ExecutorID, Workspace: active.Session.Workspace(), Isolated: active.Session.Isolated(),
-		Opening: treeResumption{Continuation: handoff}, admission: admission, staged: staged,
+		segmentScope: segmentScope{
+			RunID: root.ID(), SegmentID: root.ActiveSegmentID(), SessionID: root.SessionID(),
+			ExecutorID: recovered.Ref.ExecutorID, Workspace: active.Session.Workspace(), Isolated: active.Session.Isolated(),
+			admission: admission,
+		},
+		Opening: treeResumption{Continuation: handoff}, staged: staged,
 		BeginExecution: func(ctx context.Context) error { return executor.BeginUncertainExecution(ctx, recovered.Ref) },
 	})
 	return err

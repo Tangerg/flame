@@ -182,9 +182,12 @@ func (c *Cancellations) reviveRunningSubtreeCancellation(
 		return err
 	}
 	_, err = c.segments.openSegment(ctx, segmentSpec{
-		RunID: root.ID(), SegmentID: root.ActiveSegmentID(), SessionID: sess.ID(),
-		Workspace: sess.Workspace(), Isolated: sess.Isolated(), ExecutorID: staged.ref.ExecutorID,
-		Opening: treeResumption{Continuation: handoff}, admission: admission, staged: staged,
+		segmentScope: segmentScope{
+			RunID: root.ID(), SegmentID: root.ActiveSegmentID(), SessionID: sess.ID(),
+			Workspace: sess.Workspace(), Isolated: sess.Isolated(), ExecutorID: staged.ref.ExecutorID,
+			admission: admission,
+		},
+		Opening: treeResumption{Continuation: handoff}, staged: staged,
 		BeginExecution: recovered.Settle,
 	})
 	return err

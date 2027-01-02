@@ -46,7 +46,7 @@ func (c *CallComposition) SelectModel(ctx context.Context, proposal models.Selec
 		Proposed: pluginsdk.ModelSelection{
 			Provider: proposal.Proposed.Provider(), Model: proposal.Proposed.Model(), ReasoningEffort: proposal.Proposed.ReasoningEffort(),
 		},
-		Request: *proposal.Request.Clone(),
+		Request: *proposal.Request,
 	}
 	if err := input.Validate(); err != nil {
 		return flamemodel.Selection{}, err

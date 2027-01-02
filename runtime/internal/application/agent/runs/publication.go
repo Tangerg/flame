@@ -18,7 +18,7 @@ func (s *segmentPump) project(route *executorRoute, next *reducer, fact Executio
 	if err != nil {
 		return routedProjection{}, err
 	}
-	if err := batch.validateRoute(route, s.spec.SessionID); err != nil {
+	if err := batch.validateRoute(route, s.SessionID); err != nil {
 		return routedProjection{}, err
 	}
 	if batch.commit != nil {
@@ -36,7 +36,7 @@ func (s *segmentPump) publishFact(route *executorRoute, fact ExecutionFact) erro
 	}
 	if commit := p.commit; commit != nil {
 		if commit.endsRoot() {
-			s.spec.admission.BeginSettlement()
+			s.admission.BeginSettlement()
 		}
 		if err := s.commitBoundary([]EventCommit{*commit}, func(ctx context.Context) error {
 			return s.segments.publications.events.CommitEvent(ctx, *commit)
@@ -57,7 +57,7 @@ func (s *segmentPump) publishCommitted(p routedProjection) {
 			pub.invalidations.Notify(invalidation.InSession(invalidation.Usage, commit.SessionID, commit.RunID))
 		}
 		if len(commit.Items) != 0 {
-			pub.publishView(s.spec.SessionID)
+			pub.publishView(s.SessionID)
 		}
 		for _, write := range commit.Items {
 			pub.previews.settled(commit.SessionID, write.Item().ID())
@@ -71,9 +71,9 @@ func (s *segmentPump) publishCommitted(p routedProjection) {
 		pub.fileChanges(*p.fileChange)
 	}
 	if commit != nil && commit.EndsRun() {
-		pub.publishRunsMoved(s.spec.SessionID, p.route.runID)
+		pub.publishRunsMoved(s.SessionID, p.route.runID)
 		if commit.ChargesGoal() {
-			pub.publishGoalMoved(s.spec.SessionID)
+			pub.publishGoalMoved(s.SessionID)
 		}
 	}
 }

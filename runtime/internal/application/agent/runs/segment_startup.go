@@ -66,10 +66,11 @@ func (s *Segments) prepareSegmentStartup(
 			return nil, startup.abort(err)
 		}
 	} else {
-		startup.observationReady = make(chan iter.Seq[ExecutorEvent], 1)
+		ready := make(chan iter.Seq[ExecutorEvent], 1)
+		startup.observationReady = ready
 		startup.executorEvents = func(yield func(ExecutorEvent) bool) {
 			select {
-			case events := <-startup.observationReady:
+			case events := <-ready:
 				events(yield)
 			case <-runContext.Done():
 			}
@@ -115,12 +116,17 @@ func (s *segmentStartup) activate(requestContext context.Context) error {
 			SessionID: spec.SessionID, RunID: spec.RunID, Workspace: spec.Workspace, UserText: root.OpeningUserText,
 		})
 	}
+	pump := &segmentPump{
+		segmentScope: spec.segmentScope,
+		segments:     s.segments,
+		ctx:          s.runContext,
+		ownerCtx:     s.taskContext,
+		events:       s.executorEvents,
+		owner:        owner,
+	}
 	// Activation can wait for a fact receipt from the pump.
 	go s.beginExecution()
-	go func() {
-		defer s.releaseTask()
-		s.segments.pump(s.runContext, s.taskContext, spec, s.executorEvents, s.treeOwner)
-	}()
+	go pump.run(s.releaseTask)
 	if spec.DetachActivation {
 		return nil
 	}

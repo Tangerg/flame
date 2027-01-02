@@ -70,7 +70,7 @@ func (spec segmentSpec) rootExecutorRoutes(opening rootOpening) (*executorRoutes
 	return routes, nil
 }
 
-func (spec segmentSpec) newRoute(memberID scoperun.ProcessID, opened run.Run) *executorRoute {
+func (spec segmentScope) newRoute(memberID scoperun.ProcessID, opened run.Run) *executorRoute {
 	return &executorRoute{
 		memberID:  memberID,
 		runID:     opened.ID(),
