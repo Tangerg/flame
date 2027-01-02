@@ -4,21 +4,30 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
 )
 
-// A fixed identity and disabled signing keep commits independent of the user's
-// global git config; path names stay literal so glob syntax cannot expand the
-// admitted set.
 func (s *Store) git(ctx context.Context, gitDir, workTree string, args ...string) error {
 	_, err := s.gitOutput(ctx, gitDir, workTree, args...)
 	return err
 }
 
 func (s *Store) gitOutput(ctx context.Context, gitDir, workTree string, args ...string) ([]byte, error) {
+	result, err := s.run(ctx, gitDir, workTree, nil, args...)
+	if err != nil {
+		return nil, err
+	}
+	return result.Stdout, result.ExitError(args[0])
+}
+
+// A fixed identity and disabled signing keep commits independent of the user's
+// global Git config. Paths are literal so globs cannot expand the admitted set.
+func (s *Store) run(ctx context.Context, gitDir, workTree string, input io.Reader, args ...string) (process.Result, error) {
 	environment := []string{
 		"GIT_DIR=" + gitDir,
 		"GIT_AUTHOR_NAME=flame", "GIT_AUTHOR_EMAIL=flame@localhost",
@@ -30,54 +39,35 @@ func (s *Store) gitOutput(ctx context.Context, gitDir, workTree string, args ...
 	if workTree != "" {
 		environment = append(environment, "GIT_WORK_TREE="+workTree)
 	}
-	result, err := s.backend.Command.Run(ctx, environment, nil, args...)
+	result, err := s.backend.Command.Run(ctx, environment, input, args...)
 	if err != nil {
-		return nil, fmt.Errorf("checkpoint: git %s: %w", args[0], err)
+		return process.Result{}, fmt.Errorf("checkpoint: git %s: %w", args[0], err)
 	}
-	if result.ExitCode != 0 {
-		return result.Stdout, &gitCommandError{
-			operation: args[0], exitCode: result.ExitCode, diagnostic: strings.TrimSpace(result.Stderr),
+	return result, nil
+}
+
+func (s *Store) hasRevision(ctx context.Context, gitDir, revision string) (bool, error) {
+	result, err := s.run(ctx, gitDir, "", nil, "rev-parse", "-q", "--verify", revision)
+	if err != nil || result.ExitCode == 1 {
+		return false, err
+	}
+	return result.ExitCode == 0, result.ExitError("rev-parse")
+}
+
+const gitPathRecordSeparator = "\x00"
+
+func parsePaths(output []byte) ([]string, error) {
+	if len(output) == 0 {
+		return nil, nil
+	}
+	if output[len(output)-1] != 0 {
+		return nil, errors.New("checkpoint: git returned an incomplete path record")
+	}
+	paths := strings.Split(string(output[:len(output)-1]), gitPathRecordSeparator)
+	for _, path := range paths {
+		if !filepath.IsLocal(path) {
+			return nil, fmt.Errorf("checkpoint: git returned non-local path %q", path)
 		}
 	}
-	return result.Stdout, nil
-}
-
-type gitCommandError struct {
-	operation  string
-	exitCode   int
-	diagnostic string
-}
-
-func (g *gitCommandError) Error() string {
-	if g.diagnostic == "" {
-		return fmt.Sprintf("checkpoint: git %s: exit code %d", g.operation, g.exitCode)
-	}
-	return fmt.Sprintf("checkpoint: git %s: %s: exit code %d", g.operation, g.diagnostic, g.exitCode)
-}
-
-func (g *gitCommandError) ExitCode() int { return g.exitCode }
-
-func gitExitCode(err error) int {
-	if exited, ok := errors.AsType[*gitCommandError](err); ok {
-		return exited.ExitCode()
-	}
-	return -1
-}
-
-func gitIn(ctx context.Context, command process.Executable, cwd string, args ...string) (string, error) {
-	output, err := gitInOutput(ctx, command, cwd, args...)
-	return strings.TrimSpace(string(output)), err
-}
-
-func gitInOutput(ctx context.Context, command process.Executable, cwd string, args ...string) ([]byte, error) {
-	result, err := command.At(ctx, cwd, args...)
-	if err != nil {
-		return nil, fmt.Errorf("checkpoint: source git %s: %w", args[0], err)
-	}
-	if result.ExitCode != 0 {
-		return nil, &gitCommandError{
-			operation: args[0], exitCode: result.ExitCode, diagnostic: strings.TrimSpace(result.Stderr),
-		}
-	}
-	return result.Stdout, nil
+	return paths, nil
 }

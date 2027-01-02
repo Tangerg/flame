@@ -5,11 +5,56 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
+
+func TestFileRollbackRestoresLiteralNamesWithoutCapturingIgnoredFiles(t *testing.T) {
+	cfg := testRuntimeConfig(t)
+	source, git := taskWorktreeTestRepository(t)
+	cfg.defaultWorkspacePath = source
+	cfg.checkpointDir = filepath.Join(cfg.stores.DataDirectory, "checkpoints")
+	write := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(source, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const literal, ignored = "-report [1].txt", "-report 1.txt"
+	deleted := "deleted.txt"
+	if runtime.GOOS != "windows" {
+		deleted = "line\nbreak*.txt"
+	}
+	write(".gitignore", ignored+"\n")
+	write(literal, "original")
+	write(deleted, "restore")
+	git("add", ".")
+	git("commit", "--quiet", "-m", "literal paths")
+	write(ignored, "private")
+	r := poMCPOpen(t, cfg)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+	first := r.runText(session.ID, "original files", fixtureCommandKey("original"))
+	r.runText(session.ID, "next turn", fixtureCommandKey("next"))
+	write(literal, "changed")
+	write(ignored, "keep")
+	write("added.txt", "new")
+	if err := os.Remove(filepath.Join(source, deleted)); err != nil {
+		t.Fatal(err)
+	}
+	confirmation := reviewRollback(t, r.Endpoint(), session.ID, first, protocol.RollbackHistoryAndFiles)
+	if _, err := callSessionRollback(t.Context(), r.Endpoint(), confirmation, fixtureCommandKey("rollback")); err != nil {
+		t.Fatal(err)
+	}
+	if got := git("status", "--porcelain=v1", "--untracked-files=all"); got != "" {
+		t.Fatalf("rollback did not restore the original tree: %s", got)
+	}
+	if data, err := os.ReadFile(filepath.Join(source, ignored)); err != nil || string(data) != "keep" {
+		t.Fatalf("ignored file = %q, %v", data, err)
+	}
+}
 
 // A rollback that cannot be completed ends with its refusal. Its key replays that
 // refusal, and the Session can be rolled back again at once.

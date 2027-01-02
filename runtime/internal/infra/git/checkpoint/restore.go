@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -24,7 +23,7 @@ func (s *Store) Restore(ctx context.Context, sessionID string, root session.Work
 	}
 	defer release()
 	cwd := root.Path()
-	if err := s.requireBoundary(ctx, gitDir, cwd, runID); err != nil {
+	if err := s.requireBoundary(ctx, gitDir, runID); err != nil {
 		return err
 	}
 	if err := s.materializeAlternates(ctx, gitDir); err != nil {
@@ -106,10 +105,10 @@ func (s *Store) changedPaths(ctx context.Context, gitDir, from, to string) ([]st
 	if err != nil {
 		return nil, err
 	}
-	return restorePaths(output)
+	return parsePaths(output)
 }
 
-func (s *Store) requireBoundary(ctx context.Context, gitDir, cwd, runID string) error {
+func (s *Store) requireBoundary(ctx context.Context, gitDir, runID string) error {
 	present, err := repoExists(gitDir)
 	if err != nil {
 		return err
@@ -117,11 +116,12 @@ func (s *Store) requireBoundary(ctx context.Context, gitDir, cwd, runID string) 
 	if !present {
 		return ErrUnavailable
 	}
-	if err := s.git(ctx, gitDir, cwd, "rev-parse", "-q", "--verify", "refs/tags/"+tagFor(runID)); err != nil {
-		if gitExitCode(err) == 1 {
-			return ErrUnavailable
-		}
+	present, err = s.hasRevision(ctx, gitDir, "refs/tags/"+tagFor(runID))
+	if err != nil {
 		return err
+	}
+	if !present {
+		return ErrUnavailable
 	}
 	return nil
 }
@@ -131,7 +131,7 @@ func (s *Store) checkRestoreConflicts(ctx context.Context, gitDir, cwd, target s
 	if err != nil {
 		return err
 	}
-	targets, err := restorePaths(output)
+	targets, err := parsePaths(output)
 	if err != nil {
 		return err
 	}
@@ -139,7 +139,7 @@ func (s *Store) checkRestoreConflicts(ctx context.Context, gitDir, cwd, target s
 	if err != nil {
 		return err
 	}
-	paths, err := restorePaths(output)
+	paths, err := parsePaths(output)
 	if err != nil {
 		return err
 	}
@@ -206,22 +206,6 @@ func requireArchived(path string, mode fs.FileMode, archived map[string]struct{}
 	return nil
 }
 
-func restorePaths(output []byte) ([]string, error) {
-	if len(output) == 0 {
-		return nil, nil
-	}
-	if output[len(output)-1] != 0 {
-		return nil, errors.New("checkpoint: git returned an incomplete path record")
-	}
-	paths := strings.Split(string(output[:len(output)-1]), gitPathRecordSeparator)
-	for _, path := range paths {
-		if !filepath.IsLocal(path) {
-			return nil, fmt.Errorf("checkpoint: git returned non-local path %q", path)
-		}
-	}
-	return paths, nil
-}
-
 type Evidence struct{ Before, Target string }
 
 var ErrChanged = errors.New("checkpoint: workspace changed since review")
@@ -249,7 +233,7 @@ func (s *Store) Review(ctx context.Context, sessionID string, root session.Works
 	}
 	defer release()
 	cwd := root.Path()
-	if err := s.requireBoundary(ctx, gitDir, cwd, runID); err != nil {
+	if err := s.requireBoundary(ctx, gitDir, runID); err != nil {
 		return Evidence{}, err
 	}
 	return s.evidence(ctx, gitDir, cwd, runID)

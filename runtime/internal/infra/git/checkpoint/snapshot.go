@@ -1,12 +1,12 @@
 package checkpoint
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"syscall"
 
@@ -17,9 +17,8 @@ import (
 const maxCheckpointFileSize = 2 << 20
 
 const (
-	maxCheckpointPaths     = 20_000
-	maxCheckpointBytes     = 512 << 20
-	gitPathRecordSeparator = "\x00"
+	maxCheckpointPaths = 20_000
+	maxCheckpointBytes = 512 << 20
 )
 
 func (s *Store) Snapshot(ctx context.Context, sessionID string, root session.Workspace, runID string) error {
@@ -56,35 +55,22 @@ func (s *Store) archiveWorkspace(ctx context.Context, gitDir, cwd, message strin
 }
 
 func (s *Store) shouldCommit(ctx context.Context, gitDir, cwd string) (bool, error) {
-	hasHead, err := s.hasHead(ctx, gitDir)
+	hasHead, err := s.hasRevision(ctx, gitDir, "HEAD")
 	if err != nil {
 		return false, err
 	}
 	if !hasHead {
 		return true, nil
 	}
-	// `diff --cached --quiet HEAD` exits non-zero exactly when the staged tree
-	// differs from HEAD. Exit 1 means a diff; every other failure is operational
-	// and must be reported rather than disguised as a change.
-	err = s.git(ctx, gitDir, cwd, "diff", "--cached", "--quiet", "HEAD")
-	if err == nil {
-		return false, nil
+	// Git reports a difference with exit 1. Any other failure must stop the snapshot.
+	result, err := s.run(ctx, gitDir, cwd, nil, "diff", "--cached", "--quiet", "HEAD")
+	if err != nil {
+		return false, err
 	}
-	if gitExitCode(err) == 1 {
+	if result.ExitCode == 1 {
 		return true, nil
 	}
-	return false, err
-}
-
-func (s *Store) hasHead(ctx context.Context, gitDir string) (bool, error) {
-	err := s.git(ctx, gitDir, "", "rev-parse", "-q", "--verify", "HEAD")
-	if err == nil {
-		return true, nil
-	}
-	if gitExitCode(err) == 1 {
-		return false, nil
-	}
-	return false, err
+	return false, result.ExitError("diff")
 }
 
 func (s *Store) stageChanges(ctx context.Context, gitDir, cwd string) error {
@@ -100,7 +86,7 @@ func (s *Store) stageChanges(ctx context.Context, gitDir, cwd string) error {
 	if err != nil {
 		return err
 	}
-	previous, err := restorePaths(output)
+	previous, err := parsePaths(output)
 	if err != nil {
 		return err
 	}
@@ -114,16 +100,15 @@ func (s *Store) stageChanges(ctx context.Context, gitDir, cwd string) error {
 			untrack = append(untrack, path)
 		}
 	}
-	if err := s.updateIndex(ctx, gitDir, cwd,
-		[]string{"rm", "-q", "-r", "-f", "--cached", "--ignore-unmatch", "--"}, untrack); err != nil {
+	if err := s.updateIndex(ctx, gitDir, cwd, "--force-remove", untrack); err != nil {
 		return err
 	}
-	return s.updateIndex(ctx, gitDir, cwd, []string{"add", "--force", "--"}, stage)
+	return s.updateIndex(ctx, gitDir, cwd, "--add", stage)
 }
 
 func (s *Store) snapshotCandidates(ctx context.Context, cwd string) ([]byte, error) {
-	return gitInOutput(ctx, s.backend.Command, cwd,
-		"ls-files", "-z", "--cached", "--others", "--exclude-standard",
+	return s.backend.Output(ctx, cwd,
+		"ls-files", "-z", "--cached", "--others", "--deduplicate", "--exclude-standard",
 		"--exclude=node_modules/", "--exclude=.venv/", "--exclude=venv/", "--exclude=__pycache__/",
 		"--exclude=dist/", "--exclude=build/", "--exclude=target/", "--exclude=.next/", "--exclude=.DS_Store",
 		// Without the pathspec Git also emits ancestor/sibling index entries.
@@ -132,29 +117,19 @@ func (s *Store) snapshotCandidates(ctx context.Context, cwd string) ([]byte, err
 }
 
 func checkpointCandidates(ctx context.Context, cwd string, output []byte) ([]string, error) {
-	if len(output) > 0 && output[len(output)-1] != 0 {
-		return nil, errors.New("checkpoint: git ls-files returned an incomplete record")
+	if bytes.Count(output, []byte{0}) > maxCheckpointPaths {
+		return nil, fmt.Errorf("%w: more than %d selected paths", errSnapshotTooLarge, maxCheckpointPaths)
 	}
-	var stage []string
-	seen := make(map[string]struct{}, min(maxCheckpointPaths, len(output)/2))
+	paths, err := parsePaths(output)
+	if err != nil {
+		return nil, err
+	}
+	stage := paths[:0]
 	var admittedBytes int64
-	for p := range strings.SplitSeq(string(output), gitPathRecordSeparator) {
+	for _, p := range paths {
 		if err := frame.ContextError(ctx); err != nil {
 			return nil, err
 		}
-		if p == "" {
-			continue
-		}
-		if _, ok := seen[p]; ok {
-			continue
-		}
-		if len(seen) == maxCheckpointPaths {
-			return nil, fmt.Errorf("%w: more than %d selected paths", errSnapshotTooLarge, maxCheckpointPaths)
-		}
-		if !filepath.IsLocal(p) {
-			return nil, fmt.Errorf("checkpoint: git returned non-local path %q", p)
-		}
-		seen[p] = struct{}{}
 		size, admitted, err := candidateSize(cwd, p)
 		if err != nil {
 			return nil, err
@@ -188,14 +163,14 @@ func candidateSize(cwd, path string) (int64, bool, error) {
 	return info.Size(), true, nil
 }
 
-func (s *Store) updateIndex(ctx context.Context, gitDir, cwd string, prefix, paths []string) error {
-	// Update in chunks so a large change set cannot overflow the arg limit.
-	const chunk = 256
-	for i := 0; i < len(paths); i += chunk {
-		args := append(slices.Clone(prefix), paths[i:min(i+chunk, len(paths))]...)
-		if err := s.git(ctx, gitDir, cwd, args...); err != nil {
-			return err
-		}
+func (s *Store) updateIndex(ctx context.Context, gitDir, cwd, action string, paths []string) error {
+	if len(paths) == 0 {
+		return nil
 	}
-	return nil
+	input := strings.NewReader(strings.Join(paths, gitPathRecordSeparator) + gitPathRecordSeparator)
+	result, err := s.run(ctx, gitDir, cwd, input, "update-index", action, "-z", "--stdin")
+	if err != nil {
+		return err
+	}
+	return result.ExitError("update-index")
 }

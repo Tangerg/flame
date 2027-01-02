@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
+	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
@@ -45,7 +45,7 @@ func (s *Store) ensureRepo(ctx context.Context, gitDir, cwd string) error {
 	if err := s.git(ctx, stagingDir, cwd, "init", "-q"); err != nil {
 		return err
 	}
-	seed := sourceRepositorySeed{command: s.backend.Command, ctx: ctx, gitDir: stagingDir, cwd: cwd}
+	seed := sourceRepositorySeed{source: s.backend, ctx: ctx, gitDir: stagingDir, cwd: cwd}
 	if err := seed.apply(); err != nil {
 		return err
 	}
@@ -72,10 +72,10 @@ func publishRepo(stagingDir, dst string) error {
 }
 
 type sourceRepositorySeed struct {
-	command process.Executable
-	ctx     context.Context
-	gitDir  string
-	cwd     string
+	source git.Workspace
+	ctx    context.Context
+	gitDir string
+	cwd    string
 }
 
 func (s sourceRepositorySeed) apply() error {
@@ -91,10 +91,11 @@ func (s sourceRepositorySeed) apply() error {
 }
 
 func (s sourceRepositorySeed) sourceObjectStore() (string, bool, error) {
-	sourceObjects, err := gitIn(s.ctx, s.command, s.cwd, "rev-parse", "--path-format=absolute", "--git-path", "objects")
+	output, err := s.source.Output(s.ctx, s.cwd, "rev-parse", "--path-format=absolute", "--git-path", "objects")
 	if err != nil {
 		return "", false, err
 	}
+	sourceObjects := strings.TrimSuffix(string(output), "\n")
 	if sourceObjects == "" {
 		return "", false, errors.New("checkpoint: source repository returned an empty object-store path")
 	}
