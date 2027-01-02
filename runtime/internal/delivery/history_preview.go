@@ -70,14 +70,14 @@ func (h *handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposa
 	}
 	if selection.Scope != sessions.HistoryOnly {
 		intent.TargetID = review.Workspace.ID()
-		comparison, observed, err := h.comparison(ctx, intent.TargetID, protocol.CompareAll)
+		comparison, err := h.checkoutRevision(ctx, intent.TargetID)
 		if err != nil {
 			return nil, wireBoundaryError(err)
 		}
-		if observed == nil {
+		if comparison == nil {
 			return nil, protocol.ErrBoundaryInvalid
 		}
-		out.Files = &comparison
+		out.Files = comparison
 		intent.CheckoutRevision = comparison.Revision
 		intent.Evidence = review.Evidence
 	}

@@ -974,6 +974,11 @@ tracked paths whose current existence has yet to be checked. A file or folder
 that cannot be opened counts as skipped and does not stop a search or a listing
 of the files beside it.
 
+`workspaces.checkout` names the same revision as a comparison of all
+changes in the selected directory. It can report local work even when
+the patch exceeds the display limits. Staging a change and reversing
+it on disk still counts as local work.
+
 A comparison names an untracked repository inside the working tree by its
 folder, with the diff reason `repository`. Its files belong to that repository.
 A handoff of a task worktree still refuses it, because no patch can carry it.

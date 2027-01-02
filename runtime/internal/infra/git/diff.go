@@ -24,33 +24,81 @@ func privateRead(q process.WorktreeQuery, input io.Reader, args ...string) ([]by
 	return readCommandOutput(args, result, err, 0)
 }
 
-// Compare reads the working tree against the commit its checkout was observed
-// at, or against the commit that branched from the base.
+// An approval depends on the local trees alone. Neither a patch nor a
+// successful lookup of the upstream is required to identify them.
+func (w Workspace) Revision(ctx context.Context, dir, head string) (diff.Revision, error) {
+	return w.withTrees(ctx, dir, head, diff.Worktree, func(c treeComparison) (diff.Revision, error) {
+		return c.revision, nil
+	})
+}
+
+func (w Workspace) Status(ctx context.Context, dir, head string) (diff.WorktreeStatus, error) {
+	return w.withTrees(ctx, dir, head, diff.Worktree, func(c treeComparison) (diff.WorktreeStatus, error) {
+		dirty, err := c.dirty()
+		return diff.WorktreeStatus{Revision: c.revision, Dirty: dirty}, err
+	})
+}
+
 func (w Workspace) Compare(ctx context.Context, dir, head string, mode diff.Mode, budget diff.Budget) (diff.Result, error) {
+	return w.withTrees(ctx, dir, head, mode, func(c treeComparison) (diff.Result, error) {
+		return c.compare(budget)
+	})
+}
+
+// All reads of these objects must finish before Git releases the private store.
+func (w Workspace) withTrees[T any](ctx context.Context, dir, head string, mode diff.Mode, read func(treeComparison) (T, error)) (T, error) {
+	var result T
 	baseline, err := w.baseline(ctx, dir, head, mode)
 	if err != nil {
-		return diff.Result{}, err
+		return result, err
 	}
 	if err := baseline.Validate(); err != nil {
-		return diff.Result{}, err
+		return result, err
 	}
-	var result diff.Result
 	observed, err := w.Command.ObserveWorktree(ctx, dir, func(q process.WorktreeQuery) (process.Result, error) {
-		view := treeComparison{query: q, budget: budget, dir: dir}
-		value, err := view.compare(mode, baseline, head)
-		result = value
+		trees, err := captureTrees(q, dir, mode != diff.Staged)
+		if err != nil {
+			return process.Result{}, err
+		}
+		base := baseline.Commit
+		if baseline.Type == diff.BaselineEmptyTree {
+			empty, err := privateRead(q, nil, "hash-object", "-w", "-t", "tree", "--stdin")
+			if err != nil {
+				return process.Result{}, err
+			}
+			base = strings.TrimSpace(string(empty))
+			head = base
+		}
+		result, err = read(treeComparison{
+			query: q, trees: trees, head: head, base: base, mode: mode,
+			revision: diff.Revision{Baseline: baseline, IndexDigest: trees.indexDigest, TreeDigest: trees.digest()},
+		})
 		return process.Result{}, err
 	})
-	if _, err := readCommandOutput([]string{"rev-parse", "--show-toplevel"}, observed, err, 0); err != nil {
-		return diff.Result{}, err
-	}
-	return result, nil
+	_, err = readCommandOutput([]string{"rev-parse", "--show-toplevel"}, observed, err, 0)
+	return result, err
 }
 
 type treeComparison struct {
-	query  process.WorktreeQuery
-	budget diff.Budget
-	dir    string
+	query      process.WorktreeQuery
+	trees      comparedTrees
+	head, base string
+	revision   diff.Revision
+	mode       diff.Mode
+}
+
+func (c treeComparison) dirty() (bool, error) {
+	trees := c.trees
+	if len(trees.conflicts) != 0 || len(trees.repositories) != 0 || trees.index != trees.worktree {
+		return true, nil
+	}
+	// The index spans the repository, but the selected directory may not.
+	args := []string{"diff", "--quiet", "--no-ext-diff", "--no-textconv", c.head, trees.index, "--", comparedPaths}
+	result, err := c.query(nil, args...)
+	if _, err := readCommandOutput(args, result, err, 1); err != nil {
+		return false, err
+	}
+	return result.ExitCode == 1, nil
 }
 
 const comparedPaths = ":(literal)."
@@ -60,7 +108,7 @@ const comparedPaths = ":(literal)."
 // the same sides, including when staged and unstaged edits cancel out.
 type comparedTrees struct {
 	index, worktree string
-	entries         []byte
+	indexDigest     string
 	conflicts       map[string]bool
 	untracked       map[string]struct{}
 	// repositories inside the working tree are in neither tree.
@@ -75,13 +123,12 @@ func (t comparedTrees) digest() string {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(append([]string{t.worktree}, t.repositories...), "\x00"))))
 }
 
-func (c treeComparison) capture(withWorktree bool) (comparedTrees, error) {
-	q := c.query
+func captureTrees(q process.WorktreeQuery, dir string, withWorktree bool) (comparedTrees, error) {
 	entries, err := privateRead(q, nil, "ls-files", "--stage", "-z", "--", comparedPaths)
 	if err != nil {
 		return comparedTrees{}, err
 	}
-	trees := comparedTrees{entries: entries, conflicts: make(map[string]bool)}
+	trees := comparedTrees{indexDigest: fmt.Sprintf("%x", sha256.Sum256(entries)), conflicts: make(map[string]bool)}
 	var unmerged bytes.Buffer
 	for entry := range bytes.SplitSeq(entries, []byte{0}) {
 		meta, path, ok := bytes.Cut(entry, []byte{'\t'})
@@ -108,7 +155,7 @@ func (c treeComparison) capture(withWorktree bool) (comparedTrees, error) {
 	})
 	if withWorktree {
 		reads.Go(func() (err error) {
-			files, err = readUnindexedFiles(q, c.dir, comparedPaths)
+			files, err = readUnindexedFiles(q, dir, comparedPaths)
 			return err
 		})
 	}
@@ -136,39 +183,24 @@ func (c treeComparison) capture(withWorktree bool) (comparedTrees, error) {
 	return trees, err
 }
 
-func (c treeComparison) compare(mode diff.Mode, baseline diff.Baseline, head string) (diff.Result, error) {
-	result := diff.Result{Baseline: baseline}
-	q := c.query
-	trees, err := c.capture(mode != diff.Staged)
-	if err != nil {
-		return result, err
-	}
-	result.IndexDigest = fmt.Sprintf("%x", sha256.Sum256(trees.entries))
-	result.TreeDigest = trees.digest()
-	base := baseline.Commit
-	if baseline.Type == diff.BaselineEmptyTree {
-		empty, err := privateRead(q, nil, "hash-object", "-w", "-t", "tree", "--stdin")
-		if err != nil {
-			return result, err
-		}
-		base = strings.TrimSpace(string(empty))
-		head = base
-	}
-	left, right := base, trees.worktree
-	switch mode {
+func (c treeComparison) compare(budget diff.Budget) (diff.Result, error) {
+	result := diff.Result{Revision: c.revision}
+	trees := c.trees
+	left, right := c.base, trees.worktree
+	switch c.mode {
 	case diff.Unstaged:
 		left = trees.index
 	case diff.Staged:
 		right = trees.index
 	case diff.Worktree, diff.Base:
 	default:
-		return result, fmt.Errorf("git: unsupported comparison %q", mode)
+		return result, fmt.Errorf("git: unsupported comparison %q", c.mode)
 	}
 	var staged, unstaged map[string]bool
 	var data []byte
 	var reads errgroup.Group
 	reads.Go(func() (err error) {
-		staged, err = c.paths(head, trees.index)
+		staged, err = c.paths(c.head, trees.index)
 		return err
 	})
 	if trees.worktree != "" {
@@ -180,24 +212,24 @@ func (c treeComparison) compare(mode diff.Mode, baseline diff.Baseline, head str
 	reads.Go(func() (err error) {
 		args := []string{"-c", "diff." + lfsDriver + ".binary=true", "diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-abbrev", "--relative", "-M"}
 		args = append(args, changeSummaryFlags()...)
-		data, err = privateRead(q, nil, append(args, "--patch", left, right, "--", comparedPaths)...)
+		data, err = privateRead(c.query, nil, append(args, "--patch", left, right, "--", comparedPaths)...)
 		return err
 	})
 	if err := reads.Wait(); err != nil {
 		return result, err
 	}
-	if len(data) > c.budget.Bytes {
+	if len(data) > budget.Bytes {
 		return result, ErrResultTooLarge
 	}
-	summary, err := splitComparison(data, trees.untracked).comparisonFiles(c.budget.Files)
+	summary, err := splitComparison(data, trees.untracked).comparisonFiles(budget.Files)
 	if err != nil {
 		return result, err
 	}
-	result.Files, err = parseUnifiedDiff(summary, c.budget)
+	result.Files, err = parseUnifiedDiff(summary, budget)
 	if err != nil {
 		return result, err
 	}
-	if err := c.attachDigests(result.Files, summary); err != nil {
+	if err := c.attachDigests(result.Files, summary, budget.Bytes); err != nil {
 		return result, err
 	}
 	seen := make(map[string]bool)
@@ -219,7 +251,7 @@ func (c treeComparison) compare(mode diff.Mode, baseline diff.Baseline, head str
 			result.Files = append(result.Files, diff.File{Change: diff.Change{Path: path, Status: diff.StatusConflict, Staged: true, Unstaged: true}})
 		}
 	}
-	if mode == diff.Worktree {
+	if c.mode == diff.Worktree {
 		for path := range staged {
 			if !seen[path] && unstaged[path] && !trees.conflicts[path] {
 				result.Files = append(result.Files, diff.File{Change: diff.Change{Path: path, Status: diff.StatusModified, Staged: true, Unstaged: true}})
@@ -229,7 +261,7 @@ func (c treeComparison) compare(mode diff.Mode, baseline diff.Baseline, head str
 	for _, path := range trees.repositories {
 		result.Files = append(result.Files, diff.File{Change: diff.Change{Path: path, Status: diff.StatusUntracked, Repository: true, Unstaged: true}})
 	}
-	if len(result.Files) > c.budget.Files {
+	if len(result.Files) > budget.Files {
 		return result, ErrResultTooLarge
 	}
 	for _, file := range result.Files {

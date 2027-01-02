@@ -107,8 +107,17 @@ type Budget struct {
 	Bytes int
 }
 
-type Result struct {
+type Revision struct {
 	Baseline                Baseline
 	IndexDigest, TreeDigest string
-	Files                   []File
+}
+
+type WorktreeStatus struct {
+	Revision
+	Dirty bool
+}
+
+type Result struct {
+	Revision
+	Files []File
 }

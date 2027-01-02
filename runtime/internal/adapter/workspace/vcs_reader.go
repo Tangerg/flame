@@ -25,24 +25,33 @@ func (v VCS) Checkout(ctx context.Context, root string) (*workspace.Checkout, er
 	}
 	return &workspace.Checkout{
 		RepositoryID: id, Head: checkout.Head, Branch: strings.TrimPrefix(checkout.Reference, process.BranchRefPrefix),
-		Root: checkout.Root, Linked: checkout.Linked(),
+		Linked: checkout.Linked(),
 	}, nil
 }
 
-func (v VCS) Upstream(ctx context.Context, checkout workspace.Checkout) (branch, url string, err error) {
-	id, err := directoryid.Of(checkout.Root)
-	if err != nil {
-		return "", "", err
-	}
-	if id != checkout.RepositoryID {
-		return "", "", workspace.ErrChanged
-	}
-	upstream, err := v.Git.Upstream(ctx, checkout.Root, process.BranchRefPrefix+checkout.Branch, checkout.Head)
-	return upstream.Branch, upstream.URL, vcsError(err)
+func (v VCS) Revision(ctx context.Context, dir string, checkout workspace.Checkout) (*workspace.Revision, error) {
+	local, err := v.Git.Revision(ctx, dir, checkout.Head)
+	return &workspace.Revision{Checkout: checkout, Revision: local}, vcsError(err)
 }
 
-func (v VCS) Compare(ctx context.Context, root, head string, mode diff.Mode, budget diff.Budget) (diff.Result, error) {
-	result, err := v.Git.Compare(ctx, root, head, mode, budget)
+func (v VCS) Status(ctx context.Context, dir string, checkout workspace.Checkout) (*workspace.Status, error) {
+	local, err := v.Git.Status(ctx, dir, checkout.Head)
+	if err != nil {
+		return nil, vcsError(err)
+	}
+	status := &workspace.Status{Checkout: checkout, WorktreeStatus: local}
+	if checkout.Branch != "" && checkout.Head != "" {
+		upstream, err := v.Git.Upstream(ctx, dir, process.BranchRefPrefix+checkout.Branch, checkout.Head)
+		if err != nil {
+			return nil, vcsError(err)
+		}
+		status.UpstreamBranch, status.UpstreamURL = upstream.Branch, upstream.URL
+	}
+	return status, nil
+}
+
+func (v VCS) Compare(ctx context.Context, dir, head string, mode diff.Mode, budget diff.Budget) (diff.Result, error) {
+	result, err := v.Git.Compare(ctx, dir, head, mode, budget)
 	return result, vcsError(err)
 }
 

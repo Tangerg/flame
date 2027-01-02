@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -72,5 +73,59 @@ func TestWorkspaceCheckoutReportsTheSelectedGitWorktree(t *testing.T) {
 	)
 	if !errors.Is(result.Failure, protocol.ErrWorkspaceUnavailable) {
 		t.Errorf("missing workspace failure = %v, want workspace unavailable", result.Failure)
+	}
+}
+
+func TestWorkspaceCheckoutKeepsTheRevisionOfTheSelectedDirectory(t *testing.T) {
+	source, git := taskWorktreeTestRepository(t)
+	git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
+	nested := filepath.Join(source, "nested")
+	if err := os.Mkdir(nested, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cfg := testRuntimeConfig(t)
+	cfg.defaultWorkspacePath = source
+	r := poMCPOpen(t, cfg)
+	request := protocol.WorkspaceRequest{WorkspaceID: testWorkspaceID(t, r.api, nested)}
+	check := func(dirty bool) {
+		t.Helper()
+		checkout := r.must(delivery.WorkspaceCheckoutGet, request, "").(*protocol.Checkout)
+		listed := r.changes(nested, protocol.CompareAll)
+		if checkout.Dirty != dirty || (len(listed.Data) > 0) != dirty || checkout.Revision != listed.Comparison.Revision {
+			t.Fatalf("dirty=%t: checkout=%+v comparison=%+v", dirty, checkout, listed)
+		}
+	}
+
+	if err := os.WriteFile(filepath.Join(source, "outside"), []byte("another directory\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "outside")
+	check(false)
+	draft := filepath.Join(nested, "draft")
+	if err := os.WriteFile(draft, []byte("local draft\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	check(true)
+	git("add", "nested/draft")
+	check(true)
+	if err := os.Remove(draft); err != nil {
+		t.Fatal(err)
+	}
+	check(true)
+}
+
+func TestWorkspaceCheckoutDoesNotRequireADisplayablePatch(t *testing.T) {
+	source, git := taskWorktreeTestRepository(t)
+	git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
+	if err := os.WriteFile(filepath.Join(source, "data.txt"), bytes.Repeat([]byte("x\n"), 1_000_001), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := testRuntimeConfig(t)
+	cfg.defaultWorkspacePath = source
+	r := poMCPOpen(t, cfg)
+	request := protocol.WorkspaceRequest{WorkspaceID: testWorkspaceID(t, r.api, source)}
+	checkout := r.must(delivery.WorkspaceCheckoutGet, request, "").(*protocol.Checkout)
+	if checkout == nil || !checkout.Dirty || checkout.Head != git("rev-parse", "HEAD") || checkout.Revision == "" {
+		t.Fatalf("checkout with a large change = %+v", checkout)
 	}
 }

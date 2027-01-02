@@ -24,30 +24,42 @@ var rowKinds = wireVocabulary[diff.RowType, protocol.DiffRowKind]{
 }
 
 func (h *handler) comparison(ctx context.Context, directory string, mode protocol.ComparisonMode) (protocol.Comparison, *workspace.Comparison, error) {
-	var out protocol.Comparison
 	kind, ok := comparisonModes.domain(mode)
 	if !ok || directory == "" {
-		return out, nil, protocol.ErrInvalidParams
+		return protocol.Comparison{}, nil, protocol.ErrInvalidParams
 	}
-	location, err := h.WorkspaceDiscovery.Require(ctx, directory)
-	if err != nil {
-		return out, nil, wireComparisonError(err)
-	}
-	value, err := h.WorkspaceVCS.Compare(ctx, location.Path(), kind)
+	value, err := h.WorkspaceVCS.Compare(ctx, directory, kind)
 	if err != nil || value == nil {
-		return out, nil, wireComparisonError(err)
+		return protocol.Comparison{}, nil, wireComparisonError(err)
 	}
-	if _, err := h.WorkspaceDiscovery.Require(ctx, directory); err != nil {
-		return out, nil, protocol.ErrWorkspaceChanged
+	out, err := presentComparison(directory, mode, value.Checkout, value.Revision)
+	return out, value, err
+}
+
+func (h *handler) checkoutRevision(ctx context.Context, directory string) (*protocol.Comparison, error) {
+	if directory == "" {
+		return nil, protocol.ErrInvalidParams
 	}
-	out = protocol.Comparison{WorkspaceID: directory, RepositoryID: value.RepositoryID, Mode: mode, Branch: value.Branch, Head: value.Head, IndexDigest: value.IndexDigest, TreeDigest: value.TreeDigest, After: protocol.AfterWorktree, Before: protocol.BeforeHead}
+	state, err := h.WorkspaceVCS.Revision(ctx, directory)
+	if err != nil || state == nil {
+		return nil, wireComparisonError(err)
+	}
+	out, err := presentComparison(directory, protocol.CompareAll, state.Checkout, state.Revision)
+	return &out, err
+}
+
+func presentComparison(directory string, mode protocol.ComparisonMode, value workspace.Checkout, revision diff.Revision) (protocol.Comparison, error) {
+	out := protocol.Comparison{
+		WorkspaceID: directory, RepositoryID: value.RepositoryID, Mode: mode, Branch: value.Branch, Head: value.Head,
+		IndexDigest: revision.IndexDigest, TreeDigest: revision.TreeDigest, After: protocol.AfterWorktree, Before: protocol.BeforeHead,
+	}
 	if value.Head == "" {
 		out.Before = protocol.BeforeEmpty
 	}
 	switch mode {
 	case protocol.CompareBase:
 		out.Before = protocol.BeforeMergeBase
-		out.BaseCommit = value.Baseline.Commit
+		out.BaseCommit = revision.Baseline.Commit
 	case protocol.CompareUnstaged:
 		out.Before = protocol.BeforeIndex
 	case protocol.CompareStaged:
@@ -55,10 +67,10 @@ func (h *handler) comparison(ctx context.Context, directory string, mode protoco
 	}
 	encoded, err := json.Marshal(out, json.Deterministic(true))
 	if err != nil {
-		return out, nil, err
+		return out, err
 	}
 	out.Revision = protocol.ContentDigest(encoded)
-	return out, value, nil
+	return out, nil
 }
 
 func wireComparisonError(err error) error {
@@ -74,28 +86,31 @@ func (h *handler) GetWorkspaceCheckout(ctx context.Context, in protocol.Workspac
 }
 
 func (h *handler) checkout(ctx context.Context, in protocol.WorkspaceRequest) (*protocol.Checkout, error) {
-	comparison, state, err := h.comparison(ctx, in.WorkspaceID, protocol.CompareAll)
-	if err != nil || state == nil {
-		return nil, err
+	if in.WorkspaceID == "" {
+		return nil, protocol.ErrInvalidParams
 	}
-	branch, url, err := h.WorkspaceVCS.Upstream(ctx, state.Checkout)
-	if err != nil {
+	state, err := h.WorkspaceVCS.Status(ctx, in.WorkspaceID)
+	if err != nil || state == nil {
 		return nil, wireComparisonError(err)
+	}
+	comparison, err := presentComparison(in.WorkspaceID, protocol.CompareAll, state.Checkout, state.Revision)
+	if err != nil {
+		return nil, err
 	}
 	return &protocol.Checkout{
 		WorkspaceID: in.WorkspaceID, RepositoryID: state.RepositoryID, Revision: comparison.Revision,
 		Branch: state.Branch, Head: state.Head, Detached: state.Branch == "" && state.Head != "",
-		Linked: state.Linked, Dirty: len(state.Files) > 0,
-		UpstreamBranch: branch, UpstreamURL: url, ObservedAt: time.Now().UTC(),
+		Linked: state.Linked, Dirty: state.Dirty,
+		UpstreamBranch: state.UpstreamBranch, UpstreamURL: state.UpstreamURL, ObservedAt: time.Now().UTC(),
 	}, nil
 }
 
 func (h *handler) checkCheckoutRevision(ctx context.Context, workspaceID, revision string) error {
-	comparison, state, err := h.comparison(ctx, workspaceID, protocol.CompareAll)
+	comparison, err := h.checkoutRevision(ctx, workspaceID)
 	if err != nil {
 		return err
 	}
-	if state == nil || comparison.Revision != revision {
+	if comparison == nil || comparison.Revision != revision {
 		return protocol.ErrWorkspaceChanged
 	}
 	return nil

@@ -34,13 +34,13 @@ func buildReadServices(
 	if err != nil {
 		return readServices{}, fmt.Errorf("runtime: build workspace files: %w", err)
 	}
-	workspaceVCS, err := workspace.NewVCS(workspaceServices.scope, workspaceadapter.VCS{Git: workspaceServices.git})
-	if err != nil {
-		return readServices{}, fmt.Errorf("runtime: build workspace vcs: %w", err)
-	}
 	workspaceDiscovery, err := workspace.NewDiscovery(workspaceServices.scope, cfg.stores.Sessions, workspaceadapter.Resolver{})
 	if err != nil {
 		return readServices{}, fmt.Errorf("runtime: build workspace discovery: %w", err)
+	}
+	workspaceVCS, err := workspace.NewVCS(workspaceDiscovery, workspaceadapter.VCS{Git: workspaceServices.git})
+	if err != nil {
+		return readServices{}, fmt.Errorf("runtime: build workspace vcs: %w", err)
 	}
 	workspaceWatch, err := workspace.NewWatch(
 		workspaceServices.scope,
