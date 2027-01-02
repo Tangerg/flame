@@ -20,7 +20,7 @@ func (p Pending) matchItems(sessionID identity.SessionID, open map[identity.Item
 		return unsettledItems{}, err
 	}
 	matched := unsettledItems{requests: requests}
-	for _, member := range p.Continuations {
+	for _, member := range p.record.Continuations {
 		for _, ref := range member.DrainedTools {
 			item, err := drainedToolItem(open, member.RunID, ref)
 			if err != nil {

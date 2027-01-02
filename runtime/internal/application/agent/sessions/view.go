@@ -217,7 +217,7 @@ func (r *viewRead) readRequests(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if !found || len(pending.Interrupts) != record.RequiredCount {
+	if !found || pending.Len() != record.RequiredCount {
 		return fmt.Errorf("sessions: waiting run %q lacks a complete request set", root)
 	}
 	sets, err := r.coordinator.requestSets(ctx, []RequestSource{{

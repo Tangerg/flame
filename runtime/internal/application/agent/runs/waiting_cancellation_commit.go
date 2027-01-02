@@ -58,18 +58,12 @@ func (w WaitingSubtreeCancellationCommit) ParkedRuns() []run.Run {
 }
 
 func (w WaitingSubtreeCancellationCommit) ExpectedPending() Pending {
-	return w.state.partition.pending.Clone()
+	return w.state.partition.pending
 }
 
 func (w WaitingSubtreeCancellationCommit) RemainingPending() (Pending, bool) {
 	tree := w.state.partition
-	if !tree.staysWaiting() {
-		return Pending{}, false
-	}
-	pending := tree.pending
-	pending.Continuations = tree.survivingContinuations
-	pending.Interrupts = tree.survivingInterrupts
-	return pending.Clone(), true
+	return tree.remaining, tree.staysWaiting()
 }
 
 func (w WaitingSubtreeCancellationCommit) Checkpoint() ExecutorCheckpoint {
@@ -183,7 +177,7 @@ func (w *waitingCancellationValidation) canceledItemOwners() (map[identity.ItemI
 	tree := w.commit.partition
 	pending := tree.pending
 	owners := make(map[identity.ItemID]canceledItemOwner)
-	for _, request := range pending.Interrupts {
+	for _, request := range pending.record.Interrupts {
 		if id, canceled := tree.canceledMembers[request.MemberID]; canceled {
 			kind := transcript.ToolCall
 			if request.Type() == run.InterruptQuestion {
@@ -192,7 +186,7 @@ func (w *waitingCancellationValidation) canceledItemOwners() (map[identity.ItemI
 			owners[request.ItemID] = canceledItemOwner{id, kind}
 		}
 	}
-	for _, continuation := range pending.Continuations {
+	for _, continuation := range pending.record.Continuations {
 		if _, canceled := tree.canceledMembers[continuation.MemberID]; !canceled {
 			continue
 		}

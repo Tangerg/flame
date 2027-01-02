@@ -59,13 +59,10 @@ func (s *segmentPump) reduceTreeBarrier(barrier TreeInterrupted) (TreeBarrierCom
 		return TreeBarrierCommit{}, err
 	}
 
+	pending := PendingRecord{ExecutorID: s.ExecutorID, Continuations: make([]Continuation, 0, len(activeRoutes))}
 	commit := TreeBarrierCommit{
 		Checkpoint: barrier.checkpoint,
-		Pending: Pending{
-			ExecutorID:    s.ExecutorID,
-			Continuations: make([]Continuation, 0, len(activeRoutes)),
-		},
-		Events: make(TreeBoundary, 0, len(activeRoutes)),
+		Events:     make(TreeBoundary, 0, len(activeRoutes)),
 	}
 	waiting := make([]run.Run, 0, len(activeRoutes))
 	for _, route := range activeRoutes {
@@ -85,13 +82,14 @@ func (s *segmentPump) reduceTreeBarrier(barrier TreeInterrupted) (TreeBarrierCom
 			return TreeBarrierCommit{}, fmt.Errorf("park run %q: %w", route.runID, err)
 		}
 		waiting = append(waiting, *parked.commit.Run)
-		commit.Pending.Interrupts = append(commit.Pending.Interrupts, parked.interrupts...)
-		commit.Pending.Continuations = append(commit.Pending.Continuations, Continuation{
+		pending.Interrupts = append(pending.Interrupts, parked.interrupts...)
+		pending.Continuations = append(pending.Continuations, Continuation{
 			RunID: route.runID, MemberID: memberID, DrainedTools: parked.drained,
 		})
 		commit.Events = append(commit.Events, *parked.commit)
 	}
-	if err := commit.Pending.requireRoot(routes.root.runID); err != nil {
+	commit.Pending, err = NewPending(pending)
+	if err != nil {
 		return TreeBarrierCommit{}, fmt.Errorf("build pending interrupt set: %w", err)
 	}
 	return commit, validatePendingRunTree(commit.Pending, waiting)

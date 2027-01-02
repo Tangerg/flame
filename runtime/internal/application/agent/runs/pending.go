@@ -3,7 +3,6 @@ package runs
 import (
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
@@ -13,6 +12,11 @@ import (
 
 // Consumed all-or-nothing: member Runs do not own separate resume claims.
 type Pending struct {
+	record PendingRecord
+	owners map[scoperun.ProcessID]identity.RunID
+}
+
+type PendingRecord struct {
 	Version    string          `json:"-"`
 	ExecutorID string          `json:"executorId"`
 	Interrupts []OpenInterrupt `json:"interrupts"`
@@ -32,7 +36,6 @@ type memberToolCallIdentity struct {
 }
 
 type InterruptAnswer struct {
-	ItemID     identity.ItemID
 	MemberID   scoperun.ProcessID
 	WaitID     scoperun.WaitID
 	Resolution run.InterruptResolution
@@ -66,41 +69,28 @@ type DrainedTool struct {
 	SourceCallID string          `json:"sourceCallId,omitempty"`
 }
 
+// NewPending takes ownership of the record and keeps the member index
+// used to check which Run can answer each request.
+func NewPending(record PendingRecord) (Pending, error) {
+	owners, err := record.validatedMembers()
+	if err != nil {
+		return Pending{}, err
+	}
+	return Pending{record: record, owners: owners}, nil
+}
+
+func (p Pending) Version() string { return p.record.Version }
+func (p Pending) Len() int        { return len(p.record.Interrupts) }
+
+// RecordView borrows the immutable set for storage.
+func (p Pending) RecordView() PendingRecord { return p.record }
+
 func (p Pending) Root() Continuation {
-	if len(p.Continuations) == 0 {
-		return Continuation{}
-	}
-	return p.Continuations[len(p.Continuations)-1]
+	members := p.record.Continuations
+	return members[len(members)-1]
 }
 
-func (p Pending) Clone() Pending {
-	p.Interrupts = slices.Clone(p.Interrupts)
-	for index := range p.Interrupts {
-		if p.Interrupts[index].Approval != nil {
-			p.Interrupts[index].Approval = new(*p.Interrupts[index].Approval)
-		}
-	}
-	p.Continuations = slices.Clone(p.Continuations)
-	for index := range p.Continuations {
-		continuation := &p.Continuations[index]
-		continuation.DrainedTools = slices.Clone(continuation.DrainedTools)
-	}
-	return p
-}
-
-func (p Pending) Validate() error {
-	_, err := p.validatedMembers()
-	return err
-}
-
-func (p Pending) requireRoot(expectedRootRunID identity.RunID) error {
-	if p.Root().RunID != expectedRootRunID {
-		return fmt.Errorf("pending root %q does not match requested identity %q", p.Root().RunID, expectedRootRunID)
-	}
-	return nil
-}
-
-func (p Pending) validatedMembers() (map[scoperun.ProcessID]identity.RunID, error) {
+func (p PendingRecord) validatedMembers() (map[scoperun.ProcessID]identity.RunID, error) {
 	if err := validateExecutor(p.ExecutorID); err != nil {
 		return nil, fmt.Errorf("pending: %w", err)
 	}

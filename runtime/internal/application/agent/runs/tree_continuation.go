@@ -3,7 +3,6 @@ package runs
 import (
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
@@ -48,8 +47,8 @@ func treeContinuationForAnswers(
 ) (*treeContinuation, error) {
 	return newTreeContinuation(treeContinuation{
 		rootRunID:     pending.Root().RunID,
-		answered:      slices.Clone(pending.Interrupts),
-		continuations: slices.Clone(pending.Continuations),
+		answered:      pending.record.Interrupts,
+		continuations: pending.record.Continuations,
 		runs:          parkedRunsByID(parked),
 		items:         itemsByID,
 	})

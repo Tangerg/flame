@@ -101,7 +101,7 @@ func (c *QueryCoordinator) requestSets(ctx context.Context, sources []RequestSou
 			}
 			set.Requests = requests
 			set.Root.RequiredCount = len(requests)
-			set.Root.RequestVersion = pending.Version
+			set.Root.RequestVersion = pending.Version()
 		}
 		sets[s.Root.ID()] = set
 	}

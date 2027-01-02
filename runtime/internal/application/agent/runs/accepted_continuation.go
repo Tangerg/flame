@@ -3,7 +3,6 @@ package runs
 import (
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -34,15 +33,12 @@ func (a AcceptedContinuation) Validate() error {
 	if err := a.SessionID.Validate(); err != nil {
 		return fmt.Errorf("accepted continuation session: %w", err)
 	}
-	if err := a.Pending.Validate(); err != nil {
-		return fmt.Errorf("accepted continuation pending: %w", err)
-	}
-	if len(a.Segments) != len(a.Pending.Continuations) {
+	if len(a.Segments) == 0 || len(a.Segments) != len(a.Pending.record.Continuations) {
 		return errors.New("accepted continuation segment set differs from its members")
 	}
 	seen := make(map[identity.SegmentID]bool, len(a.Segments))
 	for index, segment := range a.Segments {
-		if segment.RunID != a.Pending.Continuations[index].RunID {
+		if segment.RunID != a.Pending.record.Continuations[index].RunID {
 			return errors.New("accepted continuation segment order differs from its members")
 		}
 		if err := segment.SegmentID.Validate(); err != nil {
@@ -57,9 +53,3 @@ func (a AcceptedContinuation) Validate() error {
 }
 
 func (a AcceptedContinuation) RootRunID() identity.RunID { return a.Pending.Root().RunID }
-
-func (a AcceptedContinuation) Clone() AcceptedContinuation {
-	a.Pending = a.Pending.Clone()
-	a.Segments = slices.Clone(a.Segments)
-	return a
-}

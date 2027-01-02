@@ -30,7 +30,7 @@ func (s *acceptedContinuationStore) saveContinuation(ctx context.Context, record
 		_, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO accepted_continuations
 		  (session_id, pending, segments, input_item_id, canceled_run_id)
 		  VALUES (?, ?, ?, ?, NULLIF(?, ''))`,
-			record.SessionID, pendingSet.Of(record.Pending), acceptedSegments.Of(record.Segments), record.InputItemID, record.CanceledRunID)
+			record.SessionID, pendingSet.Of(record.Pending.RecordView()), acceptedSegments.Of(record.Segments), record.InputItemID, record.CanceledRunID)
 		if err != nil {
 			return fmt.Errorf("persistence: put accepted continuation: %w", err)
 		}
@@ -69,9 +69,14 @@ func (s *acceptedContinuationStore) continuationRecords(ctx context.Context, fil
 		var records []acceptedContinuationRecord
 		for rows.Next() {
 			var record acceptedContinuationRecord
-			if err := rows.Scan(&record.SessionID, pendingSet.Into(&record.Pending), acceptedSegments.Into(&record.Segments),
+			var pending runs.PendingRecord
+			if err := rows.Scan(&record.SessionID, pendingSet.Into(&pending), acceptedSegments.Into(&record.Segments),
 				&record.InputItemID, &record.CanceledRunID); err != nil {
 				return nil, fmt.Errorf("persistence: scan accepted continuation: %w", err)
+			}
+			record.Pending, err = runs.NewPending(pending)
+			if err != nil {
+				return nil, fmt.Errorf("persistence: accepted continuation: %w", err)
 			}
 			records = append(records, record)
 		}

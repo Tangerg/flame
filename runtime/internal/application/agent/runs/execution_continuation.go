@@ -70,9 +70,6 @@ func executionContinuationFromPending(
 	parked []run.Run,
 	sess session.Session,
 ) (ExecutionContinuation, error) {
-	if err := pending.Validate(); err != nil {
-		return ExecutionContinuation{}, err
-	}
 	byID := parkedRunsByID(parked)
 	members, err := executionMembersFromPending(pending, byID)
 	if err != nil {
@@ -80,7 +77,7 @@ func executionContinuationFromPending(
 	}
 	root := byID[pending.Root().RunID]
 	return NewExecutionContinuation(ExecutionContinuation{
-		Session: sess, ExecutorID: pending.ExecutorID,
+		Session: sess, ExecutorID: pending.record.ExecutorID,
 		Members: members, Checkpoint: checkpoint,
 		Capabilities:      root.Capabilities(),
 		GoalIncarnationID: root.GoalIncarnationID(),
@@ -88,8 +85,8 @@ func executionContinuationFromPending(
 }
 
 func executionMembersFromPending(pending Pending, runs map[identity.RunID]run.Run) ([]ExecutionMember, error) {
-	members := make([]ExecutionMember, len(pending.Continuations))
-	for index, continuation := range pending.Continuations {
+	members := make([]ExecutionMember, len(pending.record.Continuations))
+	for index, continuation := range pending.record.Continuations {
 		value, found := runs[continuation.RunID]
 		if !found {
 			return nil, fmt.Errorf("runs: execution member run %q is not parked", continuation.RunID)

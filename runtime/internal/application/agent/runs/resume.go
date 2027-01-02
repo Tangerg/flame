@@ -13,7 +13,6 @@ import (
 )
 
 func (c *Coordinator) Resume(ctx context.Context, cmd ResumeCommand) error {
-	cmd = cmd.clone()
 	if cmd.Acceptance != nil {
 		if err := cmd.Acceptance.Validate(); err != nil {
 			return fmt.Errorf("%w: %w", ErrInvalidInterruptResponse, err)
@@ -56,7 +55,7 @@ func (c *Coordinator) readParkedTree(ctx context.Context, cmd ResumeCommand) (pa
 	if !found {
 		return parkedTree{}, ErrInterruptNotOpen
 	}
-	if pending.Version == "" || pending.Version != cmd.SetVersion {
+	if pending.Version() == "" || pending.Version() != cmd.SetVersion {
 		return parkedTree{}, ErrAnswerSetChanged
 	}
 	items, err := pending.readItems(ctx, c.items)
@@ -93,24 +92,12 @@ func (c *Coordinator) prepareResume(ctx context.Context, sess session.Session, p
 		}
 		input = &value
 	}
-	sessionID, pending := sess.ID(), parked.pending
-	acceptance, err := c.prepareResumeAcceptance(ctx, sess.Workspace().ID(), segmentID, parked, cmd)
+	pending := parked.pending
+	acceptance, answers, err := c.prepareResumeAcceptance(ctx, sess.Workspace().ID(), segmentID, parked, cmd)
 	if err != nil {
 		return preparedResume{}, err
 	}
-	for _, change := range acceptance.itemChanges {
-		item := change.State()
-		parked.items[item.ID()] = item
-	}
-	answers, err := pending.settledAnswers(sessionID, parked.items)
-	if err != nil {
-		return preparedResume{}, fmt.Errorf("runs: prepare resume acceptance: %w", err)
-	}
-	rootContinuation := pending.Root()
-	if rootContinuation.RunID.IsZero() {
-		return preparedResume{}, errors.New("runs: pending interrupt set has no root continuation")
-	}
-	checkpoint, err := c.checkpoints.LoadCheckpoint(ctx, rootContinuation.RunID)
+	checkpoint, err := c.checkpoints.LoadCheckpoint(ctx, pending.Root().RunID)
 	if err != nil {
 		return preparedResume{}, err
 	}

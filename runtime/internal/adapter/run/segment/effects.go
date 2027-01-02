@@ -33,7 +33,7 @@ type commandAcceptanceStore interface {
 type InterruptStore interface {
 	Accept(context.Context, runs.ResumeAcceptance) error
 	Open(ctx context.Context, p runs.Pending) error
-	Consume(ctx context.Context, rootRunID identity.RunID) (runs.Pending, bool, error)
+	Consume(ctx context.Context, expected runs.Pending) (bool, error)
 }
 
 type TranscriptStore interface {

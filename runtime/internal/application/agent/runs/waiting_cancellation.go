@@ -44,8 +44,8 @@ func (p waitingCancellationPlan) matchSubtree(prepared PreparedWaitingSubtreeCan
 	if !maps.Equal(prepared.CanceledMembers, p.canceledMembers) {
 		return fmt.Errorf("runs: executor's canceled members differ from the subtree of run %q", p.target.ID())
 	}
-	expected := make(map[scoperun.WaitID]OpenInterrupt, len(p.survivingInterrupts))
-	for _, request := range p.survivingInterrupts {
+	expected := make(map[scoperun.WaitID]OpenInterrupt, p.remaining.Len())
+	for _, request := range p.remaining.record.Interrupts {
 		expected[request.WaitID] = request
 	}
 	for _, boundary := range prepared.PendingInterruptions {

@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"strconv"
 	"strings"
 	"time"
@@ -208,16 +207,6 @@ type ResumeCommand struct {
 	Acceptance         *CommandIdentity
 	Input              []transcript.ContentBlock
 	CallerCapabilities run.Capabilities
-}
-
-func (r ResumeCommand) clone() ResumeCommand {
-	if r.Acceptance != nil {
-		r.Acceptance = new(*r.Acceptance)
-	}
-	r.Responses = maps.Clone(r.Responses)
-	r.Input = transcript.CloneContent(r.Input)
-	r.CallerCapabilities = r.CallerCapabilities.Clone()
-	return r
 }
 
 type ResumeInput struct {

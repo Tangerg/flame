@@ -29,11 +29,8 @@ func (a AcceptedSubtreeCancellation) Validate() error {
 	if err := a.SessionID.Validate(); err != nil {
 		return fmt.Errorf("accepted subtree cancellation session: %w", err)
 	}
-	if err := a.Pending.Validate(); err != nil {
-		return fmt.Errorf("accepted subtree cancellation source: %w", err)
-	}
-	members := make(map[identity.RunID]struct{}, len(a.Pending.Continuations))
-	for _, continuation := range a.Pending.Continuations {
+	members := make(map[identity.RunID]struct{}, len(a.Pending.record.Continuations))
+	for _, continuation := range a.Pending.record.Continuations {
 		members[continuation.RunID] = struct{}{}
 	}
 	if _, found := members[a.TargetRunID]; !found || a.TargetRunID == a.RootRunID() {

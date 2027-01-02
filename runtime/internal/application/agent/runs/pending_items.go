@@ -17,15 +17,11 @@ type OpenRequest struct {
 }
 
 func (p Pending) requestItems(sessionID identity.SessionID, items map[identity.ItemID]transcript.Item) ([]transcript.Item, error) {
-	members, err := p.validatedMembers()
-	if err != nil {
-		return nil, err
-	}
-	ordered := make([]transcript.Item, len(p.Interrupts))
-	for i, open := range p.Interrupts {
+	ordered := make([]transcript.Item, len(p.record.Interrupts))
+	for i, open := range p.record.Interrupts {
 		item, found := items[open.ItemID]
-		if !found || item.ID() != open.ItemID || item.SessionID() != sessionID || item.RunID() != members[open.MemberID] {
-			return nil, fmt.Errorf("interrupt item %q does not belong to run %q in session %q", open.ItemID, members[open.MemberID], sessionID)
+		if !found || item.ID() != open.ItemID || item.SessionID() != sessionID || item.RunID() != p.owners[open.MemberID] {
+			return nil, fmt.Errorf("interrupt item %q does not belong to run %q in session %q", open.ItemID, p.owners[open.MemberID], sessionID)
 		}
 		ordered[i] = item
 	}
@@ -52,7 +48,7 @@ func (p Pending) openItems(sessionID identity.SessionID, items map[identity.Item
 		return nil, err
 	}
 	for i, item := range ordered {
-		if err := p.Interrupts[i].checkOpen(item); err != nil {
+		if err := p.record.Interrupts[i].checkOpen(item); err != nil {
 			return nil, fmt.Errorf("interrupt item %q: %w", item.ID(), err)
 		}
 	}
@@ -67,7 +63,7 @@ func (p Pending) OpenRequests(sessionID identity.SessionID, items map[identity.I
 	requests := make([]OpenRequest, len(ordered))
 	for i, item := range ordered {
 		requests[i].Item = item
-		if a := p.Interrupts[i].Approval; a != nil {
+		if a := p.record.Interrupts[i].Approval; a != nil {
 			prompt, err := a.promptFor(item)
 			if err != nil {
 				return nil, err
@@ -91,7 +87,7 @@ func drainedToolItem(
 }
 
 func (p Pending) AppendRequestItemIDs(ids []identity.ItemID) []identity.ItemID {
-	for _, open := range p.Interrupts {
+	for _, open := range p.record.Interrupts {
 		ids = append(ids, open.ItemID)
 	}
 	return ids
@@ -100,8 +96,8 @@ func (p Pending) AppendRequestItemIDs(ids []identity.ItemID) []identity.ItemID {
 // An accepted continuation can refer to already answered Items. Read the
 // original set by ID, independently of the current open requests.
 func (p Pending) readItems(ctx context.Context, source ItemProjection) (map[identity.ItemID]transcript.Item, error) {
-	ids := p.AppendRequestItemIDs(make([]identity.ItemID, 0, len(p.Interrupts)))
-	for _, continuation := range p.Continuations {
+	ids := p.AppendRequestItemIDs(make([]identity.ItemID, 0, len(p.record.Interrupts)))
+	for _, continuation := range p.record.Continuations {
 		for _, drained := range continuation.DrainedTools {
 			ids = append(ids, drained.ItemID)
 		}

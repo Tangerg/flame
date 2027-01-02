@@ -16,7 +16,7 @@ import (
 )
 
 var (
-	pendingSet        = sqljson.New[runs.Pending]("pending")
+	pendingSet        = sqljson.New[runs.PendingRecord]("pending")
 	previewedProposal = sqljson.New[runs.ApprovalPreview]("proposal")
 )
 
@@ -27,36 +27,28 @@ func newInterruptStore(db *database) *InterruptStore {
 }
 
 func (s *InterruptStore) Open(ctx context.Context, pending runs.Pending) error {
-	if err := pending.Validate(); err != nil {
-		return err
-	}
-	stored, root := pendingSet.Of(pending), pending.Root()
+	root := pending.Root()
 	return s.db.write(ctx, func(ctx context.Context) error {
-		db := s.db.connection(ctx)
-		var foreign sql.NullString
-		err := db.QueryRowContext(ctx, `SELECT (
-			SELECT c.value ->> 'runId' FROM json_each(?2, '$.continuations') AS c
-			WHERE NOT EXISTS (
-				SELECT 1 FROM runs AS member WHERE member.run_id = (c.value ->> 'runId')
-				  AND member.session_id = root.session_id
-				  AND member.root_run_id = root.run_id
-			) LIMIT 1
-		) FROM runs AS root WHERE root.run_id = ?1 AND root.parent_run_id IS NULL`, root.RunID, stored).Scan(&foreign)
-		if errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("%w: pending root run %q is not a root run", transcript.ErrIdentityConflict, root.RunID)
-		}
-		if err != nil {
-			return fmt.Errorf("persistence: inspect pending tree: %w", err)
-		}
-		if foreign.Valid {
-			return fmt.Errorf("%w: pending continuation %q is not a run of its tree", transcript.ErrIdentityConflict, foreign.String)
-		}
-		_, err = db.ExecContext(ctx, `INSERT INTO interrupts(pending) VALUES (?)`, stored)
+		result, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO interrupts(pending)
+			SELECT ?2 FROM runs AS root
+			WHERE root.run_id = ?1 AND root.parent_run_id IS NULL AND NOT EXISTS (
+				SELECT 1 FROM json_each(?2, '$.continuations') AS c
+				LEFT JOIN runs AS member ON member.run_id = (c.value ->> 'runId')
+					AND member.session_id = root.session_id AND member.root_run_id = root.run_id
+				WHERE member.run_id IS NULL
+			)`, root.RunID, pendingSet.Of(pending.RecordView()))
 		if isUniqueViolation(err) {
-			return fmt.Errorf("%w: pending root run %q or executor root %q is already claimed", transcript.ErrIdentityConflict, root.RunID, root.MemberID)
+			return fmt.Errorf("%w: pending root run %q is already claimed", transcript.ErrIdentityConflict, root.RunID)
 		}
 		if err != nil {
 			return fmt.Errorf("persistence: open interrupt: %w", err)
+		}
+		inserted, err := rowsAffected(result)
+		if err != nil {
+			return err
+		}
+		if !inserted {
+			return fmt.Errorf("%w: pending continuations must belong to root run %q", transcript.ErrIdentityConflict, root.RunID)
 		}
 		return nil
 	})
@@ -71,13 +63,16 @@ func (s *InterruptStore) Get(ctx context.Context, rootID identity.RunID) (runs.P
 	})
 }
 
-// Decoding inside DELETE ... RETURNING keeps an unreadable claim available for recovery.
-func (s *InterruptStore) Consume(ctx context.Context, rootID identity.RunID) (runs.Pending, bool, error) {
-	return scopedPair(ctx, s.db.write, func(ctx context.Context) (runs.Pending, bool, error) {
-		if err := validateResource("consume interrupt", rootID); err != nil {
-			return runs.Pending{}, false, err
+// Deleting by version consumes exactly the request set prepared under
+// Run admission, just as accepting its answers does.
+func (s *InterruptStore) Consume(ctx context.Context, expected runs.Pending) (bool, error) {
+	return scopedValue(ctx, s.db.write, func(ctx context.Context) (bool, error) {
+		result, err := s.db.connection(ctx).ExecContext(ctx,
+			"DELETE FROM interrupts WHERE root_run_id=? AND version=?", expected.Root().RunID, expected.Version())
+		if err != nil {
+			return false, err
 		}
-		return optionalPending(s.db.connection(ctx).QueryRowContext(ctx, `DELETE FROM interrupts WHERE root_run_id = ? RETURNING pending,version`, rootID))
+		return rowsAffected(result)
 	})
 }
 
@@ -90,14 +85,11 @@ func optionalPending(row scanRow) (runs.Pending, bool, error) {
 }
 
 func scanPending(row scanRow) (runs.Pending, error) {
-	var pending runs.Pending
-	if err := row.Scan(pendingSet.Into(&pending), &pending.Version); err != nil {
+	var record runs.PendingRecord
+	if err := row.Scan(pendingSet.Into(&record), &record.Version); err != nil {
 		return runs.Pending{}, fmt.Errorf("persistence: read pending: %w", err)
 	}
-	if err := pending.Validate(); err != nil {
-		return runs.Pending{}, fmt.Errorf("persistence: read pending: %w", err)
-	}
-	return pending, nil
+	return runs.NewPending(record)
 }
 
 func (s *InterruptStore) RequestSources(ctx context.Context, ids []identity.RunID) ([]sessions.RequestSource, error) {
@@ -112,14 +104,20 @@ func (s *InterruptStore) RequestSources(ctx context.Context, ids []identity.RunI
 		FROM runs r JOIN sessions s ON s.id=r.session_id `+runReadJoins+`
 		WHERE r.run_id IN (SELECT value FROM json_each(?))`, []any{keys}, func(row scanRow) error {
 			var source sessions.RequestSource
+			var record *runs.PendingRecord
 			var version string
-			root, err := scanRunRow(row, requirePendingSet, &source.HistoryID, &source.WorkspaceID, pendingSet.OrNull().Into(&source.Pending), &version)
+			root, err := scanRunRow(row, requirePendingSet, &source.HistoryID, &source.WorkspaceID, pendingSet.OrNull().Into(&record), &version)
 			if err != nil {
 				return err
 			}
 			source.Root = root
-			if source.Pending != nil {
-				source.Pending.Version = version
+			if record != nil {
+				record.Version = version
+				pending, err := runs.NewPending(*record)
+				if err != nil {
+					return err
+				}
+				source.Pending = &pending
 			}
 			sources = append(sources, source)
 			return nil
@@ -199,11 +197,11 @@ func (s *InterruptStore) SavePreview(ctx context.Context, value runs.ApprovalPre
 		if err != nil {
 			return fmt.Errorf("persistence: store approval preview: %w", err)
 		}
-		count, err := result.RowsAffected()
+		saved, err := rowsAffected(result)
 		if err != nil {
 			return err
 		}
-		if count == 0 {
+		if !saved {
 			return runs.ErrInterruptNotOpen
 		}
 		return nil
@@ -250,15 +248,15 @@ func (s *InterruptStore) Accept(ctx context.Context, acceptance runs.ResumeAccep
 		}
 		result, err := db.ExecContext(ctx, `DELETE FROM interrupts WHERE root_run_id=? AND version=? AND EXISTS(
             SELECT 1 FROM runs r JOIN sessions s ON s.id=r.session_id
-            WHERE r.run_id=interrupts.root_run_id AND s.id=? AND s.history_id=?)`, pending.Root().RunID, pending.Version, acceptance.SessionID(), acceptance.HistoryID())
+            WHERE r.run_id=interrupts.root_run_id AND s.id=? AND s.history_id=?)`, pending.Root().RunID, pending.Version(), acceptance.SessionID(), acceptance.HistoryID())
 		if err != nil {
 			return err
 		}
-		count, err := result.RowsAffected()
+		accepted, err := rowsAffected(result)
 		if err != nil {
 			return err
 		}
-		if count != 1 {
+		if !accepted {
 			return runs.ErrAnswerSetChanged
 		}
 		return nil

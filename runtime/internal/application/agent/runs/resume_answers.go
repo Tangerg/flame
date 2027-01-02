@@ -24,6 +24,11 @@ func (request OpenRequest) resolve(resolution run.InterruptResolution, stamp tra
 	return request.Item.AnswerQuestion(*answer, stamp)
 }
 
+func (o OpenInterrupt) answer(resolution run.InterruptResolution, approval *ApprovalPrompt) InterruptAnswer {
+	return InterruptAnswer{MemberID: o.MemberID, WaitID: o.WaitID, Resolution: resolution, Approval: approval}
+}
+
+// Recovery has the committed Items even when the original command is gone.
 func (p Pending) settledAnswers(sessionID identity.SessionID, items map[identity.ItemID]transcript.Item) ([]InterruptAnswer, error) {
 	ordered, err := p.requestItems(sessionID, items)
 	if err != nil {
@@ -31,7 +36,7 @@ func (p Pending) settledAnswers(sessionID identity.SessionID, items map[identity
 	}
 	answers := make([]InterruptAnswer, len(ordered))
 	for i, item := range ordered {
-		open := p.Interrupts[i]
+		open := p.record.Interrupts[i]
 		resolution, err := settledItemResolution(item)
 		if err != nil {
 			return nil, fmt.Errorf("runs: accepted continuation item %q: %w", item.ID(), err)
@@ -39,15 +44,15 @@ func (p Pending) settledAnswers(sessionID identity.SessionID, items map[identity
 		if resolution.Type() != open.Type() {
 			return nil, fmt.Errorf("runs: accepted continuation item %q has a resolution of another kind", item.ID())
 		}
-		answer := InterruptAnswer{ItemID: item.ID(), MemberID: open.MemberID, WaitID: open.WaitID, Resolution: resolution}
+		var approval *ApprovalPrompt
 		if open.Approval != nil {
 			prompt, err := open.Approval.promptFor(item)
 			if err != nil {
 				return nil, err
 			}
-			answer.Approval = &prompt
+			approval = &prompt
 		}
-		answers[i] = answer
+		answers[i] = open.answer(resolution, approval)
 	}
 	return answers, nil
 }

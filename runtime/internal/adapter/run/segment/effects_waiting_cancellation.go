@@ -60,19 +60,12 @@ func (e *Effects) claimWaitingCancellation(
 	ctx context.Context,
 	commit runs.WaitingSubtreeCancellationCommit,
 ) error {
-	pending, found, err := e.interrupts.Consume(ctx, commit.RootRunID())
+	claimed, err := e.interrupts.Consume(ctx, commit.ExpectedPending())
 	if err != nil {
 		return fmt.Errorf("segment: claim waiting cancellation interrupt for root run %q: %w", commit.RootRunID(), err)
 	}
-	if !found {
-		return fmt.Errorf("%w: waiting cancellation interrupt for root run %q is no longer open", run.ErrSessionBusy, commit.RootRunID())
-	}
-	if !pending.Equal(commit.ExpectedPending()) {
-		return fmt.Errorf(
-			"%w: waiting cancellation interrupt for root run %q changed after preparation",
-			run.ErrSessionBusy,
-			commit.RootRunID(),
-		)
+	if !claimed {
+		return fmt.Errorf("%w: waiting cancellation interrupt for root run %q changed after preparation", run.ErrSessionBusy, commit.RootRunID())
 	}
 	return nil
 }

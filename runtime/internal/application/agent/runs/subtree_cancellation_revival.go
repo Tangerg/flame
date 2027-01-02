@@ -57,7 +57,7 @@ func (c *Cancellations) reviveAcceptedSubtreeCancellation(ctx context.Context, a
 		return err
 	}
 	if revival.root.State().IsTerminal() {
-		ref := ExecutorRef{SessionID: revival.accepted.SessionID, ExecutorID: revival.accepted.Pending.ExecutorID}
+		ref := ExecutorRef{SessionID: revival.accepted.SessionID, ExecutorID: revival.accepted.Pending.record.ExecutorID}
 		if err := c.releaseExecutor(ctx, ref); err != nil {
 			return err
 		}
@@ -174,7 +174,7 @@ func (c *Cancellations) reviveRunningSubtreeCancellation(
 	}
 	members := parkedRunsByID(revival.tree)
 	var running []Continuation
-	for _, member := range accepted.Pending.Continuations {
+	for _, member := range accepted.Pending.record.Continuations {
 		if current, found := members[member.RunID]; found && current.State() == run.Running {
 			running = append(running, member)
 		}

@@ -306,6 +306,10 @@ the same open request and Item.
   the Segment commits may the writer deliver the prepared answers.
   Startup attaches the observer before committing. A failed opening detaches
   it before returning the Session. After commit the event pump owns it.
+  A [pending set](../internal/application/agent/runs/pending.go) binds
+  each request to its Run at construction. Answering and canceling a
+  subtree both consume the exact stored version. Remaining requests form
+  a new set with its own version.
   Subtree cancellation closes the calls made inside that path.
   The surviving parent still receives its own delegate result.
   The [build identity](../internal/bootstrap/build_identity.go)

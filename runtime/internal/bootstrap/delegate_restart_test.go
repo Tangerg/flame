@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	json "encoding/json/v2"
+	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -342,6 +343,10 @@ func TestProtocolCancelsOneWaitingSiblingAndAnswersTheOther(t *testing.T) {
 		t.Fatal(err)
 	}
 	survivor := awaitSurvivingSibling(t, ctx, api, started.RunID, canceledRunID)
+	stale := replyTo(pending.Data[1], "Yes")
+	if _, err := api.command[*protocol.Responded](ctx, "runs.respond", stale); !errors.Is(err, protocol.ErrConditionStale) {
+		t.Fatalf("answer to surviving question using old request set = %v, want stale condition", err)
+	}
 	_, resumed, err := api.respondObserved(ctx, replyTo(survivor, "Yes"))
 	if err != nil {
 		t.Fatal(err)

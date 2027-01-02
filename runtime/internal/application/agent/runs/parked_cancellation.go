@@ -63,7 +63,7 @@ func (c *Cancellations) endParkedTree(ctx context.Context, values []run.Run, pen
 		return err
 	}
 	change.publish(c.segments.publications.invalidations)
-	ref := ExecutorRef{SessionID: tree.root.SessionID(), ExecutorID: pending.ExecutorID}
+	ref := ExecutorRef{SessionID: tree.root.SessionID(), ExecutorID: pending.record.ExecutorID}
 	if err := c.releaseExecutor(ctx, ref); err != nil {
 		slog.ErrorContext(ctx, "runs: ended tree keeps its executor", telemetry.RunID(tree.root.ID()), telemetry.Error(err))
 	}

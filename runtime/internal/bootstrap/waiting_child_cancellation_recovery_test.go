@@ -202,12 +202,13 @@ func TestWaitingChildCancellationRecoveryHelper(t *testing.T) {
 	ctx := t.Context()
 	marker.RootID, marker.ChildID = startWaitingChild(t, ctx, api, home)
 	pending, found, err := stores.Interrupts.Get(ctx, testsupport.MustRunID(marker.RootID))
-	if err != nil || !found || len(pending.Interrupts) != 1 {
+	if err != nil || !found || pending.Len() != 1 {
 		t.Fatalf("open interrupts = %+v, %v; want the original question of the child", pending, err)
 	}
-	marker.ChildMember = pending.Interrupts[0].MemberID
+	record := pending.RecordView()
+	marker.ChildMember = record.Interrupts[0].MemberID
 	var storedChild string
-	for _, member := range pending.Continuations {
+	for _, member := range record.Continuations {
 		if member.MemberID == marker.ChildMember {
 			storedChild = member.RunID.String()
 			break

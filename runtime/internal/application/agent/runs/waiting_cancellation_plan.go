@@ -20,10 +20,10 @@ type waitingCancellationTree struct {
 	canceledMembers        map[scoperun.ProcessID]identity.RunID
 	survivingRuns          map[identity.RunID]run.Run
 	survivingContinuations []Continuation
-	survivingInterrupts    []OpenInterrupt
+	remaining              Pending
 }
 
-func (t waitingCancellationTree) staysWaiting() bool { return len(t.survivingInterrupts) > 0 }
+func (t waitingCancellationTree) staysWaiting() bool { return t.remaining.Len() > 0 }
 
 type waitingCancellationPlan struct {
 	waitingCancellationTree
@@ -59,7 +59,6 @@ func (c *Cancellations) planWaitingChildCancellation(ctx context.Context, runID 
 }
 
 func partitionWaitingCancellation(targetID identity.RunID, values []run.Run, pending Pending) (waitingCancellationPlan, error) {
-	pending = pending.Clone()
 	tree, err := pending.parkedTree(values)
 	if err != nil {
 		return waitingCancellationPlan{}, fmt.Errorf("runs: waiting root %q: %w", pending.Root().RunID, err)
@@ -77,7 +76,7 @@ func partitionWaitingCancellation(targetID identity.RunID, values []run.Run, pen
 		partition.targetSubtree = append(partition.targetSubtree, partition.survivingRuns[id])
 		delete(partition.survivingRuns, id)
 	}
-	for _, member := range pending.Continuations {
+	for _, member := range pending.record.Continuations {
 		if _, survives := partition.survivingRuns[member.RunID]; !survives {
 			partition.canceledMembers[member.MemberID] = member.RunID
 			continue
@@ -90,9 +89,20 @@ func partitionWaitingCancellation(targetID identity.RunID, values []run.Run, pen
 		}
 		partition.survivingContinuations = append(partition.survivingContinuations, member)
 	}
-	for _, request := range pending.Interrupts {
+	var remaining []OpenInterrupt
+	for _, request := range pending.record.Interrupts {
 		if _, canceled := partition.canceledMembers[request.MemberID]; !canceled {
-			partition.survivingInterrupts = append(partition.survivingInterrupts, request)
+			remaining = append(remaining, request)
+		}
+	}
+	if len(remaining) > 0 {
+		partition.remaining, err = NewPending(PendingRecord{
+			ExecutorID:    pending.record.ExecutorID,
+			Continuations: partition.survivingContinuations,
+			Interrupts:    remaining,
+		})
+		if err != nil {
+			return waitingCancellationPlan{}, err
 		}
 	}
 	return waitingCancellationPlan{waitingCancellationTree: partition}, nil
