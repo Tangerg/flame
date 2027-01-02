@@ -36,7 +36,7 @@ func (w Workspace) IgnoredChildren(ctx context.Context, dir string, names []stri
 	// explicitly so only the named child or its tracked descendants count.
 	ignored := make(map[string]bool)
 	result, err := w.Command.ObserveWorktree(ctx, dir, func(query process.WorktreeQuery) (process.Result, error) {
-		result, err := query(strings.NewReader(input.String()), "check-ignore", "--no-index", "--stdin", "-z")
+		result, err := query.Run(strings.NewReader(input.String()), "check-ignore", "--no-index", "--stdin", "-z")
 		if err != nil || result.ExitCode != 0 {
 			return result, err
 		}
@@ -57,7 +57,7 @@ func (w Workspace) IgnoredChildren(ctx context.Context, dir string, names []stri
 		const batchSize = 256
 		for batch := range slices.Chunk(candidates, batchSize) {
 			args := append([]string{"--literal-pathspecs", "ls-files", "--cached", "-z", "--"}, batch...)
-			tracked, err := query(nil, args...)
+			tracked, err := query.Run(nil, args...)
 			output, err := readCommandOutput([]string{"ls-files"}, tracked, err, 0)
 			if err != nil {
 				return process.Result{}, err

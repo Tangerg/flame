@@ -20,7 +20,7 @@ import (
 var ErrNoBase = errors.New("git: cannot resolve base branch")
 
 func privateRead(q process.WorktreeQuery, input io.Reader, args ...string) ([]byte, error) {
-	result, err := q(input, args...)
+	result, err := q.Run(input, args...)
 	return readCommandOutput(args, result, err, 0)
 }
 
@@ -94,7 +94,7 @@ func (c treeComparison) dirty() (bool, error) {
 	}
 	// The index spans the repository, but the selected directory may not.
 	args := []string{"diff", "--quiet", "--no-ext-diff", "--no-textconv", c.head, trees.index, "--", comparedPaths}
-	result, err := c.query(nil, args...)
+	result, err := c.query.Run(nil, args...)
 	if _, err := readCommandOutput(args, result, err, 1); err != nil {
 		return false, err
 	}

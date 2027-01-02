@@ -65,7 +65,7 @@ func (r WorktreeRefs) WithHead(ctx context.Context, git Executable, directory, e
 		command.Stdin = input
 		// The native write keeps its protection even if its parent exits.
 		command.ExtraFiles = leases
-		return git.run(ctx, command)
+		return git.run(ctx, command, nil)
 	})
 }
 

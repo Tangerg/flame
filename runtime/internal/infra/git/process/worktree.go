@@ -24,11 +24,11 @@ const OutsideWorktree = "false\n"
 // Without a checkout the Worktree is empty and the Result holds Git's refusal.
 func (e Executable) WorktreeAt(ctx context.Context, dir string) (Worktree, Result, error) {
 	prefix, env := worktreeInvocation(dir)
-	return repositoryQuery{git: e, ctx: ctx, env: env, prefix: prefix}.worktree()
+	return WorktreeQuery{git: e, ctx: ctx, env: env, prefix: prefix}.worktree()
 }
 
-func (q repositoryQuery) worktree() (Worktree, Result, error) {
-	r, err := q.run(nil, "rev-parse", "--is-inside-work-tree", "--show-toplevel", "--absolute-git-dir", "--path-format=absolute", "--git-common-dir", "--verify", "--quiet", "HEAD")
+func (q WorktreeQuery) worktree() (Worktree, Result, error) {
+	r, err := q.Run(nil, "rev-parse", "--is-inside-work-tree", "--show-toplevel", "--absolute-git-dir", "--path-format=absolute", "--git-common-dir", "--verify", "--quiet", "HEAD")
 	if err != nil {
 		return Worktree{}, r, err
 	}

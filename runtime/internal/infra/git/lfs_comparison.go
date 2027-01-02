@@ -31,7 +31,7 @@ type indexedFile struct {
 
 func unchangedLFSFiles(query process.WorktreeQuery, directory, pathspec string) ([]string, error) {
 	args := []string{"diff-files", "--raw", "--no-abbrev", "--relative", "--diff-filter=M", "-z", "--", pathspec}
-	result, err := query(nil, args...)
+	result, err := query.Run(nil, args...)
 	changes, err := readCommandOutput(args, result, err, 0)
 	if err != nil || len(changes) == 0 {
 		return nil, err
@@ -57,7 +57,7 @@ func unchangedLFSFiles(query process.WorktreeQuery, directory, pathspec string) 
 		return nil, nil
 	}
 	args = []string{"check-attr", "-z", "--stdin", "filter"}
-	result, err = query(&paths, args...)
+	result, err = query.Run(&paths, args...)
 	attributes, err := readCommandOutput(args, result, err, 0)
 	if err != nil {
 		return nil, err
@@ -94,7 +94,7 @@ func assumeUnchanged(query process.WorktreeQuery, paths []string) error {
 		return nil
 	}
 	args := []string{"update-index", "--assume-unchanged", "-z", "--stdin"}
-	result, err := query(nulTerminated(paths), args...)
+	result, err := query.Run(nulTerminated(paths), args...)
 	_, err = readCommandOutput(args, result, err, 0)
 	return err
 }
@@ -105,7 +105,7 @@ func nulTerminated(paths []string) io.Reader {
 
 func (f indexedFile) matchesLFSPointer(query process.WorktreeQuery, root *os.Root) (bool, error) {
 	args := []string{"cat-file", "-s", f.blob}
-	result, err := query(nil, args...)
+	result, err := query.Run(nil, args...)
 	encodedSize, err := readCommandOutput(args, result, err, 0)
 	if err != nil {
 		return false, err
@@ -118,7 +118,7 @@ func (f indexedFile) matchesLFSPointer(query process.WorktreeQuery, root *os.Roo
 		return false, nil
 	}
 	args = []string{"cat-file", "blob", f.blob}
-	result, err = query(nil, args...)
+	result, err = query.Run(nil, args...)
 	pointer, err := readCommandOutput(args, result, err, 0)
 	if err != nil {
 		return false, err

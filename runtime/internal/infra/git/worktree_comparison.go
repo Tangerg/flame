@@ -25,11 +25,11 @@ const maxUntrackedDiffPaths = 10_000
 func (w Workspace) MatchesTree(ctx context.Context, dir, tree string) (bool, error) {
 	const different = 1
 	result, err := w.Command.ObserveWorktree(ctx, dir, func(query process.WorktreeQuery) (process.Result, error) {
-		index, err := query(nil, "diff", "--quiet", "--cached", tree, "--")
+		index, err := query.Run(nil, "diff", "--quiet", "--cached", tree, "--")
 		if err != nil || index.ExitCode != 0 {
 			return index, err
 		}
-		return query(nil, "diff", "--quiet", "--")
+		return query.Run(nil, "diff", "--quiet", "--")
 	})
 	if _, err := readCommandOutput([]string{"diff"}, result, err, different); err != nil {
 		return false, err
@@ -54,7 +54,7 @@ func (w Workspace) WorktreePatch(ctx context.Context, dir, revision string, maxB
 		if err != nil {
 			return process.Result{}, err
 		}
-		return query(nil, args...)
+		return query.Run(nil, args...)
 	})
 	data, err := readCommandOutput(args, result, err, 0)
 	if err != nil {
@@ -117,7 +117,7 @@ func (f unindexedFiles) admit(query process.WorktreeQuery) (map[string]struct{},
 
 func untrackedPaths(query process.WorktreeQuery, pathspec string) (files, repositories []string, err error) {
 	args := []string{"ls-files", "--others", "--exclude-standard", "-z", "--", pathspec}
-	result, err := query(nil, args...)
+	result, err := query.Run(nil, args...)
 	out, err := readCommandOutput(args, result, err, 0)
 	if err != nil {
 		return nil, nil, err
@@ -147,7 +147,7 @@ func includeUntrackedPaths(query process.WorktreeQuery, paths []string) error {
 		return nil
 	}
 	args := []string{"add", "--intent-to-add", "--pathspec-from-file=-", "--pathspec-file-nul"}
-	result, err := query(nulTerminated(paths), append([]string{"--literal-pathspecs"}, args...)...)
+	result, err := query.Run(nulTerminated(paths), append([]string{"--literal-pathspecs"}, args...)...)
 	if err != nil {
 		return gitProcessError(args, err)
 	}

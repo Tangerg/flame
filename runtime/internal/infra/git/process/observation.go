@@ -28,26 +28,32 @@ const (
 
 const unbornHead = "ref: refs/heads/unborn\n"
 
-type repositoryQuery struct {
+type WorktreeQuery struct {
 	git         Executable
 	ctx         context.Context
 	env, prefix []string
 }
 
-type WorktreeQuery func(input io.Reader, args ...string) (Result, error)
-
-func (q repositoryQuery) run(input io.Reader, args ...string) (Result, error) {
+func (q WorktreeQuery) Run(input io.Reader, args ...string) (Result, error) {
 	return q.git.Run(q.ctx, q.env, input, append(slices.Clone(q.prefix), args...)...)
+}
+
+// Stream lends stdout to consume and drains the rest under the same output
+// limit. A read failure stops the process group before Stream returns.
+func (q WorktreeQuery) Stream(input io.Reader, consume func(io.Reader) error, args ...string) (Result, error) {
+	command := q.git.gitCommand(q.ctx, q.env, append(slices.Clone(q.prefix), args...)...)
+	command.Stdin = input
+	return q.git.run(q.ctx, command, consume)
 }
 
 // ObserveWorktree lets related queries share a private index and object store.
 func (e Executable) ObserveWorktree(ctx context.Context, dir string, inspect func(WorktreeQuery) (Result, error)) (_ Result, err error) {
 	prefix, env := worktreeInvocation(dir)
-	q := repositoryQuery{git: e, ctx: ctx, env: env, prefix: prefix}
+	q := WorktreeQuery{git: e, ctx: ctx, env: env, prefix: prefix}
 	var settings Result
 	var reads errgroup.Group
 	reads.Go(func() (err error) {
-		settings, err = q.run(nil, "config", "--null", "--get-regexp", comparisonSettings)
+		settings, err = q.Run(nil, "config", "--null", "--get-regexp", comparisonSettings)
 		return err
 	})
 	worktree, answer, err := q.worktree()
@@ -79,7 +85,7 @@ func (e Executable) ObserveWorktree(ctx context.Context, dir string, inspect fun
 	}
 	objects := strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(filepath.Join(worktree.CommonDir, objectsDirectory))
 	q.env = append(env, "GIT_WORK_TREE="+worktree.Root, `GIT_ALTERNATE_OBJECT_DIRECTORIES="`+objects+`"`)
-	return inspect(q.run)
+	return inspect(q)
 }
 
 func readViewEnvironment(env []string, view string) []string {

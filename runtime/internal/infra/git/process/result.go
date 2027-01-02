@@ -98,7 +98,7 @@ func (e Executable) Run(ctx context.Context, overrides []string, input io.Reader
 	}
 	command := e.gitCommand(ctx, overrides, args...)
 	command.Stdin = input
-	return e.run(ctx, command)
+	return e.run(ctx, command, nil)
 }
 
 func (e Executable) gitCommand(ctx context.Context, overrides []string, args ...string) *exec.Cmd {
@@ -108,7 +108,7 @@ func (e Executable) gitCommand(ctx context.Context, overrides []string, args ...
 	return command
 }
 
-func (e Executable) run(ctx context.Context, command *exec.Cmd) (Result, error) {
+func (e Executable) run(ctx context.Context, command *exec.Cmd, consume func(io.Reader) error) (Result, error) {
 	if err := frame.ContextError(ctx); err != nil {
 		return Result{}, err
 	}
@@ -147,7 +147,7 @@ func (e Executable) run(ctx context.Context, command *exec.Cmd) (Result, error) 
 	stdoutDone := make(chan error, 1)
 	go func() {
 		var err error
-		output, err = readOutput(ctx, stdout)
+		output, err = readOutput(ctx, stdout, consume)
 		if err != nil {
 			_ = stop()
 		}
@@ -194,12 +194,22 @@ func (e Executable) run(ctx context.Context, command *exec.Cmd) (Result, error) 
 	return Result{}, fmt.Errorf("process: wait: %w", waitErr)
 }
 
-func readOutput(ctx context.Context, source io.Reader) ([]byte, error) {
-	output, err := io.ReadAll(io.LimitReader(capture.NewReader(ctx, source), maxOutputBytes+1))
+func readOutput(ctx context.Context, source io.Reader, consume func(io.Reader) error) ([]byte, error) {
+	reader := &io.LimitedReader{R: capture.NewReader(ctx, source), N: maxOutputBytes + 1}
+	var output []byte
+	var err error
+	if consume == nil {
+		output, err = io.ReadAll(reader)
+	} else {
+		err = consume(reader)
+		if err == nil {
+			_, err = io.Copy(io.Discard, reader)
+		}
+	}
 	if err != nil {
 		err = fmt.Errorf("process: read stdout: %w", err)
 	}
-	if len(output) > maxOutputBytes {
+	if reader.N == 0 {
 		err = errors.Join(err, fmt.Errorf("%w: stdout exceeds %d bytes", ErrOutputTooLarge, maxOutputBytes))
 	}
 	return output, err
@@ -212,7 +222,7 @@ func (e Executable) At(ctx context.Context, dir string, args ...string) (Result,
 		switch args[0] {
 		case "status", "diff", "ls-files":
 			return e.ObserveWorktree(ctx, dir, func(query WorktreeQuery) (Result, error) {
-				return query(nil, args...)
+				return query.Run(nil, args...)
 			})
 		}
 	}
