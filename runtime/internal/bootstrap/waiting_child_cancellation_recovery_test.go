@@ -154,8 +154,8 @@ func TestCommittedChildStopSurvivesThePreparationDeadline(t *testing.T) {
 	waitForRunOutcomeAfter(t, ctx, api, root, runoutcome.Completed, release)
 	reply, err = stopRun(ctx, host, request, stopKey(waitingChildRecoveryKey))
 	requireStopEnded(t, reply, err, child, runoutcome.Canceled, request.Reason)
-	accepted, err := stores.AcceptedContinuations.SubtreeCancellations(ctx, testsupport.MustRunID(root))
-	if err != nil || len(accepted) != 0 {
+	accepted, found, err := stores.AcceptedContinuations.FindSubtreeCancellation(ctx, testsupport.MustRunID(root))
+	if err != nil || found {
 		t.Fatalf("settled cancellation still needs recovery: %+v, %v", accepted, err)
 	}
 }
@@ -225,8 +225,8 @@ func TestWaitingChildCancellationRecoveryHelper(t *testing.T) {
 		}
 		reply, err := stopRun(ctx, host, cancelRequest(t, api, marker.ChildID, waitingChildRecoveryReason), stopKey(waitingChildRecoveryKey))
 		requireStopEnded(t, reply, err, marker.ChildID, runoutcome.Canceled, waitingChildRecoveryReason)
-		accepted, err := stores.AcceptedContinuations.SubtreeCancellations(ctx, testsupport.MustRunID(marker.RootID))
-		if err != nil || (len(accepted) != 0) != (cut == waitingChildRetirementRefused) {
+		accepted, found, err := stores.AcceptedContinuations.FindSubtreeCancellation(ctx, testsupport.MustRunID(marker.RootID))
+		if err != nil || found != (cut == waitingChildRetirementRefused) {
 			t.Fatalf("unexpected retained cancellation after Scope release: %+v, %v", accepted, err)
 		}
 		waitForSignal(t, continued, "released parent's unconfirmed model turn")
@@ -283,8 +283,8 @@ func testReleasedChildCancellation(t *testing.T, cut string) {
 	if err != nil || canceled.Run.Outcome == nil || canceled.Run.Outcome.Kind != runoutcome.Canceled {
 		t.Fatalf("parent recovery changed its child's confirmed cancellation: %+v, %v", canceled, err)
 	}
-	accepted, err := stores.AcceptedContinuations.SubtreeCancellations(runtimeCtx, testsupport.MustRunID(marker.RootID))
-	if err != nil || len(accepted) != 0 {
+	accepted, found, err := stores.AcceptedContinuations.FindSubtreeCancellation(runtimeCtx, testsupport.MustRunID(marker.RootID))
+	if err != nil || found {
 		t.Fatalf("recovery left a stale cancellation: %+v, %v", accepted, err)
 	}
 }

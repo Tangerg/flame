@@ -145,11 +145,7 @@ func TestParallelQuestionsSurvivePartialAndCompleteAnswerDeliveryCrash(t *testin
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { _ = stores.Close() })
-			bindings, err := stores.AcceptedContinuations.List(t.Context())
-			if err != nil || len(bindings) != 1 {
-				t.Fatalf("accepted continuation = %+v, %v", bindings, err)
-			}
-			accepted := bindings[0]
+			accepted := onlyAcceptedContinuation(t, stores)
 			host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, acceptedQuestionModel()))
 			waitForProtocolRunTerminal(t, t.Context(), api, accepted.RootRunID().String())
 			meta := protocol.CommandOptions{}

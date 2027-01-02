@@ -12,6 +12,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -181,6 +182,9 @@ func TestReviewToolRestoresItsCommittedResultAfterCrash(t *testing.T) {
 	dropAcceptedTreeCrashTrigger(t, home)
 
 	cfg.stores = openTestStores(t, home)
+	if _, found, err := cfg.stores.AcceptedContinuations.Find(t.Context(), testsupport.MustRunID(runID)); err != nil || found {
+		t.Fatalf("tool dispatch still belongs to the approval: found=%t err=%v", found, err)
+	}
 	runtime = poMCPOpen(t, cfg)
 	runtime.startWorkers()
 	finished := waitForProtocolRunTerminal(t, t.Context(), runtime.api, runID).Run

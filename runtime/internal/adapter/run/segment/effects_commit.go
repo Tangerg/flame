@@ -179,9 +179,6 @@ func (e *Effects) CommitTreeBarrier(ctx context.Context, barrier runs.TreeBarrie
 		if err := e.executorCheckpoints.SaveCheckpoint(ctx, barrier.Checkpoint); err != nil {
 			return fmt.Errorf("segment: persist tree barrier executor checkpoint: %w", err)
 		}
-		if err := e.acceptedContinuations.Delete(ctx, root.RunID); err != nil {
-			return err
-		}
 		if err := e.openInterrupt(ctx, barrier.Pending); err != nil {
 			return err
 		}

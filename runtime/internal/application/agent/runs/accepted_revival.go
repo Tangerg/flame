@@ -14,33 +14,33 @@ import (
 )
 
 func (c *Coordinator) ReviveAcceptedContinuations(ctx context.Context) (bool, error) {
-	accepted, err := c.acceptedContinuations.List(ctx)
+	roots, err := c.acceptedContinuations.ListRoots(ctx)
 	if err != nil {
 		return false, fmt.Errorf("runs: list accepted continuations: %w", err)
 	}
 	var pending bool
-	for _, value := range accepted {
-		if c.segments.registry.owner(value.RootRunID()) != nil {
+	for _, root := range roots {
+		if c.segments.registry.owner(root.RunID) != nil {
 			continue
 		}
-		err := c.reviveAcceptedContinuation(ctx, value.SessionID, value.RootRunID())
+		err := c.reviveAcceptedContinuation(ctx, root)
 		switch {
 		case err == nil:
 		case errors.Is(err, ErrOriginalSourcePending), errors.Is(err, ErrAdmissionBusy):
 			pending = true
 		default:
-			return false, fmt.Errorf("runs: revive accepted continuation %q: %w", value.RootRunID(), err)
+			return false, fmt.Errorf("runs: revive accepted continuation %q: %w", root.RunID, err)
 		}
 	}
 	return pending, nil
 }
 
-func (c *Coordinator) reviveAcceptedContinuation(ctx context.Context, sessionID identity.SessionID, rootRunID identity.RunID) (err error) {
-	sess, err := c.sessionReader.Get(ctx, sessionID)
+func (c *Coordinator) reviveAcceptedContinuation(ctx context.Context, candidate ExecutionRoot) (err error) {
+	sess, err := c.sessionReader.Get(ctx, candidate.SessionID)
 	if err != nil {
 		return err
 	}
-	admission, acquired, err := c.admission.AcquireRun(ctx, sessionID, sess.Workspace().Path())
+	admission, acquired, err := c.admission.AcquireRun(ctx, candidate.SessionID, sess.Workspace().Path())
 	if err != nil {
 		return err
 	}
@@ -48,22 +48,15 @@ func (c *Coordinator) reviveAcceptedContinuation(ctx context.Context, sessionID 
 		return ErrAdmissionBusy
 	}
 	defer admission.Discard()
-	accepted, found, err := c.acceptedContinuations.Find(ctx, rootRunID)
+	accepted, found, err := c.acceptedContinuations.Find(ctx, candidate.RunID)
 	if err != nil || !found {
 		return err
 	}
-	values, err := c.runs.Tree(ctx, rootRunID)
+	values, err := c.runs.Tree(ctx, candidate.RunID)
 	if err != nil {
 		return err
 	}
-	root, found := runByID(values, rootRunID)
-	if !found {
-		return errors.New("accepted continuation root is missing")
-	}
-	if root.State().IsTerminal() {
-		return c.acceptedContinuations.Delete(ctx, accepted.RootRunID())
-	}
-	resumption, err := c.restoreAccepted(ctx, accepted, sess, root, values)
+	resumption, err := c.restoreAccepted(ctx, accepted, sess, values)
 	if lost, ok := errors.AsType[unrestorableError](err); ok {
 		return c.retireUnrestorableAccepted(ctx, accepted, lost.cause)
 	}
@@ -77,6 +70,7 @@ func (c *Coordinator) reviveAcceptedContinuation(ctx context.Context, sessionID 
 	if err != nil {
 		return err
 	}
+	root := resumption.continuation.Root()
 	staged := ownStagedExecution(c.segments.releases, start.Ref)
 	defer func() { err = staged.abandon(ctx, err, "staged continuation") }()
 	_, err = c.segments.openSegment(ctx, segmentSpec{
@@ -102,8 +96,8 @@ type acceptedResumption struct {
 	continuation *treeContinuation
 }
 
-func (c *Coordinator) restoreAccepted(ctx context.Context, accepted AcceptedContinuation, sess session.Session, root run.Run, values []run.Run) (acceptedResumption, error) {
-	tree, err := acceptedRunTree(accepted.SessionID, root.ID(), accepted.Segments, values)
+func (c *Coordinator) restoreAccepted(ctx context.Context, accepted AcceptedContinuation, sess session.Session, values []run.Run) (acceptedResumption, error) {
+	tree, err := acceptedRunTree(sess.ID(), accepted.RootRunID(), accepted.Segments, values)
 	if err != nil {
 		return acceptedResumption{}, unrestorableError{err}
 	}
@@ -118,11 +112,11 @@ func (c *Coordinator) restoreAccepted(ctx context.Context, accepted AcceptedCont
 	if err != nil {
 		return acceptedResumption{}, unrestorableError{err}
 	}
-	input, err := c.acceptedInput(ctx, accepted, root.ID())
+	input, err := c.acceptedInput(ctx, accepted)
 	if err != nil {
 		return acceptedResumption{}, err
 	}
-	checkpoint, err := c.checkpoints.LoadCheckpoint(ctx, root.ID())
+	checkpoint, err := c.checkpoints.LoadCheckpoint(ctx, tree.root.ID())
 	if errors.Is(err, ErrExecutorCheckpointNotFound) || errors.Is(err, ErrInvalidExecutorCheckpoint) {
 		return acceptedResumption{}, unrestorableError{err}
 	}
@@ -142,7 +136,7 @@ func (c *Coordinator) restoreAccepted(ctx context.Context, accepted AcceptedCont
 	}, nil
 }
 
-func (c *Coordinator) acceptedInput(ctx context.Context, accepted AcceptedContinuation, rootRunID identity.RunID) (*ResumeInput, error) {
+func (c *Coordinator) acceptedInput(ctx context.Context, accepted AcceptedContinuation) (*ResumeInput, error) {
 	if accepted.InputItemID.IsZero() {
 		return nil, nil
 	}
@@ -154,7 +148,7 @@ func (c *Coordinator) acceptedInput(ctx context.Context, accepted AcceptedContin
 		return nil, unrestorableError{errors.New("runs: accepted input item is missing")}
 	}
 	message, isUserMessage := item.BodyView().(transcript.UserMessageBody)
-	if !isUserMessage || message.Origin != transcript.UserInputResume || item.SessionID() != accepted.SessionID || item.RunID() != rootRunID {
+	if !isUserMessage || message.Origin != transcript.UserInputResume || item.SessionID() != accepted.SessionID || item.RunID() != accepted.RootRunID() {
 		return nil, unrestorableError{errors.New("runs: accepted input item has another kind or owner")}
 	}
 	input, err := newResumeInput(item.ID(), message.Content)

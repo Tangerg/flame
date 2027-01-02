@@ -53,7 +53,6 @@ type rememberedRuleStore interface {
 type acceptedContinuationStore interface {
 	Put(ctx context.Context, accepted runs.AcceptedContinuation) error
 	PutSubtreeCancellation(ctx context.Context, accepted runs.AcceptedSubtreeCancellation) error
-	Delete(ctx context.Context, rootRunID identity.RunID) error
 }
 
 type toolInvocationJournal interface {

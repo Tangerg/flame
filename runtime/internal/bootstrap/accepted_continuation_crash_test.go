@@ -218,10 +218,7 @@ func TestAcceptedContinuationSurvivesAbruptRestart(t *testing.T) {
 func TestAcceptedContinuationDoesNotRepeatAnUnacknowledgedTool(t *testing.T) {
 	home, stores := acceptedCrashStores(t, crashAtToolSettlement)
 	correctClockDuringInvocation(t, home)
-	bindings, err := stores.AcceptedContinuations.List(t.Context())
-	if err != nil || len(bindings) != 1 {
-		t.Fatalf("accepted continuation count=%d, error=%v", len(bindings), err)
-	}
+	runID := onlyAcceptedContinuation(t, stores).RootRunID()
 	assertExecutedOnce := func() {
 		t.Helper()
 		content, err := os.ReadFile(filepath.Join(home, "effect.txt"))
@@ -234,7 +231,6 @@ func TestAcceptedContinuationDoesNotRepeatAnUnacknowledgedTool(t *testing.T) {
 	cfg := protocolRuntimeConfig(t, stores, acceptedCrashModel(t, home))
 	cfg.approvalMode = approval.ModeSafe
 	_, api := buildProtocolRuntime(t, cfg)
-	runID := bindings[0].RootRunID()
 	waitForProtocolRunTerminal(t, acceptedCrashContext(t), api, runID.String())
 	result, err := api.query[*protocol.RunDetail](t.Context(), "runs.get", getRunRequest(t, api, runID.String()))
 	if err != nil || result.Run.Outcome == nil || result.Run.Outcome.Kind != runoutcome.Lost {
@@ -243,13 +239,22 @@ func TestAcceptedContinuationDoesNotRepeatAnUnacknowledgedTool(t *testing.T) {
 	assertExecutedOnce()
 }
 
+func onlyAcceptedContinuation(t *testing.T, stores *persistence.Bundle) runs.AcceptedContinuation {
+	t.Helper()
+	roots, err := stores.AcceptedContinuations.ListRoots(t.Context())
+	if err != nil || len(roots) != 1 {
+		t.Fatalf("accepted roots = %+v, %v", roots, err)
+	}
+	value, found, err := stores.AcceptedContinuations.Find(t.Context(), roots[0].RunID)
+	if err != nil || !found {
+		t.Fatalf("accepted continuation for %q: found=%t err=%v", roots[0].RunID, found, err)
+	}
+	return value
+}
+
 func testAcceptedContinuationSurvivesRestart(t *testing.T, phase acceptedCrashPoint) {
 	home, stores := acceptedCrashStores(t, phase)
-	bindings, err := stores.AcceptedContinuations.List(t.Context())
-	if err != nil || len(bindings) != 1 {
-		t.Fatalf("accepted bindings=%+v, %v", bindings, err)
-	}
-	accepted := bindings[0]
+	accepted := onlyAcceptedContinuation(t, stores)
 	record, err := stores.CommandAcceptances.Lookup(t.Context(), acceptedCommandKey)
 	acceptance, recorded := record.Accepted()
 	if err != nil || !recorded || acceptance.Operation != runs.CommandResumeOpening || acceptance.SegmentID != accepted.Segments[len(accepted.Segments)-1].SegmentID || acceptance.UserItemID != accepted.InputItemID {
@@ -311,7 +316,7 @@ func testAcceptedContinuationSurvivesRestart(t *testing.T, phase acceptedCrashPo
 	if err != nil || len(rules) != 0 {
 		t.Fatalf("revival recreated forgotten rule: %+v, %v", rules, err)
 	}
-	remaining, err := stores.AcceptedContinuations.List(t.Context())
+	remaining, err := stores.AcceptedContinuations.ListRoots(t.Context())
 	if err != nil || len(remaining) != 0 {
 		t.Fatalf("delivered binding retained: %+v, %v", remaining, err)
 	}
@@ -348,7 +353,7 @@ func acceptedCrashStores(t *testing.T, phase acceptedCrashPoint, environment ...
 
 func TestResumeAcceptanceRollbackSurvivesAbruptRestart(t *testing.T) {
 	home, stores := acceptedCrashStores(t, crashAtRollback)
-	bindings, err := stores.AcceptedContinuations.List(t.Context())
+	bindings, err := stores.AcceptedContinuations.ListRoots(t.Context())
 	if err != nil || len(bindings) != 0 {
 		t.Fatalf("rollback kept acceptance: %+v,%v", bindings, err)
 	}
@@ -385,7 +390,7 @@ func installAcceptedCrash(stores *persistence.Bundle, phase acceptedCrashPoint, 
 				return err
 			}
 			if phase == crashAtRollback {
-				bindings, err := stores.AcceptedContinuations.List(ctx)
+				bindings, err := stores.AcceptedContinuations.ListRoots(ctx)
 				if err != nil {
 					return err
 				}
@@ -401,7 +406,7 @@ func installAcceptedCrash(stores *persistence.Bundle, phase acceptedCrashPoint, 
 		if err != nil {
 			return err
 		}
-		bindings, err := stores.AcceptedContinuations.List(ctx)
+		bindings, err := stores.AcceptedContinuations.ListRoots(ctx)
 		if err != nil {
 			return err
 		}

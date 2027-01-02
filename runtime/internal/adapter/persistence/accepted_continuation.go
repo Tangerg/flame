@@ -2,6 +2,8 @@ package persistence
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
@@ -40,12 +42,16 @@ func (s *acceptedContinuationStore) saveContinuation(ctx context.Context, record
 
 func (s *acceptedContinuationStore) Delete(ctx context.Context, rootRunID identity.RunID) error {
 	return s.db.write(ctx, func(ctx context.Context) error {
-		_, err := s.db.connection(ctx).ExecContext(ctx, `DELETE FROM accepted_continuations WHERE root_run_id = ?`, rootRunID)
-		if err != nil {
-			return fmt.Errorf("persistence: delete accepted continuation: %w", err)
-		}
-		return nil
+		return s.db.retireAcceptedContinuation(ctx, rootRunID)
 	})
+}
+
+func (db *database) retireAcceptedContinuation(ctx context.Context, rootRunID identity.RunID) error {
+	_, err := db.connection(ctx).ExecContext(ctx, `DELETE FROM accepted_continuations WHERE root_run_id = ?`, rootRunID)
+	if err != nil {
+		return fmt.Errorf("persistence: retire accepted continuation: %w", err)
+	}
+	return nil
 }
 
 func (s *acceptedContinuationStore) DeleteSubtreeCancellation(ctx context.Context, rootRunID, targetRunID identity.RunID) error {
@@ -58,29 +64,56 @@ func (s *acceptedContinuationStore) DeleteSubtreeCancellation(ctx context.Contex
 	})
 }
 
-func (s *acceptedContinuationStore) continuationRecords(ctx context.Context, filter string, args ...any) ([]acceptedContinuationRecord, error) {
-	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]acceptedContinuationRecord, error) {
-		rows, err := s.db.connection(ctx).QueryContext(ctx, `SELECT session_id, pending, segments, input_item_id,
-		  COALESCE(canceled_run_id, '') FROM accepted_continuations `+filter+` ORDER BY root_run_id`, args...)
+const (
+	resumeFilter       = `canceled_run_id IS NULL`
+	cancellationFilter = `canceled_run_id IS NOT NULL`
+)
+
+func (s *acceptedContinuationStore) ListRoots(ctx context.Context) ([]runs.ExecutionRoot, error) {
+	return s.roots(ctx, resumeFilter)
+}
+
+func (s *acceptedContinuationStore) ListSubtreeCancellationRoots(ctx context.Context) ([]runs.ExecutionRoot, error) {
+	return s.roots(ctx, cancellationFilter)
+}
+
+func (s *acceptedContinuationStore) roots(ctx context.Context, filter string) ([]runs.ExecutionRoot, error) {
+	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]runs.ExecutionRoot, error) {
+		var roots []runs.ExecutionRoot
+		err := s.db.eachRow(ctx, `SELECT session_id, root_run_id FROM accepted_continuations WHERE `+filter+` ORDER BY root_run_id`, nil, func(row scanRow) error {
+			var root runs.ExecutionRoot
+			if err := row.Scan(&root.SessionID, &root.RunID); err != nil {
+				return err
+			}
+			roots = append(roots, root)
+			return nil
+		})
 		if err != nil {
-			return nil, fmt.Errorf("persistence: list accepted continuations: %w", err)
+			return nil, fmt.Errorf("persistence: list accepted roots: %w", err)
 		}
-		defer rows.Close()
-		var records []acceptedContinuationRecord
-		for rows.Next() {
-			var record acceptedContinuationRecord
-			var pending runs.PendingRecord
-			if err := rows.Scan(&record.SessionID, pendingSet.Into(&pending), acceptedSegments.Into(&record.Segments),
-				&record.InputItemID, &record.CanceledRunID); err != nil {
-				return nil, fmt.Errorf("persistence: scan accepted continuation: %w", err)
-			}
-			record.Pending, err = runs.NewPending(pending)
-			if err != nil {
-				return nil, fmt.Errorf("persistence: accepted continuation: %w", err)
-			}
-			records = append(records, record)
+		return roots, nil
+	})
+}
+
+func (s *acceptedContinuationStore) find(ctx context.Context, rootRunID identity.RunID, filter string) (acceptedContinuationRecord, bool, error) {
+	return scopedPair(ctx, s.db.read, func(ctx context.Context) (acceptedContinuationRecord, bool, error) {
+		var record acceptedContinuationRecord
+		var pending runs.PendingRecord
+		err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT session_id, pending, segments, input_item_id,
+		  COALESCE(canceled_run_id, '') FROM accepted_continuations WHERE root_run_id = ? AND `+filter, rootRunID).
+			Scan(&record.SessionID, pendingSet.Into(&pending), acceptedSegments.Into(&record.Segments),
+				&record.InputItemID, &record.CanceledRunID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return acceptedContinuationRecord{}, false, nil
 		}
-		return records, rows.Err()
+		if err != nil {
+			return acceptedContinuationRecord{}, false, fmt.Errorf("persistence: read accepted continuation: %w", err)
+		}
+		record.Pending, err = runs.NewPending(pending)
+		if err != nil {
+			return acceptedContinuationRecord{}, false, fmt.Errorf("persistence: accepted continuation: %w", err)
+		}
+		return record, true, nil
 	})
 }
 
@@ -97,37 +130,19 @@ func (s *acceptedContinuationStore) Put(ctx context.Context, accepted runs.Accep
 	return s.saveContinuation(ctx, record)
 }
 
-const resumeContinuationFilter = `WHERE canceled_run_id IS NULL`
-
-func (s *acceptedContinuationStore) List(ctx context.Context) ([]runs.AcceptedContinuation, error) {
-	return s.resumeContinuations(ctx, resumeContinuationFilter)
-}
-
 func (s *acceptedContinuationStore) Find(ctx context.Context, rootRunID identity.RunID) (runs.AcceptedContinuation, bool, error) {
-	values, err := s.resumeContinuations(ctx, resumeContinuationFilter+` AND root_run_id = ?`, rootRunID)
-	if err != nil || len(values) == 0 {
+	record, found, err := s.find(ctx, rootRunID, resumeFilter)
+	if err != nil || !found {
 		return runs.AcceptedContinuation{}, false, err
 	}
-	return values[0], true, nil
-}
-
-func (s *acceptedContinuationStore) resumeContinuations(ctx context.Context, filter string, args ...any) ([]runs.AcceptedContinuation, error) {
-	records, err := s.continuationRecords(ctx, filter, args...)
-	if err != nil {
-		return nil, err
+	value := runs.AcceptedContinuation{
+		SessionID: record.SessionID, Pending: record.Pending, InputItemID: record.InputItemID,
+		Segments: record.Segments,
 	}
-	values := make([]runs.AcceptedContinuation, 0, len(records))
-	for _, record := range records {
-		value := runs.AcceptedContinuation{
-			SessionID: record.SessionID, Pending: record.Pending, InputItemID: record.InputItemID,
-			Segments: record.Segments,
-		}
-		if err := value.Validate(); err != nil {
-			return nil, err
-		}
-		values = append(values, value)
+	if err := value.Validate(); err != nil {
+		return runs.AcceptedContinuation{}, false, err
 	}
-	return values, nil
+	return value, true, nil
 }
 
 func (s *acceptedContinuationStore) PutSubtreeCancellation(ctx context.Context, accepted runs.AcceptedSubtreeCancellation) error {
@@ -140,29 +155,17 @@ func (s *acceptedContinuationStore) PutSubtreeCancellation(ctx context.Context, 
 	})
 }
 
-func (s *acceptedContinuationStore) ListSubtreeCancellations(ctx context.Context) ([]runs.AcceptedSubtreeCancellation, error) {
-	return s.subtreeCancellations(ctx, `WHERE canceled_run_id IS NOT NULL`)
-}
-
-func (s *acceptedContinuationStore) SubtreeCancellations(ctx context.Context, rootRunID identity.RunID) ([]runs.AcceptedSubtreeCancellation, error) {
-	return s.subtreeCancellations(ctx, `WHERE canceled_run_id IS NOT NULL AND root_run_id = ?`, rootRunID)
-}
-
-func (s *acceptedContinuationStore) subtreeCancellations(ctx context.Context, filter string, args ...any) ([]runs.AcceptedSubtreeCancellation, error) {
-	records, err := s.continuationRecords(ctx, filter, args...)
-	if err != nil {
-		return nil, err
+func (s *acceptedContinuationStore) FindSubtreeCancellation(ctx context.Context, rootRunID identity.RunID) (runs.AcceptedSubtreeCancellation, bool, error) {
+	record, found, err := s.find(ctx, rootRunID, cancellationFilter)
+	if err != nil || !found {
+		return runs.AcceptedSubtreeCancellation{}, false, err
 	}
-	values := make([]runs.AcceptedSubtreeCancellation, 0, len(records))
-	for _, record := range records {
-		value := runs.AcceptedSubtreeCancellation{
-			SessionID: record.SessionID, Pending: record.Pending, TargetRunID: record.CanceledRunID,
-			Segments: record.Segments,
-		}
-		if err := value.Validate(); err != nil {
-			return nil, err
-		}
-		values = append(values, value)
+	value := runs.AcceptedSubtreeCancellation{
+		SessionID: record.SessionID, Pending: record.Pending, TargetRunID: record.CanceledRunID,
+		Segments: record.Segments,
 	}
-	return values, nil
+	if err := value.Validate(); err != nil {
+		return runs.AcceptedSubtreeCancellation{}, false, err
+	}
+	return value, true, nil
 }

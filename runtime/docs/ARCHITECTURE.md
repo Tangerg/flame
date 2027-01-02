@@ -190,6 +190,11 @@ update. The store checks workspace availability once for that Session
 and compares every parked Run inside the transaction. After a restart,
 the committed segments supply the routes directly.
 
+An accepted answer or child cancellation can only resume the checkpoint
+it claimed. Replacing that checkpoint retires the recovery record in
+the same transaction. A crash after Tool dispatch therefore goes straight
+to the Tool receipt. The original command keeps its own reply.
+
 The Segment pump routes each delta to an admitted, active member. Deltas
 alone append to the live streams. Only assistant text and Tool output can
 reach preview readers. Each execution fact stages at most one durable write.

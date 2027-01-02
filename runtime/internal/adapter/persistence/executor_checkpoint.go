@@ -40,7 +40,12 @@ func (s *ExecutorCheckpointStore) SaveCheckpoint(ctx context.Context, checkpoint
 		if written != 1 {
 			return fmt.Errorf("persistence: checkpoint has no matching active root and build for run %q: %w", checkpoint.RunID, runs.ErrInvalidExecutorCheckpoint)
 		}
-		return s.replacePlugins(ctx, checkpoint)
+		if err := s.replacePlugins(ctx, checkpoint); err != nil {
+			return err
+		}
+		// An accepted answer or cancellation can only resume the checkpoint
+		// it claimed. The new checkpoint takes over recovery at this commit.
+		return s.db.retireAcceptedContinuation(ctx, checkpoint.RunID)
 	})
 }
 

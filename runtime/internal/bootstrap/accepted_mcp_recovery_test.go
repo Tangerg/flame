@@ -137,10 +137,7 @@ func startRecoveringMCPRun(t *testing.T, restoredTool string) recoveringMCPRun {
 	if err != nil {
 		t.Fatal(err)
 	}
-	accepted, err := stores.AcceptedContinuations.List(t.Context())
-	if err != nil || len(accepted) != 1 {
-		t.Fatalf("process did not commit the original Resume: %+v, %v", accepted, err)
-	}
+	accepted := onlyAcceptedContinuation(t, stores)
 	upstream.cold.Store(true)
 	model, enteredModel, releaseModel := holdRecoveryReply(acceptedCrashModel(t, home))
 	cfg := protocolRuntimeConfigWithRunner(t, stores, model, runner)
@@ -172,8 +169,8 @@ func startRecoveringMCPRun(t *testing.T, restoredTool string) recoveringMCPRun {
 	}
 	waitForSignal(t, upstream.connecting, "the original MCP handshake to reach the held transport")
 	return recoveringMCPRun{
-		host: host, home: home, id: accepted[0].RootRunID().String(), unrelatedID: string(unrelatedID),
-		inputItemID: accepted[0].InputItemID.String(), upstream: upstream, enteredModel: enteredModel, releaseModel: releaseModel,
+		host: host, home: home, id: accepted.RootRunID().String(), unrelatedID: string(unrelatedID),
+		inputItemID: accepted.InputItemID.String(), upstream: upstream, enteredModel: enteredModel, releaseModel: releaseModel,
 	}
 }
 
