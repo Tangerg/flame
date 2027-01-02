@@ -36,46 +36,42 @@ type WaitingExecutions interface {
 	WaitingLoss(ctx context.Context, continuation ExecutionContinuation) (loss run.LossReason, lost bool, err error)
 }
 
-type recoveryAdmissions interface {
-	AcquireRecoverySession(ctx context.Context, sessionID identity.SessionID) (release func(), ok bool, err error)
+type recoveryExecutor interface {
+	WaitingExecutions
+	uncertainExecutionRecovery
 }
 
 type Recovery struct {
 	store         RecoveryStore
+	coordinator   *Coordinator
 	cancellations *Cancellations
-	waiting       WaitingExecutions
-	admissions    recoveryAdmissions
+	executor      recoveryExecutor
 	invalidations invalidation.Publish
+	// A deferred receipt still owns its Session and workspace while the
+	// execution waits for its original source.
+	deferred map[identity.RunID]*recoveringRun
 }
 
-func NewRecovery(
-	store RecoveryStore,
-	cancellations *Cancellations,
-	waiting WaitingExecutions,
-	admissions recoveryAdmissions,
-	invalidations invalidation.Publish,
-) (*Recovery, error) {
+func NewRecovery(store RecoveryStore, coordinator *Coordinator, cancellations *Cancellations, executor recoveryExecutor, invalidations invalidation.Publish) (*Recovery, error) {
 	if lo.IsNil(store) {
 		return nil, errors.New("runs: recovery store is required")
+	}
+	if coordinator == nil {
+		return nil, errors.New("runs: execution coordinator is required")
 	}
 	if cancellations == nil {
 		return nil, errors.New("runs: cancellations are required")
 	}
-	if lo.IsNil(waiting) {
-		return nil, errors.New("runs: waiting executions are required")
-	}
-	if lo.IsNil(admissions) {
-		return nil, errors.New("runs: recovery admissions are required")
+	if lo.IsNil(executor) {
+		return nil, errors.New("runs: recovery executor is required")
 	}
 	if invalidations == nil {
 		return nil, errors.New("runs: recovery invalidations are required")
 	}
 	return &Recovery{
-		store:         store,
-		cancellations: cancellations,
-		waiting:       waiting,
-		admissions:    admissions,
-		invalidations: invalidations,
+		store: store, coordinator: coordinator, cancellations: cancellations,
+		executor: executor, invalidations: invalidations,
+		deferred: make(map[identity.RunID]*recoveringRun),
 	}, nil
 }
 
@@ -96,14 +92,30 @@ func (r *Recovery) reconcileTrees(ctx context.Context) error {
 	}
 	var commit RecoveryCommit
 	for _, candidate := range candidates {
-		release, ok, err := r.admissions.AcquireRecoverySession(ctx, candidate.SessionID)
-		if err != nil {
-			return fmt.Errorf("runs: acquire recovery session %q: %w", candidate.SessionID, err)
+		var running *recoveringRun
+		if candidate.State() == run.Running {
+			running, err = r.claimRun(ctx, candidate)
+			if err != nil {
+				return fmt.Errorf("runs: claim recovering run %q: %w", candidate.ID, err)
+			}
+			if running == nil {
+				continue
+			}
+			defer func() {
+				if r.deferred[candidate.ID] == nil {
+					running.admission.Discard()
+				}
+			}()
+		} else {
+			release, ok, err := r.coordinator.admission.AcquireRecoverySession(ctx, candidate.SessionID)
+			if err != nil {
+				return fmt.Errorf("runs: acquire recovery session %q: %w", candidate.SessionID, err)
+			}
+			if !ok {
+				continue
+			}
+			defer release()
 		}
-		if !ok {
-			continue
-		}
-		defer release()
 		values, err := r.store.RecoveryTree(ctx, candidate.ID)
 		if err != nil {
 			return err
@@ -114,6 +126,15 @@ func (r *Recovery) reconcileTrees(ctx context.Context) error {
 		tree, err := r.readRecoveryTree(ctx, candidate.ID, values)
 		if err != nil {
 			return fmt.Errorf("runs: load recovery tree %q: %w", candidate.ID, err)
+		}
+		if running != nil && len(values) == 1 && tree.root.State() == run.Running {
+			owned, err := r.revive(ctx, tree, running)
+			if err != nil {
+				return fmt.Errorf("runs: revive uncertain execution %q: %w", candidate.ID, err)
+			}
+			if owned {
+				continue
+			}
 		}
 		reason, lost, err := r.treeLoss(ctx, tree)
 		if err != nil {

@@ -132,7 +132,7 @@ func buildAssemblyCore(
 	}
 	execution.tools.tools.Resolver.UseCreateGoalTool(createGoalTool)
 
-	ownershipRecovery, err := buildBootRecovery(recoveryPersistence, execution, runUseCases.cancellations, admissionGate, goalDriver, policy)
+	ownershipRecovery, err := buildBootRecovery(recoveryPersistence, execution, runUseCases, admissionGate, goalDriver, policy)
 	if err != nil {
 		return nil, err
 	}
@@ -150,7 +150,7 @@ func buildAssemblyCore(
 		cfg.stores.Sessions, sessionStores.WorktreeForkPending, policy.invalidations.publish)
 	worktreeForks := sessions.NewWorktreeForks(sessionCoordinator, taskWorktrees, sessionStores,
 		taskWorktreeBackend, delivery.ForkReceipt(cfg.stores.Idempotency), delivery.EncodeTaskRefusal)
-	recoverUncertain := startupRunRecovery(cfg.stores, policy.packages.Sweep, runCoordinator, recoveryPersistence, execution.executor, ownershipRecovery)
+	recoverUncertain := startupRunRecovery(cfg.stores, policy.packages.Sweep, runCoordinator, ownershipRecovery)
 	releaseCheckEvery := cfg.releaseCheckEvery
 	if releaseCheckEvery <= 0 {
 		releaseCheckEvery = 15 * time.Minute
@@ -317,12 +317,12 @@ func buildIntegrationComposition(cfg assemblyConfig, lifetime *runtimeLifetime, 
 	return integrationComposition{mcp: mcpCoordinator, plugins: pluginCoordinator, bindings: pluginBindings}, nil
 }
 
-func buildBootRecovery(recoveryPersistence *persistence.RecoveryStore, execution executionComposition, cancellations *runs.Cancellations, admissionGate *ownership.Gate, goalDriver *goals.Driver, policy policyComposition) (*ownership.RecoveryCoordinator, error) {
+func buildBootRecovery(recoveryPersistence *persistence.RecoveryStore, execution executionComposition, runUseCases runComposition, admissionGate *ownership.Gate, goalDriver *goals.Driver, policy policyComposition) (*ownership.RecoveryCoordinator, error) {
 	bootRecovery, err := runs.NewRecovery(
 		recoveryPersistence,
-		cancellations,
+		runUseCases.coordinator,
+		runUseCases.cancellations,
 		execution.executor,
-		admissionGate,
 		policy.invalidations.publish,
 	)
 	if err != nil {

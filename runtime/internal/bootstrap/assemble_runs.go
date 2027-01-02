@@ -2,12 +2,10 @@ package bootstrap
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
-	"github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/adapter/run/segment"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
@@ -194,10 +192,9 @@ const (
 	startupRunRecovered
 )
 
-func startupRunRecovery(stores *persistence.Bundle, sweepPluginContent func(context.Context) error, runCoordinator *runs.Coordinator, recoveryPersistence *persistence.RecoveryStore, executor *execution.InteractionExecutor, ownershipRecovery *ownership.RecoveryCoordinator) func(context.Context) error {
+func startupRunRecovery(stores *persistence.Bundle, sweepPluginContent func(context.Context) error, runCoordinator *runs.Coordinator, ownershipRecovery *ownership.RecoveryCoordinator) func(context.Context) error {
 	var recoveryMu sync.Mutex
 	phase := startupRunPreparation
-	var uncertain runs.UncertainRevival
 	return func(ctx context.Context) error {
 		recoveryMu.Lock()
 		defer recoveryMu.Unlock()
@@ -217,15 +214,10 @@ func startupRunRecovery(stores *persistence.Bundle, sweepPluginContent func(cont
 		if err != nil {
 			return fmt.Errorf("runtime: revive accepted continuations: %w", err)
 		}
-		err = uncertain.Reconcile(ctx, runCoordinator, recoveryPersistence, executor)
-		uncertainPending := errors.Is(err, runs.ErrOriginalSourcePending)
-		if err != nil && !uncertainPending {
-			return fmt.Errorf("runtime: revive uncertain executions: %w", err)
-		}
 		if err := ownershipRecovery.Reconcile(ctx); err != nil {
 			return fmt.Errorf("runtime: reconcile abandoned ownership: %w", err)
 		}
-		if acceptedPending || uncertainPending {
+		if acceptedPending {
 			return ownership.ErrRecoveryPending
 		}
 		phase = startupRunRecovered

@@ -162,6 +162,11 @@ func TestReviewSettlementCrashHelper(t *testing.T) {
 // The backend owns the result before Scope can record its settlement.
 // Reopening must deliver the original result without running the update again.
 func TestReviewToolRestoresItsCommittedResultAfterCrash(t *testing.T) {
+	t.Run("available", func(t *testing.T) { testReviewToolRecovery(t, false) })
+	t.Run("busy_tree", func(t *testing.T) { testReviewToolRecovery(t, true) })
+}
+
+func testReviewToolRecovery(t *testing.T, busy bool) {
 	home, runner := disttest.TempDirectory(t), disttest.TempDirectory(t)
 	cfg := testRuntimeConfigAt(t, home, runner)
 	var modelCalls atomic.Int32
@@ -185,8 +190,31 @@ func TestReviewToolRestoresItsCommittedResultAfterCrash(t *testing.T) {
 	if _, found, err := cfg.stores.AcceptedContinuations.Find(t.Context(), testsupport.MustRunID(runID)); err != nil || found {
 		t.Fatalf("tool dispatch still belongs to the approval: found=%t err=%v", found, err)
 	}
-	runtime = poMCPOpen(t, cfg)
+	host, framework := assembleTestRuntimeWithFramework(t, cfg)
+	runtime = &poMCPRuntime{t: t, Instance: host, framework: framework}
+	t.Cleanup(runtime.close)
+	var release func()
+	if busy {
+		var ok bool
+		var err error
+		release, ok, err = host.application.admissions.AcquireWorkingTreeMutation(cfg.defaultWorkspacePath)
+		if err != nil || !ok {
+			t.Fatalf("reserve review checkout: %t, %v", ok, err)
+		}
+		defer release()
+	}
+	runtime.api = startTestRuntime(t, host)
 	runtime.startWorkers()
+	if busy {
+		blocked, err := runtime.api.query[*protocol.RunDetail](t.Context(), delivery.RunsGet, getRunRequest(t, runtime.api, runID))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !blocked.Run.Recovering || blocked.Run.Outcome != nil || observed.Load() != nil {
+			t.Fatalf("while the workspace is busy: recovering=%t outcome=%+v result=%v", blocked.Run.Recovering, blocked.Run.Outcome, observed.Load())
+		}
+		release()
+	}
 	finished := waitForProtocolRunTerminal(t, t.Context(), runtime.api, runID).Run
 	if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed || observed.Load() == nil || modelCalls.Load() != 3 {
 		t.Fatalf("recovered review outcome=%+v calls=%d result=%v", finished.Outcome, modelCalls.Load(), observed.Load())

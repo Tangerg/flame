@@ -195,6 +195,12 @@ it claimed. Replacing that checkpoint retires the recovery record in
 the same transaction. A crash after Tool dispatch therefore goes straight
 to the Tool receipt. The original command keeps its own reply.
 
+Recovery claims a running root's Session and working tree before checking
+Tool receipts or declaring the Run lost. Both decisions use the same tree,
+open Items and attempts. If the original source is temporarily unavailable,
+recovery keeps the claim until it can decide. Another pass cannot end the
+Run while its receipt is still in doubt.
+
 The Segment pump routes each delta to an admitted, active member. Deltas
 alone append to the live streams. Only assistant text and Tool output can
 reach preview readers. Each execution fact stages at most one durable write.

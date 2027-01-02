@@ -3,7 +3,6 @@ package runs
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
@@ -11,13 +10,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
-
-type uncertainRevivalSource interface {
-	ListRecoveryCandidates(context.Context) ([]RecoveryCandidate, error)
-	RecoveryTree(context.Context, identity.RunID) ([]run.Run, error)
-	OpenItems(ctx context.Context, sessionID identity.SessionID) ([]transcript.Item, error)
-	openToolInvocationReader
-}
 
 type ActiveExecution struct {
 	Run     run.Run
@@ -52,86 +44,43 @@ type RecoveredTool struct {
 
 var ErrOriginalSourcePending = errors.New("runs: a plugin or tool source of the execution is temporarily unavailable")
 
-type UncertainRevival struct {
-	deferred map[identity.RunID]ownership.RunAdmission
+type recoveringRun struct {
+	session   session.Session
+	admission ownership.RunAdmission
 }
 
-func (r *UncertainRevival) Reconcile(ctx context.Context, c *Coordinator, source uncertainRevivalSource, executor uncertainExecutionRecovery) error {
-	values, err := source.ListRecoveryCandidates(ctx)
+func (r *Recovery) claimRun(ctx context.Context, candidate RecoveryCandidate) (*recoveringRun, error) {
+	if running := r.deferred[candidate.ID]; running != nil {
+		delete(r.deferred, candidate.ID)
+		return running, nil
+	}
+	sess, err := r.store.SessionByID(ctx, candidate.SessionID)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	for _, candidate := range values {
-		if candidate.State() != run.Running {
-			continue
-		}
-		sess, err := c.sessionReader.Get(ctx, candidate.SessionID)
-		if err != nil {
-			return err
-		}
-		admission, held := r.deferred[candidate.ID]
-		if !held {
-			var acquired bool
-			admission, acquired, err = c.admission.AcquireRun(ctx, sess.ID(), sess.Workspace().Path())
-			if err != nil {
-				return err
-			}
-			if !acquired {
-				continue
-			}
-		}
-		err = r.reviveRoot(ctx, c, source, executor, candidate, sess, admission)
-		if err != nil {
-			return fmt.Errorf("runs: revive uncertain execution %q: %w", candidate.ID, err)
-		}
+	admission, acquired, err := r.coordinator.admission.AcquireRecoveryRun(ctx, candidate.SessionID, sess.Workspace().Path())
+	if err != nil || !acquired {
+		return nil, err
 	}
-	if len(r.deferred) > 0 {
-		return ErrOriginalSourcePending
-	}
-	return nil
+	return &recoveringRun{session: sess, admission: admission}, nil
 }
 
-func (r *UncertainRevival) reviveRoot(ctx context.Context, c *Coordinator, source uncertainRevivalSource, executor uncertainExecutionRecovery, candidate RecoveryCandidate, sess session.Session, admission ownership.RunAdmission) error {
-	delete(r.deferred, candidate.ID)
-	defer func() {
-		if _, pending := r.deferred[candidate.ID]; !pending {
-			admission.Discard()
-		}
-	}()
-	values, err := source.RecoveryTree(ctx, candidate.ID)
+func (r *Recovery) revive(ctx context.Context, tree recoveryTree, running *recoveringRun) (bool, error) {
+	active := ActiveExecution{Run: tree.root, Session: running.session, Tools: tree.attempts, Items: tree.open}
+	decision, err := r.executor.StageUncertainExecution(ctx, active)
 	if err != nil {
-		return err
-	}
-	if len(values) != 1 || values[0].State() != run.Running {
-		return nil
-	}
-	root := values[0]
-	items, err := source.OpenItems(ctx, root.SessionID())
-	if err != nil {
-		return err
-	}
-	tools, err := source.ListOpenToolInvocations(ctx, root.SessionID())
-	if err != nil {
-		return err
-	}
-	active := ActiveExecution{Run: root, Session: sess, Tools: tools, Items: indexItems(items)}
-	decision, err := executor.StageUncertainExecution(ctx, active)
-	if err != nil {
-		return err
+		return false, err
 	}
 	switch result := decision.(type) {
 	case RecoveryUnavailable:
-		return nil
+		return false, nil
 	case RecoveryDeferred:
-		if r.deferred == nil {
-			r.deferred = make(map[identity.RunID]ownership.RunAdmission)
-		}
-		r.deferred[candidate.ID] = admission
-		return nil
+		r.deferred[tree.root.ID()] = running
+		return true, nil
 	case StagedRecovery:
-		return c.openRevivedSegment(ctx, active, admission, result, executor)
+		return true, r.coordinator.openRevivedSegment(ctx, active, running.admission, result, r.executor)
 	default:
-		return errors.New("missing uncertain recovery outcome")
+		return false, errors.New("missing uncertain recovery outcome")
 	}
 }
 
