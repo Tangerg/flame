@@ -42,7 +42,6 @@ const styles = stylex.create({
     width: site.sidebar,
     paddingBlockStart: space.s4,
     paddingInline: space.s3,
-    "--density-row-height": "30px",
   },
   top: {
     display: "flex",

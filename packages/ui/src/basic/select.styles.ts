@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { OVERLAY_SURFACE } from "../control-surface";
 import { controlStyles } from "../control.styles";
-import { fieldFace, type FieldCondition } from "./field-face.styles";
+import { fieldFace, fieldLine, type FieldCondition } from "./field-face.styles";
 import { optionItem, type OptionState } from "./option-item.styles";
 import {
   optionPopupStyles,
@@ -24,10 +24,8 @@ const styles = stylex.create({
       alignItems: "center",
       minWidth: 0,
       gap: space.s2,
-      minHeight: layout.controlHeight,
       paddingInlineStart: space.s3,
       paddingInlineEnd: space.s7,
-      paddingBlock: "max(0px, (var(--control-height-md) - 1lh) / 2)",
       userSelect: "none",
       cursor: "var(--cursor-interactive)",
     },
@@ -147,11 +145,11 @@ const styles = stylex.create({
 /** What opens a choice, which a picker with its own popup wears too. */
 export const selectClasses = {
   trigger: (condition: FieldCondition) =>
-    stylex.props(fieldFace(condition), styles.trigger).className,
-  value: (placeholder?: boolean, kind: "choice" | "file" = "choice") =>
+    stylex.props(fieldFace(condition), fieldLine, styles.trigger).className,
+  value: (placeholder?: boolean, length: "clamped" | "whole" = "clamped") =>
     stylex.props(
       styles.value,
-      kind === "choice" && styles.twoLines,
+      length === "clamped" && styles.twoLines,
       placeholder && styles.placeholder,
     ).className,
   indicator: (open?: boolean) =>

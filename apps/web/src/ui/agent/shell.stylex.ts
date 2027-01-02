@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
+import { layer, layout, space } from "@flame/ui/tokens.stylex";
 
 /** What the arrangement of the window decides. `globals.css` has the values of each one. */
 export const shell = stylex.defineConsts({
@@ -8,37 +9,36 @@ export const shell = stylex.defineConsts({
   line: "var(--shell-line)",
   // What the headers of the work stand on.
   head: "var(--shell-head)",
-  floor: "var(--background)",
 });
+
+/** A window so low that what is in it stands closer. */
+export const lowWindow = stylex.defineConsts({ media: "@media (max-height: 27rem)" });
 
 const NARROW_GUTTER = "16px";
 const WIDE_GUTTER = "24px";
-const button = "max(var(--control-target-min), var(--control-height-sm))";
-const barHeight = `max(46px, ${button} + 2 * var(--spacing))`;
-const systemButtons = "var(--window-controls-gutter)";
-const sidebarButton = `max(${NARROW_GUTTER}, ${systemButtons})`;
+const button = layout.controlHeightSm;
+const barHeight = `max(46px, ${button} + ${space.s2})`;
+const sidebarButton = `max(${NARROW_GUTTER}, ${layout.windowControlsGutter})`;
 
 /** The bar along the top of the window: its own buttons, and the header of what it shows. */
-export const windowBar = stylex.defineConsts({
+export const windowBar = stylex.defineVars({
+  // Variables, as a constant of StyleX cannot refer to the tokens of another file.
   height: barHeight,
   // The buttons of the window are in line with those of the system, whose place the host tells.
   centre: `var(--window-controls-centre, calc(${barHeight} / 2))`,
   // Over what the window shows, and under a drawer.
-  layer: "calc(var(--layer-drawer) - 1)",
-  systemButtons,
+  layer: `calc(${layer.drawer} - 1)`,
   sidebarButton,
   // Where a header may start after that button, and what the two at the other end take of it.
-  afterSidebarButton: `calc(${sidebarButton} + ${button} + var(--spacing) * 2.5)`,
-  dockButtons: `calc(2 * ${button} + var(--spacing) * 3.5)`,
+  afterSidebarButton: `calc(${sidebarButton} + ${button} + ${space.s2_5})`,
+  dockButtons: `calc(2 * ${button} + ${space.s3_5})`,
 });
 
-const jumpGap = "calc(var(--spacing) * 2)";
-
 /** What a conversation keeps free between its end and the composer. */
-export const conversationEnd = stylex.defineConsts({
+export const conversationEnd = stylex.defineVars({
   // In it floats the button back to the end, this far above the composer.
-  jumpGap,
-  room: `calc(${jumpGap} + var(--layout-control-gap))`,
+  jumpGap: space.s2,
+  room: `calc(${space.s2} + ${layout.controlGap})`,
 });
 
 /** The margins of a conversation. They get generous once its pane is 640 pixels wide. */

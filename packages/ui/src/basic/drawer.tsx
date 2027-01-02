@@ -7,13 +7,13 @@ import { isImeKey } from "../keyboard";
 import { overlayMark } from "../overlays";
 import { OVERLAY_SURFACE } from "../control-surface";
 import { OverlayContent } from "../surface-context";
-import { radius } from "../tokens.stylex";
+import { layer, radius } from "../tokens.stylex";
 
 const styles = stylex.create({
   layer: {
     "@layer components": {
       position: "relative",
-      zIndex: "var(--layer-drawer)",
+      zIndex: layer.drawer,
     },
   },
   screen: { "@layer components": { position: "fixed", inset: 0 } },

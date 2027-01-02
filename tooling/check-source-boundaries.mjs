@@ -454,7 +454,7 @@ for (const [file, text] of otherTexts) {
   }
 }
 
-const productScript = /^(?:apps\/web\/src|plugins|sdk)\/.*[jt]sx?$/;
+const productScript = /^(?:apps\/web\/(?:src|lab)|plugins|sdk)\/.*[jt]sx?$/;
 const productTexts = otherTexts.filter(([file]) =>
   productScript.test(relative(root, file)),
 );
@@ -481,7 +481,6 @@ for (const [file, text] of productTexts) {
 for (const [file, text] of productTexts) {
   const path = relative(root, file);
   if (path.startsWith("apps/web/src/features/theme/")) continue;
-  if (path.endsWith(".stylex.ts")) continue;
   for (const name of readVariables(text)) {
     const owners = settingFamilies.get(name);
     if (sharedVariables.has(name)) {

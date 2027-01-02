@@ -15,6 +15,7 @@ import { isImeKey } from "../keyboard";
 import { useRetainedFocus } from "./retained-focus";
 import { SurfaceContext } from "../surface-context";
 import { corner, font, space } from "../tokens.stylex";
+import { vocab } from "../vocabulary";
 
 const styles = stylex.create({
   picker: {
@@ -31,8 +32,6 @@ const styles = stylex.create({
     width: space.s4,
     height: space.s4,
     forcedColorAdjust: "none",
-    boxShadow:
-      "inset 0 0 0 1px color-mix(in srgb, var(--foreground) 18%, transparent)",
   },
   input: {
     "@layer components": {
@@ -145,7 +144,7 @@ export function ColorField({
             {...stylex.props(styles.picker, corner.pill)}
           >
             <span
-              {...stylex.props(styles.swatch, corner.pill)}
+              {...stylex.props(styles.swatch, corner.pill, vocab.mediaEdge)}
               style={{ backgroundColor: value }}
             />
           </ButtonPrimitive>

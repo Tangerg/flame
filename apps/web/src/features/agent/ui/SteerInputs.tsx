@@ -8,6 +8,7 @@ import { writtenText } from "@/features/agent/public/contentBlock";
 import { useActiveSessionId } from "@/features/agent/public/session";
 import { messageRowKey } from "@/features/agent/public/sessionView";
 import { SteerInputStatus } from "./SteerInputStatus";
+import { lowWindow } from "@/ui/agent/shell.stylex";
 import { Icon } from "@/ui/icons/index";
 
 const si = stylex.create({
@@ -17,7 +18,7 @@ const si = stylex.create({
     gap: space.s2,
     minHeight: layout.controlHeightXs,
     paddingInline: space.s3,
-    paddingBlock: { default: space.s1, "@media (max-height: 27rem)": space.s0_5 },
+    paddingBlock: { default: space.s1, [lowWindow.media]: space.s0_5 },
   },
   // The status goes below once it would leave too little of the words.
   body: {

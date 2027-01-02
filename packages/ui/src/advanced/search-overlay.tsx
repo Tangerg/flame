@@ -29,7 +29,7 @@ const styles = stylex.create({
     display: "flex",
     alignItems: "center",
     gap: space.s2_5,
-    paddingInline: `calc(${layout.menuInset} + ${space.s2})`,
+    paddingInline: layout.menuTextStart,
     paddingBlock: space.s2_5,
     color: color.muted,
     flexShrink: 0,

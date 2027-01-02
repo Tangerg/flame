@@ -50,6 +50,7 @@ export const surface = stylex.defineVars({
   accent: "var(--accent)",
   accentSoft: "var(--accent-soft)",
   match: "var(--accent-match)",
+  selection: "var(--accent-selection)",
   dangerSoft: "var(--danger-soft)",
   warningSoft: "var(--warning-soft)",
   successSoft: "var(--success-soft)",
@@ -262,6 +263,11 @@ export const draft = stylex.defineConsts({
   below: "calc(var(--spacing) * 2)",
 });
 
+/** What stands over what in a window. */
+export const layer = stylex.defineConsts({
+  drawer: "var(--layer-drawer)",
+});
+
 // Resolve layout at the control so a panel can override its spacing locally.
 export const layout = stylex.defineConsts({
   readingWidth: "45rem",
@@ -285,9 +291,15 @@ export const layout = stylex.defineConsts({
   fieldGap: "var(--layout-field-gap)",
   controlGap: "var(--layout-control-gap)",
   menuInset: "var(--layout-menu-inset)",
+  // The start of the top edge that the window's own buttons take.
+  windowControlsGutter: "var(--window-controls-gutter)",
   // From the edge of a navigation to its rows.
   navigationGutter: "var(--density-navigation-gutter)",
   // The least size of what a finger presses. A mouse needs none.
   targetMin: "var(--control-target-min)",
   menuRowHeight: "max(var(--control-target-min), var(--menu-row-height))",
+  // Where the words of its rows start, for what stands beside them.
+  menuTextStart: "calc(var(--layout-menu-inset) + var(--spacing) * 2)",
+  // A row of a navigation or of what was found.
+  rowHeight: "max(var(--control-target-min), var(--density-row-height))",
 });

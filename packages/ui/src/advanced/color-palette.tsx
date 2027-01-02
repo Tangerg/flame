@@ -4,6 +4,7 @@ import { RadioGroupPrimitive, RadioPrimitive } from "../basic/choice-primitive";
 import { ColorField } from "../basic/color-field";
 import { useSharedRef } from "../shared-ref";
 import { color, corner, layout, space, surface } from "../tokens.stylex";
+import { vocab } from "../vocabulary";
 
 const styles = stylex.create({
   palette: {
@@ -37,8 +38,6 @@ const styles = stylex.create({
     width: space.s5,
     height: space.s5,
     forcedColorAdjust: "none",
-    boxShadow:
-      "inset 0 0 0 1px color-mix(in srgb, var(--foreground) 18%, transparent)",
   },
   selected: {
     outline: `2px solid ${color.foreground}`,
@@ -103,6 +102,7 @@ export function ColorPalette({
                 {...stylex.props(
                   styles.swatch,
                   corner.pill,
+                  vocab.mediaEdge,
                   selected === option && styles.selected,
                 )}
               />

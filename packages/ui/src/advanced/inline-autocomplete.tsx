@@ -54,7 +54,7 @@ const styles = stylex.create({
   row: {
     display: "flex",
     alignItems: "center",
-    minHeight: "var(--density-row-height)",
+    minHeight: layout.rowHeight,
     boxSizing: "border-box",
     gap: `${space.s0_5} var(--density-row-gap)`,
     minWidth: 0,

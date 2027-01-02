@@ -32,15 +32,15 @@ const colors = {
   brightMagenta: bright(inks.magenta),
   brightCyan: bright(inks.cyan),
   brightWhite: color.foreground,
-  selectionBackground: `color-mix(in oklab, ${color.accent} 30%, transparent)`,
+  selectionBackground: surface.selection,
   scrollbarSliderBackground: surface.scrollThumb,
   scrollbarSliderHoverBackground: `color-mix(in oklch, ${color.foreground} 25%, transparent)`,
   scrollbarSliderActiveBackground: `color-mix(in oklch, ${color.foreground} 35%, transparent)`,
 };
 
-/** The colors of found text, which the search takes without transparency. */
+/** The search takes only opaque colors, so the ground comes along. */
 const marks = {
-  found: `color-mix(in oklab, ${color.accent} 32%, ${room.ground})`,
+  found: [room.ground, surface.match],
   current: color.accent,
 };
 
@@ -53,10 +53,10 @@ const SYMBOL_FONTS = [
   "FiraCode Nerd Font Mono",
 ];
 
-/** What a browser draws for the colors of an element, as xterm reads them. */
+/** What a browser draws for colors over each other, as xterm reads it. */
 function drawn<Name extends string>(
   element: HTMLElement,
-  values: Record<Name, string>,
+  values: Record<Name, string | string[]>,
 ): Record<Name, string> {
   const { ownerDocument: page } = element;
   const probe = page.createElement("i");
@@ -67,10 +67,12 @@ function drawn<Name extends string>(
   })!;
   const names = Object.keys(values) as Name[];
   const read = names.map((name) => {
-    probe.style.color = values[name];
     pixel.clearRect(0, 0, 1, 1);
-    pixel.fillStyle = getComputedStyle(probe).color;
-    pixel.fillRect(0, 0, 1, 1);
+    for (const layer of [values[name]].flat()) {
+      probe.style.color = layer;
+      pixel.fillStyle = getComputedStyle(probe).color;
+      pixel.fillRect(0, 0, 1, 1);
+    }
     const parts = [...pixel.getImageData(0, 0, 1, 1).data];
     if (parts[3] === 255) parts.pop();
     return [

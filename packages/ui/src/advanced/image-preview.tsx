@@ -17,7 +17,7 @@ import { isImeKey } from "../keyboard";
 import { LightboxDialog, type LightboxDialogProps } from "./lightbox-dialog";
 import { Notice } from "../basic/notice";
 import { ScrollRegion } from "../basic/scroll-region";
-import { radius, space, surface, type } from "../tokens.stylex";
+import { layout, radius, space, surface, type } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 import { Icon, type IconGlyph } from "../basic/font-scale";
 import { isZoomTarget } from "./zoom-surface";
@@ -85,7 +85,7 @@ const styles = stylex.create({
     minWidth: 0,
     gap: space.s1,
     paddingBlock: space.s2,
-    paddingInlineStart: `max(${space.s3}, var(--window-controls-gutter))`,
+    paddingInlineStart: `max(${space.s3}, ${layout.windowControlsGutter})`,
     paddingInlineEnd: space.s3,
   },
   identity: {

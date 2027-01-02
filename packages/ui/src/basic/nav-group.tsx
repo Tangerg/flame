@@ -48,7 +48,7 @@ const styles = stylex.create({
     display: "flex",
     alignItems: "center",
     gap: space.s1,
-    minHeight: "max(var(--density-row-height), var(--control-target-min))",
+    minHeight: layout.rowHeight,
     paddingInlineEnd: space.s1,
   },
   title: {

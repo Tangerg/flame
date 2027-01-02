@@ -57,7 +57,7 @@ const styles = stylex.create({
     flexWrap: "wrap",
     alignItems: "center",
     gap: space.s2,
-    padding: `calc(${layout.menuInset} + ${space.s2})`,
+    padding: layout.menuTextStart,
     color: color.muted,
     overflowWrap: "anywhere",
   },

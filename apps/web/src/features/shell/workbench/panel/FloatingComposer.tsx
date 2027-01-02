@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { NoticeTray, useToastsPresent } from "@flame/ui";
 import { useRef, type FocusEvent, type ReactNode, type RefObject } from "react";
 import { retainDraftFocus } from "@/ui/agent/index";
-import { conversationEnd } from "@/ui/agent/shell.stylex";
+import { conversationEnd, lowWindow } from "@/ui/agent/shell.stylex";
 import { useT } from "@/lib/i18n/index";
 import { Slot } from "@/extensions/host/Slot";
 import { ClosedSessionRow } from "@/features/shell/workbench/panel/ClosedSessionRow";
@@ -32,7 +32,7 @@ const fc = stylex.create({
     "--composer-available-height": `calc(${FRAME} - ${conversationEnd.room} - ${layout.controlHeight} - 1rem - var(--composer-message-room))`,
     [draftRoom.text]: {
       default: `calc(${LINE} * 1.5)`,
-      "@media (max-height: 27rem)": `calc(${LINE})`,
+      [lowWindow.media]: `calc(${LINE})`,
     },
     "--composer-resting-height": `calc(${draftRoom.text} + ${draft.above} + ${draft.below} + var(--composer-footer-height, 0px) + ${space.s4})`,
     [composerRoom.draftLeast]: `max(0px, min(${RESTING}, ${AVAILABLE}) - ${space.s4})`,

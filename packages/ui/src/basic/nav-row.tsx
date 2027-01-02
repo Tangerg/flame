@@ -28,6 +28,7 @@ import { useNow } from "../now";
 import { recordControl } from "./record-focus";
 import {
   color,
+  layout,
   leading,
   motion,
   radius,
@@ -65,7 +66,7 @@ const rowStyles = stylex.create({
     borderRadius: radius.row,
     fontWeight: weight.regular,
     height: "auto",
-    minHeight: "max(var(--density-row-height), var(--control-target-min))",
+    minHeight: layout.rowHeight,
     gap: "var(--density-row-gap)",
     paddingInline: space.s2,
     borderWidth: 0,

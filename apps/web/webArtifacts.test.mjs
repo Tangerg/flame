@@ -180,7 +180,7 @@ test("fingerprints come from emitted asset bytes or actual bundler hash placehol
   assert.equal(css.fileName, `assets/${hash(css.source)}.css`);
 });
 
-test("the lab entry loads from a cold StyleX dependency cache", { timeout: 10_000 }, async (t) => {
+test("a lab page loads from a cold StyleX dependency cache", { timeout: 10_000 }, async (t) => {
   const cacheDir = await mkdtemp(join(tmpdir(), "flame-web-deps-"));
   let server;
   t.after(async () => {
@@ -194,8 +194,8 @@ test("the lab entry loads from a cold StyleX dependency cache", { timeout: 10_00
     server: { middlewareMode: true, hmr: false, watch: null, preTransformRequests: false },
     optimizeDeps: { entries: [], include: ["@stylexjs/stylex"] },
   });
-  const entry = await server.transformRequest("/lab/fixture.ts");
-  assert.ok(entry?.code);
+  const page = await server.transformRequest("/lab/failure.tsx");
+  assert.ok(page?.code);
 });
 
 test("StyleX publishes independent complete content-addressed CSS without mutating base CSS", async (t) => {

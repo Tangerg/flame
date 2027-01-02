@@ -17,6 +17,7 @@ export const CODE_RENDERING = { preferredHighlighter: "shiki-js" as const, theme
 /** A view that places rows before drawing them needs their exact height. */
 export const codeRowHeight = (size: number) => Math.round(size * 1.65);
 
+/** WebKit keeps the document's colors of a selection out of a shadow root. */
 export const PIERRE_APPEARANCE = `:host {
   color-scheme: inherit;
   --diffs-font-family: ${font.mono};
@@ -33,6 +34,10 @@ export const PIERRE_APPEARANCE = `:host {
 [data-code] [data-line] {
   -webkit-user-select: text;
   user-select: text;
+}
+::selection {
+  color: ${color.foreground};
+  background: ${surface.selection};
 }`;
 
 export const FIND_APPEARANCE = `:host {

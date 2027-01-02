@@ -1,27 +1,25 @@
 import * as stylex from "@stylexjs/stylex";
-import { DraftActions } from "./draft-actions";
 import { useRef, type Ref } from "react";
+import { RAISED_SURFACE } from "../control-surface";
+import { raised, raisedInUse } from "../control-surface.stylex";
+import { DraftActions } from "./draft-actions";
 import { DraftInput } from "./draft-input";
 import { useSharedRef } from "../shared-ref";
-import { motion, radius, space } from "../tokens.stylex";
+import { motion, space } from "../tokens.stylex";
 
 const forcedColors = "@media (forced-colors: active)";
 
 const styles = stylex.create({
   surface: {
-    "--message-edge": {
-      default: "color-mix(in oklab, var(--foreground) 12%, transparent)",
-      ":focus-within":
-        "color-mix(in oklab, var(--foreground) 24%, transparent)",
+    [raised.edge]: {
+      default: null,
+      "@media (hover: hover)": { ":hover": raisedInUse.edge },
     },
+    [raised.shadow]: { default: null, ":focus-within": raisedInUse.shadow },
     display: "flex",
     alignItems: "flex-end",
     flexShrink: 0,
     padding: space.s1_5,
-    borderRadius: radius.draft,
-    backgroundColor: "var(--field-background)",
-    boxShadow:
-      "0 0 0 1px var(--message-edge), 0 2px 8px color-mix(in oklab, var(--shadow-cast) 12%, transparent)",
     cursor: "text",
     transitionProperty: "box-shadow",
     transitionDuration: motion.fast,
@@ -82,7 +80,7 @@ export function MessageField({
         event.preventDefault();
         own.current?.focus();
       }}
-      {...stylex.props(styles.surface)}
+      {...stylex.props(RAISED_SURFACE.face, styles.surface)}
     >
       <DraftInput
         ref={field}

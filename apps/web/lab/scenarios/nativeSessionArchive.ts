@@ -105,7 +105,7 @@ const EDIT_ALL: Question = {
       path: FILE.replace("DockResizer.tsx", "readDockWidth.ts"),
       after: `/** The width on screen, which the saved one may lag behind. */
 export function readDockWidth(row: HTMLElement): number {
-  const dock = row.querySelector<HTMLElement>("[data-dock]");
+  const dock = row.querySelector<HTMLElement>(".dock");
   return dock?.getBoundingClientRect().width ?? 0;
 }
 `,

@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import {
   fieldFace,
   fieldInput,
+  fieldLine,
   type FieldCondition,
 } from "./field-face.styles";
 import { layout, space } from "../tokens.stylex";
@@ -10,9 +11,7 @@ import { vocab } from "../vocabulary";
 const styles = stylex.create({
   base: {
     "@layer components": {
-      minHeight: layout.controlHeight,
       paddingInline: space.s3,
-      paddingBlock: "max(0px, (var(--control-height-md) - 1lh) / 2)",
       // NumberField is the control with steppers.
       appearance: {
         ':is([type="number"])': "textfield",
@@ -97,6 +96,7 @@ export function fieldControlClassName(
       ? styles.bare
       : [
           fieldFace({ ...condition, quiet: face === "quiet" }),
+          fieldLine,
           styles.base,
           face === "quiet" && styles.quiet,
         ],

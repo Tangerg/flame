@@ -25,7 +25,7 @@ const afterSidebarButton = `calc(${windowBar.afterSidebarButton} - ${shell.gap})
 
 const starts = stylex.create({
   free: { "--header-start": "0px" },
-  system: { "--header-start": `calc(${windowBar.systemButtons} - ${shell.gap})` },
+  system: { "--header-start": `calc(${layout.windowControlsGutter} - ${shell.gap})` },
   sidebar: { "--header-start": afterSidebarButton },
   // The same button of a narrow window, where the sidebar opens over the work.
   drawer: { "--header-start": afterSidebarButton, transitionProperty: "none" },

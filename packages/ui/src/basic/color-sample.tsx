@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { readColor } from "./color-field";
 import { InlineLiteral } from "./literal-block";
 import { layout, radius, space, type } from "../tokens.stylex";
+import { vocab } from "../vocabulary";
 
 const styles = stylex.create({
   root: {
@@ -20,8 +21,6 @@ const styles = stylex.create({
     },
     aspectRatio: "1",
     borderRadius: radius.lg,
-    boxShadow:
-      "inset 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent)",
   },
   name: {
     alignSelf: { default: "end", "@container (width < 18rem)": "center" },
@@ -60,7 +59,7 @@ export function ColorSample({ name, value, labels }: ColorSampleProps) {
       <span
         aria-hidden="true"
         style={{ backgroundColor: hex }}
-        {...stylex.props(styles.swatch)}
+        {...stylex.props(styles.swatch, vocab.mediaEdge)}
       />
       <strong {...stylex.props(styles.name)}>{name}</strong>
       <div {...stylex.props(styles.values, type.uiSm)}>

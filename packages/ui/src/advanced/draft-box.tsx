@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ReactNode, Ref } from "react";
 import { RAISED_SURFACE } from "../control-surface";
-import { raised } from "../control-surface.stylex";
+import { raised, raisedInUse } from "../control-surface.stylex";
 import {
   draftAttached,
   draftEditor,
@@ -16,20 +16,18 @@ import { Tooltip } from "../basic/tooltip";
 
 const unfolded = ':has([aria-expanded="true"])';
 const choosing = ':has([data-slot="draft-controls"] [aria-expanded="true"])';
-const shade = "color-mix(in oklab, var(--shadow-cast) 30%, transparent)";
 
 const styles = stylex.create({
   surface: {
     [raised.edge]: {
       default: null,
-      "@media (hover: hover)": {
-        ":hover": "color-mix(in oklab, var(--foreground) 16%, transparent)",
-      },
+      "@media (hover: hover)": { ":hover": raisedInUse.edge },
     },
     [raised.shadow]: {
       default: null,
-      [stylex.when.descendant(":focus-within", draftEditor)]: shade,
-      [unfolded]: shade,
+      [stylex.when.descendant(":focus-within", draftEditor)]:
+        raisedInUse.shadow,
+      [unfolded]: raisedInUse.shadow,
     },
     [draftPlace.placeholder]: { default: null, [choosing]: 0 },
     display: "flex",
