@@ -49,7 +49,7 @@ func (s *commandAcceptanceStore) SaveSteer(ctx context.Context, steer runs.Prepa
 		}
 		return s.db.insertInput(ctx, acceptance.SessionID, sessions.InputRecord{
 			ItemID: acceptance.UserItemID, RootRunID: acceptance.RunID, AcceptedAt: at,
-			Body: transcript.UserMessageBody{Origin: transcript.UserInputSteer, Content: steer.Input()},
+			Body: transcript.UserMessageBody{Origin: transcript.UserInputSteer, Content: steer.InputView()},
 		})
 	})
 }

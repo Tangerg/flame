@@ -117,7 +117,9 @@ type RecoveredSubtreeCancellation interface {
 }
 
 type RunningExecutionSteerer interface {
-	SubmitSteer(ctx context.Context, ref ExecutorRef, input PreparedSteer) (identity.ItemID, error)
+	// SubmitSteer waits for Scope to decide admission. Until then the caller
+	// owns the command key and keeps the input available for the commit.
+	SubmitSteer(ctx context.Context, ref ExecutorRef, input PreparedSteer) error
 }
 
 type RunningSubtreeCanceler interface {

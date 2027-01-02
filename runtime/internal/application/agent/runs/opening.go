@@ -331,7 +331,7 @@ func (o *Openings) prepareRootStart(
 	ctx context.Context,
 	cmd StartCommand,
 ) (rootStartPreparation, error) {
-	prompt, err := PrepareUserPrompt(cmd.Input)
+	prompt, err := prepareUserPrompt(cmd.Input)
 	if err != nil {
 		return rootStartPreparation{}, err
 	}

@@ -150,7 +150,7 @@ type UserPrompt struct {
 	Message chat.Message
 }
 
-func PrepareUserPrompt(input []transcript.ContentBlock) (UserPrompt, error) {
+func prepareUserPrompt(input []transcript.ContentBlock) (UserPrompt, error) {
 	parts := make([]chat.Part, 0, len(input))
 	for index, block := range input {
 		if err := block.ValidateUserInput(); err != nil {
@@ -223,23 +223,22 @@ func (r ResumeCommand) clone() ResumeCommand {
 type ResumeInput struct {
 	itemID  identity.ItemID
 	content []transcript.ContentBlock
+	message chat.Message
 }
 
-func NewResumeInput(itemID identity.ItemID, content []transcript.ContentBlock) (ResumeInput, error) {
+func newResumeInput(itemID identity.ItemID, content []transcript.ContentBlock) (ResumeInput, error) {
 	if err := itemID.Validate(); err != nil {
 		return ResumeInput{}, err
 	}
-	if _, err := PrepareUserPrompt(content); err != nil {
+	prompt, err := prepareUserPrompt(content)
+	if err != nil {
 		return ResumeInput{}, err
 	}
-	return ResumeInput{itemID: itemID, content: transcript.CloneContent(content)}, nil
+	return ResumeInput{itemID: itemID, content: content, message: prompt.Message}, nil
 }
 
 func (i ResumeInput) ItemID() identity.ItemID { return i.itemID }
-
-func (i ResumeInput) Input() []transcript.ContentBlock {
-	return transcript.CloneContent(i.content)
-}
+func (i ResumeInput) Message() chat.Message   { return i.message }
 
 type ResumeResponse struct {
 	ProposalDigest   string

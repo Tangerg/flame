@@ -46,7 +46,7 @@ func (r *reducer) startModelCall(started ModelCallStarted) (reduction, error) {
 			}
 			out.completeItem(ItemWrite{item: item})
 		}
-		prompt, err := PrepareUserPrompt(input.Body.Content)
+		prompt, err := prepareUserPrompt(input.Body.Content)
 		if err != nil {
 			return reduction{}, fmt.Errorf("%w: applied user input %d: %w", errExecutorContract, index, err)
 		}

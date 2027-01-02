@@ -105,6 +105,12 @@ calls, which holds no Session.
    disabled installation answers once it is enabled. The command of a removed one
    ends as unknown.
 
+For a steer, the endpoint holds the command key until Scope decides
+whether to admit the signal. The tree append records the original input
+and command receipt together. A caller that disconnects after handoff
+cannot release the key early. A retry waits for that decision or sees
+the command in progress. The receipt keeps the request ID of the original delivery.
+
 For work spanning a database commit and an external call,
 the owner commits the reservation and the recovery intent together.
 [Dispatch](../internal/delivery/external_dispatch.go) then transfers work to

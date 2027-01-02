@@ -151,7 +151,7 @@ func (e ExecutionTreeSettled) validateFor(root ExecutionRoot) error {
 		return errors.New("runs: foreign execution tree")
 	}
 	for _, steer := range e.Steers {
-		if steer.command.SessionID != root.SessionID || steer.command.RunID != root.RunID {
+		if steer.acceptance.SessionID != root.SessionID || steer.acceptance.RunID != root.RunID {
 			return errors.New("runs: foreign steer acceptance")
 		}
 	}
