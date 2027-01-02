@@ -1,7 +1,7 @@
 /** What the words in the draft are written for. */
 export type WordsUse = "answer" | "changes";
 
-export interface RequestActions {
+interface RequestActions {
   /** Allows, or goes on with what is picked. */
   confirm?(): void;
   deny?(): void;

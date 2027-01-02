@@ -1,5 +1,4 @@
 import * as stylex from "@stylexjs/stylex";
-import type { ReactNode } from "react";
 import { type ActivityLineProps, Button, Icon, Tooltip, vocab } from "@flame/ui";
 import { builtinToolName } from "@/features/agent/public/messagePresentation";
 import type { ToolCall } from "@/features/agent/public/sessionView";

@@ -20,12 +20,7 @@ import {
   CAPABILITY as USAGE_REPORTS_CAPABILITY,
   type MethodOutputs as UsageReportOutputs,
 } from "../../../../plugins/usagereports/component/methods.generated";
-import {
-  VISUAL_MEMORY_INSTALLATION,
-  VISUAL_PLUGIN_DIGEST,
-  VISUAL_WORKSPACE_PATH,
-} from "./agentFixtureFacts";
-import { VISUAL_SESSION_ID } from "./agentSessionSnapshots";
+import { VISUAL_MEMORY_INSTALLATION, VISUAL_PLUGIN_DIGEST } from "./agentFixtureFacts";
 import { METHODS as USAGE_REPORT_METHODS } from "../../../../plugins/usagereports/contracts/methods";
 export const VISUAL_MEMORY_BINDING: Source = {
   installationId: VISUAL_MEMORY_INSTALLATION,
@@ -131,7 +126,7 @@ function usage(
     cost: price === undefined ? undefined : { currency: "USD", amount: price },
   };
 }
-export const VISUAL_USAGE: UsageReport = {
+const VISUAL_USAGE: UsageReport = {
   observedAt: "2026-10-20T00:00:00Z",
   until: "2026-10-20T00:00:00Z",
   zone: "UTC",

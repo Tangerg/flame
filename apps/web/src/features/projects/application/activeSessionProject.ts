@@ -6,7 +6,7 @@ import {
 } from "@/features/agent/public/session";
 import { useProjects } from "./projectQueries";
 
-export interface ActiveSessionProject {
+interface ActiveSessionProject {
   /**
    * True while the conversation names a Project whose read has not arrived, so a
    * consumer cannot fall back to its folder by mistake.

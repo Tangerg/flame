@@ -111,5 +111,3 @@ export function useBackground(context: WorkbenchContext, projectId: string) {
     },
   };
 }
-
-export type BackgroundState = ReturnType<typeof useBackground>;

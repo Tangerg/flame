@@ -116,7 +116,7 @@ import {
   X,
   type IconComponent,
 } from "@flame/icons/react";
-const DRAWINGS = {
+const ICONS = {
   server: Server,
   monitor: Monitor,
   "git-branch": GitBranch,
@@ -232,21 +232,14 @@ const DRAWINGS = {
   blocks: Blocks,
 } satisfies Record<string, IconComponent>;
 
-export type IconName = keyof typeof DRAWINGS;
-
-const ICON_MAP = Object.fromEntries(
-  Object.entries(DRAWINGS).map(([name, Drawing]) => {
-    const Glyph: IconComponent = (props) => <Drawing {...props} data-icon-name={name} />;
-    return [name, Glyph];
-  }),
-) as Record<IconName, IconComponent>;
+export type IconName = keyof typeof ICONS;
 
 export function iconGlyph(name: IconName): IconGlyph;
 
 export function iconGlyph(name: IconName | undefined): IconGlyph | undefined;
 
 export function iconGlyph(name: IconName | undefined): IconGlyph | undefined {
-  return name === undefined ? undefined : ICON_MAP[name];
+  return name === undefined ? undefined : ICONS[name];
 }
 
 /** The library sizes an icon with the interface. The app knows its icons by name. */
@@ -254,5 +247,5 @@ export const Icon = memo(function Icon({
   name,
   ...props
 }: Omit<ComponentProps<typeof SizedIcon>, "glyph"> & { name: IconName }) {
-  return <SizedIcon aria-hidden="true" {...props} glyph={ICON_MAP[name]} />;
+  return <SizedIcon aria-hidden="true" {...props} glyph={ICONS[name]} />;
 });

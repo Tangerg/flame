@@ -1,6 +1,4 @@
 import { useWorkspace, type WorkspaceAccess } from "@/features/workspace/public/workspace";
-import { lookupExtensionPoint } from "@/extensions/selectors/extensions";
-import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
 import type {
   WorkspaceDockTab,
   WorkspacePanelWidth,
@@ -146,7 +144,7 @@ export function collapseWorkspaceDock(workspaceAccess: WorkspaceAccess): void {
   workspaceAccess.navigation.collapseDock();
 }
 
-export function showWorkspaceDock(
+function showWorkspaceDock(
   workspaceAccess: WorkspaceAccess,
   presentation?: WorkspaceDockPresentation,
   origin?: HTMLElement,
@@ -223,18 +221,4 @@ export function openWorkspaceSubagentRun(
   origin?: HTMLElement,
 ): void {
   workspaceAccess.navigation.openSubagentRun(runId, origin);
-}
-
-export function openWorkspaceClientDiagnostics(
-  workspaceAccess: WorkspaceAccess,
-  origin?: HTMLElement,
-): void {
-  const views = lookupExtensionPoint(WORKSPACE_VIEW).filter(
-    (view) => view.material === "diagnostics",
-  );
-  if (views.length === 1) {
-    openWorkspaceView(workspaceAccess, views[0]!.id, origin);
-  } else {
-    openWorkspaceViewInDock(workspaceAccess, WORKSPACE_DOCK_LAUNCHER, origin);
-  }
 }

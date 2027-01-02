@@ -1,5 +1,4 @@
 export { openShellOutput } from "@/features/shells/application/openShellOutput";
-export type { ShellsAccess } from "@/features/shells/application/shellsAccess";
 export { ShellsProvider } from "@/features/shells/application/shellsContext";
 export {
   shellIsRunning,

@@ -278,7 +278,6 @@ export function BlockEditor({
           <div
             ref={recover}
             key={typeof key + key}
-            data-block={key}
             role="listitem"
             {...stylex.props(styles.row, active && styles.active)}
           >

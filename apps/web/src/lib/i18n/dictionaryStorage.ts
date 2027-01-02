@@ -10,7 +10,7 @@ const storedDictionarySchema = z.object({
   messages: z.record(z.string(), z.string()),
 });
 
-export type StoredDictionary = z.infer<typeof storedDictionarySchema>;
+type StoredDictionary = z.infer<typeof storedDictionarySchema>;
 
 export function readStoredDictionary(locale: Locale): StoredDictionary | undefined {
   try {

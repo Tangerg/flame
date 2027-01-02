@@ -44,7 +44,7 @@ export interface Found {
 }
 
 /** What a screen tells the view around it. */
-export interface ScreenEvents {
+interface ScreenEvents {
   onInput(data: string): void;
   /** There is room for a terminal of another size now. */
   onRoom(size: Size): void;

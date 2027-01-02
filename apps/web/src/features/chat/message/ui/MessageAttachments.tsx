@@ -9,7 +9,7 @@ import { useT } from "@/lib/i18n/index";
 import { iconGlyph, fileIconName } from "@/ui/icons/index";
 import { AttachmentChip, AttachmentTray } from "@flame/ui";
 
-export type AttachedBlock = Extract<
+type AttachedBlock = Extract<
   ContentBlock,
   { kind: "image" | "reference" | "attachment" | "restricted" }
 >;

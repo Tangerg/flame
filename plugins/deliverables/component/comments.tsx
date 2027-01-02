@@ -20,7 +20,7 @@ import { FIELD_LIMITS, LIMITS } from "../contracts/limits";
 import { type LiveState, type ReferenceSource, useHandoff } from "./live";
 import type { DocumentRead, Thread } from "./types";
 
-export type CommentTarget = { object: string; quote: string; label: string };
+type CommentTarget = { object: string; quote: string; label: string };
 
 function excerpt(text: string, limit: number): string {
   if (text.length <= limit) return text;

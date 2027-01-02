@@ -16,7 +16,7 @@ import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { definePlugin, type ContributionScope } from "@/extensions/definePlugin";
 import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 import { createProviderGate } from "./fakeProvider";
-import { awaitRun, observeInvalidation, watchCatalog, within, runKey } from "./observation";
+import { awaitRun, within, runKey } from "./observation";
 import {
   openWebComposer,
   openWebConversation,

@@ -25,11 +25,7 @@ export {
   toolIntent,
   toolMetaItems,
 } from "@/features/agent/presentation/toolPresentation";
-export type {
-  ToolIntent,
-  ToolMetaItem,
-  ToolMetaTone,
-} from "@/features/agent/presentation/toolPresentation";
+export type { ToolIntent, ToolMetaItem } from "@/features/agent/presentation/toolPresentation";
 export {
   answerExpectation,
   answerFits,

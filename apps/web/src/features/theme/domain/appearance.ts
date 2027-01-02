@@ -5,18 +5,18 @@ export const UI_DENSITY_MODES = ["compact", "comfortable", "spacious"] as const;
 
 export type UiDensity = (typeof UI_DENSITY_MODES)[number];
 
-export const DEFAULT_UI_DENSITY: UiDensity = "comfortable";
+const DEFAULT_UI_DENSITY: UiDensity = "comfortable";
 
 /** Islands leave the floor of the window between what is read; classic joins it at a seam. */
 export const APP_LAYOUTS = ["islands", "classic"] as const;
 
 export type AppLayout = (typeof APP_LAYOUTS)[number];
 
-export const DEFAULT_APP_LAYOUT: AppLayout = "islands";
+const DEFAULT_APP_LAYOUT: AppLayout = "islands";
 
 export const STREAM_REVEALS = ["smooth", "typewriter"] as const;
 
-export type StreamReveal = (typeof STREAM_REVEALS)[number];
+type StreamReveal = (typeof STREAM_REVEALS)[number];
 
 export const DEFAULT_CONTRAST = 25;
 

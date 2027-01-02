@@ -1,4 +1,4 @@
-export interface AgentOpenSessions {
+interface AgentOpenSessions {
   readonly activeSessionId: string;
   readonly openSessionIds: readonly string[];
 }

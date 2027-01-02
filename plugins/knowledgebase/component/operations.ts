@@ -33,7 +33,6 @@ export type Claim = Output<"review">["claims"][number];
 /** The searchable fields and review status of a saved deliverable. */
 export type ListedWork = Output<"review">["works"][number];
 export type ClaimText = Output<"claim">;
-export type Evidence = ClaimText["evidence"][number];
 export type Citation = Input<"acceptClaim">["citations"][number];
 export type Work = Output<"work">;
 export type Method = Input<"acceptWork">["method"];

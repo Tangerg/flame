@@ -32,7 +32,7 @@ export interface ImportProposal {
   originals: readonly { id: string; mode: "create" | "replace" }[];
 }
 export type ImportChoice = "new" | "cancel" | { original: string };
-export type ReviewImport = (
+type ReviewImport = (
   proposal: ImportProposal,
   signal: AbortSignal,
 ) => Promise<ImportChoice>;

@@ -9,7 +9,7 @@ import {
   type FormDialogProps,
 } from "@flame/ui";
 
-export interface WorktreeDraft {
+interface WorktreeDraft {
   source: string;
   base: string;
   setup: string;

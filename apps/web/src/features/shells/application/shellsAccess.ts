@@ -1,6 +1,6 @@
 import type { SessionShell } from "./sessionShells";
 
-export type ShellKey = Pick<SessionShell, "id" | "sessionId">;
+type ShellKey = Pick<SessionShell, "id" | "sessionId">;
 
 export type ShellOutput =
   /** `more` says that later output is already waiting. */

@@ -169,7 +169,6 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
           <ButtonPrimitive
             type="button"
             ref={readerTrigger}
-            data-goal="summary"
             disabled={busy}
             aria-haspopup="dialog"
             onClick={() => setReaderOpen(true)}

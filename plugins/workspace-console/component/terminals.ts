@@ -9,7 +9,7 @@ import { projectNumber } from "@frame/sdk/json";
 import { consoleOperations } from "./operations";
 
 /** A terminal in which the agent runs a program. */
-export interface AgentTerminal {
+interface AgentTerminal {
   kind: "agent";
   id: string;
   /** Where its program started. */
@@ -20,7 +20,7 @@ export interface AgentTerminal {
 }
 
 /** A terminal in which the reader works. */
-export interface ShellTerminal {
+interface ShellTerminal {
   kind: "shell";
   id: string;
   directory: string;

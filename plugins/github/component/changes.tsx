@@ -49,7 +49,7 @@ export function useReadingPlace(
   return { view, ...writing, wanted, setWanted, show };
 }
 
-export type ReadingPlace = ReturnType<typeof useReadingPlace>;
+type ReadingPlace = ReturnType<typeof useReadingPlace>;
 
 /** What a file was called on the side a finding is about. */
 const nameOn = (

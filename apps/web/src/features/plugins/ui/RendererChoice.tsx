@@ -13,7 +13,7 @@ interface Renderer {
 
 type RendererKind = Exclude<PresentationKind, "effect">;
 
-export function resolveRenderer<T extends Renderer>(
+function resolveRenderer<T extends Renderer>(
   candidates: readonly T[],
   preferred: string | null,
 ): T | undefined {

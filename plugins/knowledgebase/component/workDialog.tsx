@@ -28,7 +28,7 @@ const keptDocument = (work?: Work): DocumentReference | undefined =>
     },
   };
 
-export type Acceptance = Omit<Request<"acceptWork">, "project">;
+type Acceptance = Omit<Request<"acceptWork">, "project">;
 
 function explain(error: unknown, t: Translate) {
   switch (refusalCode(error)) {

@@ -799,7 +799,6 @@ export const en = {
   "session.identity.copyId": "Session ID",
   "session.identity.copiedId": "Session ID copied",
   "session.status.waiting": "Needs input",
-  "session.status.stopped": "Turn stopped",
   "agent.loss.restart": "Flame closed before this run finished.",
   "agent.loss.isolatedWorkspace": "This run’s temporary workspace was gone after the restart.",
   "agent.loss.workspaceUnavailable": "The folder this run worked in is no longer available.",
@@ -823,9 +822,7 @@ export const en = {
   "agent.opening.unsent": "Not sent",
   "agent.opening.answerUnsent": "Your answer wasn’t sent",
   "agent.opening.answer": "Not sure your answer was received",
-  "agent.runOutcome.failed": "Request failed",
   "agent.runOutcome.timedOut": "This run ran out of time.",
-  "agent.runOutcome.ended": "Run ended",
   "agent.runOutcome.sourceUnavailable":
     "Couldn’t find the details of this run in the conversation.",
   "agent.runOutcome.details": "Details",

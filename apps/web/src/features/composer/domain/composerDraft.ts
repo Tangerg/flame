@@ -10,7 +10,7 @@ import {
 type DraftImage = ComposerImageAttachment & { readonly kind: "image"; readonly revision?: string };
 type FileAttachment = DraftFile & { readonly id: string; readonly revision?: string };
 type DraftReference = ComposerDraftReference & { readonly kind: "reference" };
-export interface DraftTextAttachment {
+interface DraftTextAttachment {
   readonly kind: "text";
   readonly id: string;
   readonly revision: string;

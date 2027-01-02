@@ -1,7 +1,7 @@
 import type { SplitSelection } from "@flame/ui";
 
 /** Which of the terminals are in sight, and which one comes next. */
-export interface Arrangement {
+interface Arrangement {
   /** The terminals of the last list, in its order. */
   readonly ids: readonly string[];
   readonly selection?: SplitSelection;

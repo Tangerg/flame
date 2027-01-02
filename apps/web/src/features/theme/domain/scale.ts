@@ -7,7 +7,7 @@ import {
   type ContrastColor,
 } from "./legibility";
 import { fromOklch, mixOklab, toOklch, type Oklch } from "./oklab";
-export type Scale = readonly string[];
+type Scale = readonly string[];
 
 const WCAG_AAA_TEXT = 7;
 

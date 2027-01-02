@@ -255,7 +255,6 @@ function MessageBody({
         aria-hidden={(folded && hasPreview) || undefined}
         id={frameId}
         data-slot="message-fold"
-        data-folded={folded && overflows ? "" : undefined}
         onFocusCapture={() => {
           transition.current?.cancel();
           if (folded && overflows) setExpanded(true);

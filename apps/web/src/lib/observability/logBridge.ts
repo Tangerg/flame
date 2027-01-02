@@ -1,5 +1,5 @@
 import { logs, SeverityNumber } from "@opentelemetry/api";
-export type LogLevel = "debug" | "info" | "warn" | "error";
+type LogLevel = "debug" | "info" | "warn" | "error";
 
 const SEVERITY: Record<LogLevel, { number: SeverityNumber; text: string }> = {
   debug: { number: SeverityNumber.DEBUG, text: "DEBUG" },

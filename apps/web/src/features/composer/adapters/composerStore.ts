@@ -3,7 +3,7 @@ import type { SessionModel } from "@flame/runtime-client/wire";
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import type { ComposerSubmission } from "@/features/composer/application/state";
 import type { Composer } from "@/features/composer/domain/composer";
-import type { ComposerDraft, DraftTextBlocks } from "@/features/composer/domain/composerDraft";
+import type { DraftTextBlocks } from "@/features/composer/domain/composerDraft";
 import type {
   ComposerDraftReference,
   ComposerReference,
@@ -20,7 +20,7 @@ import {
   type DraftRecovery,
 } from "./runtimeDrafts";
 
-export interface DraftCapture {
+interface DraftCapture {
   current(): boolean;
   recover(input: DraftPart[], draftId?: string, acknowledge?: () => void): DraftRecovery;
 }

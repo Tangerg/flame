@@ -57,7 +57,7 @@ export type LiveState = Pick<
   | "threads"
 >;
 
-export type ProjectionRead<T> = { value?: T; error?: unknown };
+type ProjectionRead<T> = { value?: T; error?: unknown };
 
 type ProjectionMethod = (typeof METHODS)["slides" | "sheets" | "blocks"];
 

@@ -30,7 +30,7 @@ export type TextState = "coming" | "resting" | "complete";
 export type StopReader = (source: string, from: number, state: TextState) => Generator<Stop, void>;
 
 /** UTF-16 start offset and reveal time on the local animation clock. */
-export interface Arrival {
+interface Arrival {
   start: number;
   at: number;
 }

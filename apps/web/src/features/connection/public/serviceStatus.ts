@@ -2,10 +2,7 @@ import type { RuntimeServiceSnapshot } from "@/features/connection/application/r
 import { type RuntimeAccess, useRuntime, useRuntimeEndpoint, useRuntimeProcess } from "./runtime";
 import { runtimeServiceAcceptsCommands } from "@/features/connection/application/runtimeCommandAvailability";
 import { useHeld } from "@/lib/useHeld";
-export type {
-  RuntimeServicePhase,
-  RuntimeServiceSnapshot,
-} from "@/features/connection/application/runtimeService";
+export type { RuntimeServicePhase } from "@/features/connection/application/runtimeService";
 export { isRuntimeAuthenticationFailure } from "@/features/connection/application/runtimeService";
 export function useRuntimeServiceStatus() {
   return useRuntime().status.useSnapshot();

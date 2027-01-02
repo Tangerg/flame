@@ -15,7 +15,7 @@ import {
 import type { Version } from "./operations";
 import { shortCommit } from "./references";
 
-export const PARTS = ["overview", "changes"] as const;
+const PARTS = ["overview", "changes"] as const;
 export type Part = (typeof PARTS)[number];
 
 export function ReviewToolbar({

@@ -21,12 +21,12 @@ import type {
 } from "@flame/runtime-client/wire";
 import type { ProviderEdit } from "./edit";
 
-export type SettingsContext = Pick<
+type SettingsContext = Pick<
   WorkbenchContext,
   "component" | "runtime" | "runtimeIdentity" | "signal" | "track"
 >;
 
-export interface Read<T> {
+interface Read<T> {
   readonly value?: T;
   /** A failed refresh can leave an earlier authorized value. */
   readonly error?: unknown;

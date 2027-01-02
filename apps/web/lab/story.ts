@@ -10,11 +10,11 @@ export type LabLocale = "zh-CN" | "en";
 export type LabText = Readonly<Record<LabLocale, string>>;
 export type LabMotion = "off" | "full";
 export const LAB_KINDS = ["basic", "advanced", "scene"] as const;
-export type LabKind = (typeof LAB_KINDS)[number];
+type LabKind = (typeof LAB_KINDS)[number];
 /** The stories the site lists: one kind of them, or all. */
 export type LabShelf = LabKind | "all";
 /** The room an example takes: its own content, a form column, or a column of text. */
-export type LabFit = "content" | "column" | "reading";
+type LabFit = "content" | "column" | "reading";
 export type ObservationValue = string | number | boolean | null;
 
 export interface LabExampleProps {
@@ -29,7 +29,7 @@ export interface LabVariant {
   readonly title: LabText;
 }
 
-export type SceneTarget =
+type SceneTarget =
   | { readonly fixture: "computer"; readonly state: ComputerFixtureState }
   | { readonly fixture: "composition"; readonly state: CompositionFixtureState }
   | {

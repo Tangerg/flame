@@ -95,9 +95,5 @@ function SettledPlan({ plan, resolution }: Extract<QuestionBody, { type: "planRe
 }
 
 function Answer({ children }: { children: ReactNode }) {
-  return (
-    <div data-settled-answer="" {...stylex.props(styles.answer, typeStep.uiSm)}>
-      {children}
-    </div>
-  );
+  return <div {...stylex.props(styles.answer, typeStep.uiSm)}>{children}</div>;
 }

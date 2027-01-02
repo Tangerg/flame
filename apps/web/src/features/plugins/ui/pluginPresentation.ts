@@ -100,7 +100,7 @@ const CONTENTS = {
   settings: ({ inputs }, locale) => inputs.map((input) => labelIn(locale, input).name),
 } as const satisfies Record<string, (release: Release, locale: string) => string[]>;
 
-export type ContentKind = keyof typeof CONTENTS;
+type ContentKind = keyof typeof CONTENTS;
 
 const KINDS = Object.keys(CONTENTS) as ContentKind[];
 

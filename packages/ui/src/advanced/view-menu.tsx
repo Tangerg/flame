@@ -56,7 +56,6 @@ export function ViewMenu({
       <Dropdown.Trigger ref={opener}>
         {trigger ?? (
           <Tooltip.Button
-            data-view-menu={switching ? "switch" : "open"}
             aria-label={label}
             placement="bottom"
             variant="ghost"

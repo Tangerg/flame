@@ -4,7 +4,7 @@ import type { ApprovalDecision, ApprovalRequest } from "@/features/agent/domain/
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import { useAnswer } from "./useAnswer";
 
-export interface ApprovalSubmitOptions {
+interface ApprovalSubmitOptions {
   editedArgs?: Record<string, unknown>;
   remember?: RememberChoice;
 }

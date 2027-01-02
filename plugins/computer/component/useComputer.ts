@@ -30,7 +30,7 @@ function bind(context: WorkbenchContext) {
   );
 }
 
-export type Operations = ReturnType<typeof bind>;
+type Operations = ReturnType<typeof bind>;
 
 /** What every part of the view reads and speaks with. */
 export interface View {

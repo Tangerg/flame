@@ -29,7 +29,7 @@ const BLOCK = `p,h1,h2,h3,h4,h5,h6,:not(li)>ul,:not(li)>ol,pre,blockquote,table,
 const LINE = "ul,ol,li,tr,div,br";
 
 /** Letters of an excerpt and the node that they stand for. The space between blocks has none. */
-export interface Piece {
+interface Piece {
   text: string;
   node?: Text | Element;
   offset?: number;

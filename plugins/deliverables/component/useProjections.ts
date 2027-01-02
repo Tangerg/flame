@@ -10,7 +10,7 @@ import type { MethodInputs, MethodOutputs } from "./methods.generated";
 import { METHODS } from "../contracts/methods";
 import type { DeliverableOperations } from "./operations";
 
-export type ViewMethod =
+type ViewMethod =
   | typeof METHODS.catalog
   | typeof METHODS.read
   | typeof METHODS.threads

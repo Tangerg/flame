@@ -6,7 +6,7 @@ import { canonicalJSON } from "@frame/sdk/json";
 type Runtime = WorkbenchContext["runtime"];
 
 /** What offers a tool. Every read makes its sources anew, one for all their tools. */
-export interface Source {
+interface Source {
   readonly id: string;
   readonly kind: "plugin" | "server";
   readonly title: string;

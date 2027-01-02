@@ -2,7 +2,7 @@ import { z } from "zod";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { rehydrateOrDefault, type Paired } from "@/lib/persistedStore";
-export interface RecentModel {
+interface RecentModel {
   provider: string;
   id: string;
 }

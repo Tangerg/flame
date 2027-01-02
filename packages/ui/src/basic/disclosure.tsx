@@ -168,7 +168,6 @@ function DisclosureRoot({
     <ExpandedContext value={expanded}>
       <BaseCollapsible.Root
         data-slot="disclosure"
-        data-expanded={expanded ? "" : undefined}
         {...props}
         open={expanded}
         onOpenChange={(next) => {

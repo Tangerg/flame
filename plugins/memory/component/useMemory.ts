@@ -18,8 +18,8 @@ import { bindMemoryOperations } from "./memoryOperations";
 import { METHODS } from "./methods";
 
 export type MemoryItem = MethodOutputs[typeof METHODS.list]["rows"][number];
-export type Scope = MemoryItem["scope"];
-export type Decision = MethodInputs[typeof METHODS.review]["decision"];
+type Scope = MemoryItem["scope"];
+type Decision = MethodInputs[typeof METHODS.review]["decision"];
 type Command = (typeof METHODS)["add" | "update" | "delete" | "review"];
 
 export type Task =

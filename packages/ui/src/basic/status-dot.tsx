@@ -57,7 +57,6 @@ export function StatusDot({
   const dot = (
     <span
       data-slot="status-dot"
-      data-state={state}
       role={label ? "img" : undefined}
       aria-label={label}
       title={label}

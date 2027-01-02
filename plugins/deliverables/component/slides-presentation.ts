@@ -53,7 +53,7 @@ export function canvasItem(element: ElementView, t: Translate): CanvasItem {
   };
 }
 
-export function elementName(element: ElementView, t: Translate) {
+function elementName(element: ElementView, t: Translate) {
   const kind = t(`slides.kind.${element.kind}`);
   const title = label(element, t);
   return title === kind ? kind : `${kind} · ${title}`;

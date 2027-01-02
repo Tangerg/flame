@@ -91,7 +91,7 @@ interface DraftInput {
   acceptsImages: boolean;
 }
 
-export interface DraftEditorProps extends DraftInput {
+interface DraftEditorProps extends DraftInput {
   /** Whether a new editor starts with the caret, and so with the focus. Read once. */
   startsSelected: () => boolean;
   inputRef: RefObject<HTMLDivElement | null>;

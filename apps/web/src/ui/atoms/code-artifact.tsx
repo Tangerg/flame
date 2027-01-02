@@ -106,7 +106,6 @@ export function CodeArtifact({
       data-reading-focus="passage"
       tabIndex={-1}
       aria-busy={stream ? true : undefined}
-      data-variant={isPreview ? "preview" : "code"}
       // A preview does not show its source.
       {...copiedAsCode(isPreview ? code : undefined)}
       actions={plainOutput && <CodeActions {...commands} />}

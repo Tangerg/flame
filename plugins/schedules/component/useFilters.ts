@@ -4,7 +4,7 @@ import type { Schedule } from "./fields";
 // "all" lifts the filter; the others keep schedules in that state.
 const UNFILTERED = "all";
 export const STATUSES = [UNFILTERED, "enabled", "disabled"] as const;
-export type Status = (typeof STATUSES)[number];
+type Status = (typeof STATUSES)[number];
 
 export function useFilters(wordsOf: (item: Schedule) => string) {
   const [search, setSearch] = useState("");

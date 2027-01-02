@@ -1,6 +1,6 @@
 import type { SessionFolder } from "@/features/agent/public/session";
 
-export interface DirectoryRequest {
+interface DirectoryRequest {
   readonly confirmLabel: string;
   /** Runs as the chooser leaves, so focus can move on. */
   chosen(folder: SessionFolder): void;

@@ -4,7 +4,7 @@ import type { MemoryItem } from "./useMemory";
 // "all" lifts the filter; the others keep memories of that origin.
 const UNFILTERED = "all";
 export const ORIGINS = [UNFILTERED, "auto", "user"] as const;
-export type Origin = (typeof ORIGINS)[number];
+type Origin = (typeof ORIGINS)[number];
 
 export function useFilters() {
   const [search, setSearch] = useState("");

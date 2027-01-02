@@ -71,7 +71,6 @@ export function ToolCard({
     <div id={tool.id} {...transcriptItemMarker("tool", tool.id)} {...TOOL_QUOTE_SOURCE}>
       {inlineRenderer && <InlineToolResult tool={tool} renderer={inlineRenderer} />}
       <ActivityLine
-        data-tool={tool.name}
         className={inlineRenderer ? stylex.props(tc.details).className : undefined}
         summaryId={summaryId}
         {...(liveHeading ?? {

@@ -27,7 +27,7 @@ export function acceptedAgentInput(result: RunAdmission): AgentInputSettlement {
   return { ...result, status: "accepted", userItemId: result.userItemId };
 }
 
-export interface SentInput {
+interface SentInput {
   readonly idempotencyKey: string;
   readonly answered: Promise<RunAdmission>;
 }

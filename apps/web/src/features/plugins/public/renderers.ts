@@ -1,6 +1,5 @@
 export {
   RendererFallback,
-  resolveRenderer,
   useRendererChoice,
   useRendererResolver,
   useRendererTitle,

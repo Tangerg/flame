@@ -18,7 +18,6 @@ import {
   canRollbackMessage,
   canRegenerateMessage,
 } from "./messageActionAvailability";
-export type { RollbackScope };
 
 function reportRollbackError(notifications: NotificationFeed, err: unknown): void {
   const copy = rpcErrorText(t, err);

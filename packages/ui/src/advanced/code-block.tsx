@@ -370,7 +370,6 @@ export function CodeBody({
       focusMode="always"
       data-slot="code-body"
       data-focus-inset=""
-      data-wrap={wrapped}
       onKeyDown={(event) => selectAllInReader(event, source.current!)}
       onCopy={(event) => {
         const copied = copyReaderSelection(event, children, source.current!);

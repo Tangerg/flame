@@ -10,15 +10,10 @@ export function useAppearanceEdit(): AppearanceEdit {
   return useTheme().preference.edit();
 }
 export {
-  APP_LAYOUTS,
   DEFAULT_ACCENT,
   DEFAULT_CUSTOM_THEME,
   PAPER_TEXTURES,
   STREAM_REVEALS,
-  UI_DENSITY_MODES,
-  type PaperTexture,
-  type StreamReveal,
-  type UiDensity,
 } from "@/features/theme/domain/appearance";
 export { retainThemeSelection } from "@/features/theme/application/themeScheme";
 export { contributePaletteTheme } from "@/features/theme/application/paletteTheme";

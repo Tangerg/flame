@@ -134,7 +134,7 @@ export type Input =
   | { type: "share" | "watch"; enabled: boolean; document?: number }
   | { type: "reload" | "back" | "forward" };
 
-export type Send = (input: Input) => boolean;
+type Send = (input: Input) => boolean;
 
 type ChannelState = {
   phase: "connecting" | "ready" | "closed";
@@ -146,7 +146,7 @@ type ChannelState = {
 };
 
 /** What a view shows through its channel. */
-export interface Surface {
+interface Surface {
   /** The terminal to show. Without one, the channel opens a browser. */
   terminal?: string;
   /** What the reader has to know of a problem. */

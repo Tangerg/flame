@@ -77,7 +77,7 @@ function similarity(left: string, right: string): number {
   return (2 * shared) / (left.length + right.length - 2);
 }
 
-export type TextChange = { id: string; before: string; after: string };
+type TextChange = { id: string; before: string; after: string };
 
 function runChanges(
   before: { id: string; text: string }[],
@@ -203,12 +203,12 @@ export function compareSlides(
   ];
 }
 
-export type CellChange = {
+type CellChange = {
   ref: string;
   before?: SheetCellView;
   after?: SheetCellView;
 };
-export type SheetChange = { sheet: SheetView; cells: CellChange[] };
+type SheetChange = { sheet: SheetView; cells: CellChange[] };
 
 const cellValue = (cell: SheetCellView | undefined) => ({
   input: cell?.input ?? null,
@@ -248,7 +248,7 @@ export function compareSheets(
   });
 }
 
-export type BlockChange =
+type BlockChange =
   | { type: "added" | "removed"; block: BlockView }
   | { type: "changed"; block: BlockView; before: BlockView };
 

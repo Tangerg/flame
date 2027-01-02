@@ -15,19 +15,6 @@ import {
 
 export type AgentRunPresentationState = "running" | "waiting" | TerminalRunPresentationState;
 
-const statusKeys = {
-  running: "session.status.running",
-  waiting: "session.status.waiting",
-  error: "agent.runOutcome.failed",
-  canceled: "session.status.stopped",
-  unconfirmed: "agent.runOutcome.ended",
-  finished: "agent.runOutcome.ended",
-} as const satisfies Record<AgentRunPresentationState, string>;
-
-export function agentRunStatusLabel(t: Translate, state: AgentRunPresentationState): string {
-  return t(statusKeys[state]);
-}
-
 interface Description {
   headline: string;
   detail?: string;

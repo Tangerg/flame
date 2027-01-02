@@ -19,7 +19,7 @@ interface Span {
   readonly end: Place;
 }
 
-export interface SelectedSource {
+interface SelectedSource {
   readonly text: string;
   readonly startLine: number;
   readonly endLine: number;

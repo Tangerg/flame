@@ -195,7 +195,7 @@ function Unsaid({
 }
 
 /** What a session needs before its first message creates it. */
-export interface Start {
+interface Start {
   form: ReactNode;
   notice: ReactNode;
   isRunning: boolean;

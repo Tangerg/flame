@@ -89,7 +89,7 @@ export const githubChecks = (
     };
   });
 
-export function localChecks(
+function localChecks(
   { status, diagnostic, project }: Recheck,
   locale: string,
   t: Translate,
@@ -127,13 +127,7 @@ export function localChecks(
 const ORDER: readonly Standing[] = ["failed", "running", "other"];
 
 /** Whatever needs a look first. The checks without a problem wait behind their number. */
-export function CheckList({
-  checks,
-  t,
-}: {
-  checks: readonly Check[];
-  t: Translate;
-}) {
+function CheckList({ checks, t }: { checks: readonly Check[]; t: Translate }) {
   const fine = checks.filter(({ standing }) => standing === "fine");
   return (
     <RecordGroup variant="list">

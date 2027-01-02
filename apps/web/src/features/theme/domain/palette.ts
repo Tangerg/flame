@@ -16,7 +16,7 @@ import {
 } from "./legibility";
 import { mixOklab } from "./oklab";
 import { paperTextureBackgrounds } from "./paperTexture";
-import { hueScale, neutralScale, solidFill, solidInk, step, type Scale } from "./scale";
+import { hueScale, neutralScale, solidFill, solidInk, step } from "./scale";
 import { SCHEME_ICON, depthStep, inkTrackingMix, inkTracksLadder } from "./tokens";
 interface ThemePalette {
   background?: string;

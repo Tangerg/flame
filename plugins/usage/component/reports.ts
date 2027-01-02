@@ -61,7 +61,7 @@ async function readReport(
   };
 }
 
-export interface UsageDay {
+interface UsageDay {
   day: string;
   /** Absent when no call started that day. */
   bucket?: UsageBucket;

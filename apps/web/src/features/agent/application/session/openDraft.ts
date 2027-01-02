@@ -11,7 +11,7 @@ import { rememberAgentSession } from "./sessionQueries";
 import { ASYNC_OWNERSHIP_RETIRED, settleBeforeAbort } from "@/lib/asyncOwnership";
 import { replaceCachedRead } from "@/lib/queryClient";
 
-export interface OpenedDraft {
+interface OpenedDraft {
   readonly sessionId: string;
   /** The row that the page shows the message in. */
   readonly rowKey?: string;

@@ -13,7 +13,7 @@ export interface ToolIntent {
 }
 
 /** Emphasis for a tool outcome in the transcript. */
-export type ToolMetaTone = "muted" | "danger";
+type ToolMetaTone = "muted" | "danger";
 
 /** A labelled fact about the tool result or elapsed time. */
 export interface ToolMetaItem {

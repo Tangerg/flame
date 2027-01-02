@@ -5,9 +5,6 @@ import { useT } from "@/lib/i18n/index";
 import type { AgentRunView } from "@/features/agent/public/sessionView";
 import { useRunCancellationPending } from "@/features/agent/public/run";
 import { iconGlyph } from "@/ui/icons/index";
-export function isSubagentStopButton(element: Element): boolean {
-  return element.matches("[data-subagent-stop]");
-}
 
 export function SubagentStopButton({
   run,
@@ -26,7 +23,6 @@ export function SubagentStopButton({
   return (
     <Tooltip>
       <Button
-        data-subagent-stop=""
         isPending={canceling || stoppingTurn}
         aria-label={
           stoppingTurn

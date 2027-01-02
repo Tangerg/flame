@@ -23,7 +23,7 @@ export function useTextSelectionActions() {
   return useExtensionPoint(TEXT_SELECTION_ACTION);
 }
 
-export interface CapturedTextSelection {
+interface CapturedTextSelection {
   readonly range: StaticRange;
   readonly invocation: TextSelectionInvocation;
 }

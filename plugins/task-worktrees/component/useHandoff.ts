@@ -9,7 +9,7 @@ import type { Handoff } from "@flame/runtime-client/wire";
 import { useContentVisible } from "@flame/ui";
 import { repositoryName, shortCommit, type Worktree } from "./worktrees";
 
-export interface HandoffReading {
+interface HandoffReading {
   path?: string;
   layout: "unified" | "split";
   top: number;

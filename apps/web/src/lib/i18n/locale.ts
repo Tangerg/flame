@@ -10,7 +10,7 @@ export function initialLocale(): Locale {
   return browserLocale(navigator.language);
 }
 
-export function browserLocale(language: string): Locale {
+function browserLocale(language: string): Locale {
   if (!language) return "en";
   try {
     const locale = new Intl.Locale(language);
