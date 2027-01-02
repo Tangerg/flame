@@ -18,7 +18,7 @@ import {
   type useCellGrid,
 } from "./cell-selection";
 import { caretToEnd } from "../focus";
-import { isImeKey, isUndoKey } from "../keyboard";
+import { isImeKey, isUndoKey, takeEscape } from "../keyboard";
 import { Metadata } from "../basic/metadata";
 import { Input } from "../basic/text-field";
 import {
@@ -368,10 +368,7 @@ export function CellGrid({
   function editorKeys(event: KeyboardEvent<HTMLInputElement>) {
     if (event.defaultPrevented || isImeKey(event.nativeEvent)) return;
     const fromCell = draft?.source === "cell";
-    if (event.key === "Escape") {
-      if (!draft) return;
-      event.preventDefault();
-      event.stopPropagation();
+    if (draft && takeEscape(event)) {
       edit(undefined);
     } else if (event.key === "Enter" || (fromCell && event.key === "Tab")) {
       event.preventDefault();

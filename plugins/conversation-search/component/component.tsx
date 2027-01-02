@@ -203,14 +203,11 @@ function Search({
 
   useEffect(() => {
     const bar = barRef.current;
-    const scroller = scrollport;
     if (!open || !currentRange || !bar) return;
     if (reader.indexOf(currentRange.startContainer) === undefined) return;
     const document = bar.ownerDocument;
-    const layout = readingRangeLayout(currentRange, scroller);
-    let live = true;
-    const onResize = () => {
-      if (!live) return;
+    const layout = readingRangeLayout(currentRange, scrollport);
+    const resized = () => {
       const frame = layout.frame();
       // The observer's initial delivery must not cancel an explicit Find jump.
       if (sameFrame(readingWitness.current.frame, frame)) return;
@@ -225,31 +222,15 @@ function Search({
       }
       readingWitness.current.frame = layout.frame();
     };
-    const onScroll = () => {
-      // A resize can clamp the scroll position before ResizeObserver runs.
-      if (live && sameFrame(readingWitness.current.frame, layout.frame())) {
+    const scrolled = () => {
+      // A resize can clamp the scroll position before it is told of.
+      if (sameFrame(readingWitness.current.frame, layout.frame())) {
         readingWitness.current.position = layout.visiblePosition(
           readingWitness.current.position,
         );
       }
     };
-    const observer = new ResizeObserver(onResize);
-    if (layout.table) observer.observe(layout.table);
-    if (scroller.firstElementChild) {
-      observer.observe(scroller.firstElementChild);
-    }
-    for (const element of layout.clips) {
-      observer.observe(element);
-      // An inner reader's scroll event does not cross its shadow boundary.
-      element.addEventListener("scroll", onScroll, { passive: true });
-    }
-    return () => {
-      live = false;
-      observer.disconnect();
-      for (const element of layout.clips) {
-        element.removeEventListener("scroll", onScroll);
-      }
-    };
+    return layout.observe({ resized, scrolled });
   }, [open, currentRange, reader, scrollport]);
 
   const close = () => {

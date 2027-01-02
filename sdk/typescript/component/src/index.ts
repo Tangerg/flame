@@ -77,6 +77,7 @@ export {
   type Remedy,
 } from "./commandStatus";
 export { settingsAction } from "./settingsAction";
+export { useViewTarget } from "./viewTarget";
 export { CursorPager } from "./cursorPager";
 export { useKeptState, useKeptRecords, type KeptStateIssue } from "./keptState";
 export { KeptStateNotice } from "./keptStateNotice";

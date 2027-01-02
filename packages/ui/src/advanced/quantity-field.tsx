@@ -1,6 +1,6 @@
 import { useState, type ReactNode, type Ref } from "react";
 import { FormField } from "./form";
-import { isImeKey } from "../keyboard";
+import { takeEscape } from "../keyboard";
 import { NumberField, type NumberFieldProps } from "../basic/number-field";
 
 interface QuantityInputOptions extends Pick<
@@ -123,17 +123,7 @@ function useQuantityInput(
       if (!invalid) discard();
     },
     onKeyDown(event) {
-      if (
-        event.key !== "Escape" ||
-        event.defaultPrevented ||
-        !draft ||
-        !undoable ||
-        isImeKey(event.nativeEvent)
-      ) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
+      if (!draft || !undoable || !takeEscape(event)) return;
       if (live) {
         discard();
       } else {

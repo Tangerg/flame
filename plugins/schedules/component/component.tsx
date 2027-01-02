@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
 import {
   ResultCheck,
   SnapshotStatus,
   useSessionOpener,
   useTranslator,
+  useViewTarget,
   type PluginComponentProps,
   type Translate,
   type WorkbenchContext,
@@ -47,11 +47,7 @@ export function Schedules(props: PluginComponentProps) {
 export function ProjectSchedules(props: PluginComponentProps) {
   const { context, locale } = props;
   const t = useTranslator(CATALOGS, locale);
-  const [projectId, setProjectId] = useState<string>();
-  useEffect(
-    () => context.views?.subscribeTarget(setProjectId),
-    [context.views],
-  );
+  const [projectId] = useViewTarget(context);
   return projectId ? (
     <SchedulesPanel key={projectId} {...props} projectId={projectId} />
   ) : (

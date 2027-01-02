@@ -18,6 +18,7 @@ import { actionVisibility } from "../action-visibility";
 import { Button } from "../basic/button";
 import { useContentVisible } from "../content-visibility";
 import { takeFreeFocus } from "../focus";
+import { takeEscape } from "../keyboard";
 import { Icon } from "../basic/font-scale";
 import { ListRow } from "../basic/list-row";
 import { PanelSection } from "../basic/panel";
@@ -244,10 +245,7 @@ function ShortcutRow({
             role="group"
             aria-label={row.label}
             onKeyDownCapture={(event) => {
-              if (!mine || event.key !== "Escape") return;
-              event.preventDefault();
-              event.stopPropagation();
-              cancelEditing();
+              if (mine && takeEscape(event)) cancelEditing();
             }}
             onKeyDown={(event) => {
               if (mine) event.stopPropagation();

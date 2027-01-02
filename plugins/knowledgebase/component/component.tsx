@@ -1,8 +1,11 @@
-import { useLayoutEffect, useState } from "react";
-import { useTranslator, type PluginComponentProps } from "@flame/component-sdk";
+import {
+  useTranslator,
+  useViewTarget,
+  type PluginComponentProps,
+} from "@flame/component-sdk";
 import { Library } from "@flame/icons/react";
 import { EmptyState, Panel, PanelHeader } from "@flame/ui";
-import { addressText, parseAddress, type Address } from "./address";
+import { addressText, parseAddress } from "./address";
 import { Research } from "./research";
 import { WorkspaceInbox } from "./workInbox";
 import { en } from "./locales/en";
@@ -28,14 +31,9 @@ export function WorkInbox({ context, locale }: PluginComponentProps) {
 
 export function ProjectResearch({ context, locale }: PluginComponentProps) {
   const t = useTranslator(CATALOGS, locale);
-  const { views } = context;
-  const [address, setAddress] = useState<Address>();
-  // Known before the first paint, so a link does not pass through the list.
-  useLayoutEffect(
-    () => views?.subscribeTarget((target) => setAddress(parseAddress(target))),
-    [views],
-  );
-  if (!address?.projectId) {
+  const [target = "", goTo] = useViewTarget(context);
+  const address = parseAddress(target);
+  if (!address.projectId) {
     return (
       <Panel label={t("title")} header={<PanelHeader title={t("title")} />}>
         <EmptyState icon={Library} title={t("project.none")} />
@@ -47,10 +45,7 @@ export function ProjectResearch({ context, locale }: PluginComponentProps) {
       key={address.projectId}
       context={context}
       address={address}
-      onAddress={(next) => {
-        setAddress(next);
-        views?.replaceTarget?.(addressText(next));
-      }}
+      onAddress={(next) => goTo(addressText(next))}
       locale={locale}
       t={t}
     />

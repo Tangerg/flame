@@ -1,4 +1,9 @@
-import { formatBytes, formatClock, formatDuration } from "@flame/ui";
+import {
+  formatBytes,
+  formatClock,
+  formatDuration,
+  formatExactMoney,
+} from "@flame/ui";
 import type { Money } from "@flame/runtime-client/wire";
 
 export type Formatters = ReturnType<typeof makeFormatters>;
@@ -17,11 +22,7 @@ export function makeFormatters(locale: string) {
     count: (value: string | number) => count.format(Number(value)),
     compact: (value: string) => compact.format(Number(value)),
     cost: ({ amount, currency }: Money) =>
-      new Intl.NumberFormat(locale, {
-        style: "currency",
-        currency,
-        maximumFractionDigits: 9,
-      }).format(Number(amount)),
+      formatExactMoney(locale, amount, currency),
     size: (bytes: string) => formatBytes(locale, Number(bytes)),
     clock: (iso: string) => formatClock(locale, iso, "second"),
     moment: (iso: string) => moment.format(new Date(iso)),

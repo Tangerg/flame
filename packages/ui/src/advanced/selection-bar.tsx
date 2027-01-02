@@ -4,7 +4,7 @@ import type { Ref, RefObject } from "react";
 import { Button } from "../basic/button";
 import { FLOATING_SURFACE } from "../control-surface";
 import { Icon, type IconGlyph } from "../basic/font-scale";
-import { isImeKey } from "../keyboard";
+import { takeEscape } from "../keyboard";
 import { motion, radius, room, space, type, weight } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 
@@ -76,17 +76,7 @@ export function SelectionBar({
       data-slot="selection-bar"
       aria-label={label}
       onKeyDown={(event) => {
-        if (
-          event.key !== "Escape" ||
-          event.defaultPrevented ||
-          isImeKey(event.nativeEvent) ||
-          !event.currentTarget.contains(event.target as Node)
-        ) {
-          return;
-        }
-        event.preventDefault();
-        event.stopPropagation();
-        if (!event.repeat) clear();
+        if (takeEscape(event)) clear();
       }}
       {...stylex.props(FLOATING_SURFACE.face, styles.bar, type.uiSm)}
     >

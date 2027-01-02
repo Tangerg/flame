@@ -10,7 +10,7 @@ import {
 import { clsx } from "clsx";
 import { CloseButton } from "./close-button";
 import { Icon } from "./font-scale";
-import { isImeKey } from "../keyboard";
+import { takeEscape } from "../keyboard";
 import { useRetainedFocus } from "./retained-focus";
 import { searchFieldClasses, type SearchLook } from "./search-field.styles";
 import { useSharedRef } from "../shared-ref";
@@ -63,19 +63,9 @@ export function SearchBox({
         onKeyDown={(event) => {
           onKeyDown?.(event);
           // As in a native search field, Escape empties it and an empty one lets Escape pass.
-          if (
-            !onClear ||
-            event.defaultPrevented ||
-            event.key !== "Escape" ||
-            empty ||
-            input.readOnly ||
-            isImeKey(event.nativeEvent)
-          ) {
-            return;
+          if (onClear && !empty && !input.readOnly && takeEscape(event)) {
+            onClear();
           }
-          event.preventDefault();
-          event.stopPropagation();
-          onClear();
         }}
         className={searchFieldClasses.input(Boolean(clearLabel))}
       />

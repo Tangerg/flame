@@ -19,7 +19,7 @@ import { RAISED_SURFACE } from "../control-surface";
 import { availableFocusTarget, isConcealed, takeFreeFocus } from "../focus";
 import { Icon } from "../basic/font-scale";
 import { useHeadingTag } from "../heading-level";
-import { isImeKey } from "../keyboard";
+import { takeEscape } from "../keyboard";
 import { StepButton } from "./page-stepper";
 import { ScrollFrame } from "../basic/scroll-frame";
 import { useSharedRef } from "../shared-ref";
@@ -323,18 +323,7 @@ export function RequestCard({
         if (!currentTarget.contains(relatedTarget)) hasFocus.current = false;
       }}
       onKeyDown={(event) => {
-        if (
-          !escape ||
-          event.key !== "Escape" ||
-          event.defaultPrevented ||
-          isImeKey(event.nativeEvent) ||
-          !event.currentTarget.contains(event.target as Node)
-        ) {
-          return;
-        }
-        event.preventDefault();
-        event.stopPropagation();
-        if (!event.repeat) escape();
+        if (escape && takeEscape(event)) escape();
       }}
       {...stylex.props(RAISED_SURFACE.face, styles.card, type.uiMd)}
     >

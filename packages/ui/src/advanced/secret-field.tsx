@@ -2,7 +2,7 @@ import { Eye, EyeClosed } from "@flame/icons/react";
 import { useEffect, useRef, useState } from "react";
 import { useContentVisible } from "../content-visibility";
 import { Icon } from "../basic/font-scale";
-import { isImeKey } from "../keyboard";
+import { takeEscape } from "../keyboard";
 import { useSharedRef } from "../shared-ref";
 import { InputGroup } from "../basic/input-group";
 import type { InputProps } from "../basic/text-field";
@@ -60,15 +60,7 @@ export function SecretField({
         }
       }}
       onKeyDown={(event) => {
-        if (
-          revealed &&
-          event.key === "Escape" &&
-          !isImeKey(event.nativeEvent)
-        ) {
-          event.preventDefault();
-          event.stopPropagation();
-          setRevealed(false);
-        }
+        if (revealed && takeEscape(event)) setRevealed(false);
       }}
     >
       <InputGroup

@@ -31,8 +31,9 @@ export {
 export { useInGlance } from "./glance-place";
 export { HeadingLevel } from "./heading-level";
 export type { ImageSource, ImageViewportLabels } from "./image-view";
-export { findKeyLabel, isFindKey, isImeKey } from "./keyboard";
+export { findKeyLabel, isFindKey, isImeKey, takeEscape } from "./keyboard";
 export { MarkdownLabelsProvider, type MarkdownLabels } from "./markdown-labels";
+export { formatExactMoney, formatMoney } from "./money";
 export {
   remarkCallouts,
   taskListContent,

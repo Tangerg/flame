@@ -1874,8 +1874,8 @@ Use [`readingRangeLayout`](src/advanced/reading-range.ts) to reveal a selection
 or search hit inside nested readers. It respects scroll padding and returns the
 passage bounds to the owner of the outer scrollport for final positioning.
 Inside a table it leaves room for a sticky row label beside the match.
-When following a match, observe the returned `table` as well as the
-clipping elements. Column widths can change after the viewport resizes.
+When following a match, `observe` tells when anything around it takes another
+size or scrolls.
 `centerY` follows the words even if a neighboring table cell wraps.
 `reveal` moves the minimum distance by default. Pass `"center"` for an
 explicit search jump or the result of `visiblePosition` to retain a

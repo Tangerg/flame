@@ -1,7 +1,7 @@
 import { Ellipsis } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
-import type { KeyboardEvent, Ref } from "react";
-import { rowByKey } from "../keyboard";
+import type { Ref } from "react";
+import { focusRowByKey } from "../keyboard";
 import { NavRow, navRowsIn } from "../basic/nav-row";
 import { layout, space } from "../tokens.stylex";
 import { vocab } from "../vocabulary";
@@ -29,16 +29,6 @@ const styles = stylex.create({
   },
 });
 
-function moveFocus(event: KeyboardEvent<HTMLElement>) {
-  const rows = navRowsIn(event.currentTarget);
-  const at = rows.findIndex((row) => row === event.target);
-  const next = at < 0 ? undefined : rowByKey(event, at, rows.length);
-  if (next === undefined) return;
-  event.preventDefault();
-  event.stopPropagation();
-  rows[next]!.focus();
-}
-
 export interface ViewLauncherProps {
   label: string;
   moreLabel: string;
@@ -60,7 +50,9 @@ export function ViewLauncher({
     <div {...stylex.props(styles.root)}>
       <nav
         aria-label={label}
-        onKeyDownCapture={moveFocus}
+        onKeyDownCapture={(event) =>
+          focusRowByKey(event, navRowsIn(event.currentTarget))
+        }
         {...stylex.props(styles.list, vocab.appear)}
       >
         {first.map(({ id, title, icon }, index) => (

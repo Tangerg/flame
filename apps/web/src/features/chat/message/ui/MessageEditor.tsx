@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId, useRef, useState } from "react";
-import { Button, Checkbox, isHanText, isImeKey, vocab } from "@flame/ui";
+import { Button, Checkbox, isHanText, takeEscape, vocab } from "@flame/ui";
 import { leading, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useAgent } from "@/features/agent/public/agent";
 import {
@@ -102,10 +102,7 @@ export function MessageEditor({
         send();
       }}
       onKeyDown={(event) => {
-        if (event.key !== "Escape" || event.defaultPrevented || isImeKey(event.nativeEvent)) return;
-        event.preventDefault();
-        event.stopPropagation();
-        onCancel();
+        if (takeEscape(event)) onCancel();
       }}
       {...stylex.props(styles.form, han ? styles.hanLines : styles.lines)}
     >

@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import type { KeyboardEvent, ReactNode, Ref } from "react";
-import { isImeKey, isUndoKey } from "../keyboard";
+import { isImeKey, isUndoKey, takeEscape } from "../keyboard";
 import { RecordGroup } from "./records";
 import { layout } from "../tokens.stylex";
 
@@ -35,23 +35,14 @@ export function EditorSurface({
   onClearSelection,
 }: EditorSurfaceProps) {
   function keys(event: KeyboardEvent<HTMLDivElement>) {
+    if (onClearSelection && takeEscape(event)) return onClearSelection();
     const target = event.target as HTMLElement;
     if (
-      event.defaultPrevented ||
-      isImeKey(event.nativeEvent) ||
-      !event.currentTarget.contains(target)
-    ) {
-      return;
-    }
-    if (event.key === "Escape" && onClearSelection) {
-      event.preventDefault();
-      event.stopPropagation();
-      if (!event.repeat) onClearSelection();
-      return;
-    }
-    if (
       onUndo &&
+      !event.defaultPrevented &&
+      !isImeKey(event.nativeEvent) &&
       isUndoKey(event.nativeEvent) &&
+      event.currentTarget.contains(target) &&
       !target.isContentEditable &&
       !target.closest("input,textarea,select")
     ) {

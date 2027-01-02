@@ -18,15 +18,16 @@ import {
   InlineAutocomplete,
   isConcealed,
   isFindKey,
-  isImeKey,
   NavGroup,
   NavRow,
+  onResize,
   overlayOf,
   Panel,
   PanelTitle,
   panelViewport,
   Retained,
   Tabs,
+  takeEscape,
   useContentVisible,
   useFieldVisibility,
   vocab,
@@ -111,11 +112,10 @@ function useCompact() {
   const [compact, setCompact] = useState(false);
   useLayoutEffect(() => {
     const element = frame.current!;
-    const measure = () => setCompact(element.clientWidth <= COMPACT_WIDTH);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
+    return onResize([element], () => {
+      const isNarrow = element.clientWidth <= COMPACT_WIDTH;
+      return () => setCompact(isNarrow);
+    });
   }, []);
   return { frame, compact };
 }
@@ -272,17 +272,7 @@ export function SettingsNavigation({
             ref={rail}
             onKeyDown={(event: ReactKeyboardEvent) => {
               // The window's own Escape passes over fields.
-              if (
-                event.key !== "Escape" ||
-                event.target !== searchInput.current ||
-                event.defaultPrevented ||
-                event.repeat ||
-                isImeKey(event.nativeEvent)
-              ) {
-                return;
-              }
-              event.preventDefault();
-              search.onDismiss();
+              if (event.target === searchInput.current && takeEscape(event)) search.onDismiss();
             }}
           >
             <InlineAutocomplete

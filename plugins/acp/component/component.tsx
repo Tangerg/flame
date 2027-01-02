@@ -7,6 +7,7 @@ import {
   SnapshotStatus,
   useRuntimeSnapshot,
   useTranslator,
+  useViewTarget,
   type PluginComponentProps,
 } from "@flame/component-sdk";
 import { Message, Plus } from "@flame/icons/react";
@@ -46,15 +47,10 @@ const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 export function ACPSessions({ context, locale }: PluginComponentProps) {
   const t = useTranslator(CATALOGS, locale);
   const operations = useOperations(context);
-  const { views } = context;
   const here = context.workspace;
 
-  const [place, setPlace] = useState<string>();
-  // Known before the first paint, so a link does not pass through the list.
-  useLayoutEffect(
-    () => views?.subscribeTarget((target) => setPlace(placeOf(target))),
-    [views],
-  );
+  const [target = "", goTo] = useViewTarget(context);
+  const place = placeOf(target);
   const startRef = useRef<HTMLButtonElement>(null);
   const more = useRef<HTMLButtonElement>(null);
   const [opener, setOpener] = useState<{ id: string; row: HTMLElement }>();
@@ -73,8 +69,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
 
   function go(next?: string, row?: HTMLElement) {
     setOpener(next && row ? { id: next, row } : undefined);
-    setPlace(next);
-    views?.replaceTarget?.(next ?? "");
+    goTo(next ?? "");
   }
 
   const sessionId = place === NEW || place === FIND ? undefined : place;

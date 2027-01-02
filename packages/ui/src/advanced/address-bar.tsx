@@ -14,7 +14,7 @@ import { takeFreeFocus, useFocusExit } from "../focus";
 import { Icon } from "../basic/font-scale";
 import { Form, FormField } from "./form";
 import { InputGroup } from "../basic/input-group";
-import { isImeKey } from "../keyboard";
+import { takeEscape } from "../keyboard";
 import { Metadata } from "../basic/metadata";
 import { ToolStrip } from "../basic/tool-strip";
 import { useSharedRef } from "../shared-ref";
@@ -179,18 +179,9 @@ export function AddressBar({
       spellCheck={false}
       readOnly={!controls && isPending}
       onKeyDown={(event) => {
-        if (
-          event.defaultPrevented ||
-          event.key !== "Escape" ||
-          !onRevert ||
-          event.currentTarget.readOnly ||
-          isImeKey(event.nativeEvent)
-        ) {
-          return;
+        if (onRevert && !event.currentTarget.readOnly && takeEscape(event)) {
+          onRevert();
         }
-        event.preventDefault();
-        event.stopPropagation();
-        onRevert();
       }}
       value={value}
       onChange={(event) => onValueChange(event.currentTarget.value)}

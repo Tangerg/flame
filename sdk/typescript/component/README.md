@@ -361,6 +361,11 @@ refusal can invalidate the confirmation before the updated list arrives.
   `useSessionOpener(context, t)` opens one from a control and keeps the
   words for a deleted Session or a failure. Use `captureFocusReturn` when
   opening a temporary surface.
+- `const [target, goTo] = useViewTarget(context)` is the place that this view
+  shows. A link sets it before the first paint. `goTo` changes it from within
+  the view and keeps the address in step. Read the text in the render instead
+  of copying it into state. Use `views.subscribeTarget` alone for a target that
+  asks for an action, such as opening a page.
 - `views.focusWhenOpened(field)` puts the caret into the field where work in a
   view begins, such as an address or a command line, whenever the user opens
   the view. Call it in an effect once the field can be used, and return its

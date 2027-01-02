@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   pageLabels,
   failureText,
@@ -6,6 +6,7 @@ import {
   ResultCheck,
   SnapshotStatus,
   useTranslator,
+  useViewTarget,
   type PluginComponentProps,
   type Translate,
   type WorkbenchContext,
@@ -39,9 +40,7 @@ const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 
 export function ProjectBackground({ context, locale }: PluginComponentProps) {
   const t = useTranslator(CATALOGS, locale);
-  const { views } = context;
-  const [projectId, setProjectId] = useState<string>();
-  useLayoutEffect(() => views?.subscribeTarget(setProjectId), [views]);
+  const [projectId] = useViewTarget(context);
   return projectId ? (
     <Background
       key={projectId}

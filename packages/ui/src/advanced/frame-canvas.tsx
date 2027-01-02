@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { ButtonPrimitive } from "../basic/button-primitive";
-import { isImeKey } from "../keyboard";
+import { isImeKey, takeEscape } from "../keyboard";
 import { color, fontSize, radius, space, surface } from "../tokens.stylex";
 
 export interface CanvasFrame {
@@ -233,15 +233,11 @@ export function FrameCanvas({
     ) {
       return;
     }
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      if (!event.repeat) {
-        if (gesture) {
-          setGesture(undefined);
-        } else {
-          onSelectionChange(null);
-        }
+    if (takeEscape(event)) {
+      if (gesture) {
+        setGesture(undefined);
+      } else {
+        onSelectionChange(null);
       }
       return;
     }

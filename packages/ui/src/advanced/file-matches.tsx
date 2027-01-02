@@ -1,9 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
-import { useState, type KeyboardEvent } from "react";
+import { useState } from "react";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { CodeFrame } from "./code-block";
 import { FileRow, fileRow } from "./file-row";
-import { rowByKey } from "../keyboard";
+import { focusRowByKey } from "../keyboard";
 import { ScrollFrame } from "../basic/scroll-frame";
 import { clipsText } from "../basic/text-clipping";
 import {
@@ -98,16 +98,6 @@ const rowsOf = (group: Element) => [
   ...group.querySelectorAll<HTMLElement>("button"),
 ];
 
-function move(event: KeyboardEvent<HTMLDivElement>) {
-  const rows = rowsOf(event.currentTarget);
-  const at = rows.findIndex((row) => row === event.target);
-  const next = at < 0 ? undefined : rowByKey(event, at, rows.length);
-  if (next === undefined) return;
-  event.preventDefault();
-  event.stopPropagation();
-  rows[next]!.focus();
-}
-
 function matchWords(highlight: FileMatchesProps["highlight"]) {
   const words = highlight?.words
     .filter(Boolean)
@@ -167,7 +157,7 @@ export function FileMatches({
         role="group"
         aria-label={label}
         tabIndex={-1}
-        onKeyDown={move}
+        onKeyDown={(event) => focusRowByKey(event, rowsOf(event.currentTarget))}
         onFocus={({ currentTarget, target }) => {
           const at = rowsOf(currentTarget).findIndex(
             (candidate) => candidate === target,

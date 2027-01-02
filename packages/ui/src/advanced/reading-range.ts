@@ -157,8 +157,24 @@ export function readingRangeLayout(range: Range, scrollport: HTMLElement) {
       : { ...word, centerY };
   };
   return {
-    clips,
-    table,
+    /** Tells when a reader around the passage takes another size or scrolls. */
+    observe({ resized, scrolled }: { resized(): void; scrolled(): void }) {
+      const sizes = new ResizeObserver(resized);
+      // Columns can take their width after the readers around them have theirs.
+      for (const element of [table, scrollport.firstElementChild, ...clips]) {
+        if (element) sizes.observe(element);
+      }
+      // An inner reader's scroll event does not cross its shadow boundary.
+      for (const clip of clips) {
+        clip.addEventListener("scroll", scrolled, { passive: true });
+      }
+      return () => {
+        sizes.disconnect();
+        for (const clip of clips) {
+          clip.removeEventListener("scroll", scrolled);
+        }
+      };
+    },
     visiblePosition(
       previous?: ReadingRangePosition,
     ): ReadingRangePosition | undefined {

@@ -12,7 +12,7 @@ import {
   type Ref,
 } from "react";
 import { Announcement } from "../basic/announcement";
-import { isImeKey, rowByKey } from "../keyboard";
+import { rowByKey, takeEscape } from "../keyboard";
 import { SelectionBar, type SelectionBarProps } from "./selection-bar";
 import { isSamePassage, passageAt, passageText, type Passage } from "./passage";
 import {
@@ -340,17 +340,7 @@ export function PassageReader({
 
   function moveAmongNumbers(event: KeyboardEvent<HTMLElement>) {
     selectAllInReader(event, content.current!);
-    if (
-      event.key === "Escape" &&
-      passage &&
-      !event.defaultPrevented &&
-      !isImeKey(event.nativeEvent)
-    ) {
-      event.preventDefault();
-      event.stopPropagation();
-      if (!event.repeat) onPassageChange(undefined);
-      return;
-    }
+    if (passage && takeEscape(event)) return onPassageChange(undefined);
     if (!numberOf(event.target)) return;
     const row = rowByKey(event, place - 1, lines.length);
     if (row === undefined) return;

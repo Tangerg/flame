@@ -3,7 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import type { ComponentPropsWithRef, Ref } from "react";
 import { FLOATING_SURFACE } from "../control-surface";
 import { Icon, type IconGlyph } from "../basic/font-scale";
-import { isImeKey } from "../keyboard";
+import { isImeKey, takeEscape } from "../keyboard";
 import { Spinner } from "../basic/spinner";
 import { color, motion, radius, space, type } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
@@ -136,16 +136,7 @@ export function FindBar({
       aria-label={labels.find}
       data-slot="find-bar"
       onKeyDown={(event) => {
-        if (
-          event.defaultPrevented ||
-          event.key !== "Escape" ||
-          isImeKey(event.nativeEvent)
-        ) {
-          return;
-        }
-        event.preventDefault();
-        event.stopPropagation();
-        onClose();
+        if (takeEscape(event)) onClose();
       }}
       {...stylex.props(FLOATING_SURFACE.face, styles.bar)}
     >

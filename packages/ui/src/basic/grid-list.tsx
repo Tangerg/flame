@@ -5,7 +5,7 @@ import {
   GridListSection,
 } from "react-aria-components";
 import type { ComponentPropsWithRef, ReactNode } from "react";
-import { isImeKey } from "../keyboard";
+import { takeEscape } from "../keyboard";
 
 type ListElement = ComponentPropsWithRef<"div">;
 
@@ -35,16 +35,7 @@ function List({ empty, onEscape, ...props }: GridListProps) {
         <div
           {...list}
           onKeyDownCapture={(event) => {
-            if (
-              !onEscape ||
-              event.key !== "Escape" ||
-              isImeKey(event.nativeEvent)
-            ) {
-              return;
-            }
-            event.preventDefault();
-            event.stopPropagation();
-            onEscape();
+            if (onEscape && takeEscape(event)) onEscape();
           }}
         />
       )}

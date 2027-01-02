@@ -8,9 +8,9 @@ export function isImeKey(event: {
 }
 
 /**
- * Where the arrow keys, Home and End lead in a column of rows, seen from row `at`. From
- * outside the rows, which is -1, up leads to the last one. Given how many rows make a `page`,
- * the page keys lead somewhere too.
+ * Where the arrow keys, Home and End lead in a column of rows, seen from row
+ * `at`. From outside the rows, which is -1, up leads to the last one. Given how
+ * many rows make a `page`, the page keys lead somewhere too.
  */
 export function rowByKey(
   event: ReactKeyboardEvent,
@@ -35,6 +35,39 @@ export function rowByKey(
     ...(page && { PageUp: at - page, PageDown: at + page }),
   }[event.key];
   return row === undefined ? row : Math.max(0, Math.min(row, rows - 1));
+}
+
+/** Takes the focus where `rowByKey` leads from the row that has it. */
+export function focusRowByKey(
+  event: ReactKeyboardEvent,
+  rows: readonly HTMLElement[],
+): void {
+  const at = rows.findIndex((row) => row === event.target);
+  const next = at < 0 ? undefined : rowByKey(event, at, rows.length);
+  if (next === undefined) return;
+  event.preventDefault();
+  event.stopPropagation();
+  rows[next]!.focus();
+}
+
+/**
+ * Takes an Escape that was pressed in this element and that nobody has used,
+ * and tells whether to act on it: a held key counts once. One that ends an
+ * input method belongs to the field, and one from a popup was pressed in here
+ * for React only.
+ */
+export function takeEscape(event: ReactKeyboardEvent): boolean {
+  if (
+    event.key !== "Escape" ||
+    event.defaultPrevented ||
+    isImeKey(event.nativeEvent) ||
+    !event.currentTarget.contains(event.target as Node)
+  ) {
+    return false;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  return !event.repeat;
 }
 
 export function isUndoKey(event: KeyboardEvent): boolean {

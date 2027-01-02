@@ -1,4 +1,5 @@
 import type { Translate, WorkbenchContext } from "@flame/component-sdk";
+import { formatExactMoney, formatMoney } from "@flame/ui";
 import type { JSONNumber } from "@frame/sdk/json";
 import { METHODS } from "../contracts/methods";
 import type { MethodInputs, MethodOutputs, Money } from "./methods.generated";
@@ -37,27 +38,13 @@ export function makeFormatters(locale: string, t: Translate) {
           : typeof value === "object"
             ? value.toString()
             : number.format(value),
-    money(cost?: Money) {
-      if (!cost) return t("cost.notReported");
-      const format = new Intl.NumberFormat(locale, {
-        style: "currency",
-        currency: cost.currency,
-      });
-      const cent = 10 ** -format.resolvedOptions().maximumFractionDigits!;
-      const value = Number(cost.amount);
-      // A charge too small to round up is still not free.
-      return value > 0 && value < cent / 2
-        ? "<" + format.format(cent)
-        : format.format(value);
-    },
-    /** Every digit the archive holds. */
+    money: (cost?: Money) =>
+      cost
+        ? formatMoney(locale, Number(cost.amount), cost.currency)
+        : t("cost.notReported"),
     exactMoney: (cost?: Money) =>
       cost
-        ? new Intl.NumberFormat(locale, {
-            style: "currency",
-            currency: cost.currency,
-            maximumFractionDigits: 20,
-          }).format(cost.amount as Intl.StringNumericLiteral)
+        ? formatExactMoney(locale, cost.amount, cost.currency)
         : t("cost.notReported"),
     /** A calendar day such as "2026-12-24", which has no time zone of its own. */
     day: (key: string) => day.format(new Date(key)),

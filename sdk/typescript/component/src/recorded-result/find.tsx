@@ -3,11 +3,11 @@ import type { CSSProperties, RefObject } from "react";
 import { X } from "@flame/icons/react";
 import {
   isFindKey,
-  isImeKey,
   SearchField,
   Button,
   Tooltip,
   Icon,
+  takeEscape,
 } from "@flame/ui";
 import type { Translate } from "@flame/component-sdk";
 import { frameInset } from "./frame";
@@ -64,15 +64,7 @@ export function FindField({
       role="search"
       aria-label={label}
       onKeyDownCapture={(event) => {
-        if (
-          event.key !== "Escape" ||
-          event.defaultPrevented ||
-          isImeKey(event.nativeEvent)
-        ) {
-          return;
-        }
-        event.preventDefault();
-        onClose();
+        if (takeEscape(event)) onClose();
       }}
       onKeyDown={(event) => {
         if (event.defaultPrevented || !isFindKey(event.nativeEvent)) return;

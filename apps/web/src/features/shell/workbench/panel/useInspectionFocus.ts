@@ -2,7 +2,7 @@ import { useComposer } from "@/features/composer/public/composer";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { isInFileBrowserCompanion } from "@/features/workspace/public/fileBrowser";
 import { useEffectEvent, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { activeViewTab, closestDialog, handoffFocus, isConcealed, isImeKey } from "@flame/ui";
+import { activeViewTab, closestDialog, handoffFocus, isConcealed, takeEscape } from "@flame/ui";
 import { focusComposer as focusComposerTarget } from "@/features/composer/public/focus";
 import { useOpenReferenceSource } from "@/features/workspace/public/useOpenReferenceSource";
 import { readTranscriptSource } from "@/ui/agent/transcript-source";
@@ -406,18 +406,7 @@ export function useInspectionFocus({
     }
   };
   const onMaterialKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (
-      !leavable ||
-      event.key !== "Escape" ||
-      event.defaultPrevented ||
-      isImeKey(event.nativeEvent) ||
-      !event.currentTarget.contains(event.target as Node)
-    ) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    leaveMaterial();
+    if (leavable && takeEscape(event)) leaveMaterial();
   };
 
   return {
