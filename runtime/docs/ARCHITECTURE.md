@@ -105,6 +105,12 @@ calls, which holds no Session.
    disabled installation answers once it is enabled. The command of a removed one
    ends as unknown.
 
+For a steer, the endpoint holds the command key until Scope decides
+whether to admit the signal. The tree append records the original input
+and command receipt together. A caller that disconnects after handoff
+cannot release the key early. A retry waits for that decision or sees
+the command in progress. The receipt keeps the request ID of the original delivery.
+
 For work spanning a database commit and an external call,
 the owner commits the reservation and the recovery intent together.
 [Dispatch](../internal/delivery/external_dispatch.go) then transfers work to
@@ -165,6 +171,12 @@ commits the user's Item and the composed model message with the Run.
 A Goal may supply a message just for the model. A resume commits the user's
 Item with the answers and adds its message to the conversation at dispatch.
 Canceling a waiting child admits no user input.
+
+The [conversation](../internal/domain/run/conversation/context.go) reserves
+context tags for Runtime. Opening, steering and resume quote literal tags
+only in the model message. The Item, prompt hooks and context contributors
+keep the original text. The same quoting keeps a contribution inside its
+own block. Context estimates use the resulting frames to identify sources.
 
 A [Run admission](../internal/domain/run/admission.go) supplies the same
 opened Run to its executor route and the store. The Goal revision guards

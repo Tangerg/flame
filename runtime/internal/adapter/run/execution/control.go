@@ -8,10 +8,10 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
+	"github.com/Tangerg/scope/core/chat"
 )
 
 const (
@@ -66,72 +66,38 @@ func (i *interactionSession) awaitDispatchSegment(ctx context.Context) error {
 	return context.Cause(ctx)
 }
 
-func (i *interactionSession) submitSteer(
-	ctx context.Context,
-	prepared runs.PreparedSteer,
-) (identity.ItemID, error) {
-	if err := ctx.Err(); err != nil {
-		return identity.ItemID{}, err
+func (i *InteractionExecutor) SubmitSteer(ctx context.Context, ref runs.ExecutorRef, input runs.PreparedSteer) error {
+	session, err := i.sessions.require(ref)
+	if err != nil {
+		return err
 	}
-	process := i.state.processHandle()
+	process := session.state.processHandle()
 	if process == nil {
-		return identity.ItemID{}, runs.ErrExecutorNotLive
+		return runs.ErrExecutorNotLive
 	}
-	if command := prepared.Command(); command.SessionID != i.start.SessionID || command.RunID != i.start.RunID {
-		return identity.ItemID{}, errors.New("execution: steer command addresses another run")
+	command := input.Acceptance()
+	if command.SessionID != session.start.SessionID || command.RunID != session.start.RunID {
+		return errors.New("execution: steer command addresses another run")
 	}
-	signal, err := steerSignal(prepared.ItemID(), prepared.Input())
+	signal, err := steerSignal(command.UserItemID, input.Message())
 	if err != nil {
-		return identity.ItemID{}, err
+		return err
 	}
-	// Rejected duplicate dispatch must never erase or replace the original
-	// mapping while Scope is committing or applying that same Signal.
-	release, err := i.steerAdmissions.Acquire(ctx, signal.ID().String())
-	if err != nil {
-		return identity.ItemID{}, err
+	if err := ctx.Err(); err != nil {
+		return err
 	}
-	defer release()
-	if err := i.deliverSteer(ctx, process, signal, prepared); err != nil {
-		return identity.ItemID{}, err
-	}
-	return prepared.ItemID(), nil
-}
 
-func steerSignal(id identity.ItemID, content []transcript.ContentBlock) (scoperun.Signal, error) {
-	signalID, err := scoperun.ParseSignalID(id.String())
-	if err != nil {
-		return scoperun.Signal{}, fmt.Errorf("execution: construct interaction steer identity: %w", err)
-	}
-	message, err := runs.MaterializeUserMessage(content)
-	if err != nil {
-		return scoperun.Signal{}, err
-	}
-	signal, err := interaction.NewSteerSignal(signalID, message)
-	if err != nil {
-		return scoperun.Signal{}, fmt.Errorf("execution: construct interaction steer signal: %w", err)
-	}
-	return signal, nil
-}
-
-func (i *interactionSession) deliverSteer(ctx context.Context, process *scoperun.Handle[scoperun.Payload], signal scoperun.Signal, prepared runs.PreparedSteer) error {
-	signalID := signal.ID()
-	i.state.mu.Lock()
-	prior, present := i.state.steerRequests[signalID]
-	if !present {
-		i.state.steerRequests[signalID] = prepared
-	}
-	i.state.mu.Unlock()
-	if present && !prior.Equal(prepared) {
-		return runs.ErrCommandKeyConflict
-	}
-	accepted, err := process.DeliverSignals(runExecutionContext(ctx, i.start), signal)
-	// A caller can stop waiting before Scope commits the signal. Only a
-	// definitive refusal or duplicate can withdraw this delivery's request.
-	if !accepted && !present && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
-		i.state.mu.Lock()
-		delete(i.state.steerRequests, signalID)
-		i.state.mu.Unlock()
-	}
+	// Scope can commit after the caller disconnects. Keep the command
+	// key and its input until DeliverSignals decides admission.
+	session.state.mu.Lock()
+	session.state.steerRequests[signal.ID()] = input
+	session.state.mu.Unlock()
+	defer func() {
+		session.state.mu.Lock()
+		delete(session.state.steerRequests, signal.ID())
+		session.state.mu.Unlock()
+	}()
+	_, err = process.DeliverSignals(runExecutionContext(context.WithoutCancel(ctx), session.start), signal)
 	if errors.Is(err, scoperun.ErrSignalConflict) {
 		return fmt.Errorf("%w: %w", runs.ErrCommandKeyConflict, err)
 	}
@@ -141,11 +107,23 @@ func (i *interactionSession) deliverSteer(ctx context.Context, process *scoperun
 	return nil
 }
 
+func steerSignal(id identity.ItemID, message chat.Message) (scoperun.Signal, error) {
+	signalID, err := scoperun.ParseSignalID(id.String())
+	if err != nil {
+		return scoperun.Signal{}, fmt.Errorf("execution: construct interaction steer identity: %w", err)
+	}
+	signal, err := interaction.NewSteerSignal(signalID, message)
+	if err != nil {
+		return scoperun.Signal{}, fmt.Errorf("execution: construct interaction steer signal: %w", err)
+	}
+	return signal, nil
+}
+
 // Resume input joins the root mailbox before any answer settles a wait, so
 // Scope orders it with Steer inputs by admission and applies it after the
 // settled Tool results.
 func (i *interactionSession) queueResumeInput(ctx context.Context, input runs.ResumeInput) error {
-	signal, err := steerSignal(input.ItemID(), input.Input())
+	signal, err := steerSignal(input.ItemID(), input.Message())
 	if err != nil {
 		return err
 	}

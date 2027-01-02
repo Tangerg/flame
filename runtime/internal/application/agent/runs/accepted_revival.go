@@ -163,7 +163,7 @@ func (c *Coordinator) acceptedInput(ctx context.Context, accepted AcceptedContin
 	if !isUserMessage || message.Origin != transcript.UserInputResume || item.SessionID() != accepted.SessionID || item.RunID() != rootRunID {
 		return nil, unrestorableError{errors.New("runs: accepted input item has another kind or owner")}
 	}
-	input, err := NewResumeInput(item.ID(), message.Content)
+	input, err := newResumeInput(item.ID(), message.Content)
 	if err != nil {
 		return nil, unrestorableError{err}
 	}

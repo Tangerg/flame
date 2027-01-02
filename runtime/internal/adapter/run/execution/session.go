@@ -12,7 +12,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/taskgroup"
 	"github.com/Tangerg/flame/runtime/internal/completion"
-	"github.com/Tangerg/flame/runtime/internal/keylock"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	scoperun "github.com/Tangerg/scope/agent/run"
@@ -30,7 +29,6 @@ type interactionSession struct {
 
 	lifetime           interactionLifetime
 	state              interactionState
-	steerAdmissions    *keylock.Set
 	delegateSettlement sync.Mutex
 	buildID            runs.BuildID
 	start              runs.RootExecutionStart
@@ -102,12 +100,11 @@ func (i *InteractionExecutor) newSession(
 	config := i.config
 	rootID := start.Root().StartID().Root()
 	return &interactionSession{
-		telemetry:       observer,
-		observations:    &i.observations,
-		steerAdmissions: keylock.NewSet(),
-		executionTrees:  config.ExecutionTrees,
-		toolResults:     config.OriginalToolResults,
-		ref:             ref, lifetime: newInteractionLifetime(i.lifetime),
+		telemetry:      observer,
+		observations:   &i.observations,
+		executionTrees: config.ExecutionTrees,
+		toolResults:    config.OriginalToolResults,
+		ref:            ref, lifetime: newInteractionLifetime(i.lifetime),
 		rootID: rootID,
 		state: interactionState{
 			steerRequests: make(map[scoperun.SignalID]runs.PreparedSteer),

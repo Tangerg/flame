@@ -7,7 +7,6 @@ import (
 
 	runinput "github.com/Tangerg/flame/runtime/internal/adapter/run/input"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/sdk/go/identity"
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
@@ -170,16 +169,4 @@ func (i *interactionSession) deliverContinuationAnswers(
 		}
 	}
 	return nil
-}
-
-func (i *InteractionExecutor) SubmitSteer(
-	ctx context.Context,
-	ref runs.ExecutorRef,
-	prepared runs.PreparedSteer,
-) (identity.ItemID, error) {
-	session, err := i.session(ref)
-	if err != nil {
-		return identity.ItemID{}, err
-	}
-	return session.submitSteer(ctx, prepared)
 }

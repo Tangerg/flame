@@ -145,11 +145,16 @@ func (i *interactionSession) commitTree(ctx context.Context, update runs.Executi
 	if err := i.startedChildren(change, &settled); err != nil {
 		return err
 	}
-	admissions := change.records[scoperun.SignalAdmitted]()
-	var err error
-	settled.fact.Steers, err = i.admittedSteers(admissions)
-	if err != nil {
-		return err
+	for _, admission := range change.records[scoperun.SignalAdmitted]() {
+		if admission.Process != i.rootID {
+			continue
+		}
+		i.state.mu.Lock()
+		input, found := i.state.steerRequests[admission.Signal.ID()]
+		i.state.mu.Unlock()
+		if found {
+			settled.fact.Steers = append(settled.fact.Steers, input)
+		}
 	}
 	if i.state.observationContext() != nil {
 		if err := i.observeSettlement(ctx, change, &settled); err != nil {
@@ -162,11 +167,6 @@ func (i *interactionSession) commitTree(ctx context.Context, update runs.Executi
 	}
 	i.state.mu.Lock()
 	i.state.bindings.commit(&settled)
-	for _, admission := range admissions {
-		if admission.Process == i.rootID {
-			delete(i.state.steerRequests, admission.Signal.ID())
-		}
-	}
 	i.state.retireToolCalls(change, settled.fact.Facts)
 	i.state.mu.Unlock()
 	for _, child := range settled.terminalChildren {

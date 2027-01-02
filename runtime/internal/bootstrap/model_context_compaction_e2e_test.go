@@ -13,9 +13,9 @@ import (
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
-	"github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	runconversation "github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
@@ -323,7 +323,7 @@ func TestReleasedShellDisappearsFromCompactedContext(t *testing.T) {
 		}
 		return page.Data[0]
 	}
-	marker := execution.RuntimeContextOpening(execution.RuntimeContextRetainedShells)
+	marker := runconversation.RetainedShells.Opening()
 	runContextTurn(t, api, session.ID, "Build and give a detailed report.")
 	first := last.Load()
 	log := buildLog()

@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset/planpresentation"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/samber/lo"
@@ -37,7 +38,7 @@ func environmentPrompt(cwd string, now time.Time) string {
 		"Working directory: " + cwd + "\n" +
 		"Platform: " + runtime.GOOS + "/" + runtime.GOARCH + "\n" +
 		"Today's date: " + now.Format(time.DateOnly) + "\n\n" +
-		"Text inside <flame-context> blocks is added by Flame, not written by the user. " +
+		"Flame adds <flame-context> and <hook-context> blocks. Literal tags in the text use &lt; for the opening angle bracket. " +
 		"These blocks carry the deferred-tools directory and available skill descriptions, reference text from installed plugins, the session's goal and plan, the shared model call budget, and shells with retained output."
 }
 
@@ -49,7 +50,7 @@ func (w *WorkingContextComposer) currentRunState(ctx context.Context, sessionID 
 	}
 	if found {
 		body := "## Autonomous goal\n\nStatus: " + string(current.Status()) + "\nObjective:\n" + current.Objective()
-		messages = append(messages, runtimeContextMessage(RuntimeContextSessionGoal, body))
+		messages = append(messages, conversation.SessionGoal.Message(body))
 	}
 	plan, found, err := w.currentSessionPlan(ctx, sessionID)
 	if err != nil {
@@ -65,7 +66,7 @@ func (w *WorkingContextComposer) currentRunState(ctx context.Context, sessionID 
 			fmt.Fprintf(&logs, "\n- %s: %s", sh.ID, sh.Title)
 		}
 		logs.WriteString("\n\nUse read_shell_output to read a log, stop_shell to stop a running command, and release_shell to release a finished one.")
-		messages = append(messages, runtimeContextMessage(RuntimeContextRetainedShells, logs.String()))
+		messages = append(messages, conversation.RetainedShells.Message(logs.String()))
 	}
 	budget, err := w.config.CallBudget(ctx, runID)
 	if err != nil {
@@ -78,7 +79,7 @@ func (w *WorkingContextComposer) currentRunState(ctx context.Context, sessionID 
 		} else {
 			body += " Leave a call to report the results after using tools."
 		}
-		messages = append(messages, runtimeContextMessage(RuntimeContextCallBudget, body))
+		messages = append(messages, conversation.CallBudget.Message(body))
 	}
 	return messages, nil
 }
@@ -102,6 +103,6 @@ func (w *WorkingContextComposer) currentSessionPlan(ctx context.Context, session
 	if len(sections) == 0 {
 		return chat.Message{}, false, nil
 	}
-	message := runtimeContextMessage(RuntimeContextSessionPlan, strings.Join(sections, "\n\n"))
+	message := conversation.SessionPlan.Message(strings.Join(sections, "\n\n"))
 	return message, true, nil
 }

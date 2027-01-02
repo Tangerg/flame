@@ -91,7 +91,7 @@ func (h *handler) admitSteer(ctx context.Context, in protocol.SteerRunRequest, i
 	if err != nil {
 		return err
 	}
-	_, err = h.Runs.Steer(ctx, runs.SteerCommand{RunID: runID, ExpectedSegmentID: segment, Input: input, Identity: intent})
+	err = h.Runs.Steer(ctx, runs.SteerCommand{RunID: runID, ExpectedSegmentID: segment, Input: input, Identity: intent})
 	return wireSteerError(err)
 }
 

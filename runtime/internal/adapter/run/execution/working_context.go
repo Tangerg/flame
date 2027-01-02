@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/shell"
@@ -81,7 +82,7 @@ func (w *WorkingContextComposer) ComposeWorkingContext(
 	if err != nil {
 		return runs.WorkingContext{}, err
 	}
-	contributed, err := w.config.Plugins.ContributeRunContext(ctx, input.ExecutionScope, input.Message.Text())
+	contributed, err := w.config.Plugins.ContributeRunContext(ctx, input.ExecutionScope, input.Prompt.Text)
 	if err != nil {
 		return runs.WorkingContext{}, err
 	}
@@ -89,13 +90,13 @@ func (w *WorkingContextComposer) ComposeWorkingContext(
 	if err != nil {
 		return runs.WorkingContext{}, err
 	}
-	message := input.Message
+	message := input.Prompt.Message
 	if injected != "" {
-		message.Parts = slices.Insert(message.Parts, 0, chat.NewTextPart(frameHookContext(injected)))
+		message.Parts = slices.Insert(message.Parts, 0, chat.NewTextPart(conversation.HookContext(injected)))
 	}
 	for _, contribution := range contributed {
 		if contribution.Relevant != "" {
-			message.Parts = append(message.Parts, chat.NewTextPart(framePluginContext(contribution.Plugin, contribution.Relevant)))
+			message.Parts = append(message.Parts, chat.NewTextPart(conversation.PluginContext(contribution.Plugin, contribution.Relevant)))
 		}
 	}
 	return runs.WorkingContext{Instructions: instructions, Message: message}, nil
@@ -117,7 +118,7 @@ func (w *WorkingContextComposer) promptHookText(ctx context.Context, input runs.
 	}
 	events = append(events, hook.Input{
 		Event: hook.UserPromptSubmit, SessionID: input.SessionID.String(),
-		Prompt: input.Message.Text(),
+		Prompt: input.Prompt.Text,
 	})
 	var injected []string
 	for _, event := range events {

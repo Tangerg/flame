@@ -12,9 +12,9 @@ import (
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
-	"github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	runconversation "github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/builtin"
@@ -451,12 +451,7 @@ func TestPlanChangeKeepsEveryEarlierMessageACachePrefix(t *testing.T) {
 func splitRuntimeTail(messages []chat.Message) (head, tail []chat.Message) {
 	end := len(messages)
 	for end > 0 {
-		text := messages[end-1].Text()
-		if !strings.HasPrefix(text, execution.RuntimeContextOpening(execution.RuntimeContextCallBudget)) &&
-			!strings.HasPrefix(text, execution.RuntimeContextOpening(execution.RuntimeContextSessionGoal)) &&
-			!strings.HasPrefix(text, execution.RuntimeContextOpening(execution.RuntimeContextSessionPlan)) &&
-			!strings.HasPrefix(text, execution.RuntimeContextOpening(execution.RuntimeContextRetainedShells)) &&
-			!strings.HasPrefix(text, execution.RuntimeContextOpening(execution.RuntimeContextDeferredTools)) {
+		if _, ok := runconversation.ContextOf(messages[end-1]); !ok {
 			break
 		}
 		end--

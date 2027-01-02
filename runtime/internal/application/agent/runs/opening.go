@@ -145,11 +145,10 @@ func waitForAdmissionChange(ctx context.Context, changed <-chan struct{}) error 
 }
 
 type rootStartPreparation struct {
-	command         StartCommand
-	session         session.Session
-	draft           RootExecutionStart
-	message         chat.Message
-	openingUserText string
+	command StartCommand
+	session session.Session
+	draft   RootExecutionStart
+	prompt  UserPrompt
 }
 
 func (o *Openings) Start(ctx context.Context, cmd StartCommand) (StartResult, error) {
@@ -216,7 +215,7 @@ func (o *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 	}
 	composed, err := o.workingContexts.ComposeWorkingContext(ctx, WorkingContextInput{
 		ExecutionScope: draft.ExecutionScope,
-		Message:        preparation.message,
+		Prompt:         preparation.prompt,
 		FirstRun:       !hasRootRun,
 	})
 	if err != nil {
@@ -276,7 +275,7 @@ func (o *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 			Basis:             cmd.Basis,
 			Actor:             cmd.Actor,
 			CreatedAt:         createdAt,
-			OpeningUserText:   preparation.openingUserText,
+			OpeningUserText:   strings.TrimSpace(preparation.prompt.Text),
 			Input:             cmd.Input,
 			ConversationInput: &composed.Message,
 			ModelOnlyInput:    modelOnlyInput,
@@ -332,7 +331,7 @@ func (o *Openings) prepareRootStart(
 	ctx context.Context,
 	cmd StartCommand,
 ) (rootStartPreparation, error) {
-	message, err := MaterializeUserMessage(cmd.Input)
+	prompt, err := prepareUserPrompt(cmd.Input)
 	if err != nil {
 		return rootStartPreparation{}, err
 	}
@@ -360,7 +359,7 @@ func (o *Openings) prepareRootStart(
 	}
 	return rootStartPreparation{
 		command: cmd, session: sess, draft: draft,
-		message: message, openingUserText: strings.TrimSpace(message.Text()),
+		prompt: prompt,
 	}, nil
 }
 

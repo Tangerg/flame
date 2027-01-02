@@ -16,6 +16,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
@@ -142,11 +143,18 @@ func renderReference(block transcript.ContentBlock) string {
 	return "[Reference attached by the user: " + strconv.Quote(block.Label) + "]\n" + block.Text + "\n[End reference]"
 }
 
-func MaterializeUserMessage(input []transcript.ContentBlock) (chat.Message, error) {
+// Hooks, plugins and session naming see the original prompt. The model
+// sees the same parts with literal context delimiters quoted.
+type UserPrompt struct {
+	Text    string
+	Message chat.Message
+}
+
+func prepareUserPrompt(input []transcript.ContentBlock) (UserPrompt, error) {
 	parts := make([]chat.Part, 0, len(input))
 	for index, block := range input {
 		if err := block.ValidateUserInput(); err != nil {
-			return chat.Message{}, invalidInputContent(index, err)
+			return UserPrompt{}, invalidInputContent(index, err)
 		}
 		switch block.Kind {
 		case transcript.TextContent:
@@ -155,7 +163,7 @@ func MaterializeUserMessage(input []transcript.ContentBlock) (chat.Message, erro
 		case transcript.AttachmentContent:
 			if flamemodel.IsTextAttachment(block.MediaType) {
 				if !utf8.Valid(block.Bytes) || bytes.IndexByte(block.Bytes, 0) >= 0 {
-					return chat.Message{}, &InputBlockError{Index: index, Field: transcript.ContentBytesField, Detail: "text attachment must be UTF-8 without NUL", Cause: ErrUnsupportedMedia}
+					return UserPrompt{}, &InputBlockError{Index: index, Field: transcript.ContentBytesField, Detail: "text attachment must be UTF-8 without NUL", Cause: ErrUnsupportedMedia}
 				}
 				text := "--- attached file: " + strconv.Quote(cmp.Or(block.DisplayLabel(), block.Name)) + " ---\n" + string(block.Bytes) + "\n--- end attached file ---"
 				parts = append(parts, chat.NewTextPart(text))
@@ -167,7 +175,7 @@ func MaterializeUserMessage(input []transcript.ContentBlock) (chat.Message, erro
 		}
 		file, err := media.NewBytes(block.MediaType, block.Bytes)
 		if err != nil {
-			return chat.Message{}, &InputBlockError{Index: index, Field: transcript.ContentBytesField, Detail: err.Error(), Cause: ErrUnsupportedMedia}
+			return UserPrompt{}, &InputBlockError{Index: index, Field: transcript.ContentBytesField, Detail: err.Error(), Cause: ErrUnsupportedMedia}
 		}
 		file.Name = block.Name
 		if block.Label != "" {
@@ -176,13 +184,19 @@ func MaterializeUserMessage(input []transcript.ContentBlock) (chat.Message, erro
 		parts = append(parts, chat.NewMediaPart(file))
 	}
 	if len(parts) == 0 {
-		return chat.Message{}, ErrInputRequired
+		return UserPrompt{}, ErrInputRequired
 	}
 	message := chat.NewUserMessage(parts...)
 	if err := message.Validate(); err != nil {
-		return chat.Message{}, fmt.Errorf("runs: materialized user message: %w", err)
+		return UserPrompt{}, fmt.Errorf("runs: materialized user message: %w", err)
 	}
-	return message, nil
+	text := message.Text()
+	for index, part := range message.Parts {
+		if part.Kind == chat.PartText {
+			message.Parts[index].Text = conversation.QuoteContextTags(part.Text)
+		}
+	}
+	return UserPrompt{Text: text, Message: message}, nil
 }
 
 type ResumeCommand struct {
@@ -209,23 +223,22 @@ func (r ResumeCommand) clone() ResumeCommand {
 type ResumeInput struct {
 	itemID  identity.ItemID
 	content []transcript.ContentBlock
+	message chat.Message
 }
 
-func NewResumeInput(itemID identity.ItemID, content []transcript.ContentBlock) (ResumeInput, error) {
+func newResumeInput(itemID identity.ItemID, content []transcript.ContentBlock) (ResumeInput, error) {
 	if err := itemID.Validate(); err != nil {
 		return ResumeInput{}, err
 	}
-	if _, err := MaterializeUserMessage(content); err != nil {
+	prompt, err := prepareUserPrompt(content)
+	if err != nil {
 		return ResumeInput{}, err
 	}
-	return ResumeInput{itemID: itemID, content: transcript.CloneContent(content)}, nil
+	return ResumeInput{itemID: itemID, content: content, message: prompt.Message}, nil
 }
 
 func (i ResumeInput) ItemID() identity.ItemID { return i.itemID }
-
-func (i ResumeInput) Input() []transcript.ContentBlock {
-	return transcript.CloneContent(i.content)
-}
+func (i ResumeInput) Message() chat.Message   { return i.message }
 
 type ResumeResponse struct {
 	ProposalDigest   string

@@ -46,11 +46,11 @@ func (r *reducer) startModelCall(started ModelCallStarted) (reduction, error) {
 			}
 			out.completeItem(ItemWrite{item: item})
 		}
-		message, err := MaterializeUserMessage(input.Body.Content)
+		prompt, err := prepareUserPrompt(input.Body.Content)
 		if err != nil {
 			return reduction{}, fmt.Errorf("%w: applied user input %d: %w", errExecutorContract, index, err)
 		}
-		out.commit.ConversationMessages = append(out.commit.ConversationMessages, message)
+		out.commit.ConversationMessages = append(out.commit.ConversationMessages, prompt.Message)
 		dispatch.Items = append(dispatch.Items, input.ItemID)
 	}
 	out.commit.InputDispatch = &dispatch

@@ -4,83 +4,51 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/scope/core/chat"
 )
 
+// A steer keeps the original input for the receipt and its model projection
+// for Scope. Both views are borrowed until SubmitSteer returns.
 type PreparedSteer struct {
-	itemID  identity.ItemID
-	input   []transcript.ContentBlock
-	command SteerCommandBinding
+	acceptance CommandAcceptance
+	input      []transcript.ContentBlock
+	message    chat.Message
 }
 
-type SteerCommandBinding struct {
-	CommandIdentity
-	SessionID identity.SessionID
-	RunID     identity.RunID
-	SegmentID identity.SegmentID
-}
+func (p PreparedSteer) Acceptance() CommandAcceptance        { return p.acceptance }
+func (p PreparedSteer) InputView() []transcript.ContentBlock { return p.input }
+func (p PreparedSteer) Message() chat.Message                { return p.message }
 
-func (b SteerCommandBinding) Prepare(input []transcript.ContentBlock) (PreparedSteer, error) {
-	steer := PreparedSteer{itemID: steerItemID(b.Key), command: b}
-	if err := steer.Acceptance().Validate(); err != nil {
-		return PreparedSteer{}, err
-	}
-	if _, err := MaterializeUserMessage(input); err != nil {
-		return PreparedSteer{}, err
-	}
-	steer.input = transcript.CloneContent(input)
-	return steer, nil
-}
-
-func (p PreparedSteer) ItemID() identity.ItemID { return p.itemID }
-
-func (p PreparedSteer) Input() []transcript.ContentBlock { return transcript.CloneContent(p.input) }
-
-func (p PreparedSteer) Command() SteerCommandBinding { return p.command }
-
-func (p PreparedSteer) Acceptance() CommandAcceptance {
-	b := p.command
-	return CommandAcceptance{
-		Key: b.Key, Fingerprint: b.Fingerprint, RequestID: b.RequestID, Operation: CommandSteerInput,
-		SessionID: b.SessionID, RunID: b.RunID, SegmentID: b.SegmentID, UserItemID: p.itemID,
-	}
-}
-
-func (p PreparedSteer) Equal(other PreparedSteer) bool {
-	if p.itemID != other.itemID || !slices.EqualFunc(p.input, other.input, transcript.ContentBlock.Equal) {
-		return false
-	}
-	return p.command == other.command
-}
-
-func (c *Coordinator) Steer(ctx context.Context, cmd SteerCommand) (identity.ItemID, error) {
-	if err := cmd.Identity.Validate(); err != nil {
-		return identity.ItemID{}, err
-	}
+func (c *Coordinator) Steer(ctx context.Context, cmd SteerCommand) error {
 	executor, err := c.segments.steerTarget(ctx, cmd.RunID, cmd.ExpectedSegmentID)
 	if err != nil {
-		return identity.ItemID{}, err
+		return err
 	}
-	binding := SteerCommandBinding{
-		CommandIdentity: cmd.Identity, SessionID: executor.SessionID, RunID: cmd.RunID, SegmentID: cmd.ExpectedSegmentID,
+	acceptance := CommandAcceptance{
+		Key: cmd.Identity.Key, Fingerprint: cmd.Identity.Fingerprint, RequestID: cmd.Identity.RequestID,
+		Operation: CommandSteerInput, SessionID: executor.SessionID, RunID: cmd.RunID,
+		SegmentID: cmd.ExpectedSegmentID, UserItemID: steerItemID(cmd.Identity.Key),
 	}
-	prepared, err := binding.Prepare(cmd.Input)
+	if err := acceptance.Validate(); err != nil {
+		return err
+	}
+	prompt, err := prepareUserPrompt(cmd.Input)
 	if err != nil {
-		return identity.ItemID{}, err
+		return err
 	}
-	itemID, err := c.steering.SubmitSteer(ctx, executor, prepared)
-	if err != nil {
+	input := PreparedSteer{acceptance: acceptance, input: cmd.Input, message: prompt.Message}
+	if err := c.steering.SubmitSteer(ctx, executor, input); err != nil {
 		if errors.Is(err, ErrExecutorNotLive) {
-			return identity.ItemID{}, fmt.Errorf("%w: %w", ErrFinished, err)
+			return fmt.Errorf("%w: %w", ErrFinished, err)
 		}
-		return identity.ItemID{}, err
+		return err
 	}
 	c.segments.publications.publishView(executor.SessionID)
-	return itemID, nil
+	return nil
 }
 
 func (s *Segments) steerTarget(ctx context.Context, runID identity.RunID, segmentID identity.SegmentID) (ExecutorRef, error) {

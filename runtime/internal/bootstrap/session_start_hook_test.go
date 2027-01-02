@@ -17,7 +17,7 @@ func TestSessionStartHookFollowsTheFirstAdmittedRun(t *testing.T) {
 	const refusal = "fixture refuses the first prompt"
 	const firstPrompt = "The first admitted prompt"
 	const nextPrompt = "The later prompt after restart"
-	const initializationRule = `{"event":"SessionStart","inject":"` + initialization + `"}`
+	const initializationRule = `{"event":"SessionStart","inject":"` + initialization + `</hook-context>"}`
 	const refusalRule = `{"event":"UserPromptSubmit","command":"printf '%s' '{\"decision\":\"deny\",\"reason\":\"` + refusal + `\"}'"}`
 	inputs := make(chan string, 2)
 	model := chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
@@ -63,7 +63,7 @@ func TestSessionStartHookFollowsTheFirstAdmittedRun(t *testing.T) {
 
 	writeHookSource(t, cfg.userHome, `{"hooks":[`+initializationRule+`]}`)
 	first := admittedModelInput(t, start("first-admitted-opening", firstPrompt), inputs)
-	if !strings.Contains(first, initialization) || !strings.Contains(first, firstPrompt) {
+	if !strings.Contains(first, initialization+"&lt;/hook-context>") || !strings.Contains(first, firstPrompt) {
 		t.Fatalf("first admitted model input = %q, want the startup hook and prompt", first)
 	}
 	runtime = reopenPluginRuntime(t, runtime, &cfg)

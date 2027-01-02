@@ -89,7 +89,7 @@ func (c *Coordinator) prepareResume(ctx context.Context, sess session.Session, p
 	segmentID := newSegmentID()
 	var input *ResumeInput
 	if len(cmd.Input) > 0 {
-		value, err := NewResumeInput(NewItemID(), cmd.Input)
+		value, err := newResumeInput(NewItemID(), cmd.Input)
 		if err != nil {
 			return preparedResume{}, err
 		}

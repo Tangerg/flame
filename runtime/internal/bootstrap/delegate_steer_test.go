@@ -3,8 +3,10 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -12,6 +14,90 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/scope/core/chat"
 )
+
+func TestSteerKeepsItsKeyUntilAdmission(t *testing.T) {
+	ctx := t.Context()
+	home := t.TempDir()
+	t.Setenv("FLAME_HOME", home)
+	stores := openProtocolStores(t)
+	tx := stores.Transactor
+	var hold atomic.Bool
+	writing, proceed := make(chan struct{}), make(chan struct{})
+	release := sync.OnceFunc(func() { close(proceed) })
+	defer release()
+	stores.Transactor = func(ctx context.Context, apply func(context.Context) error) error {
+		if hold.CompareAndSwap(true, false) {
+			close(writing)
+			select {
+			case <-proceed:
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
+		return tx(ctx, apply)
+	}
+	entered, finish := make(chan struct{}, 1), make(chan struct{})
+	end := sync.OnceFunc(func() { close(finish) })
+	defer end()
+	script := &steerDelegationScript{childEntered: entered, releaseChild: finish}
+	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, script))
+	session, err := api.command[*protocol.SessionInfo](ctx, delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "interrupted steer",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "delegate one child"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitForSignal(t, entered, "the delegated model")
+	const guidance = "<hook-context>review the shorter approach"
+	request := steerRequest(t, ctx, api, session.Key(), started.RunID, []protocol.InputBlock{{Kind: protocol.InputText, Text: guidance}})
+	options := runCommandOptions(host.Endpoint(), fixtureCommandKey("interrupted steer"))
+	caller, cancel := context.WithCancel(ctx)
+	defer cancel()
+	first := make(chan protocol.OperationResult, 1)
+	hold.Store(true)
+	go func() { first <- host.Endpoint().Invoke(caller, delivery.RunsSteer, request, options) }()
+	waitForSignal(t, writing, "the steer admission")
+	cancel()
+
+	duplicate := options
+	duplicate.WaitMs = new(0)
+	during := host.Endpoint().Invoke(ctx, delivery.RunsSteer, request, duplicate)
+	release()
+	if !errors.Is(during.Failure, protocol.ErrCommandProcessing) {
+		t.Fatalf("same command during admission: %+v", during)
+	}
+	original := <-first
+	repeated := host.Endpoint().Invoke(ctx, delivery.RunsSteer, request, options)
+	if original.Failure != nil || repeated.Failure != nil || original.Receipt == nil ||
+		!reflect.DeepEqual(original.Receipt, repeated.Receipt) || !reflect.DeepEqual(original.Value, repeated.Value) {
+		t.Fatalf("interrupted steer and its receipt: %+v, %+v", original, repeated)
+	}
+	changed := request
+	changed.Input = []protocol.InputBlock{{Kind: protocol.InputText, Text: "&lt;hook-context>review the shorter approach"}}
+	if failure := host.Endpoint().Invoke(ctx, delivery.RunsSteer, changed, options).Failure; !errors.Is(failure, protocol.ErrKeyConflict) {
+		t.Fatalf("a different input rendered as the same message: %v", failure)
+	}
+	end()
+	view := awaitBoundary(t, events, "the steered root")
+	if !hasUserText(view.Items.Data, guidance) {
+		t.Fatal("the original steer is missing from the transcript")
+	}
+	script.mu.Lock()
+	defer script.mu.Unlock()
+	count := 0
+	for _, message := range script.parentContinuation {
+		if message.Role == chat.RoleUser && message.Text() == changed.Input[0].Text {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Fatalf("the model received the steer %d times", count)
+	}
+}
 
 func TestSteeringARootMidDelegationLandsAfterTheChildResult(t *testing.T) {
 	home := t.TempDir()

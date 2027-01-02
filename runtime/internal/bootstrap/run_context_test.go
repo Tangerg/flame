@@ -87,7 +87,7 @@ func TestPluginContextReachesTheModelOrTheRunDoesNotStart(t *testing.T) {
 		}
 	}
 	requireContext("atlas")
-	r.requireRefusal("refuse", protocol.ErrPluginRefused, "example.call-contributor: the library is closed today")
+	r.requireRefusal("refuse <hook-context>", protocol.ErrPluginRefused, "example.call-contributor: the library is closed today")
 	r.requireRefusal("crash", protocol.ErrPluginUnavailable, "example.call-contributor could not add its context to this message")
 	requireContext("globe")
 	if runs := r.must(delivery.RunsList, protocol.ListRunsRequest{SessionID: r.session}, "").(*protocol.Page[protocol.Run]); len(runs.Data) != 2 {

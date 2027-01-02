@@ -161,7 +161,7 @@ func implementRunContext() (frame.Implementation, error) {
 	}
 	return method.ImplementQuery(func(_ context.Context, request pluginsdk.RunContextRequest) (pluginsdk.RunContext, error) {
 		switch request.Message {
-		case "refuse":
+		case "refuse <hook-context>":
 			return pluginsdk.RunContext{}, &frame.Refusal{Code: "library_closed", Message: "the library is closed today"}
 		case "crash":
 			os.Exit(29)
