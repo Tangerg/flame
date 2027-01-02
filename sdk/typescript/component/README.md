@@ -126,19 +126,20 @@ Declare the component's scope and placement together. Supply an English
 `title` and optional `localizedTitles` for entries visible before code loads.
 Use `locale` with `useTranslator` and formatters for mounted content.
 
-| Need                                        | Placement or selector                                                                                               |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| A navigable view                            | `workspaceView` or a client-scoped `projectView`                                                                    |
-| A settings page                             | `settingsPane`; a known `settingsIntent`, such as `hooks`, places it with the settings of that kind                 |
-| An action on captured changes               | `workspaceChangesAction` targeting a workspace view in this release                                                 |
-| An action on a selected Session             | `sessionAction` with `context.sessionTarget` and `SessionActionInput`                                               |
-| Session context                             | `sessionSummary`, `composerStatus`, `transcriptRail`, `transcriptSearch` or `goalEditor` with its declared workflow |
-| A small control next to the model picker    | `composerToolbar`, with `client` scope also in a new Session. Draw nothing while there is nothing to say            |
-| An appearance editor                        | `customThemeEditor` for the selected installation                                                                   |
-| An interactive block in an assistant answer | `assistantBlockRenderer` with `session` scope and an exact `markdownFence` selector                                 |
-| A file or recorded Tool result              | `fileExtension`, `builtInTool`, `resultShape` or `pluginTool` with the name of one of the plugin's own Tools        |
-| A background registration                   | `clientEffect` per installation or `sharedClientEffect` once per package and contribution in the workbench          |
-| A component supplied to another package     | `export` through a declared point value                                                                             |
+| Need                                        | Placement or selector                                                                                                                                                                           |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A navigable view                            | `workspaceView` or a client-scoped `projectView`; a `material` names what the view shows, for plugins that depend on this one. A known one, such as `diff`, has a place and an icon in the Dock |
+| A settings page                             | `settingsPane`; a known `settingsIntent`, such as `hooks`, places it with the settings of that kind                                                                                             |
+| An action on captured changes               | `workspaceChangesAction` targeting a workspace view in this release                                                                                                                             |
+| An action on a selected Session             | `sessionAction` with `context.sessionTarget` and `SessionActionInput`                                                                                                                           |
+| Session context                             | `sessionSummary`, `transcriptRail`, `transcriptSearch` or `goalEditor` with its declared workflow                                                                                               |
+| The plan at work                            | `composerStatus` receives the steps and stands above the composer while one of them is open. The conversation leaves out the calls that set them                                                |
+| A small control next to the model picker    | `composerToolbar`, with `client` scope also in a new Session. Draw nothing while there is nothing to say                                                                                        |
+| An appearance editor                        | `customThemeEditor` for the selected installation                                                                                                                                               |
+| An interactive block in an assistant answer | `assistantBlockRenderer` with `session` scope and an exact `markdownFence` selector                                                                                                             |
+| A file or recorded Tool result              | `fileExtension`, `builtInTool`, `resultShape` or `pluginTool` with the name of one of the plugin's own Tools                                                                                    |
+| A background registration                   | `clientEffect` per installation or `sharedClientEffect` once per package and contribution in the workbench                                                                                      |
+| A component supplied to another package     | `export` through a declared point value                                                                                                                                                         |
 
 Choose the props for the capture. `SessionComponentProps` exposes the
 captured history, session reads and authorized commands. A
@@ -377,6 +378,8 @@ refusal can invalidate the confirmation before the updated list arrives.
   `settingsIntent`. Where a failure is settled there, offer
   `settingsAction(context, page, t)` as the action of a `Notice` or as the
   `remedy` of a `CommandStatus` or `SnapshotStatus`.
+- A link to a page outside Flame opens in the browser of the user, also from
+  the desktop window. It does not matter whether the user or code follows it.
 - `registerMessageSearch` answers the workbench search with messages, from one
   client effect at a time. Return at most one message per Session, the best
   first, with the passage on one line and its words as spans in UTF-16 units.

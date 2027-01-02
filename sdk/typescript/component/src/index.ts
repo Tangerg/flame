@@ -449,6 +449,7 @@ export interface TranscriptRailLayout {
   readonly contentLength: number;
 }
 
+/** The plan of the Session, which a composer status shows while it is open. */
 export interface ComposerStatusInput {
   readonly steps: readonly Readonly<PlanStep>[];
 }
