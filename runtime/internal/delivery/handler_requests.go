@@ -191,7 +191,7 @@ func proposal(row sessions.RequestRow, target tool.ApprovalTarget) protocol.Prop
 	args := target.Arguments()
 	a := row.Request.Approval
 	id := presentToolID(a.Tool)
-	label := toolTarget(a.Tool.Ref, a.Name, target)
+	label := toolTarget(a.Tool.Ref, target)
 	cause := a.Risk(target)
 	level := protocol.RiskLevel(cause.Risk())
 	if cause == approval.PromptCatastrophicCommand {

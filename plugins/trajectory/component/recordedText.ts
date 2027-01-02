@@ -28,9 +28,8 @@ type ToolBody = Extract<ItemBody, { type: "tool" }>;
 export const toolInput = (body: ToolBody) =>
   body.editedArguments ?? body.arguments;
 
-// Runtime names the reviewed path or command. For other tools it repeats the name.
 export function toolTarget(body: ToolBody) {
-  if (body.target !== body.tool.name) return body.target;
+  if (body.target) return body.target;
   // A patch has no single target. Its receipt names the files it changed.
   if (
     body.tool.origin === "builtin" &&

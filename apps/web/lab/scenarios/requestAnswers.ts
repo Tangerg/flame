@@ -3,8 +3,8 @@ import type {
   PreviewRequest,
   RespondRunRequest,
 } from "@flame/runtime-client/wire";
-import { equalJSON, isJSONObject } from "@frame/sdk/json";
-import { run, type RuntimeAgentSessionSnapshot } from "./agentSessionSnapshots";
+import { equalJSON } from "@frame/sdk/json";
+import { callTarget, run, type RuntimeAgentSessionSnapshot } from "./agentSessionSnapshots";
 import { VISUAL_NOW } from "./agentFixtureFacts";
 
 export function visualRequestAnswers(snapshot: RuntimeAgentSessionSnapshot) {
@@ -15,17 +15,14 @@ export function visualRequestAnswers(snapshot: RuntimeAgentSessionSnapshot) {
       if (pending?.kind !== "approval") throw new Error("No matching visual approval");
       const { proposal } = pending.options;
       const args = request.arguments ?? proposal.arguments;
-      const targetLabel =
-        proposal.tool.origin === "builtin" &&
-        proposal.tool.name === "shell" &&
-        isJSONObject(args) &&
-        typeof args.command === "string"
-          ? args.command
-          : proposal.targetLabel;
       const review: ApprovalPreview = {
         conflicts: [],
         decision: request.decision,
-        proposal: { ...proposal, arguments: args, targetLabel },
+        proposal: {
+          ...proposal,
+          arguments: args,
+          targetLabel: callTarget(proposal.tool, args),
+        },
         preview: {
           id: crypto.randomUUID(),
           condition: request.condition,

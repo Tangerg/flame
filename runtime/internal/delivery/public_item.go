@@ -128,7 +128,7 @@ func (p itemProjection) item(ctx context.Context, row sessions.ItemRecord) (prot
 		}
 		body.Type = protocol.BodyTool
 		body.Tool = new(presentToolID(inv.Tool))
-		body.Title, body.Target = inv.Title, new(callTarget(stored))
+		body.Title, body.Target = inv.Title, callTarget(stored)
 		if _, rejected := inv.Input.Rejected(); !rejected {
 			body.Arguments = jsontext.Value(inv.Input.Arguments().Canonical())
 			if stored.Approval != nil {
@@ -243,14 +243,14 @@ func callTarget(call transcript.ToolCallBody) string {
 	target, err := inv.Tool.Ref.ApprovalTarget(effective)
 	if err != nil {
 		// A rejected proposal may not have a valid target.
-		return inv.Name
+		return ""
 	}
-	return toolTarget(inv.Tool.Ref, inv.Name, target)
+	return toolTarget(inv.Tool.Ref, target)
 }
 
-func toolTarget(ref tool.Ref, name string, target tool.ApprovalTarget) string {
+func toolTarget(ref tool.Ref, target tool.ApprovalTarget) string {
 	if ref.MatchField() == tool.MatchArguments {
-		return name
+		return ""
 	}
 	return target.Subject()
 }

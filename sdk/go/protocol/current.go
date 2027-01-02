@@ -93,6 +93,6 @@ type Effect struct {
 	ID             string    `json:"id"`
 	Tool           ToolID    `json:"tool"`
 	Title          string    `json:"title,omitempty"`
-	Target         string    `json:"target"`
+	Target         string    `json:"target,omitempty"`
 	AcknowledgedAt time.Time `json:"acknowledgedAt,omitzero"`
 }

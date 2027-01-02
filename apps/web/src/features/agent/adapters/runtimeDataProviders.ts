@@ -70,9 +70,7 @@ function pendingRunInput(request: Request): PendingRunInput {
     return { ...place, type: "question", prompt: asker?.message || fields[0]!.prompt };
   }
   if (request.kind !== "approval") return { ...place, type: request.kind };
-  const { tool, title, targetLabel } = request.options.proposal;
-  // Only a built-in tool names what it acts on; the label of others is their own name.
-  const target = tool.origin === "builtin" && targetLabel !== tool.name ? targetLabel : undefined;
+  const { tool, title, targetLabel: target } = request.options.proposal;
   return { ...place, type: "approval", tool: { name: tool.name, title, source: tool }, target };
 }
 

@@ -284,7 +284,7 @@ func (c *Connection) inlineImage(ctx context.Context, itemID string, index int, 
 
 func (c *Connection) projectTool(ctx context.Context, item protocol.Item) (conversation.ToolCall, error) {
 	body := item.Body
-	if body.Tool == nil || body.Target == nil {
+	if body.Tool == nil {
 		return conversation.ToolCall{}, errors.New("tool identity missing")
 	}
 	tool := conversation.ToolCall{
@@ -315,7 +315,7 @@ func (c *Connection) projectTool(ctx context.Context, item protocol.Item) (conve
 	default:
 		return tool, runtimeContractViolation("unknown tool state %q", item.State)
 	}
-	summarizeToolArguments(&tool, *body.Target)
+	summarizeToolArguments(&tool, body.Target)
 	if body.ResultRef == nil {
 		tool.ResultJSON = bytes.Clone(body.Structured)
 	} else {

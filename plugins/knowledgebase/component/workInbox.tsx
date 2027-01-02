@@ -44,11 +44,9 @@ function requestSummary(
 ): { title: string; status?: string | false } {
   switch (request.kind) {
     case "approval": {
-      const { tool, title = tool.name, targetLabel } = request.options.proposal;
-      // Only a built-in tool names what it acts on; the label of others is their own name.
-      const targeted = tool.origin === "builtin" && targetLabel !== tool.name;
+      const { tool, title, targetLabel } = request.options.proposal;
       return {
-        title: targeted ? targetLabel : title,
+        title: targetLabel ?? title ?? tool.name,
         status: t("inboxApproval"),
       };
     }

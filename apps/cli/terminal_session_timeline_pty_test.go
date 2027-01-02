@@ -90,7 +90,7 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 			artifact.Runs[0].RequiredFeatures = []string{protocol.FeatureChildRuns}
 			// The child shares the next root's opening timestamp but belongs to the first tree.
 			artifact.Runs = append(artifact.Runs, protocol.ArchiveRun{ID: childID, SpawnedByItemID: spawnItem, ParentRunID: id, RootRunID: id, Model: selection, Outcome: outcome, StartedAt: closedAt, EndedAt: closedAt})
-			spawn := appendItem(spawnItem, id, protocol.ItemTool, openedAt, closedAt, protocol.ItemBody{Type: protocol.BodyTool, Tool: &tool, Target: &name, Arguments: []byte("{}"), ChildIDs: []string{childID}, Effects: []protocol.Effect{}})
+			spawn := appendItem(spawnItem, id, protocol.ItemTool, openedAt, closedAt, protocol.ItemBody{Type: protocol.BodyTool, Tool: &tool, Arguments: []byte("{}"), ChildIDs: []string{childID}, Effects: []protocol.Effect{}})
 			spawn.Invocation = &protocol.ArchiveInvocation{
 				Name: name, DurationNS: "1000000000",
 				Output: []byte(`{"content":[{"kind":"text","text":"Finished"}]}`),
