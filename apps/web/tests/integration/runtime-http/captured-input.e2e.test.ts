@@ -62,6 +62,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       return response;
     });
     const web = await openWebConversation(fixture.baseUrl, client, "");
+    const initial = web.connection.stream.connectionGeneration();
     const { composer } = web;
     const { access } = web.agent;
     const folders = createWorkingDirectoryPicker(
@@ -105,6 +106,10 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       expect(await awaitRun(fixture.client, run)).toMatchObject({ outcome: { kind: "completed" } });
 
       offline = false;
+      await web.connection.status.refresh();
+      const restored = web.connection.stream.connectionGeneration();
+      expect(restored).toBeTruthy();
+      expect(restored).not.toBe(initial);
       await expect(access.synchronizeRewrittenSessionView(sessionId)).resolves.toBe(true);
       const view = web.agent.dependencies.view.getSession(sessionId)!;
       expect(view.openingCommands).toEqual([]);
