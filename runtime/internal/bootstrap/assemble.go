@@ -241,7 +241,7 @@ func buildSessionComposition(cfg assemblyConfig, policy policyComposition, works
 	workspacePaths := workspaceadapter.Resolver{}
 	admissionGate, err := ownership.NewGate(ownership.GateConfig{
 		TreesOverlap: filesystem.PathsOverlap, ResolveTree: workspacePaths.CanonicalPath,
-		SettleRetirement: retirer.SettleSession, WorkspaceRollbackPending: cfg.stores.WorkspaceMutations.SessionPending,
+		SettleRetirement: retirer.SettleSession,
 	})
 	if err != nil {
 		return sessionComposition{}, fmt.Errorf("runtime: session admission: %w", err)

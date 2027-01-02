@@ -9,6 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/domain/diff"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 )
@@ -99,11 +100,6 @@ type TaskCheckout interface {
 	PrepareRelease(context.Context) ([]byte, error)
 }
 
-type worktreeMutationGate interface {
-	AcquireWorkingTreeMutation(string) (func(), bool, error)
-	AcquireWorkingTreeRemoval(string) (func(), bool, error)
-}
-
 type boundWorkspaceReader interface {
 	BoundWorkspacePaths(context.Context) ([]string, error)
 	RegisterWorkspace(context.Context, session.Workspace) error
@@ -112,13 +108,13 @@ type boundWorkspaceReader interface {
 type TaskWorktrees struct {
 	scope         *Scope
 	backend       taskWorktreeBackend
-	gate          worktreeMutationGate
+	gate          *ownership.Gate
 	sessions      boundWorkspaceReader
 	forkPending   func(context.Context, string) (bool, error)
 	invalidations invalidation.Publish
 }
 
-func NewTaskWorktrees(scope *Scope, backend taskWorktreeBackend, gate worktreeMutationGate, sessions boundWorkspaceReader, forkPending func(context.Context, string) (bool, error), invalidations invalidation.Publish) *TaskWorktrees {
+func NewTaskWorktrees(scope *Scope, backend taskWorktreeBackend, gate *ownership.Gate, sessions boundWorkspaceReader, forkPending func(context.Context, string) (bool, error), invalidations invalidation.Publish) *TaskWorktrees {
 	return &TaskWorktrees{scope: scope, backend: backend, gate: gate, sessions: sessions, forkPending: forkPending, invalidations: invalidations}
 }
 

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
+	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
@@ -141,8 +142,9 @@ type Coordinator struct {
 	sandbox               sandboxDiscarder
 	goals                 goalMutationGuard
 	mutations             workspaceMutations
+	rollbacks             rollbackClaims
 	retirer               *ResourceRetirer
-	admissions            Admissions
+	admissions            *ownership.Gate
 	titles                titleClaims
 	// Notices are published post-commit: a signal for a rolled-back transaction would
 	// send listeners to re-read unchanged state.
@@ -170,7 +172,7 @@ type Dependencies struct {
 	Goals                 goalMutationGuard
 	Mutations             workspaceMutations
 	Retirer               *ResourceRetirer
-	Admissions            Admissions
+	Admissions            *ownership.Gate
 	Invalidations         invalidation.Publish
 	RollbackReceipts      RollbackReceiptEncoder
 	Now                   func() time.Time
@@ -224,6 +226,7 @@ func New(deps Dependencies) (*Coordinator, error) {
 		sandbox:               deps.Sandbox,
 		goals:                 deps.Goals,
 		mutations:             deps.Mutations,
+		rollbacks:             rollbackClaims{pending: make(map[WorkspaceRollbackReceipt]claimedRollback)},
 		retirer:               deps.Retirer,
 		admissions:            deps.Admissions,
 		titles:                titleClaims{writes: keylock.NewSet()},

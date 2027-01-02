@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"slices"
 
+	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -92,7 +93,7 @@ func (r *ResourceRetirer) retireCommitted(ctx context.Context, retirement Resour
 	return r.retirements.Complete(ctx, retirement)
 }
 
-func (r *ResourceRetirer) RecoverPending(ctx context.Context, admissions recoveryClaims) error {
+func (r *ResourceRetirer) RecoverPending(ctx context.Context, admissions *ownership.Gate) error {
 	pending, err := r.retirements.ListPendingSessions(ctx)
 	if err != nil {
 		return err
@@ -113,8 +114,4 @@ func (r *ResourceRetirer) RecoverPending(ctx context.Context, admissions recover
 		}
 	}
 	return nil
-}
-
-type recoveryClaims interface {
-	AcquireRecoverySession(ctx context.Context, sessionID identity.SessionID) (release func(), ok bool, err error)
 }

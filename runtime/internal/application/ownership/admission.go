@@ -15,22 +15,16 @@ type Gate struct {
 	treeMutations     map[string]*treeMutation
 	workspaceBindings map[*workspaceBinding]struct{}
 	changed           chan struct{}
-	// recoveryDeferred holds Sessions recovery skipped because another owner
-	// held them or a workspace rollback fenced them; their next release by a
-	// non-recovery owner makes recovery due.
-	recoveryDeferred map[identity.SessionID]struct{}
-	recoveryDue      chan struct{}
-	resolveTree      func(string) (string, error)
-	treesOverlap     func(string, string) (bool, error)
-	settleRetirement func(context.Context, identity.SessionID) error
-	rollbackPending  func(context.Context, identity.SessionID) (bool, error)
+	recoveryDue       chan struct{}
+	resolveTree       func(string) (string, error)
+	treesOverlap      func(string, string) (bool, error)
+	settleRetirement  func(context.Context, identity.SessionID) error
 }
 
 type GateConfig struct {
-	ResolveTree              func(string) (string, error)
-	TreesOverlap             func(string, string) (bool, error)
-	SettleRetirement         func(context.Context, identity.SessionID) error
-	WorkspaceRollbackPending func(context.Context, identity.SessionID) (bool, error)
+	ResolveTree      func(string) (string, error)
+	TreesOverlap     func(string, string) (bool, error)
+	SettleRetirement func(context.Context, identity.SessionID) error
 }
 
 func NewGate(cfg GateConfig) (*Gate, error) {
@@ -43,19 +37,14 @@ func NewGate(cfg GateConfig) (*Gate, error) {
 	if cfg.SettleRetirement == nil {
 		return nil, errors.New("ownership: resource retirement settlement is required")
 	}
-	if cfg.WorkspaceRollbackPending == nil {
-		return nil, errors.New("ownership: workspace rollback fence is required")
-	}
 	return &Gate{
 		resolveTree:       cfg.ResolveTree,
 		treesOverlap:      cfg.TreesOverlap,
 		settleRetirement:  cfg.SettleRetirement,
-		rollbackPending:   cfg.WorkspaceRollbackPending,
 		claims:            make(map[identity.SessionID]*sessionClaim),
 		treeMutations:     make(map[string]*treeMutation),
 		workspaceBindings: make(map[*workspaceBinding]struct{}),
 		changed:           make(chan struct{}),
-		recoveryDeferred:  make(map[identity.SessionID]struct{}),
 		recoveryDue:       make(chan struct{}, 1),
 	}, nil
 }
@@ -80,10 +69,11 @@ const (
 )
 
 type sessionClaim struct {
-	gate *Gate
-	id   identity.SessionID
-	kind sessionClaimKind
-	cwd  string
+	gate         *Gate
+	id           identity.SessionID
+	kind         sessionClaimKind
+	cwd          string
+	wakeRecovery bool
 }
 
 func (g *Gate) claimLocked(id identity.SessionID, kind sessionClaimKind, cwd string) *sessionClaim {
@@ -104,9 +94,7 @@ func (c *sessionClaim) releaseLocked() {
 		return
 	}
 	delete(g.claims, c.id)
-	// A fenced Session must not make recovery request its own next pass.
-	if _, deferred := g.recoveryDeferred[c.id]; deferred && c.kind != sessionRecovery {
-		delete(g.recoveryDeferred, c.id)
+	if c.wakeRecovery {
 		g.ReportUnsettled()
 	}
 	g.notifyLocked()
@@ -184,18 +172,6 @@ func (g *Gate) WaitForSettlement(ctx context.Context, id identity.SessionID) err
 }
 
 func (g *Gate) AcquireSession(ctx context.Context, sessionID identity.SessionID) (release func(), ok bool, err error) {
-	release, ok, err = g.acquireForegroundSession(ctx, sessionID)
-	if err != nil || !ok {
-		return nil, false, err
-	}
-	return g.checkRollbackFence(ctx, sessionID, release)
-}
-
-func (g *Gate) AcquireWorkspaceRollback(ctx context.Context, sessionID identity.SessionID) (release func(), ok bool, err error) {
-	return g.acquireForegroundSession(ctx, sessionID)
-}
-
-func (g *Gate) acquireForegroundSession(ctx context.Context, sessionID identity.SessionID) (release func(), ok bool, err error) {
 	if err := g.lockForegroundSession(ctx, sessionID); err != nil {
 		return nil, false, err
 	}
@@ -212,44 +188,22 @@ func (g *Gate) acquireForegroundSession(ctx context.Context, sessionID identity.
 }
 
 func (g *Gate) AcquireRecoverySession(ctx context.Context, sessionID identity.SessionID) (release func(), ok bool, err error) {
+	if err := frame.ContextError(ctx); err != nil {
+		return nil, false, err
+	}
 	g.mu.Lock()
-	release, ok, err = g.acquireSessionLocked(sessionID, sessionRecovery)
-	if err == nil && !ok {
-		g.recoveryDeferred[sessionID] = struct{}{}
-	}
-	g.mu.Unlock()
-	if err != nil || !ok {
-		return nil, false, err
-	}
-	pending, err := g.rollbackPending(ctx, sessionID)
-	if err != nil || pending {
-		// Deferring while the claim is held keeps the rollback from settling
-		// between this check and the deferral.
-		if pending {
-			g.mu.Lock()
-			g.recoveryDeferred[sessionID] = struct{}{}
-			g.mu.Unlock()
-		}
-		release()
-		return nil, false, err
-	}
-	return release, true, nil
-}
-
-func (g *Gate) checkRollbackFence(ctx context.Context, sessionID identity.SessionID, release func()) (func(), bool, error) {
-	pending, err := g.rollbackPending(ctx, sessionID)
-	if err != nil || pending {
-		release()
-		return nil, false, err
-	}
-	return release, true, nil
+	defer g.mu.Unlock()
+	return g.acquireSessionLocked(sessionID, sessionRecovery)
 }
 
 func (g *Gate) acquireSessionLocked(sessionID identity.SessionID, kind sessionClaimKind) (release func(), ok bool, err error) {
 	if sessionID.IsZero() {
 		return nil, false, errors.New("ownership: session identity is required")
 	}
-	if g.claims[sessionID] != nil {
+	if claim := g.claims[sessionID]; claim != nil {
+		if kind == sessionRecovery {
+			claim.wakeRecovery = true
+		}
 		return nil, false, nil
 	}
 	claim := g.claimLocked(sessionID, kind, "")
@@ -390,9 +344,9 @@ func (g *Gate) RunStartable(sessionID identity.SessionID, cwd string) (bool, err
 }
 
 func (g *Gate) runStartableLocked(sessionID identity.SessionID, cwd string, retryOnRelease bool) (bool, error) {
-	if g.claims[sessionID] != nil {
+	if claim := g.claims[sessionID]; claim != nil {
 		if retryOnRelease {
-			g.recoveryDeferred[sessionID] = struct{}{}
+			claim.wakeRecovery = true
 		}
 		return false, nil
 	}

@@ -393,7 +393,9 @@ An authorization outcome goes to the connector that accepted the sign-in.
 
 A filesystem or Git effect can survive a failed database commit. Keep its
 original intent until the receipt settles, and make repeating it finish what
-an earlier attempt left behind. A Git process can outlive the one that started
+an earlier attempt left behind. A file rollback holds its Session and working
+tree until that commit, including while the receipt awaits replay. Startup
+reacquires both before serving commands. A Git process can outlive the one that started
 it. It holds a lease of its directory, which the next attempt joins first.
 Accepted work therefore always ends: with its receipt, or with a refusal that
 left the files as they were. [Task worktree](../../plugins/task-worktrees/README.md)

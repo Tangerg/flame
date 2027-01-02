@@ -186,7 +186,6 @@ func openRetirementFixture(t *testing.T, root, cut string) *retirementFixture {
 	gate, err := ownership.NewGate(ownership.GateConfig{
 		TreesOverlap: filesystem.PathsOverlap,
 		ResolveTree:  workspacePaths.CanonicalPath, SettleRetirement: retirer.SettleSession,
-		WorkspaceRollbackPending: db.WorkspaceMutations.SessionPending,
 	})
 	if err != nil {
 		t.Fatal(err)

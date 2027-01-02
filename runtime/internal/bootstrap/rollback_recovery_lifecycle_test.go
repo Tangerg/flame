@@ -325,3 +325,64 @@ func TestInterruptedFileRollbackEndsAtTheNextStart(t *testing.T) {
 		})
 	}
 }
+
+func TestUnfinishedFileRollbackKeepsHandoffOutOfTheWorkingTree(t *testing.T) {
+	cfg := testRuntimeConfig(t)
+	source, git := taskWorktreeTestRepository(t)
+	cfg.defaultWorkspacePath = source
+	cfg.checkpointDir = filepath.Join(cfg.stores.DataDirectory, "checkpoints")
+	const name = "shared.txt"
+	write := func(dir, content string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(source, "original")
+	git("add", name)
+	git("commit", "--quiet", "-m", "base")
+	r := poMCPOpen(t, cfg)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+	task := r.must(delivery.TaskWorktreesCreate, taskCreation(t, r, session.WorkspaceID, "HEAD", ""), fixtureCommandKey("task")).(*protocol.TaskTree)
+	write(testWorkspace(t, r.api, task.WorkspaceID).Root.HostPath, "reviewed")
+	preview := r.must(delivery.TaskWorktreesPreview, protocol.TaskKey{TaskID: task.ID, Version: task.Version}, "").(*protocol.Handoff)
+	handoff := protocol.HandoffRequest{Preview: preview.Preview, Digest: preview.Digest}
+	first := r.runText(session.ID, "initial files", fixtureCommandKey("first"))
+	r.runText(session.ID, "later turn", fixtureCommandKey("second"))
+	write(source, "reviewed")
+	rollback := reviewRollback(t, r.Endpoint(), session.ID, first, protocol.RollbackFiles)
+	key := fixtureCommandKey("rollback")
+	execRuntimeSQL(t, cfg.stores.DataDirectory, `CREATE TRIGGER withhold_rollback_receipt BEFORE UPDATE OF payload ON idempotency_records
+		BEGIN SELECT RAISE(ABORT, 'test withheld rollback receipt'); END`)
+	_, err := callSessionRollback(t.Context(), r.Endpoint(), rollback, key)
+	if !errors.Is(err, protocol.ErrDispatchUnconfirmed) {
+		t.Fatalf("rollback without a receipt = %v", err)
+	}
+	execRuntimeSQL(t, cfg.stores.DataDirectory, "DROP TRIGGER withhold_rollback_receipt")
+	firstApply := r.invoke(delivery.TaskWorktreesApply, handoff, fixtureCommandKey("during-rollback"))
+	if !errors.Is(firstApply.Failure, protocol.ErrTaskNotReady) {
+		t.Fatalf("handoff during rollback = %v", firstApply.Failure)
+	}
+	r.close()
+	reopenTestStores(t, &cfg)
+	execRuntimeSQL(t, cfg.stores.DataDirectory, `CREATE TRIGGER hold_recovery BEFORE DELETE ON pending_workspace_mutations
+		BEGIN SELECT RAISE(ABORT, 'test withheld recovery'); END`)
+	r = poMCPOpen(t, cfg)
+	execRuntimeSQL(t, cfg.stores.DataDirectory, "DROP TRIGGER hold_recovery")
+	apply := r.invoke(delivery.TaskWorktreesApply, handoff, fixtureCommandKey("after-restart"))
+	before, err := os.ReadFile(filepath.Join(source, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := callSessionRollback(t.Context(), r.Endpoint(), rollback, key); err != nil {
+		t.Fatal(err)
+	}
+	if !errors.Is(apply.Failure, protocol.ErrTaskNotReady) || string(before) != "original" || git("status", "--porcelain") != "" {
+		now, _ := os.ReadFile(filepath.Join(source, name))
+		t.Fatalf("handoff during rollback: %v, file %q -> %q after replay, index %q", apply.Failure, before, now, git("show", ":"+name))
+	}
+	r.must(delivery.TaskWorktreesApply, handoff, fixtureCommandKey("after-rollback"))
+	if got, err := os.ReadFile(filepath.Join(source, name)); err != nil || string(got) != "reviewed" || git("show", ":"+name) != "reviewed" {
+		t.Fatalf("handoff after rollback = %q, %v", got, err)
+	}
+}
