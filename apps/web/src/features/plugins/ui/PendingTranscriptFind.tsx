@@ -7,8 +7,8 @@ import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { SHORTCUT } from "@/features/command/public/commands";
 import { useEffectiveCommands } from "@/features/command/public/shortcutOverrides";
 import { clientCommandId } from "@/features/plugins/adapters/clientCommands";
-import { isPresented } from "@/features/plugins/adapters/packages";
-import { useInstalledPlugins } from "@/features/plugins/context";
+import { isPresented } from "@/features/plugins/application/packages";
+import { useInstalledPlugins } from "@/features/plugins/application/installedPluginsContext";
 import { useActiveSessionId } from "@/features/agent/public/session";
 import { useSessionContent } from "@/features/agent/public/sessionMaterial";
 

@@ -1,18 +1,9 @@
 import { clsx } from "clsx";
 
-type StateClassName<State> =
-  string | ((state: State) => string | undefined) | undefined;
-
+/** The look of a control by its state, beside the class of its caller. */
 export function composeClassName<State>(
-  base: StateClassName<State>,
-  className: StateClassName<State>,
-): string | ((state: State) => string) {
-  if (typeof base === "function" || typeof className === "function") {
-    return (state: State) =>
-      clsx(
-        typeof base === "function" ? base(state) : base,
-        typeof className === "function" ? className(state) : className,
-      );
-  }
-  return clsx(base, className);
+  look: (state: State) => string | undefined,
+  className: string | undefined,
+) {
+  return (state: State) => clsx(look(state), className);
 }

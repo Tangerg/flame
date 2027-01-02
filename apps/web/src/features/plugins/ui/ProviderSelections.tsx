@@ -8,9 +8,12 @@ import {
   SettingChoice,
   SkeletonList,
 } from "@flame/ui";
-import { usePluginProviders, type PackageOperations } from "@/features/plugins/adapters/packages";
-import { chooseProvider, roleSubject } from "@/features/plugins/adapters/pluginTasks";
-import { isHeld, type CommandState } from "@/features/plugins/adapters/trackedCommands";
+import {
+  usePluginProviders,
+  type PackageOperations,
+} from "@/features/plugins/application/packages";
+import { chooseProvider, roleSubject } from "@/features/plugins/application/pluginTasks";
+import { isHeld, type CommandState } from "@/features/plugins/application/trackedCommands";
 import { choiceKey } from "@/features/plugins/application/sourceKey";
 import { isMessageKey, useLocale, useT, type Translate } from "@/lib/i18n/index";
 import { failureText } from "@/lib/rpcErrors";

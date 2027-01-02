@@ -1,10 +1,10 @@
 import { ArrowUpRight } from "@flame/icons/react";
-import { useRender } from "@base-ui/react/use-render";
 import * as stylex from "@stylexjs/stylex";
-import type { ComponentPropsWithRef, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { clsx } from "clsx";
 import { controlStyles } from "../control.styles";
 import { color, motion, radius, space, weight } from "../tokens.stylex";
+import { ButtonPrimitive, type ButtonPrimitiveProps } from "./button-primitive";
 import { Icon } from "./font-scale";
 import { usePressFeedback } from "./press-feedback";
 
@@ -47,32 +47,31 @@ const styles = stylex.create({
 
 const WORD_JOINER = "\u2060";
 
-export interface LinkProps extends ComponentPropsWithRef<"a"> {
-  render?: useRender.RenderProp;
+function linkClassName(quiet: boolean | undefined, isPressed: boolean) {
+  return stylex.props(
+    styles.link,
+    controlStyles.ringOutside,
+    quiet && styles.quiet,
+    isPressed && styles.pressed,
+  ).className;
+}
+
+export interface LinkProps extends ButtonPrimitiveProps {
   /** Reads like the text around it until it is pointed at. */
   quiet?: boolean;
 }
 
-function LinkRoot({ className, quiet, render, ...props }: LinkProps) {
-  const press = usePressFeedback(props, { allowSpace: false });
-  return useRender({
-    defaultTagName: "a",
-    render,
-    props: {
-      "data-slot": "link",
-      ...props,
-      ...press.events,
-      className: clsx(
-        stylex.props(
-          styles.link,
-          controlStyles.ringOutside,
-          quiet && styles.quiet,
-          press.pressed && styles.pressed,
-        ).className,
-        className,
-      ),
-    },
-  });
+/** A command among words. `Link.External` leads to a page of the web. */
+function LinkRoot({ className, quiet, ...props }: LinkProps) {
+  const press = usePressFeedback(props);
+  return (
+    <ButtonPrimitive
+      data-slot="link"
+      {...props}
+      {...press.events}
+      className={clsx(linkClassName(quiet, press.pressed), className)}
+    />
+  );
 }
 
 /** Says that the link leads somewhere else. */
@@ -94,6 +93,7 @@ function External({
   quiet?: boolean;
   children?: ReactNode;
 }) {
+  const press = usePressFeedback({}, { allowSpace: false });
   const url = URL.parse(href);
   const text = children ?? href;
   if (
@@ -105,15 +105,17 @@ function External({
     return <>{text}</>;
   }
   return (
-    <LinkRoot
+    <a
+      data-slot="link"
       href={url.href}
       target="_blank"
       rel="noopener noreferrer"
-      quiet={quiet}
+      {...press.events}
+      className={linkClassName(quiet, press.pressed)}
     >
       {text}
       <LinkIcon />
-    </LinkRoot>
+    </a>
   );
 }
 

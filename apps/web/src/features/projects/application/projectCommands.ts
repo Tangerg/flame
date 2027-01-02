@@ -1,12 +1,12 @@
 import type { ProjectSummary } from "./projectQueries";
 
-export interface ProjectPatch {
+interface ProjectPatch {
   name?: string;
   instructions?: string;
   archived?: boolean;
 }
 
-export type ProjectCommandTarget = Pick<ProjectSummary, "id" | "version">;
+type ProjectCommandTarget = Pick<ProjectSummary, "id" | "version">;
 
 export type ProjectCreationResult =
   | { kind: "created"; id: string }

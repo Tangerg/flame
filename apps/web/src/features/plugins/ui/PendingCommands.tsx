@@ -12,12 +12,12 @@ import {
   RecordGroup,
   RecordHeading,
 } from "@flame/ui";
-import type { InstalledPackage, PackageOperations } from "@/features/plugins/adapters/packages";
-import type { PluginCommandOutcome } from "@/features/plugins/adapters/pendingPluginCommands";
+import type { InstalledPackage, PackageOperations } from "@/features/plugins/application/packages";
+import type { PluginCommandOutcome } from "@/features/plugins/application/pendingPluginCommands";
 import { useLocale, useT, type Translate } from "@/lib/i18n/index";
 import { localizedText } from "@flame/component-sdk";
 import { failureText } from "@/lib/rpcErrors";
-import { useCodeActionLabels } from "@/ui/index";
+import { useCodeActionLabels } from "@/ui/atoms/index";
 import { labelIn } from "./pluginPresentation";
 
 type Operations = Pick<PackageOperations, "pendingCommands" | "signal">;
@@ -138,7 +138,7 @@ function ComponentCommandRow({
         }
       />
       {evidence && (
-        <Notice action={acknowledge && { label: t("common.close"), onClick: dismiss }}>
+        <Notice dismiss={acknowledge && { label: t("common.close"), onClick: dismiss }}>
           {evidenceText(evidence, t)}
           {evidence.body?.state === "redacted" && ` ${t("plugins.commands.restricted")}`}
         </Notice>
@@ -217,7 +217,7 @@ function PluginCommandRow({
                 : `plugins.commands.${outcome.type}`,
             )
           }
-          action={{ label: t("common.close"), onClick: pendingCommands.dismiss }}
+          dismiss={{ label: t("common.close"), onClick: pendingCommands.dismiss }}
         >
           {error ?? t(`plugins.commands.${outcome.type}`)}
         </Notice>

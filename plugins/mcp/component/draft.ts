@@ -12,7 +12,7 @@ import type { SavedValueChange } from "@flame/ui";
 import { directoryTarget, executableRef, storedSecrets } from "./model";
 import { defaultHandshakeMs } from "./timeout";
 
-export interface ArgumentRow {
+interface ArgumentRow {
   id: number;
   value: string;
 }
@@ -45,7 +45,7 @@ export interface MCPServerFields {
 type Field = keyof MCPServerFields;
 
 /** What keeps a field from being sent. */
-export interface Problem {
+interface Problem {
   /** What is `missing` only counts once the fields are sent. */
   kind: "missing" | "invalid" | "retargeted";
   /** The rows of a set that it is about. */

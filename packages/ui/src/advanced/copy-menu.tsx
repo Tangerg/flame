@@ -49,16 +49,23 @@ function CopyMenuRoot({ label, copiedLabel, items, icon }: CopyMenuProps) {
   }
   return (
     <Dropdown>
-      {icon ? (
-        <Tooltip.Button aria-label={label} variant="ghost" size="sm" isIconOnly>
-          <Icon glyph={icon} />
-        </Tooltip.Button>
-      ) : (
-        <Button variant="ghost" size="sm">
-          {label}
-          <Icon glyph={ChevronDown} size="xs" />
-        </Button>
-      )}
+      <Dropdown.Trigger>
+        {icon ? (
+          <Tooltip.Button
+            aria-label={label}
+            variant="ghost"
+            size="sm"
+            isIconOnly
+          >
+            <Icon glyph={icon} />
+          </Tooltip.Button>
+        ) : (
+          <Button variant="ghost" size="sm">
+            {label}
+            <Icon glyph={ChevronDown} size="xs" />
+          </Button>
+        )}
+      </Dropdown.Trigger>
       <Dropdown.Popover>
         <Dropdown.Menu aria-label={label}>
           {items.map((item) => (

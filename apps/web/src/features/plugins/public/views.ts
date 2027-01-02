@@ -5,10 +5,10 @@ import {
   packageId,
   packageScopedId,
   type PackageRealizationFailure,
-} from "@/features/plugins/adapters/packages";
-import { useInstalledPlugins } from "@/features/plugins/context";
+} from "@/features/plugins/application/packages";
+import { useInstalledPlugins } from "@/features/plugins/application/installedPluginsContext";
 import type { WorkspaceViewTitle } from "@/features/workspace/public/views";
-import { setPluginEnabled } from "@/features/plugins/adapters/pluginTasks";
+import { setPluginEnabled } from "@/features/plugins/application/pluginTasks";
 import { failureText } from "@/lib/rpcErrors";
 import { useT } from "@/lib/i18n/index";
 

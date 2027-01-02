@@ -170,7 +170,7 @@ export function Tools({ context, locale }: PluginComponentProps) {
           key={key}
           status="danger"
           title={title}
-          action={{
+          dismiss={{
             label: t("common.close"),
             onClick: () => note(key),
             finalFocus,

@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
+import { clsx } from "clsx";
 import { useId } from "react";
 import { Image } from "@flame/icons/react";
 import { Icon } from "./font-scale";
@@ -11,7 +12,6 @@ const styles = stylex.create({
     gap: space.s2,
     minWidth: 0,
     maxWidth: "100%",
-    marginBlock: space.s3,
     paddingInline: space.s3,
     paddingBlock: space.s2,
     borderRadius: radius.card,
@@ -21,7 +21,6 @@ const styles = stylex.create({
   },
   // A name alone sits among the words around it.
   named: {
-    marginBlock: space.s0_5,
     paddingInline: space.s2,
     paddingBlock: space.s1,
     verticalAlign: "middle",
@@ -48,14 +47,14 @@ export function ImageNotice({
   detail,
   title,
   href,
-  styles: callerStyles,
+  className,
 }: {
   label?: string;
   detail?: string;
   title?: string;
   /** Where the image can be seen. */
   href?: string;
-  styles?: stylex.StyleXArray<stylex.StyleXStyles | null | false>;
+  className?: string;
 }) {
   const labelId = useId();
   const detailId = useId();
@@ -80,11 +79,10 @@ export function ImageNotice({
         target="_blank"
         rel="noopener noreferrer"
         title={title ?? href}
-        {...stylex.props(
-          styles.frame,
-          styles.link,
-          !detail && styles.named,
-          callerStyles,
+        className={clsx(
+          stylex.props(styles.frame, styles.link, !detail && styles.named)
+            .className,
+          className,
         )}
       >
         {copy}
@@ -97,7 +95,10 @@ export function ImageNotice({
       aria-labelledby={label ? labelId : detailId}
       aria-describedby={label && detail ? detailId : undefined}
       title={title}
-      {...stylex.props(styles.frame, !detail && styles.named, callerStyles)}
+      className={clsx(
+        stylex.props(styles.frame, !detail && styles.named).className,
+        className,
+      )}
     >
       {copy}
     </span>

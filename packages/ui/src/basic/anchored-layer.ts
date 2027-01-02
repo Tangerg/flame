@@ -6,12 +6,19 @@ import {
   shift,
   size,
   useFloating,
-  type Placement,
-  type VirtualElement,
 } from "@floating-ui/react-dom";
 import type { CSSProperties, MouseEvent } from "react";
 
-export type LayerPlacement = Placement;
+type Side = "top" | "bottom" | "left" | "right";
+
+export type LayerPlacement = Side | `${Side}-start` | `${Side}-end`;
+
+/** An element, or a place of its own such as a passage. */
+export interface LayerAnchor {
+  getBoundingClientRect(): DOMRect;
+  /** What the place moves with. */
+  contextElement?: Element;
+}
 
 const EDGE = 6;
 const OPPOSITE = {
@@ -22,18 +29,18 @@ const OPPOSITE = {
 } as const;
 const ALIGN = { start: "left", end: "right" } as const;
 
-export function layerSide(placement: Placement) {
+export function layerSide(placement: LayerPlacement) {
   return placement.split("-")[0] as keyof typeof OPPOSITE;
 }
 
 // It grows out of the anchor, as Base UI's popups do.
-function transformOrigin(placement: Placement): string {
+function transformOrigin(placement: LayerPlacement): string {
   const align = placement.split("-")[1] as keyof typeof ALIGN | undefined;
   return `${OPPOSITE[layerSide(placement)]} ${align ? ALIGN[align] : "center"}`;
 }
 
 export interface AnchoredLayer {
-  placement: Placement;
+  placement: LayerPlacement;
   isPositioned: boolean;
   /** The anchor has left its scroll container. */
   isAnchorHidden: boolean;
@@ -56,11 +63,10 @@ export function useAnchoredLayer({
   gap,
   boundary,
 }: {
-  /** A place of its own, such as a passage. Its `contextElement` is followed. */
-  anchor: VirtualElement;
-  placement: Placement;
-  fallbackPlacements?: Placement[];
-  gap: number | ((placement: Placement) => number);
+  anchor: LayerAnchor;
+  placement: LayerPlacement;
+  fallbackPlacements?: LayerPlacement[];
+  gap: number | ((placement: LayerPlacement) => number);
   /** Keeps it within this, as well as within the window. */
   boundary?: Element | null;
 }): AnchoredLayer {

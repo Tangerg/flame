@@ -67,7 +67,10 @@ export function Composer({
     for (const file of files) {
       (isImageFile(file) ? images : otherFiles).push(file);
     }
-    if (acceptsImages && images.length > 0) intake.addFiles(images);
+    if (acceptsImages && images.length > 0) {
+      intake.addFiles(images);
+      composer.focus();
+    }
     if (otherFiles.length === 0 && acceptsImages) return;
 
     const list = new Intl.ListFormat(locale);

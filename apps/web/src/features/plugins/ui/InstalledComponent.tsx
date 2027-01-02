@@ -24,7 +24,7 @@ import {
 } from "@flame/ui";
 import { RealmError } from "@frame/runtime/browser";
 import { iconGlyph } from "@/ui/icons/index";
-import { FailureDetails } from "@/ui/index";
+import { FailureDetails } from "@/ui/atoms/index";
 import { Waiting } from "@/ui/deferred";
 import { failureDiagnostics } from "@/lib/diagnostics";
 import type {
@@ -46,7 +46,11 @@ import { useOptionalWorkspace, type WorkspaceAccess } from "@/features/workspace
 import { WorkspaceFolderContext } from "@/features/workspace/public/fileBrowser";
 import { rememberWorkspaceViewReload } from "@/features/workspace/public/viewReloadFocus";
 import { captureWorkspaceFiles } from "@/features/plugins/adapters/componentWorkspace";
-import { configurationId, packageId, packageScopedId } from "@/features/plugins/adapters/packages";
+import {
+  configurationId,
+  packageId,
+  packageScopedId,
+} from "@/features/plugins/application/packages";
 import { settingsPaneForIntent } from "@/features/settings/public/intent";
 import { PLUGINS_PANE } from "@/features/settings/public/paneIDs";
 import {
@@ -235,7 +239,7 @@ function captureComposer(
 ): CapturedComposer {
   const add = composer.captureAddReference();
   const held = composer.captureHeldReferences();
-  const images = composer.captureImageIntake();
+  const addImage = composer.captureAddImage();
   const heldId = (id: string) => packageScopedId(component.installationId, id);
   const checked = ({ label, text }: ComposerReference) => {
     if (!label.trim() || /[\r\n]/.test(label)) throw new Error("Reference label must be one line.");
@@ -245,9 +249,7 @@ function captureComposer(
   return Object.freeze({
     addImage(file: File) {
       signal.throwIfAborted();
-      if (!images.current()) return false;
-      images.addFiles([file]);
-      return true;
+      return addImage(file);
     },
     addReference(reference: ComposerReference) {
       signal.throwIfAborted();
@@ -287,6 +289,7 @@ type ViewNavigation = Pick<
   | "openView"
   | "openSettings"
   | "replaceViewTarget"
+  | "focusWhenOpened"
   | "viewHref"
   | "viewReference"
   | "taskViewReference"
@@ -309,6 +312,10 @@ function captureViews(
     replaceTarget(target: string | null) {
       signal.throwIfAborted();
       navigation.replaceViewTarget(view(component.componentId), target);
+    },
+    focusWhenOpened(field: HTMLElement) {
+      if (signal.aborted) return () => {};
+      return navigation.focusWhenOpened(view(component.componentId), field);
     },
     href: (componentId: string, target?: string) => navigation.viewHref(view(componentId), target),
     reference: (componentId: string, target: string) =>
@@ -676,7 +683,6 @@ export function RenderingComponent(
     >,
 ) {
   const locale = useLocale();
-  const t = useT();
   const agent = useAgent();
   const openRequest = useOpenRequest();
   const notificationAccess = useNotifications();

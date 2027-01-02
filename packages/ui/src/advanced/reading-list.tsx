@@ -22,6 +22,9 @@ import { isImeKey } from "../keyboard";
 import { onResize } from "../resize";
 import {
   changesSize,
+  fillsBelow,
+  READING_CONTENT,
+  READING_VIEWPORT,
   readingViewport,
   useEndHeldThroughLayout,
   useReadingEnd,
@@ -32,6 +35,7 @@ import {
   scrollReaderWithForeignSelection,
   scrollReaderWithLocalArrow,
 } from "../reader-selection";
+import { scrollPortsIn } from "../basic/scroll-frame";
 import { scrollWithHorizontalArrow } from "../basic/scroll-region";
 import { scrollShadow } from "../basic/scroll-shadow";
 import { layout } from "../tokens.stylex";
@@ -106,6 +110,11 @@ function elementFor(node: Node | null): Element | null {
 }
 const GROUP = '[data-reading-focus="group"]';
 const PASSAGE = '[data-reading-focus="passage"]';
+
+/** The passage of a message around an element, which takes focus as a whole. */
+export function closestReadingPassage(element: Element): HTMLElement | null {
+  return element.closest<HTMLElement>(`${PASSAGE}[tabindex]`);
+}
 
 function readingFocus(element: Element) {
   return element.closest(GROUP) ? "group" : "anchor";
@@ -471,12 +480,10 @@ function visibleFrames(list: ReadingListHandle) {
     const row = item?.querySelector<HTMLElement>("[data-reading-key]");
     if (!row) continue;
     const offsets: FrameOffset[] = [];
-    row
-      .querySelectorAll<HTMLElement>("[data-reading-scroll]")
-      .forEach((frame, index) => {
-        const { scrollTop: top, scrollLeft: left } = frame;
-        if (top || left) offsets.push({ index, top, left });
-      });
+    scrollPortsIn(row).forEach((port, index) => {
+      const { scrollTop: top, scrollLeft: left } = port;
+      if (top || left) offsets.push({ index, top, left });
+    });
     if (offsets.length) frames.set(row.dataset.readingKey!, offsets);
   }
   return frames;
@@ -491,9 +498,9 @@ function restoreFrames(
     const row = state.indexByKey(key);
     if (row === undefined) continue;
     const item: HTMLElement | null = state.elementAtIndex(row);
-    const ports = item?.querySelectorAll<HTMLElement>("[data-reading-scroll]");
+    const ports = item ? scrollPortsIn(item) : [];
     for (const { index, top, left } of offsets) {
-      ports?.[index]?.scrollTo({ top, left, behavior: "instant" });
+      ports[index]?.scrollTo({ top, left, behavior: "instant" });
     }
   }
 }
@@ -948,7 +955,7 @@ export function ReadingList<T>({
     <div
       ref={root}
       data-slot="reading-list"
-      data-fills-below={space && ""}
+      {...(space && fillsBelow)}
       data-unwrapped={wrapped ? undefined : ""}
       {...stylex.props(focusBar.surface)}
       onFocusCapture={waitingForInitialEnd ? releaseInitialEnd : undefined}
@@ -985,12 +992,12 @@ export function ReadingList<T>({
           readerKeyDown(event, currentList.current);
         }}
         className={clsx(
-          "reading-viewport",
+          READING_VIEWPORT,
           fades.className,
           stylex.props(focusBar.pane).className,
           className,
         )}
-        contentContainerClassName="reading-list-content"
+        contentContainerClassName={READING_CONTENT}
         data={data}
         extraData={renderItem}
         keyExtractor={keyExtractor}

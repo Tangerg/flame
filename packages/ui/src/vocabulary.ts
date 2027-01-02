@@ -19,7 +19,7 @@ export const vocab = stylex.create({
   sourceHeight: { maxHeight: room.source },
   // The plane of its place once more, for a part that covers what passes beneath it.
   ground: { backgroundColor: room.ground, backgroundImage: surface.texture },
-  // Keeps a picture apart from a plane of its own color.
+  // Keeps a picture or the sample of a color apart from a plane like itself.
   mediaEdge: {
     outline: "1px solid var(--color-media-edge)",
     outlineOffset: "-1px",

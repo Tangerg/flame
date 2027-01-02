@@ -542,7 +542,11 @@ export function createVisualRuntimeTransport(
           at: new Date().toISOString(),
           ...(name === "workspace" ? { changedPaths: [VISUAL_DIRECTORY_PATH] } : {}),
         };
-        transport.inject({ jsonrpc: "2.0", method: RUNTIME_WATCH_EVENT, params: { invalidate: params } }, undefined, rpcId);
+        transport.inject(
+          { jsonrpc: "2.0", method: RUNTIME_WATCH_EVENT, params: { invalidate: params } },
+          undefined,
+          rpcId,
+        );
       }
     }
   };
@@ -602,7 +606,9 @@ export function createVisualRuntimeTransport(
       VISUAL_CONSOLE_BINDING.installationId,
       {
         call({ operation }) {
-          if (operation === "flame.workspace-console/terminals.v1") return { terminals: [] };
+          if (operation === "flame.workspace-console/terminals.v1") {
+            return { terminals: [], shells: [] };
+          }
           throw new VisualRefusal(
             "plugin_unavailable",
             configuration.consoleUnavailable ?? "Lab cannot start local processes.",

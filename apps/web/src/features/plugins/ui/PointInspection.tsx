@@ -19,12 +19,12 @@ import {
 } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { failureText } from "@/lib/rpcErrors";
-import { useCodeActionLabels } from "@/ui/index";
+import { useCodeActionLabels } from "@/ui/atoms/index";
 import {
   type InstalledPackage,
   type PackageOperations,
   releaseID,
-} from "@/features/plugins/adapters/packages";
+} from "@/features/plugins/application/packages";
 type Read = {
   operations: PackageOperations;
   accepted?: { request: ResolvePluginPointRequest; bindings: PluginPointValue[] };

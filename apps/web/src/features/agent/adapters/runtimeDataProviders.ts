@@ -49,6 +49,7 @@ export function registerPendingInputDataProvider(
 ): void {
   ctx.add(DATA_PROVIDER, {
     key: PENDING_RUN_INPUTS_KEY,
+    follows: ["requests"],
     fetcher: async (_params, signal): Promise<PendingRunInputRead> => {
       const { generation, value: pending } = await readWithin(
         connectionGeneration,
@@ -69,9 +70,7 @@ function pendingRunInput(request: Request): PendingRunInput {
     return { ...place, type: "question", prompt: asker?.message || fields[0]!.prompt };
   }
   if (request.kind !== "approval") return { ...place, type: request.kind };
-  const { tool, title, targetLabel } = request.options.proposal;
-  // Only a built-in tool names what it acts on; the label of others is their own name.
-  const target = tool.origin === "builtin" && targetLabel !== tool.name ? targetLabel : undefined;
+  const { tool, title, targetLabel: target } = request.options.proposal;
   return { ...place, type: "approval", tool: { name: tool.name, title, source: tool }, target };
 }
 
@@ -97,10 +96,12 @@ export function registerApprovalPolicyDataProviders(
     (await readWithin(connectionGeneration, "approval_read", () => read(runtimeClient()))).value;
   ctx.add(DATA_PROVIDER, {
     key: APPROVAL_MODE_KEY,
+    follows: ["policy"],
     fetcher: (_params, signal) => readPolicy((client) => client.approval.getMode(signal)),
   });
   ctx.add(DATA_PROVIDER, {
     key: SESSION_APPROVAL_MODE_KEY,
+    follows: ["policy"],
     fetcher: (params, signal) =>
       readPolicy((client) =>
         client.approval.getSessionMode(
@@ -111,6 +112,7 @@ export function registerApprovalPolicyDataProviders(
   });
   ctx.add(DATA_PROVIDER, {
     key: APPROVAL_RULES_KEY,
+    follows: ["policy"],
     fetcher: (params, signal) =>
       readPolicy((client) =>
         client.rules

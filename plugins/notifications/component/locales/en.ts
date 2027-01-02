@@ -2,7 +2,6 @@ export const en: Record<string, string> = {
   "settings.completionSound": "Completion sound",
   "settings.preview": "Preview sound",
   "settings.previewFailed": "Couldn’t play the sound.",
-  "settings.readFailed": "Couldn’t read notification settings.",
   "settings.permissionFailed": "Couldn’t check notification permission.",
   "settings.background": "When Flame is in the background",
   "settings.notifications": "System notifications",
@@ -22,5 +21,4 @@ export const en: Record<string, string> = {
   "notify.canceled.body": "The agent run was canceled.",
   "notify.unconfirmed.title": "{{product}} run ended",
   "notify.unconfirmed.body": "The turn ended with an unconfirmed result.",
-  "settings.failed": "Couldn’t save this setting.",
 };

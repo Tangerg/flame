@@ -99,5 +99,3 @@ export function usePlaces(
       }),
   };
 }
-
-export type Places = ReturnType<typeof usePlaces>;

@@ -18,7 +18,7 @@ import {
   reveal,
   useFocusReturn,
 } from "../basic/record-focus";
-import { isImeKey } from "../keyboard";
+import { takeEscape } from "../keyboard";
 import { selectAllInReader } from "../reader-selection";
 import { useSharedRef } from "../shared-ref";
 import {
@@ -214,7 +214,7 @@ export function RecordPanel({
     const before = shown.current;
     shown.current = { id, row };
     const { activeElement } = region.ownerDocument;
-    // A record can come back by itself, with its session.
+    // A record can come back by itself, with the page around it.
     const isReaderHere =
       activeElement === focused.current || isReaderAt(region);
     if (opened) {
@@ -266,19 +266,7 @@ export function RecordPanel({
         if (reader?.source.current) {
           selectAllInReader(event, reader.source.current);
         }
-        if (
-          !opened ||
-          event.key !== "Escape" ||
-          event.defaultPrevented ||
-          isImeKey(event.nativeEvent) ||
-          // A dialog opened from here is not inside.
-          !event.currentTarget.contains(event.target as Node)
-        ) {
-          return;
-        }
-        event.preventDefault();
-        event.stopPropagation();
-        if (event.repeat) return;
+        if (!opened || !takeEscape(event)) return;
         if (reader?.clearSelection) {
           reader.clearSelection();
         } else if (!opened.backDisabled) {

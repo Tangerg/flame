@@ -111,9 +111,11 @@ const styles = stylex.create({
 });
 
 export interface SwitchProps extends Omit<
-  ComponentPropsWithRef<typeof BaseSwitch.Root>,
-  "children" | "nativeButton" | "onCheckedChange" | "readOnly" | "render"
+  ComponentPropsWithRef<"span">,
+  "children" | "defaultValue"
 > {
+  checked?: boolean;
+  disabled?: boolean;
   /** Names the switch beside it. Otherwise its field or `aria-label` does. */
   children?: ReactNode;
   /**

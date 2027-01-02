@@ -1,5 +1,5 @@
 import { isJSONObject } from "@frame/sdk/json";
-import { installationTarget } from "@/features/plugins/adapters/packages";
+import { installationTarget } from "@/features/plugins/application/packages";
 import { mkdtemp, rename } from "node:fs/promises";
 import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
 import { join } from "node:path";

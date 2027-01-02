@@ -1,22 +1,12 @@
-import {
-  ArrowLeft,
-  ArrowRight,
-  Copy,
-  Ellipsis,
-  Trash,
-} from "@flame/icons/react";
 import type { ReactNode } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
   Button,
   CommitField,
-  Icon,
   Metadata,
-  MoreMenu,
   RecordGroup,
   Select,
   Toolbar,
-  useActionConfirmation,
 } from "@flame/ui";
 import {
   CHART_LEGEND_POSITIONS,
@@ -26,7 +16,7 @@ import {
 } from "../contracts/content";
 import type { ElementView, SlideView } from "../contracts/layouts";
 import { label, slideName } from "./slides-presentation";
-import { SavedButton, type ReferenceSource } from "./live";
+import type { ReferenceSource } from "./live";
 import { ChartFields } from "./slides-chart";
 import { FrameFields } from "./slides-fields";
 
@@ -162,115 +152,19 @@ export function ElementInspector({
   );
 }
 
-interface SlideCommands {
-  onMove(offset: number): void;
-  onDuplicate(): void;
-  onDelete(): void;
-}
-
-function SlideMenu({
-  t,
-  slide,
-  slideCount,
-  revision,
-  editable,
-  dirty,
-  onMove,
-  onDuplicate,
-  onDelete,
-}: SlideCommands & {
-  t: Translate;
-  slide: SlideView;
-  slideCount: number;
-  revision: string;
-  editable: boolean;
-  dirty: boolean;
-}) {
-  const label = t("slides.slideActions");
-  const removable = editable && slideCount > 1;
-  const removal = useActionConfirmation(
-    {
-      label: t("slides.deleteSlide"),
-      title: t("slides.deleteSlide.confirm", { number: slide.number }),
-      description: t("slides.deleteSlide.effect"),
-      cancelLabel: t("common.cancel"),
-      invalidated: t("slides.deleteSlide.changed"),
-      onConfirm: onDelete,
-    },
-    `${revision} ${slide.id}`,
-    !removable,
-  );
-  return (
-    <>
-      {dirty ? (
-        <SavedButton
-          isUnsaved
-          isIconOnly
-          size="sm"
-          variant="ghost"
-          aria-label={label}
-          t={t}
-        >
-          <Icon glyph={Ellipsis} />
-        </SavedButton>
-      ) : (
-        <MoreMenu label={label}>
-          <MoreMenu.Item
-            icon={ArrowLeft}
-            label={t("slides.moveUp")}
-            disabled={!editable || slide.number === 1}
-            onClick={() => onMove(-1)}
-          />
-          <MoreMenu.Item
-            icon={ArrowRight}
-            label={t("slides.moveDown")}
-            disabled={!editable || slide.number === slideCount}
-            onClick={() => onMove(1)}
-          />
-          <MoreMenu.Item
-            icon={Copy}
-            label={t("slides.duplicate")}
-            disabled={!editable}
-            onClick={onDuplicate}
-          />
-          <MoreMenu.Item
-            icon={Trash}
-            label={t("slides.deleteSlide")}
-            disabled={!removable}
-            variant="danger"
-            onAfterClose={removal.open}
-          />
-        </MoreMenu>
-      )}
-      {removal.dialog}
-    </>
-  );
-}
-
 export function SlideInspector({
   t,
   slide,
   saved,
-  slideCount,
-  revision,
-  isCurrent,
   editable,
-  dirty,
   reference,
-  additions,
   onText,
-  ...commands
-}: SlideCommands & {
+}: {
   t: Translate;
   slide: SlideView;
   saved: SlideView | undefined;
-  slideCount: number;
-  revision: string;
-  isCurrent: boolean;
   editable: boolean;
-  dirty: boolean;
   reference: ReactNode;
-  additions: ReactNode;
   onText(id: string, expect: string, text: string): void;
 }) {
   return (
@@ -289,20 +183,6 @@ export function SlideInspector({
           />
         );
       })}
-      {isCurrent && (
-        <Toolbar label={t("slides.slideActions")}>
-          {additions}
-          <SlideMenu
-            t={t}
-            slide={slide}
-            slideCount={slideCount}
-            revision={revision}
-            editable={editable}
-            dirty={dirty}
-            {...commands}
-          />
-        </Toolbar>
-      )}
       {reference}
     </RecordGroup>
   );

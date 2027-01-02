@@ -1,9 +1,9 @@
 import type { AnyPlugin } from "dougong";
 import { definePlugin } from "@/extensions/definePlugin";
 import { COLOR_THEME } from "@/features/theme/public/extensionPoints";
-import type { AppearancePreference } from "@/features/theme/kit/appearance";
+import type { AppearancePreference } from "@/features/theme/domain/appearance";
 import type { AppearancePreferencePort } from "@/features/theme/application/appearancePreference";
-import { paletteThemeContribution, type PaletteTheme } from "@/features/theme/kit/palette";
+import { paletteThemeContribution, type PaletteTheme } from "@/features/theme/domain/palette";
 export function paletteThemePlugin(
   preference: AppearancePreferencePort,
   name: string,

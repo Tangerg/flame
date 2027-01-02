@@ -7,14 +7,48 @@ machine as the graphical client. Enable the included installation under
 Plugins, open a Session with a workspace, and choose either view from the
 Dock's add menu.
 
+## Terminal
+
 The terminal starts the Runtime account's interactive shell on a real
-pseudoterminal in the captured workspace or worktree.
+pseudoterminal in the workspace or worktree of the Session. It belongs to that
+Session. What runs in it goes on while the Dock shows something else, another
+Session is open or the window is closed, and a view that comes back shows what
+was written meanwhile. A terminal ends when somebody closes its tab, when its
+shell exits, when the Session is deleted or when the Runtime stops. A shell in
+which nobody typed anything ends with its last view.
+
+Opening the view starts the first shell. A Session has up to eight. A tab goes
+by the command that runs in it, if the shell tells, and by a number otherwise.
+Closing the tab of a running program asks first. Splitting shows two terminals
+side by side or one above the other. When the tabs no longer fit, **All
+terminals** lists their full names.
+
+Several windows can show the same terminal. It has the size of the window in
+which somebody last clicked or typed, and only that window types in it.
+
+Search with Command+F or Ctrl+F. Enter goes up from the newest match and
+Shift+Enter down. Escape returns to the shell.
+
+**Add to message** puts the selected text, the last command with its output or
+what is on screen into the draft, together with the directory in which it was
+written. It stays readable after the terminal is gone.
+
+Bash and Zsh startup hooks mark the directory, the prompt and the commands.
+Fish does so by itself. Any program can write the same marks, so they name and
+locate things and never permit reading a file or running a command. Click an
+address or the path of a workspace file to open it in the workbench. **More
+actions** also leads to the last command that failed and to the local addresses
+in the output. While a command runs, **Notify when the command finishes** asks
+for a single system notification with the exit code. It names no command, page
+or directory. Opening another Session or the bell beside the tabs cancels it.
+
+## Browser
 
 Enter an HTTP or HTTPS address, or a local address such as `localhost:3000`,
-and press Return. You can also start with a blank page. Edit a link from
-Terminal before opening it. On a local macOS Desktop, the arrow next to **Open WebKit**
-also offers Chrome. Stop the view to switch engines. The last engine used
-remains the default while the tab stays open.
+and press Return. You can also start with a blank page. On a local macOS
+Desktop, the arrow next to **Open WebKit** also offers Chrome. Stop the view to
+switch engines. The last engine used remains the default while the tab stays
+open.
 
 **Open WebKit** creates an isolated native view.
 It supports normal text input and selection, in-page search, screenshots and
@@ -39,47 +73,7 @@ the standard Google Chrome app location. On Linux it looks for a browser on
 PATH. Set the optional `chrome` installation input to an absolute executable
 path to select a different Chrome or Chromium install.
 
-A WebSocket handshake claims the ticket. The first message must be `ready` or
-an error. The component's opening deadline covers starting the process and
-preparing the surface. Only a ready terminal of your own supplies a resume
-token.
-
-The Dock retains hidden views. **Open terminal** starts the first shell.
-Each new terminal has its own PTY. Use the menu next to the tabs to rename
-or close the selected tab. Use the menu in a pane to change its text size,
-detach or stop its process. Splitting shows two terminals side by side or one
-above the other. When the tabs no longer fit, **All terminals** lists
-their full names. Closing a tab selects the other pane in a split or an
-adjacent tab in a single pane.
-Search the current pane with Command+F or Ctrl+Shift+F.
-Enter and Shift+Enter move between matches. Escape returns to the shell.
-A terminal can detach and reconnect for one minute
-while the view is retained. The process survives a broken socket for the same
-interval. Reconnection uses a private in-memory token plus a new ticket and
-checks the original Session, origin, Project and physical directory. It does not
-restore a closed window. A detached terminal loses its live share immediately.
-Explicit stop and normal closure release connected processes. After an
-explicit stop or detach, the backend releases the surface or publishes the
-detached PTY before completing a normal WebSocket close. A terminal that
-exits on its own sends `exit` with the exit code of its program before the
-closing handshake. A detached process left without a client expires. Eight
-active or detached surfaces fit in one backend.
-
-xterm acknowledges numbered chunks after parsing. The PTY pauses at a full
-delivery window. On reconnect the same screen ignores already queued output.
-Bash and Zsh startup hooks supply directory and prompt markers. Terminal
-output can provide location hints, never permission to read a file or execute
-a command. Click a workspace file with a line number or a development URL
-to open it in the workbench. Select text, the viewport or the last command
-to preview a frozen reference before adding it to the current Composer.
-These references remain readable after the view closes. A failed command
-marks the tab and can be located in scrollback. **Local URLs** collects
-loopback origins from retained output on demand. Choosing one opens the
-browser. **Notify on next command finish** requests a single system notification
-for the next shell completion marker in this connected pane. It includes
-only completion and exit status. Cancel it in the pane. Disconnecting also
-cancels it. No command, URL or directory goes into the notification, and no
-Run starts.
+## Sharing with the agent
 
 Choose **Share live output** in Terminal or **Share live page text** in Chrome.
 Confirm what the Agent can read to add a live reference to the current draft.
@@ -89,11 +83,13 @@ and, when asked to, lines that scrolled off it;
 `workspace_console_read_browser_page` reads the current page's URL, title and
 rendered body text, including offscreen text. Main-frame navigation revokes
 the grant, including reloads, fragment changes and History API navigation
-inside the same document. Each tool checks the share, captured Session, Project and
-physical workspace.
-Choose **Stop sharing** or close the view to revoke the original reference. Any content
-already returned to a Run remains subject to its ordinary history policy.
-Sharing lets the agent read. It can never type in your terminal.
+inside the same document. Each tool checks the share and the Session, and a
+page also its Project and physical workspace.
+Choose **Stop sharing** or close the terminal or the browser to revoke the
+original reference. A shared terminal stays shared while nobody looks at it,
+and its tab says so. Any content already returned to a Run remains subject to
+its ordinary history policy. Sharing lets the agent read. It can never type in
+your terminal.
 
 ## Terminals of the agent
 
@@ -142,16 +138,26 @@ the program would outlive the copy.
 
 An authenticated human capability call prepares a one-time, expiring channel
 address for the graphical origin on this machine. Issuance resolves the Session
-and its current Project and physical workspace through Runtime. Tickets expire
-after 30 seconds. The channel is bound to
-loopback and validates that origin before accepting a connection. It requires
-a JSON text `open` within ten seconds. A rejected packet reports a local
-`code` and `message`. The client never replays input. What a person
-types and the frames travel over that channel without becoming Runtime commands
-or plugin receipts. The Chrome control pipe is inherited only by the child;
-rendered websites run in that disposable browser profile. Browser downloads
-are refused. Terminal subprocesses use the Runtime account's ordinary OS
-permissions. The plugin is disabled in a fresh default installation.
+and its current Project and physical workspace through Runtime, and a terminal
+is only shown in its own Session. Tickets expire after 30 seconds. The channel
+is bound to loopback and validates that origin before accepting a connection. A
+handshake claims the ticket. Up to 64 views can be connected at once.
+
+The client sends a JSON text `open` with its size within ten seconds. A browser
+answers with `ready`. A terminal first answers with what it wrote before, as
+numbered `output` for a terminal of the given size, and the first one empties
+the client's terminal. `ready` follows, and only from then on does the client
+answer what programs ask their terminal. It acknowledges what it has drawn, and
+eight pieces may wait for that. The program never waits. A client that falls
+more than 1 MiB behind starts over. A terminal whose program ends sends `exit`
+with the exit code before the closing handshake.
+
+A rejected packet reports a local `code` and `message`. What a person types and
+the frames travel over that channel without becoming Runtime commands or plugin
+receipts. The Chrome control pipe is inherited only by the child; rendered
+websites run in that disposable browser profile. Browser downloads are refused.
+Terminal subprocesses use the Runtime account's ordinary OS permissions. The
+plugin is disabled in a fresh default installation.
 
 Build the portable release through [the first-party package builder](../README.md).
 Publish contract and component projections with the repository's standard

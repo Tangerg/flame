@@ -9,10 +9,10 @@ import {
 import type { ToolCall } from "@/features/agent/public/sessionView";
 import { AttachedRows } from "@/features/chat/message/ui/MessageAttachments";
 import { useToolSource } from "@/features/plugins/public/tools";
-import { CodeArtifact, useContentVisible } from "@/ui/index";
+import { CodeArtifact } from "@/ui/atoms/index";
 import { CommandResult } from "./CommandResult";
 import { originalFileProposal } from "./FileProposal";
-import { Disclosure, vocab, isConcealed } from "@flame/ui";
+import { Disclosure, takeFreeFocus, vocab, useContentVisible } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import {
   toolInspectorModel,
@@ -132,17 +132,7 @@ export class ToolResultLayout extends Component<
     _state: unknown,
     source: HTMLElement | null,
   ) {
-    const root = this.root.current;
-    if (
-      source &&
-      !source.isConnected &&
-      root?.isConnected &&
-      this.props.visible &&
-      !isConcealed(root) &&
-      root.ownerDocument.activeElement === root.ownerDocument.body
-    ) {
-      root.focus({ preventScroll: true });
-    }
+    if (source && !source.isConnected && this.props.visible) takeFreeFocus(this.root.current);
   }
 
   override render() {

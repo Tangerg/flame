@@ -4,7 +4,7 @@ import { ApplicationSurface } from "@/app/ApplicationSurface";
 import { createTheme } from "@/features/theme/adapters/theme";
 import { createAppearancePlugins } from "@/features/theme/index";
 import { ThemeProvider } from "@/features/theme/public/theme";
-import { defaultAppearance } from "@/features/theme/kit/appearance";
+import { defaultAppearance } from "@/features/theme/domain/appearance";
 import { i18nPlugin } from "@/features/i18n/index";
 import { LOCALE } from "@/features/i18n/public/extensionPoints";
 import { selectLocale } from "@/features/i18n/application/localeSelection";

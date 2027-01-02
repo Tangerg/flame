@@ -17,9 +17,30 @@ export function readingViewport(
   return list?.getNativeScrollRef() ? list.getScrollableNode() : null;
 }
 
+/** The class of the part of a reading list that scrolls. */
+export const READING_VIEWPORT = "reading-viewport";
+
+/** The class of the element in it that holds everything that scrolls. */
+export const READING_CONTENT = "reading-list-content";
+
 /** The part of a reading list that scrolls, from something in it. */
 export function closestReadingViewport(element: Element): HTMLElement | null {
-  return element.closest<HTMLElement>(".reading-viewport");
+  return element.closest<HTMLElement>(`.${READING_VIEWPORT}`);
+}
+
+const FILLS_BELOW = "data-fills-below";
+
+/**
+ * Goes around a list whose end stays where it is while its rows get shorter.
+ */
+export const fillsBelow = { [FILLS_BELOW]: "" };
+
+/**
+ * How far a reading list can still go down, unless its end stays where it is.
+ */
+export function leftBelow(viewport: HTMLElement): number | undefined {
+  if (viewport.closest(`[${FILLS_BELOW}]`)) return;
+  return viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop;
 }
 
 /**
@@ -165,7 +186,7 @@ const FOLLOW_LAYOUT = {
 // The end moves at once. This paints the way there.
 function glide(viewport: HTMLElement, by: number) {
   const timing = { ...themeTiming("med"), composite: "add" } as const;
-  for (const part of viewport.firstElementChild!.children) {
+  for (const part of viewport.querySelector(`.${READING_CONTENT}`)!.children) {
     part.animate({ top: [`${by}px`, "0px"] }, timing);
   }
 }

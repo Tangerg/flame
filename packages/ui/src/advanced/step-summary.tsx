@@ -1,14 +1,15 @@
 import { ChevronUp, CircleCheck, ListChecks } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { useEffect, useRef, type RefObject } from "react";
+import { useLayoutEffect, useRef, type RefObject } from "react";
 import { Button } from "../basic/button";
 import { Icon } from "../basic/font-scale";
 import { Popover } from "../basic/popover";
 import { popup } from "../basic/popup.stylex";
 import { ReadingBlock } from "../basic/reading-block";
-import { Steps, type StepsProps } from "./steps";
+import { currentStep, Steps, type StepsProps } from "./steps";
+import { onFirstSize } from "../resize";
 import { vocab } from "../vocabulary";
-import { color, leading, space, type, weight } from "../tokens.stylex";
+import { color, leading, room, space, type, weight } from "../tokens.stylex";
 
 const styles = stylex.create({
   summary: { minWidth: 0, padding: space.s1 },
@@ -28,14 +29,11 @@ const styles = stylex.create({
     fontWeight: weight.regular,
     color: color.muted,
   },
-  popup: { width: `clamp(24rem, ${popup.triggerWidth}, 32rem)` },
-  reader: {
-    position: "relative",
-    maxHeight: "21rem",
-    padding: space.s4,
-    lineHeight: leading.body,
-    overscrollBehavior: "contain",
+  popup: {
+    [room.source]: "21rem",
+    width: `clamp(24rem, ${popup.triggerWidth}, 32rem)`,
   },
+  steps: { position: "relative", padding: space.s4, lineHeight: leading.body },
 });
 
 export interface StepSummaryProps {
@@ -53,36 +51,36 @@ export function StepSummary({ items, labels }: StepSummaryProps) {
   const total = items.length;
   if (!total) return null;
   const done = items.filter(({ status }) => status === "completed").length;
-  const active = items.findIndex(({ status }) => status === "in_progress");
-  const index =
-    active < 0 ? items.findIndex(({ status }) => status === "pending") : active;
+  const index = currentStep(items);
   const complete = labels.complete(done, total);
   const description = items[index]?.description.trim();
   const progress = index < 0 ? complete : labels.progress(index + 1, total);
   return (
     <div data-slot="step-summary" {...stylex.props(styles.summary)}>
       <Popover>
-        <Button
-          variant="ghost"
-          aria-label={description ? `${description} — ${progress}` : progress}
-          {...stylex.props(styles.trigger)}
-        >
-          <Icon
-            glyph={index < 0 ? CircleCheck : ListChecks}
-            {...stylex.props(vocab.muted)}
-          />
-          <bdi {...stylex.props(styles.text)}>{description || progress}</bdi>
-          {description && (
-            <bdi
-              dir="ltr"
-              aria-hidden="true"
-              {...stylex.props(styles.position, type.uiSm)}
-            >
-              {index + 1}/{total}
-            </bdi>
-          )}
-          <Icon glyph={ChevronUp} size="xs" {...stylex.props(vocab.muted)} />
-        </Button>
+        <Popover.Trigger>
+          <Button
+            variant="ghost"
+            aria-label={description ? `${description} — ${progress}` : progress}
+            {...stylex.props(styles.trigger)}
+          >
+            <Icon
+              glyph={index < 0 ? CircleCheck : ListChecks}
+              {...stylex.props(vocab.muted)}
+            />
+            <bdi {...stylex.props(styles.text)}>{description || progress}</bdi>
+            {description && (
+              <bdi
+                dir="ltr"
+                aria-hidden="true"
+                {...stylex.props(styles.position, type.uiSm)}
+              >
+                {index + 1}/{total}
+              </bdi>
+            )}
+            <Icon glyph={ChevronUp} size="xs" {...stylex.props(vocab.muted)} />
+          </Button>
+        </Popover.Trigger>
         <Popover.Content
           placement="top start"
           aria-label={labels.title}
@@ -94,7 +92,6 @@ export function StepSummary({ items, labels }: StepSummaryProps) {
             items={items}
             label={complete}
             statusLabel={labels.status}
-            index={index}
           />
         </Popover.Content>
       </Popover>
@@ -107,35 +104,28 @@ function StepReader({
   label,
   statusLabel,
   ref,
-  index,
 }: Pick<StepsProps, "items" | "statusLabel"> & {
   label: string;
-  index: number;
   ref: RefObject<HTMLDivElement | null>;
 }) {
-  const list = useRef<HTMLOListElement>(null);
-  const opened = useRef(index);
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      const step = list.current?.children[opened.current];
-      if (!(step instanceof HTMLElement)) return;
-      const port = ref.current;
-      if (port) {
-        port.scrollTop =
-          step.offsetTop -
-          Math.max(0, (port.clientHeight - step.offsetHeight) / 2);
-      }
+  const current = useRef<HTMLLIElement>(null);
+  useLayoutEffect(() => {
+    const port = ref.current!;
+    return onFirstSize(port, () => {
+      const step = current.current;
+      if (!step) return;
+      const above = Math.max(0, (port.clientHeight - step.offsetHeight) / 2);
+      const top = step.offsetTop - above;
+      return () => {
+        port.scrollTop = top;
+      };
     });
-    return () => cancelAnimationFrame(frame);
   }, [ref]);
   return (
-    <ReadingBlock
-      ref={ref}
-      label={label}
-      focusMode="always"
-      styles={[styles.reader, type.uiMd]}
-    >
-      <Steps ref={list} items={items} statusLabel={statusLabel} />
+    <ReadingBlock ref={ref} label={label} focusMode="always">
+      <div {...stylex.props(styles.steps)}>
+        <Steps currentRef={current} items={items} statusLabel={statusLabel} />
+      </div>
     </ReadingBlock>
   );
 }

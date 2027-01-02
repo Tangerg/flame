@@ -4,18 +4,11 @@ import { useRef, type ReactElement } from "react";
 import { ownsPopupFocus } from "./choice-focus";
 import { Dropdown } from "../basic/dropdown";
 import { Icon, type IconGlyph } from "../basic/font-scale";
-import { space, type } from "../tokens.stylex";
+import { space } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
-import { vocab } from "../vocabulary";
 
 const styles = stylex.create({
   start: { marginBlockStart: space.s2 },
-  title: {
-    minWidth: 0,
-    overflowWrap: "anywhere",
-    whiteSpace: "normal",
-  },
-  detail: { display: "block" },
 });
 
 export interface ViewOption {
@@ -32,9 +25,10 @@ export interface ViewMenuProps {
   groups: readonly ViewGroup[];
   currentId?: string | null;
   onOpen(id: string, opener: HTMLButtonElement): void;
+  /** Asked with the view that was opened, if any. */
   finalFocus?(
     opener: HTMLButtonElement,
-    opened: boolean,
+    opened: string | undefined,
   ): HTMLElement | boolean;
   trigger?: ReactElement;
 }
@@ -49,34 +43,32 @@ export function ViewMenu({
 }: ViewMenuProps) {
   const opener = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
-  const opened = useRef(false);
+  const opened = useRef<string>(undefined);
   const switching = currentId !== undefined;
   const available = groups.filter((items) => items.length);
   if (!available.length) return null;
   return (
     <Dropdown
       onOpenChange={(open) => {
-        if (open) opened.current = false;
+        if (open) opened.current = undefined;
       }}
     >
-      {trigger ? (
-        <Dropdown.Trigger ref={opener} render={trigger} />
-      ) : (
-        <Tooltip.Button
-          ref={opener}
-          data-view-menu={switching ? "switch" : "open"}
-          aria-label={label}
-          placement="bottom"
-          variant="ghost"
-          isIconOnly
-          size="sm"
-        >
-          <Icon
-            glyph={switching ? ChevronDown : Plus}
-            size={switching ? "sm" : "md"}
-          />
-        </Tooltip.Button>
-      )}
+      <Dropdown.Trigger ref={opener}>
+        {trigger ?? (
+          <Tooltip.Button
+            aria-label={label}
+            placement="bottom"
+            variant="ghost"
+            isIconOnly
+            size="sm"
+          >
+            <Icon
+              glyph={switching ? ChevronDown : Plus}
+              size={switching ? "sm" : "md"}
+            />
+          </Tooltip.Button>
+        )}
+      </Dropdown.Trigger>
       <Dropdown.Popover
         ref={popup}
         placement={switching ? "bottom end" : "bottom start"}
@@ -100,24 +92,15 @@ export function ViewMenu({
                 id={id}
                 {...stylex.props(group > 0 && index === 0 && styles.start)}
                 textValue={title}
-                aria-label={display ? title : undefined}
+                icon={icon}
+                description={display && <bdi>{display.detail}</bdi>}
                 onClick={() => {
                   if (!opener.current) return;
-                  opened.current = true;
+                  opened.current = id;
                   onOpen(id, opener.current);
                 }}
               >
-                <Icon glyph={icon} {...stylex.props(vocab.muted)} />
-                <span {...stylex.props(styles.title)}>
-                  <bdi>{display?.name ?? title}</bdi>
-                  {display && (
-                    <bdi
-                      {...stylex.props(styles.detail, type.uiSm, vocab.muted)}
-                    >
-                      {display.detail}
-                    </bdi>
-                  )}
-                </span>
+                <bdi>{display?.name ?? title}</bdi>
               </Dropdown.Item>
             )),
           )}

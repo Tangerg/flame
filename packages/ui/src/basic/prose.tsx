@@ -59,6 +59,19 @@ export function ProseHeading({
   return <Tag dir="auto" {...props} data-prose-level={level} />;
 }
 
+/** Whether an element stands in a text. */
+export function isInProse(element: Element): boolean {
+  return element.closest("[data-prose]") !== null;
+}
+
+/**
+ * Whether an element is a title of a text, and not of a list or a quotation in
+ * it.
+ */
+export function isProseTitle(element: Element): boolean {
+  return element.matches("[data-prose] > [data-prose-level]");
+}
+
 /** Code within a line of a text. */
 export function InlineCode(props: ComponentPropsWithRef<"code">) {
   return <code dir="ltr" {...props} data-slot="inline-code" />;

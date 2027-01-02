@@ -4,6 +4,7 @@ import { AnimatePresence, motion as animate, useIsPresent } from "motion/react";
 import { useRef, type ReactNode } from "react";
 import { AttachmentImage } from "../basic/attachment-image";
 import { ButtonPrimitive } from "../basic/button-primitive";
+import { draftAttached } from "./draft.stylex";
 import { Icon } from "../basic/font-scale";
 import {
   ImageGallery,
@@ -247,9 +248,10 @@ export function AttachmentTray({ items, labels, draft, align }: TrayProps) {
             )}
           </span>
           <div
-            data-slot="draft-attachments"
-            data-occupied={items.length ? "" : undefined}
-            {...stylex.props(styles.fold, items.length > 0 && styles.open)}
+            {...stylex.props(
+              styles.fold,
+              items.length > 0 && [styles.open, draftAttached],
+            )}
           >
             <div {...stylex.props(styles.clip)}>
               <ScrollShadow

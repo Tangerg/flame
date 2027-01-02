@@ -2,41 +2,49 @@ import * as stylex from "@stylexjs/stylex";
 import { NoticeTray, useToastsPresent } from "@flame/ui";
 import { useRef, type FocusEvent, type ReactNode, type RefObject } from "react";
 import { retainDraftFocus } from "@/ui/agent/index";
+import { conversationEnd, lowWindow } from "@/ui/agent/shell.stylex";
 import { useT } from "@/lib/i18n/index";
 import { Slot } from "@/extensions/host/Slot";
 import { ClosedSessionRow } from "@/features/shell/workbench/panel/ClosedSessionRow";
 import { ComposerEnvironment } from "@/features/shell/workbench/panel/ComposerEnvironment";
+import { composerRoom } from "@/features/shell/workbench/panel/composerRoom.stylex";
 import { ConnectionRow } from "@/features/shell/workbench/panel/ConnectionRow";
 import { SessionProblemRow } from "@/features/shell/workbench/panel/SessionProblemRow";
 import { UnknownOutcomesRow } from "@/features/shell/workbench/panel/UnknownOutcomesRow";
 import { useComposer } from "@/features/composer/public/composer";
+import { draftRoom } from "@/features/composer/public/draftRoom.stylex";
 import { UnansweredInputRows, UnfinishedHistoryRows } from "@/features/composer/public/ui";
-import { draft, layout, space, toast } from "@flame/ui/tokens.stylex";
+import { draft, fontSize, layout, leading, space, toast } from "@flame/ui/tokens.stylex";
 import { MarkdownNotice, readingColumn as rc } from "@/features/chat/public/message/rendering";
 
-const TRAY_LIMIT =
-  "min(var(--composer-frame-height, 100dvh) * 0.4, max(var(--control-target-min), var(--composer-available-height) - var(--composer-resting-height)))";
-const LINE = "var(--fs-prose) * var(--leading-body)";
+const LINE = `${fontSize.prose} * ${leading.body}`;
+const FRAME = "var(--composer-frame-height, 100dvh)";
+const AVAILABLE = "var(--composer-available-height)";
+const RESTING = "var(--composer-resting-height)";
+const TRAY_LIMIT = `min(${FRAME} * 0.4, max(${layout.targetMin}, ${AVAILABLE} - ${RESTING}))`;
+
+/** Marks what asks for an answer above the draft. */
+export const composerRequestMark = { "data-slot": "composer-request" };
 
 const fc = stylex.create({
   overlay: {
     "--composer-message-room": "0px",
-    "--composer-available-height": `calc(var(--composer-frame-height, 100dvh) - var(--composer-transcript-gap) - ${layout.controlHeight} - 1rem - var(--composer-message-room))`,
-    "--composer-floor-padding": space.s4,
-    "--composer-text-height": {
+    "--composer-available-height": `calc(${FRAME} - ${conversationEnd.room} - ${layout.controlHeight} - 1rem - var(--composer-message-room))`,
+    [draftRoom.text]: {
       default: `calc(${LINE} * 1.5)`,
-      "@media (max-height: 27rem)": `calc(${LINE})`,
+      [lowWindow.media]: `calc(${LINE})`,
     },
-    "--composer-resting-height": `calc(var(--composer-text-height) + ${draft.above} + ${draft.below} + var(--composer-footer-height, 0px) + var(--composer-floor-padding))`,
+    "--composer-resting-height": `calc(${draftRoom.text} + ${draft.above} + ${draft.below} + var(--composer-footer-height, 0px) + ${space.s4})`,
+    [composerRoom.draftLeast]: `max(0px, min(${RESTING}, ${AVAILABLE}) - ${space.s4})`,
     // Reading can shorten the draft's scrolling area while keeping the wrapped toolbar in view.
-    "--composer-draft-height-limit":
-      "min(var(--composer-available-height), max(var(--composer-resting-height), var(--composer-frame-height, 100dvh) * var(--composer-height-share, 1)))",
+    [composerRoom.draftMost]: `max(0px, min(${AVAILABLE}, max(${RESTING}, ${FRAME} * var(--composer-height-share, 1))) - ${space.s4})`,
+    [composerRoom.request]: `min(${AVAILABLE} - ${space.s4}, max(15rem, ${FRAME} * 0.56))`,
     pointerEvents: "none",
     position: "relative",
     flexShrink: 0,
     zIndex: 2,
     display: "flex",
-    maxHeight: "var(--composer-available-height)",
+    maxHeight: AVAILABLE,
     flexDirection: "column",
   },
   // Messages over the window can still be read above a long draft.
@@ -61,7 +69,7 @@ const fc = stylex.create({
     display: "flex",
     minHeight: 0,
     flexDirection: "column",
-    paddingBottom: "var(--composer-floor-padding)",
+    paddingBottom: space.s4,
   },
 });
 
@@ -100,7 +108,7 @@ function ComposerNotices({ newSession }: { newSession: boolean }) {
 
 const OVERLAY = "[data-slot=composer-overlay]";
 
-function focusRegion(target: Element): "editing" | "overlay" | null {
+function composerPart(target: Element): "editing" | "overlay" | null {
   if (target.closest("[data-slot=composer-request], [data-slot=composer-notices]")) {
     return "overlay";
   }
@@ -112,12 +120,19 @@ function focusRegion(target: Element): "editing" | "overlay" | null {
 export function yieldDraftToReading({ currentTarget, target }: FocusEvent<HTMLElement>) {
   // Portaled menus keep their opener's reading context through native focus handoffs.
   if (!currentTarget.contains(target)) return;
-  const region = focusRegion(target);
+  const part = composerPart(target);
   // Jump and the notices act on the current frame without changing its editing or reading budget.
-  if (region === "overlay") return;
+  if (part === "overlay") return;
   currentTarget
     .querySelector<HTMLElement>(OVERLAY)
-    ?.style.setProperty("--composer-height-share", region === "editing" ? "1" : "calc(1 / 3)");
+    ?.style.setProperty("--composer-height-share", part === "editing" ? "1" : "calc(1 / 3)");
+}
+
+/** Tells the composer how high its pane and its own row of buttons were measured. */
+export function fitComposer(overlay: HTMLElement, pane: number, footer: number | undefined): void {
+  // Set on the pane, an inherited property would restyle every transcript row whenever it changes.
+  overlay.style.setProperty("--composer-frame-height", `${pane}px`);
+  if (footer !== undefined) overlay.style.setProperty("--composer-footer-height", `${footer}px`);
 }
 
 export function FloatingComposer({

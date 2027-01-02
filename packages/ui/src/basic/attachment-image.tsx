@@ -15,7 +15,8 @@ const styles = stylex.create({
     backgroundColor: "transparent",
     padding: 0,
   },
-  smallFrame: { maxInlineSize: "min(100%, calc(var(--spacing) * 60))" },
+  // A percentage would not count in the width its surroundings take from it.
+  smallFrame: { maxInlineSize: "calc(var(--spacing) * 60)" },
   tileFrame: { borderRadius: radius.sm },
   image: {
     display: "block",
@@ -39,7 +40,7 @@ export function AttachmentImage({
   size,
   onImageError,
   ...button
-}: Omit<ButtonPrimitiveProps, "children" | "render" | "className" | "style"> & {
+}: Omit<ButtonPrimitiveProps, "children" | "className" | "style"> & {
   image: ImageSource;
   size?: "small" | "tile";
   onImageError?(): void;

@@ -7,6 +7,7 @@ import {
   type PluginComponentProps,
   type TextSelectionInvocation,
 } from "@flame/component-sdk";
+import { codeReference } from "@flame/component-sdk/view-reference";
 
 const catalogs = {
   en: { quote: "Quote in message" },
@@ -31,18 +32,13 @@ function quoteReference({
       .join("\n");
     return { label: firstLineLabel(body, 60), text: quote };
   }
-  let fence = "```";
-  for (const match of body.matchAll(/`+/g)) {
-    if (match[0].length >= fence.length) fence = match[0] + "`";
-  }
-  const block = [fence, body, fence].join("\n");
   if (source.kind === "tool-output") {
-    return { label: firstLineLabel(body, 60), text: block };
+    return { label: firstLineLabel(body, 60), text: codeReference(body) };
   }
   const { reference } = source;
   return {
     label: reference.slice(reference.lastIndexOf("/") + 1),
-    text: `\`${reference}\`\n${block}`,
+    text: codeReference(body, reference),
   };
 }
 

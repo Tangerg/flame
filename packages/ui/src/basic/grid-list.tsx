@@ -3,18 +3,16 @@ import {
   GridListHeader,
   GridListItem,
   GridListSection,
-  type GridListItemProps,
-  type GridListProps as AriaGridListProps,
 } from "react-aria-components";
-import type { ReactNode, Ref } from "react";
-import { isImeKey } from "../keyboard";
+import type { ComponentPropsWithRef, ReactNode } from "react";
+import { takeEscape } from "../keyboard";
+
+type ListElement = ComponentPropsWithRef<"div">;
 
 export interface GridListProps extends Pick<
-  AriaGridListProps<object>,
-  "children" | "id" | "style"
+  ListElement,
+  "ref" | "children" | "className" | "id" | "style"
 > {
-  ref?: Ref<HTMLDivElement>;
-  className?: string;
   "aria-label": string;
   /** Stands in place of the rows. */
   empty?: ReactNode;
@@ -37,16 +35,7 @@ function List({ empty, onEscape, ...props }: GridListProps) {
         <div
           {...list}
           onKeyDownCapture={(event) => {
-            if (
-              !onEscape ||
-              event.key !== "Escape" ||
-              isImeKey(event.nativeEvent)
-            ) {
-              return;
-            }
-            event.preventDefault();
-            event.stopPropagation();
-            onEscape();
+            if (onEscape && takeEscape(event)) onEscape();
           }}
         />
       )}
@@ -55,14 +44,12 @@ function List({ empty, onEscape, ...props }: GridListProps) {
 }
 
 export interface GridListRowProps extends Pick<
-  GridListItemProps,
-  "onPointerMove" | "onPointerLeave" | "style"
+  ListElement,
+  "children" | "className" | "onPointerMove" | "onPointerLeave" | "style"
 > {
   id: string;
   /** Names the row by what it stands for. */
   text: string;
-  className?: string;
-  children: ReactNode;
 }
 
 function Row({ id, text, ...props }: GridListRowProps) {
@@ -88,6 +75,22 @@ function Row({ id, text, ...props }: GridListRowProps) {
   );
 }
 
+export interface GridListSectionProps extends Pick<
+  ListElement,
+  "children" | "className" | "style"
+> {
+  id: string;
+}
+
+/** Rows that belong together, below their `GridList.Label`. */
+function Section(props: GridListSectionProps) {
+  return <GridListSection {...props} />;
+}
+
+function Label(props: Pick<ListElement, "children" | "className" | "style">) {
+  return <GridListHeader {...props} />;
+}
+
 /** Takes the focus from a field above the list into its first or its last row. */
 export function focusGridListRow(
   list: HTMLElement | null,
@@ -102,8 +105,4 @@ export function focusGridListRow(
   return !!row;
 }
 
-export const GridList = Object.assign(List, {
-  Row,
-  Section: GridListSection,
-  Label: GridListHeader,
-});
+export const GridList = Object.assign(List, { Row, Section, Label });

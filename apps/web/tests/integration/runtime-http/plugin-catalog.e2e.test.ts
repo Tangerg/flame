@@ -13,26 +13,27 @@ import { createSidecarClient, type FlameClient } from "@flame/runtime-client";
 import { HTTP_HEADERS, type PluginInstallation } from "@flame/runtime-client/wire";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { DATA_PROVIDER } from "@/extensions/dataProvider";
+import { dataKey } from "@/extensions/dataQuery";
 import { definePlugin } from "@/extensions/definePlugin";
 import { contributionsTo } from "@/extensions/kernel";
 import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
 import { RUNTIME_SERVER_SCOPE, RUNTIME_STREAM } from "@/features/connection/public/services";
 import { createInstalledPluginLoader } from "@/features/plugins";
-import { createInstalledPlugins } from "@/features/plugins/adapters/installedPlugins";
+import { createInstalledPlugins } from "@/features/plugins/installedPlugins";
 import {
   PACKAGES_KEY,
   type PackageOperations,
   PROVIDERS_KEY,
   installationTarget,
   packageScopedId,
-} from "@/features/plugins/adapters/packages";
+} from "@/features/plugins/application/packages";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
 import {
   acceptRelease,
   discardRelease,
   setPluginEnabled,
   stageRelease,
-} from "@/features/plugins/adapters/pluginTasks";
+} from "@/features/plugins/application/pluginTasks";
 import { createAppearanceStore } from "@/features/theme/adapters/appearanceStore";
 import { createWorkspaceEventsPlugin } from "@/features/workspace/events";
 import { createWorkspace } from "@/features/workspace/adapters/workspace";
@@ -106,7 +107,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       installed,
       async closeCatalog() {
         await stopKernel(host);
-        queryClient.removeQueries({ queryKey: [PACKAGES_KEY] });
+        queryClient.removeQueries({ queryKey: dataKey(PACKAGES_KEY) });
         await installed.dispose();
         workspace.dispose();
         web.dispose();
@@ -525,7 +526,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
     const providers = contributionsTo(DATA_PROVIDER);
     const packageProvider = () => providers.get().find(({ key }) => key === PACKAGES_KEY);
     const options = {
-      queryKey: [PACKAGES_KEY],
+      queryKey: dataKey(PACKAGES_KEY),
       queryFn: ({ signal }: { signal: AbortSignal }) => {
         const current = packageProvider();
         if (!current) throw new Error("the Runtime package provider was removed");

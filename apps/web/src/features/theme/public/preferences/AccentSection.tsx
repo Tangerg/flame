@@ -2,7 +2,7 @@ import { ColorPalette, SettingGroup } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { ACCENT } from "@/features/theme/public/extensionPoints";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
-import { solidFill } from "@/features/theme/kit/scale";
+import { solidFill } from "@/features/theme/domain/scale";
 import { useAppearance, useAppearanceEdit } from "@/features/theme/public/appearance";
 import { APPEARANCE_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
 

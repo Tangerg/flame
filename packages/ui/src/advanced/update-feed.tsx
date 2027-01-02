@@ -1,6 +1,6 @@
 import { Bell, Check, Settings, Trash } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useRef } from "react";
 import { controlStyles } from "../control.styles";
 import { Badge } from "../basic/badge";
 import { Button } from "../basic/button";
@@ -8,8 +8,7 @@ import { useFocusExit } from "../focus";
 import { Icon } from "../basic/font-scale";
 import { HeadingLevel, useHeadingTag } from "../heading-level";
 import { Metadata } from "../basic/metadata";
-import { Popover } from "../basic/popover";
-import { usePopoverExit } from "../basic/popover-exit";
+import { Popover, type PopoverHandle } from "../basic/popover";
 import { ScrollRegion } from "../basic/scroll-region";
 import { StatusDot, type StatusDotState } from "../basic/status-dot";
 import { color, leading, space, type, weight } from "../tokens.stylex";
@@ -113,8 +112,9 @@ export function UpdateFeed({
   onRead,
   onClear,
 }: UpdateFeedProps) {
-  const { opener, content, actionsRef, initialFocus, finalFocus, leave } =
-    usePopoverExit();
+  const popover = useRef<PopoverHandle>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const Heading = useHeadingTag();
   const exit = useFocusExit(() =>
     content.current?.focus({ preventScroll: true }),
@@ -126,26 +126,27 @@ export function UpdateFeed({
   function open(action: FeedAction) {
     const origin = opener.current;
     if (!origin) return;
-    leave();
+    popover.current?.leave();
     action.onOpen(origin);
   }
   return (
-    <Popover actionsRef={actionsRef}>
-      <Tooltip.Button
-        ref={opener}
-        aria-label={labels.trigger(unread)}
-        variant="ghost"
-        isIconOnly
-        size="sm"
-      >
-        <Icon glyph={Bell} />
-        {unread > 0 && <Badge>{unread > 9 ? "9+" : unread}</Badge>}
-      </Tooltip.Button>
+    <Popover handle={popover}>
+      <Popover.Trigger>
+        <Tooltip.Button
+          ref={opener}
+          aria-label={labels.trigger(unread)}
+          variant="ghost"
+          isIconOnly
+          size="sm"
+        >
+          <Icon glyph={Bell} />
+          {unread > 0 && <Badge>{unread > 9 ? "9+" : unread}</Badge>}
+        </Tooltip.Button>
+      </Popover.Trigger>
       <Popover.Content
         ref={content}
         placement="top start"
-        initialFocus={initialFocus}
-        finalFocus={finalFocus}
+        initialFocus={content}
         aria-label={labels.title}
         className={stylex.props(styles.panel).className}
       >
@@ -182,14 +183,14 @@ export function UpdateFeed({
           )}
         </div>
         {shown.length === 0 ? (
-          <Metadata className={stylex.props(styles.empty).className}>
-            {labels.empty}
-          </Metadata>
+          <div {...stylex.props(styles.empty)}>
+            <Metadata>{labels.empty}</Metadata>
+          </div>
         ) : (
           <ScrollRegion
             label={labels.title}
             focusMode="overflow"
-            styles={styles.reader}
+            {...stylex.props(styles.reader)}
           >
             <HeadingLevel>
               {shown.map((group) => (

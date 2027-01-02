@@ -61,7 +61,7 @@ import {
   packageScopedId,
   installationTarget,
   releaseID,
-} from "@/features/plugins/adapters/packages";
+} from "@/features/plugins/application/packages";
 import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {

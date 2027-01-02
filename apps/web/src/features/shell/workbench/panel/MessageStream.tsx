@@ -11,11 +11,12 @@ import {
 } from "@/features/chat/public/message/rendering";
 import type { TranscriptRow } from "@/features/agent/public/conversation";
 import { useComposer } from "@/features/composer/public/composer";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useCurrentRootMaterial } from "@/features/agent/public/run";
 import { space } from "@flame/ui/tokens.stylex";
-import { handoffFocus, ButtonPrimitive, Link, Spinner, useReadingState, vocab } from "@flame/ui";
+import { bequeathFocus, Link, Spinner, useReadingState, vocab } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
+import { conversationEnd } from "@/ui/agent/shell.stylex";
 import { useHistoryLoading } from "./historyLoading";
 import { useReadingPlace } from "./readingPlaces";
 
@@ -62,19 +63,13 @@ export function MessageStream({ rows, ctx, sessionId, historyId, hasEarlier }: P
   const [isContinued, setContinued] = useState(hasEarlier);
   if (hasEarlier && !isContinued) setContinued(true);
   const draftLoading = useComposer().useDraftLoading();
-  const historyControl = useCallback((button: HTMLButtonElement | null) => {
-    if (!button) return;
-    return () => {
-      handoffFocus(button, button.closest<HTMLElement>('[role="group"]'));
-    };
-  }, []);
 
   return (
     <MessageTranscript
       className={stylex.props(readingColumn.viewport).className}
       rows={rows}
       renderAll={renderAll}
-      endRoom="var(--composer-transcript-gap)"
+      endRoom={conversationEnd.room}
       header={
         <>
           <div
@@ -93,7 +88,7 @@ export function MessageStream({ rows, ctx, sessionId, historyId, hasEarlier }: P
             {hasEarlier && status === "failed" && (
               <>
                 <span role="status">{t("chat.history.earlierFailed")}</span>
-                <Link render={<ButtonPrimitive ref={historyControl} onClick={load} />}>
+                <Link ref={bequeathFocus} onClick={load}>
                   {t("common.retry")}
                 </Link>
               </>
@@ -101,7 +96,10 @@ export function MessageStream({ rows, ctx, sessionId, historyId, hasEarlier }: P
           </div>
           <ReplyWait
             waiting={running && rows.length === 0}
-            styles={[readingColumn.box, readingColumn.gutter, readingColumn.messageTextStart]}
+            className={
+              stylex.props(readingColumn.box, readingColumn.gutter, readingColumn.messageTextStart)
+                .className
+            }
           />
         </>
       }

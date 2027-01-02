@@ -10,12 +10,11 @@ import type { MethodInputs, MethodOutputs } from "./methods.generated";
 import { METHODS } from "../contracts/methods";
 import type { DeliverableOperations } from "./operations";
 
-export type ViewMethod =
+type ViewMethod =
   | typeof METHODS.catalog
   | typeof METHODS.read
   | typeof METHODS.threads
-  | typeof METHODS.suggestions
-  | typeof METHODS.uploads;
+  | typeof METHODS.suggestions;
 type Projection<K extends ViewMethod> = {
   input: MethodInputs[K];
   value?: MethodOutputs[K];
@@ -50,7 +49,7 @@ async function readWhole<K extends ViewMethod>(
         { ...input, before: value.next },
         signal,
       );
-      if (Array.isArray(page) || !("entries" in page)) {
+      if (!("entries" in page)) {
         throw new Error("deliverables: expected an annotation page");
       }
       value = { ...page, entries: [...value.entries, ...page.entries] };
@@ -83,7 +82,6 @@ export function useProjections(
             const prior = existing[method] as Projection<K> | undefined;
             const retain =
               method === METHODS.catalog ||
-              method === METHODS.uploads ||
               (PER_DOCUMENT.has(method) &&
                 prior &&
                 "id" in prior.input &&

@@ -201,7 +201,6 @@ export function ReviewPath({
         )}
         <bdi
           dir="ltr"
-          data-file-path-part=""
           {...stylex.props(
             styles.file,
             source && styles.renamed,
@@ -221,7 +220,6 @@ export function ReviewPath({
             )}
           >
             <span
-              data-file-path-part=""
               {...stylex.props(
                 vocab.truncateStart,
                 sameFolder && styles.sharedFolderText,
@@ -253,7 +251,7 @@ export function ReviewPath({
 /** How much of a file changed. A file whose lines all stayed has nothing to count. */
 export function ReviewCounts({ added, removed }: ReviewFile) {
   return added || removed ? (
-    <DiffStat added={added} removed={removed} styles={type.uiSm} />
+    <DiffStat added={added} removed={removed} size="sm" />
   ) : null;
 }
 

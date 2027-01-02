@@ -3,7 +3,7 @@ import type {
   AgentRunFailureOutcome,
   AgentRunView,
 } from "@/features/agent/public/sessionView";
-import { approvalHeadline } from "./toolLabel";
+import { toolActionLabel } from "./toolLabel";
 import type { PendingRunInput } from "@/features/agent/application/run/pendingInputs";
 import type { DisplayedSessionProblem } from "@/features/agent/application/view/problemPresentation";
 import type { Translate } from "@/lib/i18n/index";
@@ -14,19 +14,6 @@ import {
 } from "@/features/agent/application/view/runOutcome";
 
 export type AgentRunPresentationState = "running" | "waiting" | TerminalRunPresentationState;
-
-const statusKeys = {
-  running: "session.status.running",
-  waiting: "session.status.waiting",
-  error: "agent.runOutcome.failed",
-  canceled: "session.status.stopped",
-  unconfirmed: "agent.runOutcome.ended",
-  finished: "agent.runOutcome.ended",
-} as const satisfies Record<AgentRunPresentationState, string>;
-
-export function agentRunStatusLabel(t: Translate, state: AgentRunPresentationState): string {
-  return t(statusKeys[state]);
-}
 
 interface Description {
   headline: string;
@@ -86,8 +73,8 @@ function pendingRunInputSubject(t: Translate, input: PendingRunInput): string {
     case "unavailable":
       return t("session.status.waiting");
     case "approval": {
-      const headline = approvalHeadline(t, input.tool);
-      return input.target ? `${headline} · ${input.target}` : headline;
+      const action = toolActionLabel(t, input.tool, "action").value;
+      return input.target ? `${action} · ${input.target}` : action;
     }
   }
 }

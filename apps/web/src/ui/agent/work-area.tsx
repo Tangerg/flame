@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import type { ComponentPropsWithoutRef } from "react";
+import type { ComponentPropsWithRef } from "react";
 import { plane } from "./planes";
 
 const styles = stylex.create({
@@ -18,6 +18,6 @@ const styles = stylex.create({
 export function AgentWorkArea({
   label,
   ...props
-}: Omit<ComponentPropsWithoutRef<"main">, "className" | "style"> & { label: string }) {
+}: Omit<ComponentPropsWithRef<"main">, "className" | "style"> & { label: string }) {
   return <main aria-label={label} {...props} {...stylex.props(plane.head, styles.area)} />;
 }

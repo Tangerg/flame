@@ -46,13 +46,17 @@ export class Uploads {
     return this.#chunks.read(id);
   }
 
+  /**
+   * Goes on with the same bytes where an earlier try left them. Nobody has to
+   * tidy up after a try that was given up: the oldest one makes room.
+   */
   begin(id: string, size: number, sha256: string): Upload {
-    if (this.list().length >= LIMITS.uploads) {
-      throw refusal(
-        "upload_capacity",
-        "discard a staging upload before starting another",
-      );
-    }
+    const uploads = this.list();
+    const earlier = uploads.find(
+      (upload) => upload.sha256 === sha256 && upload.size === size,
+    );
+    if (earlier) return earlier;
+    if (uploads.length >= LIMITS.uploads) this.remove(uploads[0]!.id);
     this.#db
       .prepare("INSERT INTO uploads(id,size,sha256) VALUES(?,?,?)")
       .run(id, size, sha256);
@@ -78,14 +82,13 @@ export class Uploads {
     return { ...upload, received };
   }
 
-  discard(id: string): boolean {
+  remove(id: string): void {
     const { changes } = this.#db
       .prepare("DELETE FROM uploads WHERE id=?")
       .run(id);
     if (!changes) {
       throw refusal("upload_not_found", "staging upload is no longer retained");
     }
-    return true;
   }
 
   #upload(row: Record<string, SQLOutputValue>): Upload {

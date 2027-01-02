@@ -1,14 +1,12 @@
+import { isNumericCell } from "../basic/prose-table";
+import { closestScrollRegion } from "../basic/scroll-region";
 import { onResize } from "../resize";
 import { hasScrollRange } from "../scroll-reach";
 
 // The preview has wider outer gutters. Compare the space for the numbers
 // independently of the padding that the last column contributes.
 function numericColumnWidth(cells: HTMLTableCellElement[]) {
-  if (
-    !cells.every(
-      (cell) => cell.hasAttribute("data-numeric") && cell.colSpan === 1,
-    )
-  ) {
+  if (!cells.every((cell) => isNumericCell(cell) && cell.colSpan === 1)) {
     return 0;
   }
   const widths = cells.map((cell) => {
@@ -90,7 +88,7 @@ export function trackColumnFit(
   table: HTMLTableElement,
   tell: (fit: ColumnFit) => void,
 ): () => void {
-  const port = table.closest<HTMLElement>('[role="region"]')!;
+  const port = closestScrollRegion(table)!;
   let width = 0;
   const read = () => {
     const { value, ...fit } = columnFit(table, port);

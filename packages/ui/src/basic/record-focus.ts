@@ -1,25 +1,39 @@
 import { useMemo, useRef } from "react";
 import { availableFocusTarget } from "../focus";
+import { closestPanel, focusablePanelBody } from "./panel";
 
-/** Whether the focus is in the panel of a place, around it or nowhere, not with a reader at work elsewhere. */
+/** Whether the focus is nowhere, around a place or in the panel of it. */
 export function isReaderAt(place: HTMLElement): boolean {
   const { activeElement } = place.ownerDocument;
   return (
     !activeElement ||
     activeElement.contains(place) ||
-    Boolean(place.closest('[data-slot="panel"]')?.contains(activeElement))
+    Boolean(closestPanel(place)?.contains(activeElement))
   );
 }
 
 /**
  * Moves the focus to what a link leads to. That can take a while to appear, and
- * comes back with its session, so a reader at work elsewhere keeps the focus.
+ * comes back with its page, so a reader at work elsewhere keeps the focus.
  */
 export function bringFocus(place: HTMLElement | null) {
   if (place && isReaderAt(place)) place.focus({ preventScroll: true });
 }
 
-const RECORD = '[data-slot="record-list"] > *';
+const LIST = "data-records";
+const RECORD = `[${LIST}] > *`;
+const CONTROL = "data-record-control";
+
+/** Marks a list whose every child is a record. */
+export const recordList = { [LIST]: "" };
+
+/** Marks the button that stands for a record as a whole. */
+export const recordControl = { [CONTROL]: "" };
+
+/** Names a record, for `recordRow` to find it. */
+export const namedRecord = (id: string | undefined) => ({
+  "data-record-id": id,
+});
 
 export function recordRow(list: ParentNode, id: string) {
   return list.querySelector<HTMLButtonElement>(
@@ -27,20 +41,19 @@ export function recordRow(list: ParentNode, id: string) {
   );
 }
 
-/** The region an element is in, or the body of the panel whose controls it belongs to. */
-function regionOf(element: HTMLElement) {
-  const body = element
-    .closest('[data-slot="panel"]')
-    ?.querySelector<HTMLElement>('[data-slot="panel-body"][tabindex]');
+/** The region around an element, or the body of the panel that it controls. */
+export function focusRegion(element: HTMLElement) {
+  const panel = closestPanel(element);
+  const body = panel && focusablePanelBody(panel);
   return body && !body.contains(element)
     ? body
     : element.parentElement?.closest<HTMLElement>("[tabindex]");
 }
 
-/** Who takes over from an element that goes: the next record, else the one before, else the region of both. */
+/** Who takes over from an element: a record beside it, or else the region. */
 function heirsOf(element: HTMLElement): HTMLElement[] {
   const record = element.closest<HTMLElement>(RECORD);
-  const region = regionOf(record ?? element);
+  const region = focusRegion(record ?? element);
   if (!record) return region ? [region] : [];
   const records = [
     ...(region ?? record.ownerDocument).querySelectorAll<HTMLElement>(RECORD),
@@ -69,17 +82,10 @@ function firstPresented(places: readonly HTMLElement[]) {
       candidate.checkVisibility({ visibilityProperty: true }),
   );
   if (place?.matches(RECORD)) {
-    const disclosure = place.matches("[data-record-disclosure]")
-      ? place
-      : place.querySelector(":scope > [data-record-disclosure]");
-    const button = disclosure
-      ? disclosure.querySelector<HTMLElement>(
-          '[data-slot="disclosure-trigger"]',
-        )
-      : place.querySelector<HTMLElement>(
-          ':scope > [data-slot="record-button"]',
-        );
-    if (availableFocusTarget(button)) return button;
+    const control = place.querySelector<HTMLElement>(`[${CONTROL}]`);
+    if (control?.closest(RECORD) === place && availableFocusTarget(control)) {
+      return control;
+    }
   }
   if (place && place.tabIndex < 0) place.tabIndex = -1;
   return place;

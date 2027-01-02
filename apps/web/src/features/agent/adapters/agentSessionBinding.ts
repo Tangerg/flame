@@ -1,7 +1,6 @@
 import { recordSessionEvent } from "@/lib/metrics";
 
 import { SessionPreviews } from "./sessionPreviews";
-import type { DraftPart } from "@/features/agent/public/contentBlock";
 import type { AgentDependencies } from "@/features/agent/application/agentDependencies";
 import type { AgentSessionActions } from "@/features/agent/application/session/sessionAccess";
 import type { AgentStoreOwner } from "./agentStore";

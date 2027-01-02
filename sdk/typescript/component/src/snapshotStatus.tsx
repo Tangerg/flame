@@ -1,8 +1,11 @@
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, use } from "react";
 import { AsyncContent, SkeletonList, type NoticeAction } from "@flame/ui";
 import type { Remedy } from "./commandStatus";
 import { failureText } from "./errorText";
 import type { Translate } from "./translate";
+
+/** The host's way to its page where a failure of the Runtime is put right. */
+export const HostRemedy = createContext<Remedy>(() => undefined);
 
 /** What a live read says for itself: that it is coming, why it failed, and that an earlier answer stands. */
 export function SnapshotStatus({
@@ -33,6 +36,7 @@ export function SnapshotStatus({
   remedy?: Remedy;
   t: Translate;
 }) {
+  const hostRemedy = use(HostRemedy);
   const waiting =
     placeholder === undefined ? (
       <SkeletonList label={t("common.loading")} />
@@ -51,12 +55,13 @@ export function SnapshotStatus({
               title: failed,
               staleTitle: t("common.outOfDate"),
               message: explain(error, t),
-              retry: remedy?.(error) ?? {
-                label: t("common.retry"),
-                finalFocus,
-                onClick: reload,
-                isPending: loading,
-              },
+              retry: remedy?.(error) ??
+                hostRemedy(error) ?? {
+                  label: t("common.retry"),
+                  finalFocus,
+                  onClick: reload,
+                  isPending: loading,
+                },
             }
       }
     />

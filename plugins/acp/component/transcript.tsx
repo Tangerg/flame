@@ -39,7 +39,7 @@ const gistOf = (thought: string) =>
     )
     .find(Boolean);
 
-export interface TranscriptEntryProps {
+interface TranscriptEntryProps {
   entry: Entry;
   /** The agent is at it now. */
   isCurrent: boolean;

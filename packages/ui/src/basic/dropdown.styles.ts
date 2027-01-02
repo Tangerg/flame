@@ -15,7 +15,8 @@ import {
   surface,
   weight,
 } from "../tokens.stylex";
-import { optionItem } from "./option-item.styles";
+import { vocab } from "../vocabulary";
+import { optionItem, type OptionState } from "./option-item.styles";
 
 const styles = stylex.create({
   popover: {
@@ -61,6 +62,23 @@ const styles = stylex.create({
     },
   },
   danger: { "@layer components": { color: color.dangerSoftForeground } },
+  described: {
+    "@layer components": { alignItems: "flex-start", paddingBlock: space.s2 },
+  },
+  // Why a row cannot be chosen stays legible.
+  refused: {
+    "@layer components": {
+      cursor: "var(--cursor-disabled)",
+      pointerEvents: "none",
+    },
+  },
+  faded: { "@layer components": { opacity: "var(--disabled-opacity)" } },
+  icon: { "@layer components": { color: color.muted } },
+  words: { "@layer components": { minWidth: 0, maxWidth: "42ch" } },
+  name: {
+    "@layer components": { display: "block", fontWeight: weight.medium },
+  },
+  description: { "@layer components": { display: "block" } },
   shortcut: { "@layer components": { marginInlineStart: "auto" } },
   // At the end of the first line, whether the row has one or more.
   mark: {
@@ -71,6 +89,17 @@ const styles = stylex.create({
   },
   submenu: { "@layer components": { color: color.muted } },
 });
+
+interface MenuRow {
+  variant?: "danger";
+  disabled?: boolean;
+  /** It has a second line. */
+  described: boolean;
+}
+
+/** A refused row fades but for its description. */
+const faded = ({ described, disabled }: MenuRow) =>
+  described && disabled && styles.faded;
 
 export const dropdownClasses = {
   popover: (state: OverlayState, instantExit?: boolean) =>
@@ -86,18 +115,31 @@ export const dropdownClasses = {
   header: stylex.props(styles.header).className,
   separator: stylex.props(styles.separator).className,
   item: (
-    state: Parameters<typeof optionItem>[0],
+    { disabled, highlighted }: OptionState,
     pressed: boolean,
-    variant?: "danger",
+    { variant, described }: MenuRow,
   ) =>
-    stylex.props(optionItem(state, pressed), variant && styles[variant])
+    stylex.props(
+      optionItem({ highlighted, disabled: disabled && !described }, pressed),
+      variant && styles[variant],
+      described && styles.described,
+      described && disabled && styles.refused,
+    ).className,
+  icon: (row: MenuRow) =>
+    stylex.props(vocab.firstLine, !row.variant && styles.icon, faded(row))
       .className,
-  shortcut: stylex.props(styles.shortcut).className,
+  words: stylex.props(styles.words).className,
+  name: (row: MenuRow) => stylex.props(styles.name, faded(row)).className,
+  description: stylex.props(controlStyles.description, styles.description)
+    .className,
+  shortcut: (row: MenuRow) =>
+    stylex.props(styles.shortcut, faded(row)).className,
   check: (selected: boolean) =>
     stylex.props(
       styles.mark,
       controlStyles.checkmark,
       selected && controlStyles.checked,
     ).className,
-  submenu: stylex.props(styles.mark, styles.submenu).className,
+  submenu: (row: MenuRow) =>
+    stylex.props(styles.mark, styles.submenu, faded(row)).className,
 };

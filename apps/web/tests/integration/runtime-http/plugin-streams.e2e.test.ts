@@ -1,4 +1,4 @@
-import { installationTarget } from "@/features/plugins/adapters/packages";
+import { installationTarget } from "@/features/plugins/application/packages";
 import { execFile } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";

@@ -20,7 +20,7 @@ export const fr: Record<string, string> = {
   "common.outOfDate":
     "Actualisation impossible. Ces informations ne sont peut-être plus à jour.",
   "common.kept.read":
-    "Impossible de lire les brouillons sur cet appareil. Réessayez avant de les modifier.",
+    "Impossible de lire ce qui est enregistré sur cet appareil. Réessayez avant de modifier.",
   "common.kept.write":
     "Vos modifications restent uniquement dans cette vue. Réessayez avant de la fermer.",
   "common.kept.clear":
@@ -54,7 +54,7 @@ export const fr: Record<string, string> = {
   "common.file.drop": "Déposez un fichier ici",
   "common.file.unavailable": "Indisponible",
   "common.file.single": "Déposez un seul fichier à la fois.",
-  "common.file.unsupported": "Ce type de fichier ne peut pas être déposé ici.",
+  "common.file.unsupported": "Ce type de fichier n’est pas pris en charge.",
   "common.removeFile": "Retirer le fichier",
   "common.page": "Page {{page}}",
   "common.previousPage": "Page précédente",

@@ -23,14 +23,14 @@ import {
 import { HTTP_ENDPOINTS, HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { DATA_PROVIDER } from "@/extensions/dataProvider";
-import { parameterizedQuery } from "@/extensions/dataQuery";
+import { dataKey, parameterizedQuery } from "@/extensions/dataQuery";
 import { definePlugin } from "@/extensions/definePlugin";
 import { lookupExtensionOwner } from "@/extensions/selectors/extensions";
 import {
   readRuntimeSessionSummaries,
   readRuntimeSessionSummary,
 } from "@/features/agent/adapters/runtimeSessionSummary";
-import { APPROVAL_MODE_KEY } from "@/features/agent/public/approvalPolicy";
+import { APPROVAL_MODE_KEY } from "@/features/agent/application/approvalPolicyQueries";
 import { buildWorkIndex } from "@/features/navigation/application/buildWorkIndex";
 import { sessionPlace } from "@/features/agent/application/session/sessionPlace";
 import {
@@ -74,7 +74,7 @@ import {
   openWebComposer,
   openWebConversation,
   openWebSession,
-  provideAgentReads,
+  provideWebReads,
   resendWebMessage,
   sendWebInput,
 } from "./webSessionFixture";
@@ -413,7 +413,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     });
     const web = openWebSession(client, sessionId);
     const { commands, runtime } = web.agent.dependencies;
-    const queryKey = [AGENT_SESSIONS_KEY];
+    const queryKey = dataKey(AGENT_SESSIONS_KEY);
     const edit = commands.current().serializeSessionEdit(sessionId, () =>
       runtime.setFavorite({
         sessionId,
@@ -488,7 +488,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       const web = await openWebConversation(fixture.baseUrl, client, sessionId);
       const access = web.agent.access;
       const advance = await observeWebCatalog(fixture.client, web);
-      const queryKey = [AGENT_SESSIONS_KEY];
+      const queryKey = dataKey(AGENT_SESSIONS_KEY);
       let initialRead: AbortSignal | undefined;
       const observer = new QueryObserver(queryClient, {
         queryKey,
@@ -568,8 +568,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const sessionId = asSessionId(id);
     const web = openWebSession(fixture.client, id);
     const { access } = web.agent;
-    const catalogKey = [AGENT_SESSIONS_KEY];
-    const detailKey = [AGENT_SESSION_SUMMARY_KEY, id];
+    const catalogKey = dataKey(AGENT_SESSIONS_KEY);
+    const detailKey = dataKey(AGENT_SESSION_SUMMARY_KEY, id);
     onTestFinished(async () => {
       web.dispose();
       queryClient.removeQueries({ queryKey: catalogKey });
@@ -615,7 +615,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     });
     const web = openWebSession(fixture.client, session.card.session.id);
     const { access } = web.agent;
-    const queryKey = [AGENT_SESSIONS_KEY];
+    const queryKey = dataKey(AGENT_SESSIONS_KEY);
     const nextFolder = async () => {
       await queryClient.fetchQuery({
         queryKey,
@@ -877,7 +877,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       connection.dispose();
       await client.close();
     });
-    await provideAgentReads(client, { connection });
+    await provideWebReads(client, { connection });
 
     await connection.status.refresh();
     const initial = connection.stream.connectionGeneration();
@@ -965,8 +965,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         (key) => key,
       );
     };
-    await provideAgentReads(client, web);
-    const queryKey = [AGENT_SESSIONS_KEY];
+    await provideWebReads(client, web);
+    const queryKey = dataKey(AGENT_SESSIONS_KEY);
     const catalog = new QueryObserver(queryClient, {
       queryKey,
       queryFn: ({ signal }) => readRuntimeSessionSummaries(client, signal),

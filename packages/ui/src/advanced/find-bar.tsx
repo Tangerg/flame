@@ -3,7 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import type { ComponentPropsWithRef, Ref } from "react";
 import { FLOATING_SURFACE } from "../control-surface";
 import { Icon, type IconGlyph } from "../basic/font-scale";
-import { isImeKey } from "../keyboard";
+import { isImeKey, takeEscape } from "../keyboard";
 import { Spinner } from "../basic/spinner";
 import { color, motion, radius, space, type } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
@@ -92,6 +92,8 @@ export type FindBarProps = {
   labels: { find: string; previous?: string; next: string; close: string };
   query: string;
   onQueryChange(query: string): void;
+  /** Up where the latest match is the last one, and the first to be found. */
+  enterLeads?: "up" | "down";
   onClose(): void;
 } & (
   | {
@@ -105,6 +107,11 @@ export type FindBarProps = {
   | (FindNavigation & { status: string; current?: never; total?: never })
 );
 
+/** The bar that an element of it is in. */
+export function closestFindBar(element: Element): HTMLElement | null {
+  return element.closest<HTMLElement>('[data-slot="find-bar"]');
+}
+
 /** Place in a toolbar or over a corner where matches stay visible. */
 export function FindBar({
   ref,
@@ -112,6 +119,7 @@ export function FindBar({
   labels,
   query,
   onQueryChange,
+  enterLeads = "down",
   current,
   total,
   status,
@@ -120,22 +128,15 @@ export function FindBar({
   onClose,
 }: FindBarProps) {
   const move = !query || total === 0 ? undefined : onMove;
+  const leadsUp = enterLeads === "up";
   return (
     <div
       ref={ref}
       role="search"
       aria-label={labels.find}
+      data-slot="find-bar"
       onKeyDown={(event) => {
-        if (
-          event.defaultPrevented ||
-          event.key !== "Escape" ||
-          isImeKey(event.nativeEvent)
-        ) {
-          return;
-        }
-        event.preventDefault();
-        event.stopPropagation();
-        onClose();
+        if (takeEscape(event)) onClose();
       }}
       {...stylex.props(FLOATING_SURFACE.face, styles.bar)}
     >
@@ -155,7 +156,8 @@ export function FindBar({
             return;
           }
           event.preventDefault();
-          move?.(event.shiftKey && labels.previous ? "previous" : "next");
+          const isUp = event.shiftKey ? !leadsUp : leadsUp;
+          move?.(isUp && labels.previous ? "previous" : "next");
         }}
       />
       <span
@@ -172,7 +174,7 @@ export function FindBar({
       {labels.previous && (
         <Tooltip.Button
           aria-label={labels.previous}
-          shortcut="⇧⏎"
+          shortcut={leadsUp ? "⏎" : "⇧⏎"}
           variant="ghost"
           size="sm"
           isIconOnly
@@ -185,7 +187,7 @@ export function FindBar({
       )}
       <Tooltip.Button
         aria-label={labels.next}
-        shortcut="⏎"
+        shortcut={leadsUp ? "⇧⏎" : "⏎"}
         variant="ghost"
         size="sm"
         isIconOnly

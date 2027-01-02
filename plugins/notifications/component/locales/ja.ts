@@ -2,7 +2,6 @@ export const ja: Record<string, string> = {
   "settings.completionSound": "完了サウンド",
   "settings.preview": "試聴",
   "settings.previewFailed": "通知音を再生できませんでした。",
-  "settings.readFailed": "通知設定を読み込めませんでした。",
   "settings.permissionFailed": "通知の許可を確認できませんでした。",
   "settings.background": "Flame がバックグラウンドにあるとき",
   "settings.notifications": "システム通知",
@@ -22,5 +21,4 @@ export const ja: Record<string, string> = {
   "notify.canceled.body": "エージェントの実行はキャンセルされました。",
   "notify.unconfirmed.title": "{{product}} の実行が終了しました",
   "notify.unconfirmed.body": "ターンは終了しました。結果は未確認です。",
-  "settings.failed": "この設定を保存できませんでした。",
 };

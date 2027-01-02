@@ -33,7 +33,7 @@ export function CommandFeedback({
       <Notice
         status="danger"
         title={title}
-        action={
+        dismiss={
           onDismiss && {
             label: t("common.close"),
             onClick: onDismiss,

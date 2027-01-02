@@ -1,6 +1,13 @@
 import * as stylex from "@stylexjs/stylex";
 import { useRef, type RefObject } from "react";
-import { StatusDot, ActivityLink, isConcealed, toneInk } from "@flame/ui";
+import {
+  ActivityLink,
+  activityTrigger,
+  isConcealed,
+  StatusDot,
+  toneInk,
+  useContentVisible,
+} from "@flame/ui";
 import { isAgentRunFailure, useCurrentRootMaterial } from "@/features/agent/public/run";
 import { agentRunIsFinished, agentRunIsRunning } from "@/features/agent/public/runPresentation";
 import { useMarkChildFailureRead } from "@/features/agent/public/session";
@@ -20,21 +27,23 @@ import {
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useT } from "@/lib/i18n/index";
 import { iconGlyph } from "@/ui/icons/index";
-import { TRANSCRIPT_TOOL_ITEM } from "@/ui/agent/transcript-source";
+import { transcriptItemMarker } from "@/ui/agent/transcript-source";
 import { useSeen } from "@/ui/atoms/use-seen";
-import { useContentVisible } from "@/ui/index";
 import { SubagentStopButton } from "./SubagentStopButton";
 
-export const SUBAGENT_RUN = "data-subagent-run";
+const OPENS = "data-subagent-run";
+
+/** Marks what leads to the page of a subagent. */
+export function subagentMarker(runId: string) {
+  return { [OPENS]: runId };
+}
 
 /** What leads to the page of a subagent, in a conversation or in the list of them. */
 export function subagentOpener(container: ParentNode, runId: string): HTMLElement | undefined {
-  const places = container.querySelectorAll<HTMLElement>(
-    `[${SUBAGENT_RUN}="${CSS.escape(runId)}"]`,
-  );
+  const places = container.querySelectorAll<HTMLElement>(`[${OPENS}="${CSS.escape(runId)}"]`);
   return [...places]
-    .map((place) => (place.matches("button") ? place : place.querySelector("button")))
-    .find((button) => button && !isConcealed(button)) as HTMLElement | undefined;
+    .map((place) => activityTrigger(place) ?? place)
+    .find((opener) => !isConcealed(opener));
 }
 
 /** Its failure is news until it has been on screen, or another turn has begun. */
@@ -58,7 +67,7 @@ export function SubagentStanding({ subagent }: { subagent: Subagent }) {
   useFailureSeen(place, subagent.run, useContentVisible());
   if (state === "running") return <StatusDot state="running" label={label} />;
   return label ? (
-    <span ref={place} data-tone={tone} {...stylex.props(tone !== "default" && toneInk[tone])}>
+    <span ref={place} {...stylex.props(tone !== "default" && toneInk[tone])}>
       {label}
     </span>
   ) : null;
@@ -78,7 +87,8 @@ export function SubagentRow({ subagent }: { subagent: Subagent }) {
   return (
     <ActivityLink
       id={call.id}
-      {...{ [TRANSCRIPT_TOOL_ITEM]: call.id, [SUBAGENT_RUN]: run.id }}
+      {...transcriptItemMarker("tool", call.id)}
+      {...subagentMarker(run.id)}
       icon={iconGlyph("bot")}
       label={name}
       active={atWork && !away}

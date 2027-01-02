@@ -10,6 +10,8 @@ import {
   failureText,
   type Translate,
   type WorkbenchContext,
+  providerDisplayName,
+  useProviderGlyph,
 } from "@flame/component-sdk";
 import type { Probe, Provider } from "@flame/runtime-client/wire";
 import { Trash } from "@flame/icons/react";
@@ -24,10 +26,8 @@ import {
   RecordMeta,
   Switch,
   Tooltip,
-  useProviderGlyph,
   vocab,
 } from "@flame/ui";
-import { providerDisplayName } from "@flame/ui/provider-labels";
 import { CommandFeedback } from "./feedback";
 import {
   isHeld,

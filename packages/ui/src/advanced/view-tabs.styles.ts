@@ -53,26 +53,26 @@ export const tabStyles = stylex.create({
       default: color.muted,
       "@media (hover: hover)": { ":hover": color.foreground },
       ":focus-within": color.foreground,
-      ":is([data-active])": color.foreground,
     },
     backgroundColor: {
       default: null,
-      "@media (hover: hover)": {
-        ":not([data-active], [data-dragging]):hover": surface.hover,
-      },
-      ":is([data-dragging])": surface.overlay,
+      "@media (hover: hover)": { ":hover": surface.hover },
     },
-    boxShadow: { ":is([data-dragging])": "var(--surface-shadow)" },
-    transitionProperty: {
-      default: "background-color, color",
-      ":is([data-dragging])": "none",
-    },
+    transitionProperty: "background-color, color",
     transitionDuration: motion.color,
     transitionTimingFunction: motion.easeState,
   },
   fileTab: { "--tab-measure": "8" },
   qualifiedTab: { "--tab-measure": "10" },
   pinnedTab: { "--tab-pin": `calc(var(--icon-xs) + ${space.s1})` },
+  besideTab: { color: color.foreground },
+  // The indicator is its fill.
+  activeTab: { color: color.foreground, backgroundColor: "transparent" },
+  draggedTab: {
+    backgroundColor: surface.overlay,
+    boxShadow: "var(--surface-shadow)",
+    transitionProperty: "none",
+  },
   tabIcon: {
     opacity: "var(--tab-icon)",
     transitionProperty: "opacity",

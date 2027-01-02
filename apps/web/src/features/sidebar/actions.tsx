@@ -1,10 +1,9 @@
-import { iconGlyph } from "@/ui/icons/index";
+import { iconGlyph, Icon } from "@/ui/icons/index";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import * as stylex from "@stylexjs/stylex";
 import { useRef } from "react";
 import { formatHotkey, parseHotkey } from "@tanstack/hotkeys";
 import { PLUGINS_PANE } from "@/features/settings/public/paneIDs";
-import { Icon } from "@/ui/index";
 import { NavRow, HoverTrack, Kbd, vocab, Dropdown, MenuActions } from "@flame/ui";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
@@ -44,13 +43,15 @@ function ResourcesMenu() {
         if (open) openedFrom.current = workspace.navigation.activeViewId();
       }}
     >
-      <NavRow
-        icon={iconGlyph("library")}
-        hint={<Icon name="chevron-down" size="xs" />}
-        ref={trigger}
-      >
-        {t("sidebar.action.resources")}
-      </NavRow>
+      <Dropdown.Trigger>
+        <NavRow
+          icon={iconGlyph("library")}
+          hint={<Icon name="chevron-down" size="xs" />}
+          ref={trigger}
+        >
+          {t("sidebar.action.resources")}
+        </NavRow>
+      </Dropdown.Trigger>
       <Dropdown.Popover
         finalFocus={() => workspace.navigation.activeViewId() === openedFrom.current}
       >
@@ -100,32 +101,34 @@ function SidebarActions() {
   const shortcut = useCommandShortcutLabel(WORKBENCH_SEARCH_COMMAND);
 
   return (
-    <HoverTrack styles={sb.stack}>
-      <NavRow
-        icon={iconGlyph("search")}
-        onClick={() => {
-          workspaceAccess.navigation.closeCompactSidebar();
-          openWorkbenchSearch();
-        }}
-        aria-haspopup="dialog"
-        aria-keyshortcuts={hotkey && !("code" in hotkey) ? formatHotkey(hotkey) : undefined}
-        hint={shortcut && <Kbd variant="light">{shortcut}</Kbd>}
-      >
-        {t("sidebar.action.search")}
-      </NavRow>
-      <div {...stylex.props(vocab.column)}>
-        <NavRow icon={iconGlyph("compose")} onClick={() => actions.startSession()}>
-          {t("sidebar.action.newSession")}
-        </NavRow>
+    <HoverTrack>
+      <div {...stylex.props(sb.stack)}>
         <NavRow
-          icon={iconGlyph("plug")}
-          onClick={(event) =>
-            openWorkspaceSettingsPane(workspaceAccess, PLUGINS_PANE, event.currentTarget)
-          }
+          icon={iconGlyph("search")}
+          onClick={() => {
+            workspaceAccess.navigation.closeCompactSidebar();
+            openWorkbenchSearch();
+          }}
+          aria-haspopup="dialog"
+          aria-keyshortcuts={hotkey && !("code" in hotkey) ? formatHotkey(hotkey) : undefined}
+          hint={shortcut && <Kbd variant="light">{shortcut}</Kbd>}
         >
-          {t("sidebar.action.tools")}
+          {t("sidebar.action.search")}
         </NavRow>
-        <ResourcesMenu />
+        <div {...stylex.props(vocab.column)}>
+          <NavRow icon={iconGlyph("compose")} onClick={() => actions.startSession()}>
+            {t("sidebar.action.newSession")}
+          </NavRow>
+          <NavRow
+            icon={iconGlyph("plug")}
+            onClick={(event) =>
+              openWorkspaceSettingsPane(workspaceAccess, PLUGINS_PANE, event.currentTarget)
+            }
+          >
+            {t("sidebar.action.tools")}
+          </NavRow>
+          <ResourcesMenu />
+        </div>
       </div>
     </HoverTrack>
   );

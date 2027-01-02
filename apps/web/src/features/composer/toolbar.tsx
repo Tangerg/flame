@@ -49,7 +49,9 @@ function AddToMessageMenu() {
         unavailable: acceptsImages ? undefined : t("composer.attachImage.unsupported"),
         onFiles(selected) {
           const images = imageFiles(selected);
-          if (images.length) intake.addFiles(images);
+          if (!images.length) return;
+          intake.addFiles(images);
+          composer.focus();
         },
       }}
     >

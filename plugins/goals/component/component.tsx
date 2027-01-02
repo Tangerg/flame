@@ -1,4 +1,3 @@
-import { Pencil } from "@flame/icons/react";
 import {
   CommandActivity,
   failureText,
@@ -11,11 +10,9 @@ import {
 } from "@flame/component-sdk";
 import {
   DialogPresence,
-  Icon,
   Notice,
   RecordExcerpt,
   TextEditorDialog,
-  Tooltip,
 } from "@flame/ui";
 import {
   useEffect,
@@ -67,12 +64,11 @@ function ObjectiveEditor({
       edit.version !== version ||
       refusal?.reason === "stale");
 
-  const begin = () => {
+  const begin = useEffectEvent(() => {
     setEdit({ goalId, version, draft: input.objective });
     setRefusal(undefined);
-  };
-  const openFromSummary = useEffectEvent(begin);
-  useEffect(() => registerOpen(() => openFromSummary()), [registerOpen]);
+  });
+  useEffect(() => registerOpen(() => begin()), [registerOpen]);
 
   const save = () =>
     void activity.run({ objective }, async () => {
@@ -90,51 +86,39 @@ function ObjectiveEditor({
     });
 
   return (
-    <>
-      <Tooltip.Button
-        aria-label={t("edit")}
-        disabled={busy || input.disabled}
-        onClick={begin}
-        variant="ghost"
-        isIconOnly
-        size="sm"
-      >
-        <Icon glyph={Pencil} />
-      </Tooltip.Button>
-      <DialogPresence>
-        {edit && (
-          <TextEditorDialog
-            open
-            title={t("edit")}
-            feedback={
-              refusal?.reason === "other" ? (
-                <Notice status="danger">
-                  {failureText(refusal.error, t, t("failed"))}
+    <DialogPresence>
+      {edit && (
+        <TextEditorDialog
+          open
+          title={t("edit")}
+          feedback={
+            refusal?.reason === "other" ? (
+              <Notice status="danger">
+                {failureText(refusal.error, t, t("failed"))}
+              </Notice>
+            ) : (
+              replaced && (
+                <Notice status="warning" title={t("conflict")}>
+                  <RecordExcerpt>{input.objective}</RecordExcerpt>
                 </Notice>
-              ) : (
-                replaced && (
-                  <Notice status="warning" title={t("conflict")}>
-                    <RecordExcerpt>{input.objective}</RecordExcerpt>
-                  </Notice>
-                )
               )
-            }
-            value={draft}
-            onValueChange={(value) => {
-              setEdit({ ...edit, draft: value });
-              if (refusal?.reason === "other") setRefusal(undefined);
-            }}
-            submitLabel={t("common.save")}
-            cancelLabel={t("common.cancel")}
-            isPending={busy}
-            disabled={
-              input.disabled || !objective || objective === input.objective
-            }
-            onSubmit={save}
-            onClose={() => setEdit(undefined)}
-          />
-        )}
-      </DialogPresence>
-    </>
+            )
+          }
+          value={draft}
+          onValueChange={(value) => {
+            setEdit({ ...edit, draft: value });
+            if (refusal?.reason === "other") setRefusal(undefined);
+          }}
+          submitLabel={t("common.save")}
+          cancelLabel={t("common.cancel")}
+          isPending={busy}
+          disabled={
+            input.disabled || !objective || objective === input.objective
+          }
+          onSubmit={save}
+          onClose={() => setEdit(undefined)}
+        />
+      )}
+    </DialogPresence>
   );
 }

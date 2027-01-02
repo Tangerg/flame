@@ -19,11 +19,10 @@ import type {
 import type { ContentBlock, MediaPart } from "./contentBlock";
 import type { LiveText } from "@/lib/liveText";
 
-export type { AgentMessagePhase, AgentRunStatus };
+export type { AgentRunStatus };
 
 type MessageRole = "user" | "assistant" | "system";
 
-export type { PlanStep } from "@flame/runtime-client/wire";
 export type AgentPlan = Pick<Plan, "version" | "steps">;
 
 export type ToolCallStatus = CapturedToolResult["status"];

@@ -2,10 +2,10 @@ import { useState } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
 import { parseJSON, projectNumbers } from "@frame/sdk/json";
 import {
+  bequeathFocus,
   CodeField,
   Button,
   Callout,
-  Disclosure,
   Form,
   FormActions,
   FormField,
@@ -132,10 +132,11 @@ export function RevisionEditor({
   }
 
   return (
-    <Disclosure summary={t("edit.title")} keepMounted>
+    <>
       <Metadata>{t("edit.help")}</Metadata>
       {historical && <Callout kind="note">{t("edit.historical")}</Callout>}
       <Form
+        ref={bequeathFocus}
         onSubmit={(event) => {
           event.preventDefault();
           apply();
@@ -237,7 +238,7 @@ export function RevisionEditor({
           </Button>
         </FormActions>
       </Form>
-    </Disclosure>
+    </>
   );
 }
 

@@ -23,7 +23,7 @@ export const seam = stylex.create({
 });
 
 const styles = stylex.create({
-  floor: { [room.ground]: shell.floor },
+  floor: { [room.ground]: surface.floor },
   head: { [room.ground]: shell.head },
   work: {
     [room.ground]: surface.canvas,

@@ -11,15 +11,23 @@
     "name": "flame.workspace-console/close.v1",
     "kind": "command",
     "target": "installation",
-    "description": "Close a terminal of the agent and end its program.",
+    "description": "Close a terminal and end its program.",
     "input": "schema.json#/$defs/CloseV1Input",
     "output": "schema.json#/$defs/CloseV1Output"
+  },
+  {
+    "name": "flame.workspace-console/open.v1",
+    "kind": "command",
+    "target": "installation",
+    "description": "Open a terminal for the person. Its shell starts once a channel shows it.",
+    "input": "schema.json#/$defs/OpenV1Input",
+    "output": "schema.json#/$defs/OpenV1Output"
   },
   {
     "name": "flame.workspace-console/terminals.v1",
     "kind": "query",
     "target": "installation",
-    "description": "List the terminals that the agent opened, in the order it opened them.",
+    "description": "List the terminals of the agent and those of the person, both in the order in which they were opened.",
     "input": "schema.json#/$defs/TerminalsV1Input",
     "output": "schema.json#/$defs/TerminalsV1Output"
   }

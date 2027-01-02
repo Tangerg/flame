@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { controlStyles } from "../control.styles";
-import { color, motion, radius } from "../tokens.stylex";
+import { color, layout, motion, radius } from "../tokens.stylex";
 
 // A control has the focus itself, a group has it in its input.
 const FOCUSED = ":is(:focus-visible, :has(input:focus-visible))";
@@ -35,6 +35,13 @@ const styles = stylex.create({
       transitionProperty: "background-color",
       transitionDuration: motion.color,
       transitionTimingFunction: motion.easeState,
+    },
+  },
+  // One line stands in the middle, and a longer text starts as high.
+  line: {
+    "@layer components": {
+      minHeight: layout.controlHeight,
+      paddingBlock: "max(0px, (var(--control-height-md) - 1lh) / 2)",
     },
   },
   raised: {
@@ -109,6 +116,9 @@ const styles = stylex.create({
     "@layer components": { "--field-edge": "0 0 transparent", outline: "none" },
   },
 });
+
+/** How high a field is, and where its text stands in it. */
+export const fieldLine = styles.line;
 
 export const fieldInput = styles.input;
 

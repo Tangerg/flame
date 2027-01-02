@@ -1,15 +1,13 @@
 import type { ReactElement } from "react";
 import { Dropdown, type DropdownItemProps } from "../basic/dropdown";
-import { Icon, type IconGlyph } from "../basic/font-scale";
 
 /** An action runs immediately, takes focus after closing, or opens a submenu. */
 export type MenuAction = {
   id: string;
   label: string;
-  icon?: IconGlyph;
 } & Pick<
   DropdownItemProps,
-  "disabled" | "variant" | "shortcut" | "aria-current"
+  "disabled" | "icon" | "variant" | "shortcut" | "aria-current"
 > &
   (
     | { onClick(): void; onAfterClose?: never; items?: never }
@@ -29,12 +27,11 @@ function entries(items: MenuActionsProps["items"]) {
   const rows: ReactElement[] = [];
   for (const item of items) {
     if (!item) continue;
-    const { id, label, icon, items: children, ...action } = item;
+    const { id, label, items: children, ...action } = item;
     const nested = children && entries(children);
     if (nested && !nested.length) continue;
     const row = (
       <Dropdown.Item key={id} textValue={label} {...action}>
-        {icon && <Icon glyph={icon} />}
         {label}
       </Dropdown.Item>
     );

@@ -46,7 +46,7 @@ export function RunRecovery({
   const { allowed, reason } = useAgentInputAvailability();
   const [sending, setSending] = useState(false);
   const problem = outcome?.type === "failed" ? outcome.error : undefined;
-  const remedy = useSettingsRemedy(problem?.code);
+  const remedy = useSettingsRemedy()(problem?.code);
   const left = useTimeLeft(
     problem?.retryAfterMs && finishedAt ? Date.parse(finishedAt) + problem.retryAfterMs : 0,
   );

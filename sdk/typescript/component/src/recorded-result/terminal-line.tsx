@@ -50,6 +50,10 @@ function markMatches(
   return parts;
 }
 
+export function currentMatch(place: ParentNode) {
+  return place.querySelector("mark[data-current]");
+}
+
 /**
  * Escapes determine the style of text only; output never becomes markup or links.
  */

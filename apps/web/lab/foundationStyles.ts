@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { color, space, surface } from "@flame/ui/tokens.stylex";
+import { color, layout, space } from "@flame/ui/tokens.stylex";
 
 export const foundationStyles = stylex.create({
   stack: { display: "flex", flexDirection: "column", gap: space.s4, minWidth: 0 },
@@ -35,5 +35,5 @@ export const foundationStyles = stylex.create({
   },
   request: { maxHeight: "min(22rem, 82dvh)" },
   area: { maxHeight: "12rem" },
-  fieldChoice: { minHeight: "var(--control-height-md)" },
+  fieldChoice: { minHeight: layout.controlHeight },
 });

@@ -33,6 +33,9 @@ func newUnit(directory string) (backend.Unit, error) {
 			lifetime := setup.Lifetime.Context()
 			source := setup.Source(contract.Export, methods.Capability)
 			console := newConsole(lifetime, directory, os.Getenv("FLAME_WORKSPACE_CONSOLE_CHROME"), db, func() {
+				if lifetime.Err() != nil {
+					return
+				}
 				if err := setup.Announce(lifetime, source); err != nil && lifetime.Err() == nil {
 					slog.WarnContext(lifetime, "workspace console: announce the terminals", "error", err)
 				}
@@ -47,6 +50,14 @@ func newUnit(directory string) (backend.Unit, error) {
 				}
 				return console.prepare(ctx, setup.Runtime, request)
 			})
+			opening, openingErr := methods.Open.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, request contract.OpenRequest) (contract.OpenResult, error) {
+				return perform(ctx, db, invocation, func(ctx context.Context) (contract.OpenResult, error) {
+					if !fromHuman(ctx) {
+						return contract.OpenResult{}, refused("a human must open this terminal")
+					}
+					return console.open(ctx, setup.Runtime, request)
+				})
+			})
 			terminals, terminalsErr := methods.Terminals.ImplementQuery(func(_ context.Context, request contract.TerminalsRequest) (contract.TerminalList, error) {
 				return console.list(request.SessionID), nil
 			})
@@ -56,17 +67,18 @@ func newUnit(directory string) (backend.Unit, error) {
 						return contract.CloseResult{}, refused("a human must close this terminal")
 					}
 					closed := contract.CloseResult{Terminal: request.Terminal}
-					if p := console.find(request.Terminal); p != nil {
-						return closed, console.end(p)
+					if t := console.find(request.Terminal); t != nil && request.Idle && t.busy() {
+						closed.Busy = true
+						return closed, nil
 					}
-					return closed, nil
+					return closed, console.end(request.Terminal)
 				})
 			})
-			if err := errors.Join(toolsErr, channelErr, terminalsErr, closingErr); err != nil {
+			if err := errors.Join(toolsErr, channelErr, openingErr, terminalsErr, closingErr); err != nil {
 				return backend.Prepared{}, err
 			}
 			return backend.Prepared{
-				Contributions: map[string][]frame.Implementation{contract.Export: {channel, terminals, closing}},
+				Contributions: map[string][]frame.Implementation{contract.Export: {channel, opening, terminals, closing}},
 				Receipts:      pluginstorage.Receipts(db),
 				ToolSummary:   toolSummary,
 				Tools:         tools,

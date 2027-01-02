@@ -11,7 +11,7 @@ import {
 import type { ReadingState } from "@flame/ui";
 import type { TranscriptSource } from "./transcript-source";
 
-export interface TranscriptReader extends ReadingState {
+interface TranscriptReader extends ReadingState {
   readonly sessionId: string;
   readonly historyId: string;
 }

@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { FormField } from "./form";
-import { isImeKey } from "../keyboard";
+import { isImeKey, takeEscape } from "../keyboard";
 import { Input, TextArea } from "../basic/text-field";
 
 export interface CommitFieldProps {
@@ -41,9 +41,7 @@ export function CommitField({
     onBlur: commit,
     onKeyDown(event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) {
       if (event.defaultPrevented || isImeKey(event.nativeEvent)) return;
-      if (event.key === "Escape" && changed) {
-        event.preventDefault();
-        event.stopPropagation();
+      if (changed && takeEscape(event)) {
         setDraft(undefined);
       } else if (event.key === "Enter" && type !== "multiline") {
         event.preventDefault();

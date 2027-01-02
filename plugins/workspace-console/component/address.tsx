@@ -110,7 +110,7 @@ export function BrowserAddress({
         problem && (
           <Notice
             status="danger"
-            action={{
+            dismiss={{
               label: t("common.close"),
               onClick: onDismiss,
               finalFocus: ref,

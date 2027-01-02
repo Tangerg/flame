@@ -5,7 +5,7 @@ import {
 } from "@flame/component-sdk";
 import { catalogs } from "./catalogs";
 import { playCompletionChime } from "./chime";
-import { readPreferences } from "./preferences";
+import type { Preferences } from "./preferences";
 
 const copy = {
   finished: ["notify.finished.title", "notify.finished.body"],
@@ -20,13 +20,13 @@ const copy = {
 
 export async function announceSettlement(
   context: WorkbenchContext,
+  preferences: Preferences,
   settlement: RootRunSettlement,
   locale: string,
   signal: AbortSignal,
 ): Promise<void> {
   signal.throwIfAborted();
   if (document.hasFocus()) return;
-  const preferences = readPreferences();
   const sound = preferences.completionSound
     ? context.track(() => playCompletionChime(signal))
     : Promise.resolve();

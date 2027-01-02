@@ -85,7 +85,7 @@ const styles = stylex.create({
     display: "flex",
     alignItems: "center",
     gap: "var(--density-row-gap)",
-    height: "max(var(--density-row-height), var(--control-target-min))",
+    height: layout.rowHeight,
     paddingInline: space.s2,
   },
   icon: { flexShrink: 0, width: 16, height: 16, borderRadius: radius.xs },

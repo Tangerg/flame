@@ -1,5 +1,4 @@
-import { DIFFS_TAG_NAME } from "@pierre/diffs";
-import { quotedLineRangeOf, quotedReaderOf, isConcealed } from "@flame/ui";
+import { quotedLineRangeOf, quotedReaderOf, isConcealed, selectedRange } from "@flame/ui";
 import type { TextSelectionAction, TextSelectionInvocation } from "@flame/component-sdk";
 import { withReferenceSource } from "@flame/component-sdk/view-reference";
 import { defineExtensionPoint } from "@/extensions/contracts";
@@ -24,7 +23,7 @@ export function useTextSelectionActions() {
   return useExtensionPoint(TEXT_SELECTION_ACTION);
 }
 
-export interface CapturedTextSelection {
+interface CapturedTextSelection {
   readonly range: StaticRange;
   readonly invocation: TextSelectionInvocation;
 }
@@ -40,13 +39,8 @@ export function captureTextSelection(
   // WebKit can report a collapsed document selection for selected shadow text.
   const text = isProse ? excerptText(excerpt) : selection.toString();
   if (!text.trim()) return null;
-  const shadows = [...document.querySelectorAll(DIFFS_TAG_NAME)].flatMap((element) =>
-    element.shadowRoot ? [element.shadowRoot] : [],
-  );
-  const range = isProse
-    ? new StaticRange(excerpt)
-    : selection.getComposedRanges({ shadowRoots: shadows })[0];
-  if (!range || range.collapsed) return null;
+  const range = isProse ? new StaticRange(excerpt) : selectedRange();
+  if (!range) return null;
   const reader = quotedReaderOf(range.startContainer);
   if (
     !reader?.host.isConnected ||

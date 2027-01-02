@@ -19,13 +19,6 @@
           "sessionId": {
             "type": "string"
           },
-          "surface": {
-            "enum": [
-              "terminal",
-              "browser"
-            ],
-            "type": "string"
-          },
           "terminal": {
             "type": "string"
           }
@@ -34,7 +27,6 @@
           "sessionId",
           "directory",
           "project",
-          "surface",
           "origin"
         ],
         "type": "object"
@@ -57,11 +49,14 @@
       "target": "installation"
     },
     {
-      "description": "Close a terminal of the agent and end its program.",
+      "description": "Close a terminal and end its program.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "idle": {
+            "type": "boolean"
+          },
           "terminal": {
             "type": "string"
           }
@@ -73,6 +68,50 @@
       },
       "kind": "command",
       "name": "flame.workspace-console/close.v1",
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "busy": {
+            "type": "boolean"
+          },
+          "terminal": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "terminal",
+          "busy"
+        ],
+        "type": "object"
+      },
+      "target": "installation"
+    },
+    {
+      "description": "Open a terminal for the person. Its shell starts once a channel shows it.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "project": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "directory",
+          "project"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "name": "flame.workspace-console/open.v1",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -89,7 +128,7 @@
       "target": "installation"
     },
     {
-      "description": "List the terminals that the agent opened, in the order it opened them.",
+      "description": "List the terminals of the agent and those of the person, both in the order in which they were opened.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -145,11 +184,55 @@
               "openedAt"
             ],
             "type": "object"
+          },
+          "Shell": {
+            "additionalProperties": false,
+            "properties": {
+              "directory": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "number": {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              "openedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "running": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "shared": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "sessionId",
+              "number",
+              "directory",
+              "shared",
+              "openedAt"
+            ],
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "shells": {
+            "items": {
+              "$ref": "#/$defs/Shell"
+            },
+            "type": "array"
+          },
           "terminals": {
             "items": {
               "$ref": "#/$defs/AgentTerminal"
@@ -158,7 +241,8 @@
           }
         },
         "required": [
-          "terminals"
+          "terminals",
+          "shells"
         ],
         "type": "object"
       },

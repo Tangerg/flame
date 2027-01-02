@@ -5,14 +5,13 @@ import {
   type KeyboardEvent,
   type SyntheticEvent,
 } from "react";
-import { isImeKey } from "../keyboard";
+import { takeEscape } from "../keyboard";
 
 function clearPartialInput(input: HTMLInputElement) {
-  if (!input.validity.badInput) return false;
+  if (!input.validity.badInput) return;
   // WebKit retains partial segments on a no-op clear, and WKWebView can reject NaN.
   input.valueAsNumber = 0;
   input.value = "";
-  return true;
 }
 
 export function useInputValidity(
@@ -46,17 +45,9 @@ export function useInputValidity(
       onKeyUp: inspect,
       onBlur: inspect,
       onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-        if (
-          event.defaultPrevented ||
-          event.key !== "Escape" ||
-          isImeKey(event.nativeEvent)
-        ) {
-          return;
-        }
         const input = event.currentTarget;
-        if (!clearPartialInput(input)) return;
-        event.preventDefault();
-        event.stopPropagation();
+        if (!input.validity.badInput || !takeEscape(event)) return;
+        clearPartialInput(input);
         check(input);
       },
     },

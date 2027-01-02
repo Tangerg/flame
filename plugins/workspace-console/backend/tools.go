@@ -113,7 +113,7 @@ func (c *console) tools() ([]pluginsdk.Tool, error) {
 	write, writeErr := command(c.db, pluginsdk.ToolConfig{Name: writeTerminalTool, Title: "Type in a terminal", Description: writeTerminalDescription}, c.writeTerminal)
 	end, endErr := command(c.db, pluginsdk.ToolConfig{Name: closeTerminalTool, Title: "Close a terminal", Description: closeTerminalDescription}, c.closeTerminal)
 	page, pageErr := pluginsdk.NewQueryTool(pluginsdk.ToolConfig{Name: readBrowserPageTool, Title: "Read a shared browser tab", Description: readBrowserPageDescription}, func(ctx context.Context, input shareInput) (observation, error) {
-		return shared(ctx, c, contract.Browser, input.Reference, func(s surface) (observation, error) { return s.(*browser).observe(ctx) })
+		return c.sharedPage(ctx, input.Reference)
 	})
 	return []pluginsdk.Tool{open, read, write, end, page}, errors.Join(openErr, readErr, writeErr, endErr, pageErr)
 }
@@ -138,6 +138,18 @@ func perform[R any](ctx context.Context, db framesqlite.Database, invocation fra
 	}})
 }
 
+// ownProgram finds a terminal that the session that calls opened.
+func (c *console) ownProgram(ctx context.Context, id string) (*program, error) {
+	execution, err := pluginsdk.ExecutionFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if p, open := c.find(id).(*program); open && p.session == execution.SessionID {
+		return p, nil
+	}
+	return nil, refused("this session has no terminal " + id)
+}
+
 func (c *console) openTerminal(ctx context.Context, input openInput) (terminalState, error) {
 	p, err := c.start(ctx, input.Command)
 	if err != nil {
@@ -152,7 +164,7 @@ func (c *console) writeTerminal(ctx context.Context, input writeInput) (terminal
 	if input.Text == "" && len(input.Keys) == 0 {
 		return terminalState{}, refused("give the text to type or the keys to press")
 	}
-	p, err := c.opened(ctx, input.Terminal)
+	p, err := c.ownProgram(ctx, input.Terminal)
 	if err != nil {
 		return terminalState{}, err
 	}
@@ -169,15 +181,9 @@ func (c *console) writeTerminal(ctx context.Context, input writeInput) (terminal
 }
 
 func (c *console) readTerminal(ctx context.Context, input readInput) (terminalState, error) {
-	p, err := c.opened(ctx, input.Terminal)
+	p, err := c.ownProgram(ctx, input.Terminal)
 	if err != nil {
-		return shared(ctx, c, contract.Terminal, input.Terminal, func(s surface) (terminalState, error) {
-			own := s.(*terminal)
-			if err := input.await(ctx, own.screen, own.exited); err != nil {
-				return terminalState{}, err
-			}
-			return newTerminalState(input.Terminal, own.screen.read(input.HistoryLines)), nil
-		})
+		return c.readShared(ctx, input)
 	}
 	var state terminalState
 	err = p.inTurn(ctx, func() error {
@@ -190,6 +196,30 @@ func (c *console) readTerminal(ctx context.Context, input readInput) (terminalSt
 	return state, err
 }
 
+// readShared reads a terminal that the person shares with the calling session.
+func (c *console) readShared(ctx context.Context, input readInput) (terminalState, error) {
+	unavailable := refused("there is no terminal open or shared by this name in the session")
+	execution, err := pluginsdk.ExecutionFrom(ctx)
+	if err != nil {
+		return terminalState{}, unavailable
+	}
+	s, open := c.find(input.Terminal).(*shell)
+	if !open || s.session != execution.SessionID {
+		return terminalState{}, unavailable
+	}
+	shared := s.sharedProcess()
+	if shared == nil {
+		return terminalState{}, unavailable
+	}
+	if err := input.await(ctx, shared.screen, shared.ended); err != nil {
+		return terminalState{}, err
+	}
+	if s.sharedProcess() == nil {
+		return terminalState{}, unavailable
+	}
+	return newTerminalState(s.id, shared.screen.read(input.HistoryLines)), nil
+}
+
 // Taking a snapshot acknowledges new output and, on an agent terminal, user input.
 func (r readInput) await(ctx context.Context, shown *screen, ended <-chan struct{}) error {
 	if r.WaitFor != "" || r.WaitSeconds != 0 {
@@ -200,9 +230,9 @@ func (r readInput) await(ctx context.Context, shown *screen, ended <-chan struct
 }
 
 func (c *console) closeTerminal(ctx context.Context, input closeInput) (closedTerminal, error) {
-	p, err := c.opened(ctx, input.Terminal)
+	p, err := c.ownProgram(ctx, input.Terminal)
 	if err != nil {
 		return closedTerminal{}, err
 	}
-	return closedTerminal{Terminal: p.id, Closed: true}, c.end(p)
+	return closedTerminal{Terminal: p.id, Closed: true}, c.end(p.id)
 }

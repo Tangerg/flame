@@ -2,6 +2,7 @@ import { ArrowUp, Clock, Stop } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { AnimatePresence, motion } from "motion/react";
 import { Button } from "../basic/button";
+import { draftWords } from "./draft.stylex";
 import { useFocusExit } from "../focus";
 import { Icon, type IconGlyph } from "../basic/font-scale";
 import { themeTransition } from "../theme-motion";
@@ -57,8 +58,6 @@ export function DraftActions({
 
   return (
     <span
-      data-slot="draft-actions"
-      data-follow-up={follow ? "" : undefined}
       onMouseDown={(event) => {
         if (
           event.button === 0 &&
@@ -67,7 +66,7 @@ export function DraftActions({
           event.preventDefault();
         }
       }}
-      {...stylex.props(styles.actions)}
+      {...stylex.props(styles.actions, follow && draftWords)}
     >
       {follow && (
         <motion.span
@@ -102,7 +101,7 @@ export function DraftActions({
                   <Icon
                     glyph={follow.isQueued ? Clock : ArrowUp}
                     size={16}
-                    data-glyph="full"
+                    ink="full"
                   />
                 </motion.span>
               </AnimatePresence>
@@ -146,7 +145,7 @@ export function DraftActions({
             <Icon
               glyph={stop ? Stop : (send.dialogIcon ?? ArrowUp)}
               size={stop ? 16 : "lg"}
-              data-glyph="full"
+              ink="full"
             />
           </motion.span>
         </Tooltip.Button>

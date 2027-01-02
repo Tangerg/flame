@@ -1,9 +1,8 @@
-import type { Select } from "@base-ui/react/select";
 import * as stylex from "@stylexjs/stylex";
 import { OVERLAY_SURFACE } from "../control-surface";
 import { controlStyles } from "../control.styles";
-import { fieldFace, type FieldCondition } from "./field-face.styles";
-import { optionItem } from "./option-item.styles";
+import { fieldFace, fieldLine, type FieldCondition } from "./field-face.styles";
+import { optionItem, type OptionState } from "./option-item.styles";
 import {
   optionPopupStyles,
   overlayMotion,
@@ -25,10 +24,8 @@ const styles = stylex.create({
       alignItems: "center",
       minWidth: 0,
       gap: space.s2,
-      minHeight: layout.controlHeight,
       paddingInlineStart: space.s3,
       paddingInlineEnd: space.s7,
-      paddingBlock: "max(0px, (var(--control-height-md) - 1lh) / 2)",
       userSelect: "none",
       cursor: "var(--cursor-interactive)",
     },
@@ -148,11 +145,11 @@ const styles = stylex.create({
 /** What opens a choice, which a picker with its own popup wears too. */
 export const selectClasses = {
   trigger: (condition: FieldCondition) =>
-    stylex.props(fieldFace(condition), styles.trigger).className,
-  value: (placeholder?: boolean, kind: "choice" | "file" = "choice") =>
+    stylex.props(fieldFace(condition), fieldLine, styles.trigger).className,
+  value: (placeholder?: boolean, length: "clamped" | "whole" = "clamped") =>
     stylex.props(
       styles.value,
-      kind === "choice" && styles.twoLines,
+      length === "clamped" && styles.twoLines,
       placeholder && styles.placeholder,
     ).className,
   indicator: (open?: boolean) =>
@@ -179,7 +176,7 @@ export const selectListClasses = {
     optionPopupStyles.list,
   ).className,
   empty: stylex.props(styles.empty).className,
-  option: (state: Select.Item.State, pressed: boolean) =>
+  option: (state: OptionState, pressed: boolean) =>
     stylex.props(optionItem(state, pressed), styles.option).className,
   copy: stylex.props(styles.copy).className,
   description: stylex.props(controlStyles.description, styles.twoLines)

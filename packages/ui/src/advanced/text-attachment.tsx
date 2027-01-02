@@ -1,8 +1,7 @@
 import { FileText } from "@flame/icons/react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { AttachmentChip } from "../basic/attachment-chip";
 import { DialogPresence } from "../dialog-presence";
-import { availableFocusTarget } from "../focus";
 import { TextEditorDialog } from "./text-editor-dialog";
 
 const graphemes = new Intl.Segmenter();
@@ -60,8 +59,10 @@ export interface TextAttachmentProps {
   captureFocusReturn?(): (() => void) | null;
   onSave(text: string): void;
   onRemove(): void;
+  /**
+   * Runs once the dialog has left, for the editor to take the focus as well.
+   */
   onMove(text: string): void;
-  focusAfterMove(): void;
 }
 
 /** Preview or edit an attachment without changing the containing draft until save or move. */
@@ -73,32 +74,13 @@ export function TextAttachment({
   onSave,
   onRemove,
   onMove,
-  focusAfterMove,
 }: TextAttachmentProps) {
   const { name, size } = label ?? textAttachmentLabel(text, labels);
   const [draft, setDraft] = useState<string | null>(null);
-  const editing = draft !== null;
   const empty = !draft?.trim();
-  const exit = useRef<(() => void) | null>(null);
+  const opener = useRef<HTMLElement>(null);
   const restore = useRef<(() => void) | null>(null);
-  function close(returnFocus: (() => void) | null) {
-    if (exit.current) return;
-    const origin = document.activeElement;
-    exit.current = () => {
-      const active = document.activeElement;
-      if (active === origin || active === document.body) returnFocus?.();
-    };
-    restore.current = null;
-    setDraft(null);
-  }
-  // A move can unmount the attachment. Wait for the modal to release its scope, not its animation.
-  useEffect(() => {
-    if (!editing) return;
-    return () => {
-      if (exit.current) queueMicrotask(exit.current);
-      exit.current = null;
-    };
-  }, [editing]);
+  const moved = useRef<string | null>(null);
   return (
     <>
       <AttachmentChip
@@ -107,14 +89,8 @@ export function TextAttachment({
         hint={labels.hint}
         preview={{ text }}
         onOpen={(trigger) => {
-          exit.current = null;
-          if (!restore.current) {
-            restore.current = () => {
-              if (availableFocusTarget(trigger)) {
-                trigger.focus({ preventScroll: true });
-              }
-            };
-          }
+          opener.current = trigger;
+          moved.current = null;
           setDraft(text);
         }}
         onPointerDownCapture={() => {
@@ -128,7 +104,7 @@ export function TextAttachment({
         {name}
       </AttachmentChip>
       <DialogPresence>
-        {editing && (
+        {draft !== null && (
           <TextEditorDialog
             open
             title={labels.title}
@@ -143,16 +119,25 @@ export function TextAttachment({
               label: labels.move,
               disabled: empty,
               onClick: () => {
-                close(focusAfterMove);
-                onMove(draft);
+                moved.current = draft;
+                setDraft(null);
               },
             }}
-            finalFocus={false}
+            finalFocus={() => {
+              const back = restore.current;
+              restore.current = null;
+              if (!back) return opener.current;
+              back();
+              return false;
+            }}
             onSubmit={() => {
-              close(restore.current);
+              setDraft(null);
               onSave(draft);
             }}
-            onClose={() => close(restore.current)}
+            onClose={() => setDraft(null)}
+            onOpenChangeComplete={(open) => {
+              if (!open && moved.current !== null) onMove(moved.current);
+            }}
           />
         )}
       </DialogPresence>

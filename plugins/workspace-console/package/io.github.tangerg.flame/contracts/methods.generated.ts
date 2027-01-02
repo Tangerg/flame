@@ -16,7 +16,6 @@ export interface ChannelV1Input {
   origin: string;
   project: string;
   sessionId: string;
-  surface: "terminal" | "browser";
   terminal?: string;
 }
 
@@ -25,11 +24,33 @@ export interface ChannelV1Output {
 }
 
 export interface CloseV1Input {
+  idle?: boolean;
   terminal: string;
 }
 
 export interface CloseV1Output {
+  busy: boolean;
   terminal: string;
+}
+
+export interface OpenV1Input {
+  directory: string;
+  project: string;
+  sessionId: string;
+}
+
+export interface OpenV1Output {
+  terminal: string;
+}
+
+export interface Shell {
+  directory: string;
+  id: string;
+  number: JSONNumber;
+  openedAt: string;
+  running?: string;
+  sessionId: string;
+  shared: boolean;
 }
 
 export interface TerminalsV1Input {
@@ -37,23 +58,27 @@ export interface TerminalsV1Input {
 }
 
 export interface TerminalsV1Output {
+  shells: Array<Shell>;
   terminals: Array<AgentTerminal>;
 }
 
 export interface MethodInputs {
   "flame.workspace-console/channel.v1": ChannelV1Input;
   "flame.workspace-console/close.v1": CloseV1Input;
+  "flame.workspace-console/open.v1": OpenV1Input;
   "flame.workspace-console/terminals.v1": TerminalsV1Input;
 }
 export interface MethodOutputs {
   "flame.workspace-console/channel.v1": ChannelV1Output;
   "flame.workspace-console/close.v1": CloseV1Output;
+  "flame.workspace-console/open.v1": OpenV1Output;
   "flame.workspace-console/terminals.v1": TerminalsV1Output;
 }
 export const METHODS = {
   ["flame.workspace-console/channel.v1"]: { kind: "query", target: "installation" },
   ["flame.workspace-console/close.v1"]: { kind: "command", target: "installation" },
+  ["flame.workspace-console/open.v1"]: { kind: "command", target: "installation" },
   ["flame.workspace-console/terminals.v1"]: { kind: "query", target: "installation" },
 } as const;
-export const CAPABILITY = { ["composition"]: "collection", ["protocol"]: "io.github.tangerg.flame/plugin/2", ["reference"]: "flame.workspace-console.v1", ["scope"]: "installation", contract: "20539a2635f25b2fbfa9f27d99779b0e91473b0ced91e06e706b91bfb9f13cb1" } as const;
-export const CAPABILITY_JSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"directory\":{\"type\":\"string\"},\"origin\":{\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"surface\":{\"enum\":[\"terminal\",\"browser\"],\"type\":\"string\"},\"terminal\":{\"type\":\"string\"}},\"required\":[\"sessionId\",\"directory\",\"project\",\"surface\",\"origin\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.workspace-console/channel.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"url\":{\"type\":\"string\"}},\"required\":[\"url\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"terminal\":{\"type\":\"string\"}},\"required\":[\"terminal\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.workspace-console/close.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"terminal\":{\"type\":\"string\"}},\"required\":[\"terminal\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"sessionId\":{\"type\":\"string\"}},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.workspace-console/terminals.v1\",\"output\":{\"$defs\":{\"AgentTerminal\":{\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"},\"directory\":{\"type\":\"string\"},\"exitCode\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"openedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"status\":{\"enum\":[\"running\",\"exited\"],\"type\":\"string\"}},\"required\":[\"id\",\"sessionId\",\"directory\",\"command\",\"status\",\"openedAt\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"terminals\":{\"items\":{\"$ref\":\"#/$defs/AgentTerminal\"},\"type\":\"array\"}},\"required\":[\"terminals\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/2\",\"reference\":\"flame.workspace-console.v1\",\"scope\":\"installation\"}";
+export const CAPABILITY = { ["composition"]: "collection", ["protocol"]: "io.github.tangerg.flame/plugin/2", ["reference"]: "flame.workspace-console.v1", ["scope"]: "installation", contract: "6c394640fb666eea26019460d6ab17e8761bfd1e0b6003fb408e2ade2ddc2e3c" } as const;
+export const CAPABILITY_JSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"directory\":{\"type\":\"string\"},\"origin\":{\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"terminal\":{\"type\":\"string\"}},\"required\":[\"sessionId\",\"directory\",\"project\",\"origin\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.workspace-console/channel.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"url\":{\"type\":\"string\"}},\"required\":[\"url\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"idle\":{\"type\":\"boolean\"},\"terminal\":{\"type\":\"string\"}},\"required\":[\"terminal\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.workspace-console/close.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"busy\":{\"type\":\"boolean\"},\"terminal\":{\"type\":\"string\"}},\"required\":[\"terminal\",\"busy\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"directory\":{\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"}},\"required\":[\"sessionId\",\"directory\",\"project\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.workspace-console/open.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"terminal\":{\"type\":\"string\"}},\"required\":[\"terminal\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"sessionId\":{\"type\":\"string\"}},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.workspace-console/terminals.v1\",\"output\":{\"$defs\":{\"AgentTerminal\":{\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"},\"directory\":{\"type\":\"string\"},\"exitCode\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"openedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"status\":{\"enum\":[\"running\",\"exited\"],\"type\":\"string\"}},\"required\":[\"id\",\"sessionId\",\"directory\",\"command\",\"status\",\"openedAt\"],\"type\":\"object\"},\"Shell\":{\"additionalProperties\":false,\"properties\":{\"directory\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"number\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"openedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"running\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"shared\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"sessionId\",\"number\",\"directory\",\"shared\",\"openedAt\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"shells\":{\"items\":{\"$ref\":\"#/$defs/Shell\"},\"type\":\"array\"},\"terminals\":{\"items\":{\"$ref\":\"#/$defs/AgentTerminal\"},\"type\":\"array\"}},\"required\":[\"terminals\",\"shells\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/2\",\"reference\":\"flame.workspace-console.v1\",\"scope\":\"installation\"}";

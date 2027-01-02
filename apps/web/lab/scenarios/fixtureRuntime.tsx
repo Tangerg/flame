@@ -36,7 +36,7 @@ import "@flame/ui/styles.css";
 import { LOCALE } from "@/features/i18n/public/extensionPoints";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { selectLocale } from "@/features/i18n/application/localeSelection";
-import { APP_LAYOUTS, STREAM_REVEALS, UI_DENSITY_MODES } from "@/features/theme/kit/appearance";
+import { APP_LAYOUTS, STREAM_REVEALS, UI_DENSITY_MODES } from "@/features/theme/domain/appearance";
 import {
   RUNTIME_AGENT_SESSION_SNAPSHOTS,
   type RuntimeAgentSessionSnapshot,
@@ -180,9 +180,6 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       workspaceState,
     } = fixtureSelection(query);
     const { colors, ...appearance } = fixtureAppearance(query);
-    const { theme } = appearance;
-
-    const rootElement = document.documentElement;
 
     function extendRecordedSource(snapshot: RuntimeAgentSessionSnapshot) {
       if (!query.has("long-result")) return;
@@ -213,10 +210,6 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
     visualClient.theme.store.setState({ ...appearance, ...colors });
 
     visualClient.theme.start();
-
-    const container = document.getElementById("root");
-
-    if (!container) throw new Error("Visual fixture root element is missing");
 
     const requestedFileWatch = () => {
       const requested = query.get("file-watch");
@@ -586,7 +579,13 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         sidebarCollapsed: !sidebarOpen,
         sidebarWidth: null,
       });
-      return <VisualAgentStateFixture state={state} delivery={delivery} />;
+      return (
+        <VisualAgentStateFixture
+          state={state}
+          delivery={delivery}
+          isWriting={fileListState !== undefined}
+        />
+      );
     }
 
     const { i18nPlugin } = await import("@/features/i18n/index");
@@ -612,52 +611,6 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
 
     if (retired) return;
     render(<FixturePresentation>{node}</FixturePresentation>);
-
-    const FIXTURE_FACES = ['1rem "JetBrains Mono"'];
-
-    function shellArrived(deadlineMs: number): Promise<void> {
-      return new Promise((resolve, reject) => {
-        const expiry = performance.now() + deadlineMs;
-        const check = () => {
-          if (retired) {
-            resolve();
-            return;
-          }
-          const pending = rootElement.querySelector("[data-surface-pending]");
-          if (container!.firstElementChild && !pending) {
-            resolve();
-          } else if (performance.now() > expiry) {
-            reject(new Error("fixture surfaces did not settle before the readiness deadline"));
-          } else {
-            requestAnimationFrame(check);
-          }
-        };
-        check();
-      });
-    }
-
-    const ARRIVAL_DEADLINE_MS = 8000;
-
-    function renderedFrame(): Promise<void> {
-      return new Promise((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      );
-    }
-
-    // Arrived surfaces request their own faces, such as KaTeX's, only once laid out.
-    await Promise.all(FIXTURE_FACES.map((face) => document.fonts.load(face)))
-      .then(() => shellArrived(ARRIVAL_DEADLINE_MS))
-      .then(renderedFrame)
-      .then(() => document.fonts.ready)
-      .then(renderedFrame)
-      .then(async () => {
-        if (retired) return;
-        if (fixture === "agent" && fileListState !== undefined) {
-          visualClient.composer.access.focus();
-          await renderedFrame();
-        }
-        rootElement.dataset.visualReady = "";
-      });
   }
   const ready = initialize().catch((error: unknown) => {
     if (!retired) {

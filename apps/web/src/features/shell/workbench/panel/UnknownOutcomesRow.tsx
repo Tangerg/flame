@@ -1,8 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
-import { NoticeTray, ActivityText, Button, Tooltip, vocab } from "@flame/ui";
+import { ActivityText, Button, clipsText, NoticeTray, Tooltip, vocab } from "@flame/ui";
 import { space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
-import { useAgent } from "@/features/agent/public/agent";
 import { toolActionLabel, toolIntent } from "@/features/agent/public/messagePresentation";
 import {
   resolvedWorkspaceCwd,
@@ -18,7 +17,7 @@ import { useRuntimeCommandsAvailable } from "@/features/connection/public/servic
 import { useToolSource } from "@/features/plugins/public/tools";
 import { useOpenReferenceSource } from "@/features/workspace/public/useOpenReferenceSource";
 import { useT } from "@/lib/i18n/index";
-import { Icon } from "@/ui/index";
+import { Icon } from "@/ui/icons/index";
 
 const styles = stylex.create({
   review: {
@@ -54,12 +53,10 @@ const styles = stylex.create({
     gap: space.s1_5,
     textAlign: "start",
   },
+  part: { display: "flex", minWidth: 0 },
   secondary: { maxWidth: "44%", flexShrink: 2 },
   confirm: { gridRow: 1, gridColumn: 2 },
 });
-
-const isClipped = (button: Element) =>
-  [...button.querySelectorAll("span, bdi")].some((part) => part.scrollWidth > part.clientWidth);
 
 /** Keep each action inspectable before acknowledging the whole list. */
 export function UnknownOutcomesRow() {
@@ -100,7 +97,7 @@ export function UnknownOutcomesRow() {
             const name = [origin, label.value, detail?.value].filter(Boolean).join(" ");
             return (
               <li key={effect.id}>
-                <Tooltip canOpen={isClipped}>
+                <Tooltip canOpen={clipsText}>
                   <Button
                     variant="ghost"
                     tone="muted"
@@ -118,8 +115,14 @@ export function UnknownOutcomesRow() {
                       {origin && (
                         <bdi {...stylex.props(styles.secondary, vocab.truncate)}>{origin}</bdi>
                       )}
-                      <ActivityText value={label} styles={detail ? styles.secondary : vocab.ink} />
-                      {detail && <ActivityText value={detail} styles={vocab.ink} />}
+                      <span {...stylex.props(styles.part, detail ? styles.secondary : vocab.ink)}>
+                        <ActivityText value={label} />
+                      </span>
+                      {detail && (
+                        <span {...stylex.props(styles.part, vocab.ink)}>
+                          <ActivityText value={detail} />
+                        </span>
+                      )}
                     </span>
                     <Icon
                       name="chevron-right"
@@ -160,21 +163,18 @@ function Acknowledge({
   effectIds: string[];
 }) {
   const t = useT();
-  const agent = useAgent();
   const composer = useComposer();
   const acknowledge = useAcknowledgeEffects();
   const available = useRuntimeCommandsAvailable();
   const [pending, setPending] = useState(false);
 
-  const confirm = async (button: HTMLButtonElement) => {
-    const page = button.ownerDocument;
-    const focus = page.activeElement;
+  const confirm = async () => {
+    const restoreFocus = composer.captureFocus();
     setPending(true);
     const accepted = await acknowledge({ sessionId, historyId, effectIds }).finally(() =>
       setPending(false),
     );
-    if (!accepted || agent.getActiveSessionId() !== sessionId) return;
-    if (page.activeElement === focus) composer.focus();
+    if (accepted) restoreFocus();
   };
 
   return (
@@ -184,7 +184,7 @@ function Acknowledge({
       className={stylex.props(styles.confirm).className}
       disabled={!available}
       isPending={pending}
-      onClick={({ currentTarget }) => void confirm(currentTarget)}
+      onClick={() => void confirm()}
     >
       {t("unknownOutcomes.action.acknowledge")}
     </Button>

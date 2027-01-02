@@ -84,8 +84,8 @@ export function CommandMenu() {
       label={t(searchWorkbench ? "workbenchSearch.title" : "command.openCommandMenu")}
       placeholder={t(searchWorkbench ? "workbenchSearch.placeholder" : "commandMenu.placeholder")}
       query={{ value: query, onChange: setQuery }}
-      descriptionId={searchWorkbench ? search.descriptionId : undefined}
-      notice={searchWorkbench ? search.notice : undefined}
+      description={searchWorkbench ? search.description : undefined}
+      status={searchWorkbench ? search.status : undefined}
       empty={
         searchWorkbench && (search.pending || search.unavailable) ? null : (
           <EmptyState

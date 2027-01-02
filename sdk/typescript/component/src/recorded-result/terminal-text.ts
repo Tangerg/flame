@@ -1,13 +1,13 @@
 export type TextInk = "muted" | "danger" | "success" | "warning" | "accent";
 
-export interface TextStyle {
+interface TextStyle {
   readonly ink?: TextInk;
   readonly bold?: boolean;
   readonly dim?: boolean;
   readonly underline?: boolean;
 }
 
-export interface TextSpan {
+interface TextSpan {
   readonly text: string;
   readonly style: TextStyle;
 }

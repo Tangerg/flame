@@ -27,7 +27,7 @@ export function ToolStatusMarks(
   const t = useT();
   if (props.awaits) {
     return (
-      <span data-slot="tool-status" data-tone="warning" {...stylex.props(styles.warning)}>
+      <span data-slot="tool-status" {...stylex.props(styles.warning)}>
         {t(props.awaits.kind === "question" ? "tool.state.asking" : "tool.state.waiting")}
       </span>
     );
@@ -36,13 +36,13 @@ export function ToolStatusMarks(
   switch (status) {
     case "err":
       return (
-        <span data-slot="tool-status" data-tone="danger" {...stylex.props(styles.failure)}>
+        <span data-slot="tool-status" {...stylex.props(styles.failure)}>
           {t("tool.state.failed")}
         </span>
       );
     case "unknown":
       return (
-        <span data-slot="tool-status" data-tone="warning" {...stylex.props(styles.warning)}>
+        <span data-slot="tool-status" {...stylex.props(styles.warning)}>
           {t("tool.state.unknown")}
         </span>
       );

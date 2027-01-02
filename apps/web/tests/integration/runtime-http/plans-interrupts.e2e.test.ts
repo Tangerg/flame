@@ -8,7 +8,8 @@ import { runtimeSessionMaterial } from "@/features/agent/adapters/runtimeSession
 import { createAgentCommands } from "@/features/agent/application/agentCommandOwner";
 import { setApprovalMode } from "@/features/agent/application/approvalPolicy";
 import { buildTranscriptRows } from "@/features/agent/application/conversation/transcriptRows";
-import { APPROVAL_MODE_KEY } from "@/features/agent/public/approvalPolicy";
+import { dataKey } from "@/extensions/dataQuery";
+import { APPROVAL_MODE_KEY } from "@/features/agent/application/approvalPolicyQueries";
 import { planRenderUnits } from "@/features/agent/public/messagePresentation";
 import { createAgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
 import { projectAgentSessionSnapshot } from "@/features/agent/application/session/sessionSnapshot";
@@ -646,7 +647,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
     const commands = createAgentCommands();
     commands.replace();
     const runtime = new RuntimeAgentGateway(() => client, createAgentSharedMaterial(), commands);
-    const key = [APPROVAL_MODE_KEY];
+    const key = dataKey(APPROVAL_MODE_KEY);
     const saving = setApprovalMode(
       { commands, runtime },
       { mode: submitted, version: original.version },

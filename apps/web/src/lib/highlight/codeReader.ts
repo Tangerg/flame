@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useEffectEvent, useLayoutEffect, type RefObject } from "react";
-import { radius, room } from "@flame/ui/tokens.stylex";
+import { edge, radius, room } from "@flame/ui/tokens.stylex";
 
 export const readerStyles = stylex.create({
   frame: {
@@ -19,8 +19,8 @@ export const readerStyles = stylex.create({
         borderRadius: radius.xs,
         borderEndStartRadius: `max(${radius.xs}, ${room.groundCorner})`,
         borderEndEndRadius: `max(${radius.xs}, ${room.groundCorner})`,
-        outline: "var(--focus-ring)",
-        outlineOffset: "var(--focus-inset-offset)",
+        outline: edge.focusRing,
+        outlineOffset: edge.focusRingInside,
         pointerEvents: "none",
       },
     },

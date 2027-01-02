@@ -5,7 +5,8 @@ import {
   renderMessageBlocks,
   type RowSteps,
 } from "@/features/chat/message/ui/BlockRenderer";
-import { SteerInputStatus, type TranscriptRow } from "@/features/agent/public/conversation";
+import type { TranscriptRow } from "@/features/agent/public/conversation";
+import { SteerInputStatus } from "@/features/agent/public/steerInputStatus";
 import type { TurnChange } from "@/features/chat/message/application/turnChanges";
 import {
   memo,
@@ -30,7 +31,7 @@ import { messageActionMaterialization } from "@/features/chat/message/applicatio
 import { clsx } from "clsx";
 import { fmtDuration } from "@/lib/format";
 import { useT } from "@/lib/i18n/index";
-import { MESSAGE_CONTENT_CLASS } from "@/features/chat/message/ui/messageContent";
+import { messageContentMark } from "@/features/chat/message/ui/messageContent";
 import { MessageContextMenu } from "@/features/chat/message/ui/MessageContextMenu";
 import { MessageEditor } from "@/features/chat/message/ui/MessageEditor";
 import { isAttached, MessageAttachments } from "@/features/chat/message/ui/MessageAttachments";
@@ -47,6 +48,7 @@ import {
   MessageFrame,
   quoteSourceProps,
   SentMessage,
+  takeFreeFocus,
   Unfold,
 } from "@flame/ui";
 import { type as typeStep } from "@flame/ui/tokens.stylex";
@@ -54,7 +56,8 @@ import { messageStyles } from "@/features/chat/message/ui/messageStyles";
 import { RootRunOutcome } from "@/features/chat/message/ui/RootRunOutcome";
 import { RunRecovery } from "@/features/chat/message/ui/RunRecovery";
 import { TurnChanges } from "@/features/chat/message/ui/TurnChanges";
-import { transcriptSourceScope, TRANSCRIPT_MESSAGE_ITEM } from "@/ui/agent/transcript-source";
+import { transcriptItemMarker, transcriptSourceScope } from "@/ui/agent/transcript-source";
+import { messageMarker } from "./transcriptParts";
 
 /** Opens a sent message for changes, and holds them until it is sent again or they are given up. */
 function useMessageEdit(sessionId: string, { message, runOwner }: TranscriptRow) {
@@ -96,10 +99,9 @@ function useStreamFocusReclaim(column: RefObject<HTMLDivElement | null>) {
     const node = column.current;
     if (!node || !(target instanceof Element && target.matches(":focus-visible"))) return;
     removals.current = new MutationObserver(() => {
-      const { activeElement, body } = node.ownerDocument;
-      if (activeElement !== body) return;
+      if (node.ownerDocument.activeElement === target) return;
       forget();
-      if (!target.isConnected) node.focus({ preventScroll: true });
+      if (!target.isConnected) takeFreeFocus(node);
     });
     removals.current.observe(node, { childList: true, subtree: true });
   }
@@ -118,13 +120,11 @@ function useStreamFocusReclaim(column: RefObject<HTMLDivElement | null>) {
 function MessageContentBody({ itemId, children }: { itemId?: string; children: ReactNode }) {
   return (
     <div
-      {...{ [TRANSCRIPT_MESSAGE_ITEM]: itemId }}
+      {...transcriptItemMarker("message", itemId)}
       {...MESSAGE_QUOTE_SOURCE}
       {...KEEPS_LINES}
-      className={clsx(
-        MESSAGE_CONTENT_CLASS,
-        stylex.props(messageStyles.body, typeStep.prose).className,
-      )}
+      {...messageContentMark}
+      {...stylex.props(messageStyles.body, typeStep.prose)}
     >
       <AnimatePresence initial={false}>{children}</AnimatePresence>
     </div>
@@ -174,7 +174,7 @@ function MessageBlockInner({
   changes,
   steps,
   onStepsOpenChange,
-  room,
+  firstUnitClassName,
 }: {
   row: TranscriptRow;
   ctx: BlockCtx;
@@ -185,7 +185,8 @@ function MessageBlockInner({
   changes?: readonly TurnChange[];
   steps?: RowSteps;
   onStepsOpenChange(runId: string, open: boolean): void;
-  room?: stylex.StyleXStyles;
+  /** Sets its first unit off from the row before, where the row itself does not. */
+  firstUnitClassName?: string;
 }) {
   const msg = row.message;
   const isUser = msg.role === "user";
@@ -243,7 +244,7 @@ function MessageBlockInner({
     visitStep(toolId) {
       setVisitedSteps((current) => (current.has(toolId) ? current : new Set(current).add(toolId)));
     },
-    room,
+    firstUnitClassName,
     fold: {
       steps,
       label: steps?.leads
@@ -260,7 +261,7 @@ function MessageBlockInner({
   if (msg.role === "system") {
     return (
       <MessageContext.Provider value={messageContext}>
-        <div className={MESSAGE_CONTENT_CLASS}>{content}</div>
+        <div {...messageContentMark}>{content}</div>
         {outcome}
       </MessageContext.Provider>
     );
@@ -300,7 +301,7 @@ function MessageBlockInner({
       ref={columnRef}
       sent={isUser}
       awaitsActions={awaitsActions}
-      data-transcript-message-id={msg.id}
+      {...messageMarker(msg.id)}
       {...transcriptSourceScope(sessionId, ctx.childRunId)}
       {...focusReclaim}
     >

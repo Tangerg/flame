@@ -6,7 +6,7 @@ import { withLocalStorage } from "@/lib/localStorage";
 import { initialLocale, localeToBcp47, LOCALE_STORAGE_KEY, type Locale } from "./locale";
 import { forgetStoredDictionary, readStoredDictionary, storeDictionary } from "./dictionaryStorage";
 export { Trans } from "react-i18next";
-export { browserLocale, localeToBcp47 } from "./locale";
+export { localeToBcp47 } from "./locale";
 export type { Locale } from "./locale";
 
 const initial = initialLocale();

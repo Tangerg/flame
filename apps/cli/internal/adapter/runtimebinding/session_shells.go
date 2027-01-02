@@ -64,8 +64,8 @@ func (c *Connection) ReadShellCommand(ctx context.Context, key protocol.SessionK
 	if err := c.resolveItemBody(ctx, item); err != nil {
 		return "", err
 	}
-	if item.Body.Type != protocol.BodyTool || item.Body.Target == nil || *item.Body.Target == "" {
+	if item.Body.Type != protocol.BodyTool || item.Body.Target == "" {
 		return "", runtimeContractViolation("missing command for shell %q", sh.ID)
 	}
-	return *item.Body.Target, nil
+	return item.Body.Target, nil
 }

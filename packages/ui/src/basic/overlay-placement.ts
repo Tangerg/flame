@@ -1,11 +1,9 @@
-import type { Popover } from "@base-ui/react/popover";
-
-type Side = NonNullable<Popover.Positioner.Props["side"]>;
-type Align = NonNullable<Popover.Positioner.Props["align"]>;
+type Side = "top" | "bottom" | "left" | "right" | "inline-start" | "inline-end";
+type Align = "start" | "center" | "end";
 type Edge = "top" | "bottom" | "left" | "right" | "start" | "end";
 
-/** React Aria's placement vocabulary, which HeroUI overlays expose. */
-export type Placement = Edge | `${Edge} ${Edge}`;
+/** The side of the control to open on, and the edge of it to line up with. */
+export type OverlayPlacement = Edge | `${Edge} ${Edge}`;
 
 const SIDE: Record<Edge, Side> = {
   top: "top",
@@ -16,7 +14,7 @@ const SIDE: Record<Edge, Side> = {
   end: "inline-end",
 };
 
-// Base UI aligns along the cross axis with start/end; a physical cross edge names the same end.
+// Along the cross axis, a physical edge names the same end as a logical one.
 const ALIGN: Record<Edge, Align> = {
   top: "start",
   left: "start",
@@ -29,11 +27,11 @@ const ALIGN: Record<Edge, Align> = {
 const LAYER = { zIndex: "var(--layer-overlay)" };
 
 /** Every popup stands at the same distance from the control that opens it. */
-export function besideTrigger(placement: Placement) {
+export function besideTrigger(placement: OverlayPlacement) {
   const [side, cross] = placement.split(" ") as [Edge, Edge | undefined];
   return {
     side: SIDE[side],
-    align: cross ? ALIGN[cross] : "center",
+    align: cross ? ALIGN[cross] : ("center" as const),
     sideOffset: 6,
     style: LAYER,
   };

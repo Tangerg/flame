@@ -12,8 +12,8 @@ import {
   SkeletonText,
   TextEditorDialog,
 } from "@flame/ui";
-import { iconGlyph } from "@/ui/icons/index";
-import { DataError, Icon } from "@/ui/index";
+import { iconGlyph, Icon } from "@/ui/icons/index";
+import { DataError } from "@/ui/atoms/index";
 import { useT } from "@/lib/i18n/index";
 import { rpcErrorText } from "@/lib/rpcErrors";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";

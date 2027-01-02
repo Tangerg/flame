@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import type { Translate } from "@flame/component-sdk";
-import { handoffFocus, isImeKey } from "@flame/ui";
+import { isImeKey, takeFreeFocus } from "@flame/ui";
 import type { Frame, Input } from "./channel";
 import { sendText, styles } from "./surface";
 
@@ -63,13 +63,8 @@ export function useRemoteInput({
     keyboard.current = field;
     return () => {
       keyboard.current = null;
-      const owner = field.ownerDocument;
-      if (owner.activeElement !== field) return;
-      queueMicrotask(() => {
-        if (owner.activeElement === owner.body) {
-          handoffFocus(owner.body, keyboard.current);
-        }
-      });
+      if (field.ownerDocument.activeElement !== field) return;
+      queueMicrotask(() => takeFreeFocus(keyboard.current));
     };
   }, []);
   const lastClick = useRef<

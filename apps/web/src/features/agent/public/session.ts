@@ -31,9 +31,6 @@ export {
   type SessionListEntry,
 } from "@/features/agent/application/session/sessionListVisibility";
 export {
-  AGENT_SESSIONS_KEY,
-  AGENT_SESSION_SUMMARY_KEY,
-  invalidateAgentSessions,
   useAgentSessions,
   useAgentSessionSummary,
   type AgentSessionSummary,

@@ -14,7 +14,6 @@ export {
   selectWorkspaceChat,
   useWorkspaceFileFocus,
   useActiveWorkspaceViewId,
-  showWorkspaceDock,
   toggleWorkspaceDock,
   toggleWorkspaceSidebar,
   useWorkspaceDock,

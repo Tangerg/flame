@@ -16,13 +16,17 @@ import {
   readRuntimeProjectSummaries,
 } from "@/features/projects/adapters/runtimeProjects";
 import { PROJECTS_KEY, type ProjectSummary } from "@/features/projects/application/projectQueries";
+import { dataKey } from "@/extensions/dataQuery";
 import { queryClient } from "@/lib/queryClient";
 import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 import { nextSingleSessionChange, observeInvalidation, watchCatalog, within } from "./observation";
 import { observeWebCatalog, openWebSession } from "./webSessionFixture";
-import { AGENT_SESSIONS_KEY, type AgentSessionSummary } from "@/features/agent/public/session";
+import {
+  AGENT_SESSIONS_KEY,
+  type AgentSessionSummary,
+} from "@/features/agent/application/session/sessionQueries";
 import { readRuntimeSessionSummaries } from "@/features/agent/adapters/runtimeSessionSummary";
-import { WORKSPACE_FOLDERS_KEY } from "@/features/workspace/public/queries";
+import { WORKSPACE_FOLDERS_KEY } from "@/features/workspace/application/workspaceQueries";
 
 describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
   const fixture = useRuntimeFixture({ packages: ["github", "providers"] });
@@ -69,7 +73,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
     ]);
     expect(listed.items[1]?.session.title).toBe(later.card.session.title);
     const web = openWebSession(fixture.client, "");
-    const queryKey = [AGENT_SESSIONS_KEY];
+    const queryKey = dataKey(AGENT_SESSIONS_KEY);
     try {
       await queryClient.fetchQuery({
         queryKey,
@@ -90,8 +94,8 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
     const web = openWebSession(fixture.client, "");
     onTestFinished(() => web.dispose());
     const advance = await observeWebCatalog(fixture.client, web);
-    const sessionKey = [AGENT_SESSIONS_KEY];
-    const folderKey = [WORKSPACE_FOLDERS_KEY];
+    const sessionKey = dataKey(AGENT_SESSIONS_KEY);
+    const folderKey = dataKey(WORKSPACE_FOLDERS_KEY);
     const path = await mkdtemp(join(fixture.root, "catalog-"));
     const workspaceId = await fixture.resolveWorkspaceId(path);
     const listed = (id: string) => () =>
@@ -143,7 +147,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
       }
       return response;
     });
-    const queryKey = [PROJECTS_KEY];
+    const queryKey = dataKey(PROJECTS_KEY);
     const read = () =>
       queryClient.fetchQuery({
         queryKey,
@@ -216,7 +220,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
       }
       return response;
     });
-    const queryKey = [PROJECTS_KEY];
+    const queryKey = dataKey(PROJECTS_KEY);
     const observer = new QueryObserver(queryClient, {
       queryKey,
       queryFn: ({ signal }) => readRuntimeProjectSummaries(fixture.client, signal),

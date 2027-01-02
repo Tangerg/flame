@@ -4,9 +4,10 @@ import { useActiveSessionId } from "@/features/agent/public/session";
 import { useCommandShortcutLabel } from "@/features/command/public/shortcutOverrides";
 import { SessionDialogHost } from "@/features/navigation/public/SessionActionsMenu";
 import { isConcealed } from "@flame/ui";
+import { shownSessionRow } from "@/features/sidebar/public/sessionRows";
 import { SidebarProvider } from "@/features/sidebar/public/SidebarPanel";
 import { useSidebarDrawer, useSidebarWidth } from "@/features/workspace/public/sidebarDrawer";
-import { AgentAppShell, shownSidebar, sidebarToggle } from "@/ui/agent/index";
+import { AgentAppShell, sidebarToggle } from "@/ui/agent/index";
 import { TranscriptReaderProvider } from "@/ui/agent/transcript-reader";
 
 type SessionWorkbenchShellProps = Omit<
@@ -27,21 +28,9 @@ export function SessionWorkbenchShell(props: SessionWorkbenchShellProps) {
   const { width, save } = useSidebarWidth();
 
   function returnToSession(origin: HTMLElement, id: string) {
-    const doc = origin.ownerDocument;
-    if (drawer.collapsed) return sidebarToggle(doc) ?? false;
-    if (origin.isConnected && !isConcealed(origin)) return origin;
-    const session = CSS.escape(id);
-    const matches = doc.querySelectorAll<HTMLButtonElement>(
-      `[data-work-session="${session}"], [data-group-session="${session}"]`,
-    );
-    const grouped = origin.hasAttribute("data-group-session");
-    const visible = [...matches].filter((row) => !isConcealed(row));
-    return (
-      visible.find((row) => row.hasAttribute("data-group-session") === grouped) ??
-      visible[0] ??
-      shownSidebar(doc) ??
-      false
-    );
+    if (drawer.collapsed) return sidebarToggle(origin.ownerDocument);
+    const isShown = origin.isConnected && !isConcealed(origin);
+    return isShown ? origin : shownSessionRow(id, origin);
   }
 
   return (

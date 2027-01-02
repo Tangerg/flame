@@ -20,6 +20,9 @@ export function registerShellDataProviders(
 ): void {
   ctx.add(DATA_PROVIDER, {
     key: SESSION_SHELLS_KEY,
+    follows: ["shells"],
+    isAffected: ({ sessionId }: { sessionId: string }, { sessionIds }) =>
+      !sessionIds?.length || sessionIds.includes(sessionId),
     fetcher: async (params, signal) => {
       const { sessionId } = requiredParams<{ sessionId: string }>(SESSION_SHELLS_KEY, params);
       const shells = await runtimeClient().shells.list({ sessionId }, signal).autoPagingToArray();

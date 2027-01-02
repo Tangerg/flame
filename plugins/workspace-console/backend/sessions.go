@@ -44,9 +44,9 @@ func (c *console) affected(event protocol.CatalogEvent) map[string]bool {
 	defer c.mu.Unlock()
 	sessions := make(map[string]bool)
 	changed := event.SessionID()
-	for _, p := range c.programs {
-		if changed == "" || changed == p.session {
-			sessions[p.session] = true
+	for _, t := range c.terminals {
+		if session := t.identify().session; changed == "" || changed == session {
+			sessions[session] = true
 		}
 	}
 	return sessions
@@ -54,10 +54,10 @@ func (c *console) affected(event protocol.CatalogEvent) map[string]bool {
 
 func (c *console) endSession(session string) {
 	c.mu.Lock()
-	open := c.openedLocked(session)
+	open := openedLocked[terminal](c, session)
 	c.mu.Unlock()
-	for _, p := range open {
-		if err := c.end(p); err != nil {
+	for _, t := range open {
+		if err := c.end(t.identify().id); err != nil {
 			slog.Warn("workspace console: close a terminal of a deleted session", "error", err)
 		}
 	}

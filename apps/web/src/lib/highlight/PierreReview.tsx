@@ -19,7 +19,7 @@ import {
   type ReviewSourceFile,
   type ReviewSourceProps,
 } from "@flame/ui";
-import { room } from "@flame/ui/tokens.stylex";
+import { color, edge, room, surface } from "@flame/ui/tokens.stylex";
 import { useCodeFontSize, useScheme } from "@/lib/appearance";
 import { renderCodeFind } from "./CodeFind";
 import { focusReader, readerStyles, useReaderRegion } from "./codeReader";
@@ -47,20 +47,20 @@ ${FIND_APPEARANCE}
   --diffs-line-height: var(--code-row);
   --diffs-annotation-bg: var(--diffs-bg);
   --diffs-bg-context-gutter-override: var(--diffs-bg);
-  --diffs-bg-separator-override: var(--surface-secondary);
+  --diffs-bg-separator-override: ${surface.surfaceSecondary};
   background-color: var(--diffs-bg);
 }
 :is([data-selected-line], [data-subject]) {
   --diffs-computed-selected-line-bg: light-dark(
-    color-mix(in lab, var(--diffs-computed-diff-line-bg) 91%, var(--foreground)),
-    color-mix(in lab, var(--diffs-computed-diff-line-bg) 88%, var(--foreground))
+    color-mix(in lab, var(--diffs-computed-diff-line-bg) 91%, ${color.foreground}),
+    color-mix(in lab, var(--diffs-computed-diff-line-bg) 88%, ${color.foreground})
   );
 }
 [data-column-number]:is([data-selected-line], [data-subject]) {
-  color: var(--foreground);
+  color: ${color.foreground};
 }
 [data-column-number], [data-gutter-buffer] {
-  padding-left: calc(2ch + var(--focus-inset-edge));
+  padding-left: calc(2ch + ${edge.focusInset});
 }
 [data-separator=line-info-basic] {
   height: ${SEPARATOR_HEIGHT}px;
@@ -71,8 +71,8 @@ ${FIND_APPEARANCE}
 }
 [data-utility-button] {
   margin-right: 0;
-  color: var(--background);
-  background-color: var(--foreground);
+  color: ${surface.floor};
+  background-color: ${color.foreground};
 }
 [data-column-number]:has([data-gutter-utility-slot]:not([style*=hidden])) [data-line-number-content] {
   visibility: hidden;
@@ -326,6 +326,15 @@ export function PierreReview({
           view.scrollTo({ type: "item", id: path, align: "start", behavior: "instant" });
         }
       },
+      // The view makes room for a part once its own observer has seen the size, and the
+      // browser tells this younger one right after it.
+      show(part) {
+        const drawn = new ResizeObserver(() => {
+          drawn.disconnect();
+          part.scrollIntoView({ block: "nearest" });
+        });
+        drawn.observe(part);
+      },
       focus: () => focusReader(reader.current),
       find: () => viewer.current?.openSearch({ mode: "find" }),
       position: () => ({ anchor: viewer.current?.captureScrollAnchor() }),
@@ -384,10 +393,9 @@ export function PierreReview({
             { item }: { item: Item | { id: string; type: "file"; fileDiff?: undefined } },
           ) => {
             if (item.type === "diff") select.current?.(item.id, pickedLines(item.fileDiff, range));
-            // The view selects what was picked once this returns.
-            queueMicrotask(() => viewer.current?.clearSelectedLines());
           }
         : undefined,
+      onLineSelected: () => viewer.current?.clearSelectedLines(),
       onPostRender: (
         node: HTMLElement,
         instance: unknown,

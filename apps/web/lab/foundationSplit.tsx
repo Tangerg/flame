@@ -1,10 +1,11 @@
 import * as stylex from "@stylexjs/stylex";
-import { FileText, X } from "@flame/icons/react";
+import { Copy, FileText, X } from "@flame/icons/react";
 import {
   Button,
   Drawer,
   HoverTrack,
   Icon,
+  MoreMenu,
   NavRow,
   PaneSplit,
   Retained,
@@ -166,22 +167,24 @@ export function DrawerExample({ locale, observe }: LabExampleProps) {
       }
     >
       <div {...stylex.props(styles.drawer)}>
-        <HoverTrack styles={vocab.column}>
-          {names.map((name) => (
-            <NavRow
-              key={name}
-              icon={FileText}
-              active={current === name}
-              aria-current={current === name ? "page" : undefined}
-              onClick={() => {
-                setCurrent(name);
-                setOpen(false);
-                observe("page", name);
-              }}
-            >
-              {name}
-            </NavRow>
-          ))}
+        <HoverTrack>
+          <div {...stylex.props(vocab.column)}>
+            {names.map((name) => (
+              <NavRow
+                key={name}
+                icon={FileText}
+                active={current === name}
+                aria-current={current === name ? "page" : undefined}
+                onClick={() => {
+                  setCurrent(name);
+                  setOpen(false);
+                  observe("page", name);
+                }}
+              >
+                {name}
+              </NavRow>
+            ))}
+          </div>
         </HoverTrack>
       </div>
     </Drawer>
@@ -201,8 +204,11 @@ export function SplitViewExample({ locale, variant, observe }: LabExampleProps) 
     copy.glanceLight,
   ];
   const rows = copy.readerJournal.split("\n\n");
-  const [count, setCount] = useState(
-    variant === views.onePane.id ? 1 : variant === views.split.id ? 3 : names.length,
+  const [notes, setNotes] = useState(() =>
+    Array.from(
+      { length: variant === views.onePane.id ? 1 : variant === views.split.id ? 3 : names.length },
+      (_, index) => index,
+    ),
   );
   const [selection, select] = useState<SplitSelection>({
     active: "0",
@@ -215,33 +221,56 @@ export function SplitViewExample({ locale, variant, observe }: LabExampleProps) 
         allLabel={copy.splitNotes}
         splitLabel={copy.splitShow}
         singleLabel={copy.splitHide}
+        closeLabel={(title) => copy.close + " " + title}
         selection={selection}
         onSelectionChange={(next) => {
           select(next);
           observe("active", next.active);
           observe("beside", next.beside ?? null);
         }}
-        items={Array.from({ length: count }, (_, i) => ({
-          value: String(i),
-          label: names[i] ?? copy.note + " " + (i + 1),
-          text: rows[i]?.split("\n")[1] ?? "",
+        items={notes.map((note) => ({
+          id: String(note),
+          title: names[note] ?? copy.note + " " + (note + 1),
+          icon: FileText,
+          text: rows[note]?.split("\n")[1] ?? "",
         }))}
+        onClose={(id) => {
+          const left = notes.filter((note) => String(note) !== id);
+          const shown = [selection.active, selection.beside].filter((view) => view !== id);
+          const next = shown[0] ?? left[0];
+          if (next === undefined) return;
+          setNotes(left);
+          select({ active: String(next), beside: shown[1] });
+          observe("closed", id);
+        }}
         add={{
           label: copy.navNewNote,
-          create: () => {
-            setCount(count + 1);
-            return String(count);
+          onAdd: (beside) => {
+            const note = notes.at(-1)! + 1;
+            setNotes([...notes, note]);
+            select({ active: String(note), beside });
           },
         }}
       >
         {(item) => (
-          <TextArea
-            aria-label={item.label}
-            defaultValue={item.text}
-            rows={3}
-            fullWidth
-            {...stylex.props(styles.editor)}
-          />
+          <>
+            <TextArea
+              aria-label={item.title}
+              defaultValue={item.text}
+              rows={3}
+              fullWidth
+              {...stylex.props(styles.editor)}
+            />
+            <SplitView.Actions>
+              <MoreMenu label={copy.more}>
+                <MoreMenu.Item
+                  icon={Copy}
+                  label={copy.copy}
+                  onClick={() => observe("copied", item.id)}
+                />
+              </MoreMenu>
+            </SplitView.Actions>
+          </>
         )}
       </SplitView>
     </div>

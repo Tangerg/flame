@@ -18,7 +18,8 @@ export const en: Record<string, string> = {
   "common.retry": "Retry",
   "common.loading": "Loading…",
   "common.outOfDate": "Couldn’t refresh, so this may be out of date.",
-  "common.kept.read": "Can’t read drafts on this device. Retry before editing.",
+  "common.kept.read":
+    "Can’t read what this device has saved. Retry before editing.",
   "common.kept.write":
     "Your changes are only available in this view. Retry before closing it.",
   "common.kept.clear": "Can’t clear the saved copy. It may reappear next time.",
@@ -50,7 +51,7 @@ export const en: Record<string, string> = {
   "common.file.drop": "Drop a file here",
   "common.file.unavailable": "Unavailable",
   "common.file.single": "Drop one file at a time.",
-  "common.file.unsupported": "This file type can’t be dropped here.",
+  "common.file.unsupported": "This file type isn’t supported.",
   "common.removeFile": "Remove file",
   "common.page": "Page {{page}}",
   "common.previousPage": "Previous page",

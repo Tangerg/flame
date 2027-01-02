@@ -95,11 +95,12 @@ const (
 )
 
 // Proposal is one exact Tool call. Title is the display name that the Tool
-// declares, if it declares one.
+// declares, if it declares one. TargetLabel names what the call acts on, and is
+// empty for a Tool that does not say.
 type Proposal struct {
 	Tool        ToolID         `json:"tool"`
 	Title       string         `json:"title,omitempty"`
-	TargetLabel string         `json:"targetLabel"`
+	TargetLabel string         `json:"targetLabel,omitempty"`
 	Arguments   jsontext.Value `json:"arguments"`
 	Digest      string         `json:"digest"`
 	Risk        Risk           `json:"risk"`

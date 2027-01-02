@@ -88,7 +88,11 @@ export function InteractionFeedback({
       )}
       <DialogPresence>
         {view.status === "review" && (
-          <InteractionConfirmation review={view.review} t={t} />
+          <InteractionConfirmation
+            review={view.review}
+            finalFocus={trigger}
+            t={t}
+          />
         )}
       </DialogPresence>
     </>
@@ -102,9 +106,11 @@ type Review = Extract<
 
 function InteractionConfirmation({
   review,
+  finalFocus,
   t,
 }: {
   review: Review;
+  finalFocus?: RefObject<HTMLButtonElement | null>;
   t: Translate;
 }) {
   const command = "binding" in review;
@@ -136,6 +142,7 @@ function InteractionConfirmation({
         command ? "interaction.confirm" : "interaction.sendMessage",
       )}
       cancelLabel={t("common.cancel")}
+      finalFocus={finalFocus}
       onConfirm={review.approve}
       onCancel={review.cancel}
     >

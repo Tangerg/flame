@@ -14,7 +14,7 @@ installed component still has work to finish.
 | What did a Session commit? | [Agent](src/features/agent/adapters/agent.ts) owns the client projection, command bindings, interrupt coordination and stream lifetimes. |
 | What is the user writing? | [Composer](src/features/composer/adapters/composerStatePorts.ts) captures the draft, ordered attachments, editor selection and delivery intent. |
 | Which material is visible? | [Navigation](src/lib/navigation.ts) defines the URL. [Workspace](src/features/workspace/adapters/workspace.ts) manages tabs, readers, inspections and local actions. |
-| What can an installed component do? | [Installed plugins](src/features/plugins/adapters/installedPlugins.ts) bind the [Component SDK](../../sdk/typescript/component/README.md) to a release and a live connection. |
+| What can an installed component do? | [Installed plugins](src/features/plugins/installedPlugins.ts) bind the [Component SDK](../../sdk/typescript/component/README.md) to a release and a live connection. |
 | How does it look? | [Web design](DESIGN.md) describes product interactions. [Shared UI](../../packages/ui/README.md) supplies controls and [icons](../../packages/icons/README.md) supply drawings. |
 
 Cross-feature code imports the owner's `public/` surface. Pass a narrow capability
@@ -22,6 +22,32 @@ to commands and expose the same instance through hooks. Keep deterministic
 decisions in the domain and I/O in adapters. The shell composes product surfaces.
 The [extension host](src/extensions/) handles registration, lifetime and
 lookup independently of the shell.
+
+Source points down, and a type or a re-export counts like any other import. From
+the top the folders are `app`, `pages`, `features`, `extensions`, then `ui` and
+`platform`, then `lib` and `foundation`. Inside a feature what draws is at the
+top, with the files that put the feature together. Below it stand `adapters` and
+`presentation`, then `application`, then `domain`. When `application` needs an
+effect, it declares what it needs and the feature's own composition hands it in.
+A file in `public/` offers either what a feature knows or what it draws, so that
+code below the UI of another one can use the first without the second.
+An outside library with a model of its own is known to the folder that adapts
+it: Pierre and Shiki to `lib`, Wails to `platform`, Lexical to the composer.
+
+A mark on an element has one owner as well. The file that sets a `data-`
+attribute exports what to spread on the element and a function for each question
+about the page, as [`excerpt.ts`](src/ui/atoms/excerpt.ts) does. Nobody else
+looks for the attribute, and no file exports a selector. What shared components
+draw is asked of [their library](../../packages/ui/README.md).
+
+A size that several files have to agree on is a token in a `.stylex.ts` file of
+its owner, such as the room between a conversation and the composer in
+[`shell.stylex.ts`](src/ui/agent/shell.stylex.ts). Nobody writes the name of the
+variable behind it, nor one of the theme, which is read through the
+[tokens](../../packages/ui/src/tokens.stylex.ts) of the library. A class given to
+a shared component places it and leaves its look alone.
+[`check-source-boundaries.mjs`](../../tooling/check-source-boundaries.mjs)
+refuses what breaks these rules.
 
 ## Connection and resource lifetime
 
@@ -35,10 +61,11 @@ process in place: views keep their last answer, reads pause and commands wait
 until it answers again. Another process replaces what belongs to the first.
 A read is current only from the first `runtime.watch` acknowledgement of its
 connection, and that acknowledgement also releases the paused reads.
-[Workspace events](src/features/workspace/events.ts) refresh Session, Project,
-workspace and policy queries for writes by any client. A command receipt can
-select the created resource or settle its own action. Refetching the catalog
-from that receipt would cancel reads already started by the observation.
+[Workspace events](src/features/workspace/events.ts) carry the changes of every
+[observed catalog](src/extensions/catalogs.ts), whichever client wrote them, to
+the reads that follow it. A command receipt can select the created resource or
+settle its own action. Refetching the catalog from that receipt would cancel
+reads already started by the observation.
 On a new connection, invalidate the old reads before releasing the new ones.
 The [connection](src/features/connection/adapters/runtimeConnection.ts) keeps
 one [stream socket](../../sdk/typescript/client/README.md) for the window and
@@ -183,14 +210,18 @@ memory. A folder visit has its own temporary reader outside the Session.
 
 ## Queries and extensions
 
-- Register each read with its feature. Include the source in the cache identity
-  and retire reads with their provider. Follow SDK pagination for complete
-  lists. Workspace events invalidate affected reads, which then fetch current
-  state from Runtime. Plugin settings and view registration share one read
-  per catalog change. Taking a plugin out of the window affects only local
-  presentation. A plugin dialog keeps the installation version that
-  the person reviewed. Only its own command receipts advance the steps of
-  that task. A concurrent change requires a new review.
+- Register each read with its feature. There it names the
+  [catalogs it follows](src/extensions/dataProvider.ts) and which parameters a
+  change affects, so no feature knows the reads of another.
+  [Shared queries](src/extensions/dataQuery.ts) alone decide under which key an
+  answer is kept, and fetch current state from Runtime after a change. Include
+  the source in the cache identity and retire reads with their provider. Follow
+  SDK pagination for complete lists.
+- Plugin settings and view registration share one read per catalog change.
+  Taking a plugin out of the window affects only local presentation. A plugin
+  dialog keeps the installation version that the person reviewed. Only its own
+  command receipts advance the steps of that task. A concurrent change
+  requires a new review.
 - Register resources with the Dougong lifetime as they are acquired. A package
   attempt owns its views, themes and event iterator together. Join the old
   installation before starting another. All work of a contribution scope ends

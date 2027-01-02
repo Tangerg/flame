@@ -66,7 +66,7 @@ import {
   useRenderSelection,
 } from "./evidence";
 import { useDocumentDraft } from "./draft-storage";
-import { useViewedRevision } from "./viewed-revision";
+import { useViewedRevisions } from "./viewed-revisions";
 
 export { DeliverableResult } from "./tool-result";
 export { DeliverableReviews } from "./reviews";
@@ -86,8 +86,6 @@ function Workspace({ context, locale }: PluginComponentProps) {
     | { action: "export"; revision: string }
     | { action: "copy" | "remove" | "restore"; revision: string }
   >();
-  const menu = useRef<HTMLButtonElement>(null);
-  const exportButton = useRef<HTMLButtonElement>(null);
   if (state.archiveOpen && !dialog && origin) setOrigin(undefined);
   function startDocument(action: "new" | "import", trigger: HTMLElement) {
     openedFrom(trigger);
@@ -104,7 +102,6 @@ function Workspace({ context, locale }: PluginComponentProps) {
     setOrigin(origin);
     state.open(value);
   };
-  const { catalogError } = state;
   const document = state.shown;
   const [sheet, setSheet] = useState<{ documentId: string; id: string }>();
   if (sheet && sheet.documentId !== document?.document.id) setSheet(undefined);
@@ -120,8 +117,13 @@ function Workspace({ context, locale }: PluginComponentProps) {
   ) {
     setDialog(undefined);
   }
-  function ask(action: "export" | "copy" | "remove" | "restore") {
-    if (selection) setDialog({ action, revision: selection.revision });
+  function ask(
+    action: "export" | "copy" | "remove" | "restore",
+    opener: HTMLElement,
+  ) {
+    if (!selection) return;
+    openedFrom(opener, origin);
+    setDialog({ action, revision: selection.revision });
   }
   const focus = switching ? undefined : selection;
   const { installationId } = context.component;
@@ -205,12 +207,11 @@ function Workspace({ context, locale }: PluginComponentProps) {
             </Button>
           )}
           <Button
-            ref={exportButton}
             size="sm"
             variant="ghost"
             disabled={!!state.transfer}
             focusableWhenDisabled
-            onClick={() => ask("export")}
+            onClick={(event) => ask("export", event.currentTarget)}
           >
             <Icon glyph={Download} />
             {t("export.action")}
@@ -218,18 +219,13 @@ function Workspace({ context, locale }: PluginComponentProps) {
           {document.revision.format !== "pdf" && (
             <ResearchReference state={state} document={document} t={t} />
           )}
-          <ViewedRevision
-            key={document.revision.id}
-            state={state}
-            document={document}
-            t={t}
-          />
-          <MoreMenu ref={menu} label={t("more")}>
+          <ViewedRevision state={state} document={document} t={t} />
+          <MoreMenu label={t("more")}>
             <MoreMenu.Item
               icon={Copy}
               label={t("copy.action")}
               disabled={state.blocked}
-              onAfterClose={() => ask("copy")}
+              onAfterClose={(opener) => ask("copy", opener)}
             />
             {linksTo(
               state,
@@ -249,7 +245,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
                 icon={History}
                 label={t("history.restore")}
                 disabled={state.blocked}
-                onAfterClose={() => ask("restore")}
+                onAfterClose={(opener) => ask("restore", opener)}
               />
             ) : (
               <MoreMenu.Item
@@ -257,7 +253,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
                 label={t("remove.action")}
                 disabled={state.blocked}
                 variant="danger"
-                onAfterClose={() => ask("remove")}
+                onAfterClose={(opener) => ask("remove", opener)}
               />
             )}
           </MoreMenu>
@@ -349,7 +345,6 @@ function Workspace({ context, locale }: PluginComponentProps) {
       )}
       {document && (
         <Inspector
-          key={document.revision.id}
           state={state}
           document={document}
           inspection={inspection}
@@ -431,13 +426,13 @@ function Workspace({ context, locale }: PluginComponentProps) {
             }
       }
     >
-      {catalogError !== undefined && (
-        <Notice
-          status="warning"
-          action={{ label: t("common.retry"), onClick: state.refresh }}
-        >
-          {failureText(catalogError, t)}
-        </Notice>
+      {/* The same retry reads both, so a list that failed speaks for both. */}
+      {state.catalogError !== undefined && state.list?.error === undefined && (
+        <DocumentReadStatus
+          read={{ loading: false, error: state.catalogError }}
+          retry={state.refresh}
+          t={t}
+        />
       )}
       <ArchiveList
         state={state}
@@ -499,7 +494,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
             sheetId={sheet?.id}
             view={view}
             dateTime={dateTime}
-            finalFocus={exportButton}
+            finalFocus={finalFocus}
             onClose={closeDialog}
             t={t}
           />
@@ -514,7 +509,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
               version={version}
               state={state}
               document={document}
-              menu={menu}
+              finalFocus={finalFocus}
               onClose={closeDialog}
               t={t}
             />
@@ -533,33 +528,21 @@ function ViewedRevision({
   document: DocumentRead;
   t: ReturnType<typeof useTranslator>;
 }) {
-  const { viewed, setViewed } = useViewedRevision(
-    state.context,
-    document.revision.id,
-  );
-  const [error, setError] = useState<unknown>();
+  const revisions = useViewedRevisions(state.context);
+  const revision = document.revision.id;
+  const { viewed, issue } = revisions.get(revision);
   if (viewed === undefined) return null;
   return (
     <>
       <Checkbox
         checked={viewed}
         onCheckedChange={(checked) => {
-          if (state.signal.aborted) return;
-          try {
-            setViewed(checked);
-            setError(undefined);
-          } catch (failure) {
-            setError(failure);
-          }
+          if (!state.signal.aborted) revisions.mark(revision, checked);
         }}
       >
         {t("viewed.done")}
       </Checkbox>
-      {error !== undefined && (
-        <Notice status="warning">
-          {t("viewed.failed")} {failureText(error, t)}
-        </Notice>
-      )}
+      <KeptStateNotice issues={[issue]} t={t} />
     </>
   );
 }

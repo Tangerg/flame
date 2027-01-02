@@ -1,6 +1,6 @@
 import { isErrorType } from "@flame/runtime-client";
-import { Notice, type NoticeAction } from "@flame/ui";
-import type { CommandState } from "@/features/plugins/adapters/trackedCommands";
+import { Notice, type NoticeAction, type NoticeDismissal } from "@flame/ui";
+import type { CommandState } from "@/features/plugins/application/trackedCommands";
 import { useT } from "@/lib/i18n/index";
 import { failureText } from "@/lib/rpcErrors";
 
@@ -9,17 +9,20 @@ export function CommandNotice({
   command,
   title,
   remedy,
+  dismiss,
 }: {
   command: CommandState | undefined;
   /** Names what was refused, where nothing around it does. */
   title?: string;
   /** The way on from a refusal. */
   remedy?: NoticeAction;
+  /** Puts a refusal aside. */
+  dismiss?: NoticeDismissal;
 }) {
   const t = useT();
   if (command?.phase === "refused") {
     return (
-      <Notice status="danger" title={title} action={remedy}>
+      <Notice status="danger" title={title} action={remedy} dismiss={dismiss}>
         {isErrorType(command.error, "version_conflict")
           ? t("plugins.refused.changed")
           : failureText(t, command.error, t("common.failed"))}

@@ -274,7 +274,7 @@ const DisplaySurface = memo(function DisplaySurface({
     return () => interactions.dispose();
   }, [context, surface, operations]);
   return (
-    <RecordGroup
+    <div
       style={{
         minWidth: 0,
         fontSize: token.fontSize.uiMd,
@@ -282,42 +282,46 @@ const DisplaySurface = memo(function DisplaySurface({
         overflowWrap: "anywhere",
       }}
     >
-      {readOnly && <Metadata>{t("block.readOnly")}</Metadata>}
-      {controller && !activeButton && (
-        <InteractionFeedback controller={controller} t={t} />
-      )}
-      <Playback
-        data-genui-closed={closed}
-        data-genui-state={readOnly ? "readonly" : closed ? status : "streaming"}
-        suppressTransitions={
-          readOnly || (!closed && (!interaction || bindings !== interaction))
-        }
-        onInteract={() => {
-          if (!closed && !readOnly) setInteraction(bindings);
-        }}
-      >
-        <CatalogDisplay
-          value={{
-            controller,
-            activeButton,
-            setActiveButton,
-            bindings,
-            readOnly,
-            edit,
-            preferences,
-            t,
-            locale,
-            images,
+      <RecordGroup>
+        {readOnly && <Metadata>{t("block.readOnly")}</Metadata>}
+        {controller && !activeButton && (
+          <InteractionFeedback controller={controller} t={t} />
+        )}
+        <Playback
+          data-genui-closed={closed}
+          data-genui-state={
+            readOnly ? "readonly" : closed ? status : "streaming"
+          }
+          suppressTransitions={
+            readOnly || (!closed && (!interaction || bindings !== interaction))
+          }
+          onInteract={() => {
+            if (!closed && !readOnly) setInteraction(bindings);
           }}
         >
-          <A2uiSurface key={readOnly ? "frozen" : "live"} surface={surface} />
-        </CatalogDisplay>
-      </Playback>
-      {notice && (
-        <div role="status">
-          <Metadata>{t(notice)}</Metadata>
-        </div>
-      )}
-    </RecordGroup>
+          <CatalogDisplay
+            value={{
+              controller,
+              activeButton,
+              setActiveButton,
+              bindings,
+              readOnly,
+              edit,
+              preferences,
+              t,
+              locale,
+              images,
+            }}
+          >
+            <A2uiSurface key={readOnly ? "frozen" : "live"} surface={surface} />
+          </CatalogDisplay>
+        </Playback>
+        {notice && (
+          <div role="status">
+            <Metadata>{t(notice)}</Metadata>
+          </div>
+        )}
+      </RecordGroup>
+    </div>
   );
 });

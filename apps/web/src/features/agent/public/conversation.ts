@@ -17,5 +17,3 @@ export type {
   DelegatedRunNarrative,
   MessageHistory,
 } from "@/features/agent/application/view/runTree";
-export type { SteerInputFeedback } from "@/features/agent/application/view/steerInputFeedback";
-export { SteerInputStatus } from "@/features/agent/ui/SteerInputStatus";

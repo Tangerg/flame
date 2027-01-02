@@ -21,11 +21,13 @@ import { space } from "../tokens.stylex";
 
 const styles = stylex.create({
   region: {
-    minWidth: 0,
-    maxWidth: "100%",
-    overflow: "auto",
-    overscrollBehavior: "contain auto",
-    paddingBlock: space.s1,
+    "@layer components": {
+      minWidth: 0,
+      maxWidth: "100%",
+      overflow: "auto",
+      overscrollBehavior: "contain auto",
+      paddingBlock: space.s1,
+    },
   },
 });
 
@@ -276,13 +278,21 @@ export function useFocusInView(regionRef: RefObject<HTMLElement | null>) {
   }, [visible, regionRef]);
 }
 
+/** The region that an element scrolls in, while a reader can enter it. */
+export function closestScrollRegion(element: Element): HTMLElement | null {
+  return element.closest<HTMLElement>('[role="region"]');
+}
+
+/**
+ * A box that scrolls by itself, and is named as a region for as long as the Tab
+ * key reaches it. `className` and `style` say how it is drawn.
+ */
 export function ScrollRegion({
   as: Tag = "div",
   label,
   focusMode = "always",
   children,
   className,
-  styles: extra,
   onKeyDown,
   ref,
   ...props
@@ -292,9 +302,7 @@ export function ScrollRegion({
 ) & {
   label: string;
   focusMode?: "overflow" | "always";
-  styles?: stylex.StyleXArray<stylex.StyleXStyles | null | false>;
 }) {
-  const styled = stylex.props(styles.region, extra);
   const callerKeyDown: KeyboardEventHandler<HTMLElement> | undefined =
     onKeyDown;
   const regionRef = useRef<HTMLElement>(null);
@@ -318,8 +326,7 @@ export function ScrollRegion({
       role: reading ? "region" : undefined,
       "aria-label": reading ? label : undefined,
       tabIndex: reading ? (props.tabIndex ?? 0) : undefined,
-      ...styled,
-      className: cn(styled.className, className),
+      className: cn(stylex.props(styles.region).className, className),
       onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
         callerKeyDown?.(event);
         if (!reading) return;

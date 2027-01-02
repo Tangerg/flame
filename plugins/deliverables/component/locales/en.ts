@@ -41,30 +41,18 @@ export const en = {
   "import.open": "Import",
   "import.help": "DOCX, XLSX, PPTX, PDF",
   "import.file": "File",
-  "import.hashing": "Verifying local file identity…",
-  "import.limit": "Choose a nonempty file of at most {{maximum}} MiB.",
-  "import.readRequired": "Read the current upload state before continuing.",
-  "import.missing": "This staged upload is no longer available.",
-  "import.mismatch":
-    "Reselect the original file: its size and SHA-256 must match this upload.",
-  "import.resuming":
-    "This continues upload {{id}}, which already has {{received}}.",
+  "import.limit": "The file can’t be larger than {{maximum}}.",
+  "import.empty": "This file is empty.",
+  "import.missing":
+    "This file can’t be read. It may have been moved. Choose it again.",
+  "import.unreadable":
+    "This file can’t be imported. It may be damaged, protected by a password, or contain macros or external data.",
   "import.actions": "Import a file",
-  "import.new": "Start a separate upload",
-  "import.resume": "Resume and import",
   "import.submit": "Import",
-  "import.staged": "Staged uploads",
-  "import.stagedHelp":
-    "Resume with matching local bytes, or discard unneeded staging. Unknown commands must be recovered using their original identity.",
-  "import.stagedId": "Upload identity",
-  "import.stagedActions": "Staged upload actions",
-  "import.select": "Resume this upload",
-  "import.discard": "Discard upload",
   "file.size": "Size",
   "file.hash": "SHA-256",
   "revision.processing": "Processing evidence",
   "transfer.title": "File transfer",
-  "transfer.bytes": "Received",
   "transfer.progress": "{{received}} of {{total}}",
   "transfer.cancel": "Stop download",
   "edit.title": "Edit this revision",
@@ -140,13 +128,13 @@ export const en = {
   "preview.render": "Generate preview",
   "preview.recalculate": "Recalculate formulas",
   "preview.setupOffice":
-    "For Office previews, configure {{tools}} using full paths under Documents in Tools & plugins.",
+    "To preview Office files, enter the full path to {{tools}} in settings.",
   "preview.setupPdf":
-    "For PDF previews, configure {{tools}} using full paths under Documents in Tools & plugins.",
+    "To preview PDFs, enter the full path to {{tools}} in settings.",
   "preview.setupCalculation":
-    "To recalculate, enter the full path to LibreOffice under Documents in Tools & plugins.",
+    "To recalculate the workbook, enter the full path to LibreOffice in settings.",
   "preview.checkPaths":
-    "Check the program paths and installation folders for Documents in Tools & plugins.",
+    "The document tools can’t be started. Check their paths and installation folders in settings.",
   "preview.unavailable":
     "This system can’t run the document tools in isolation.",
   "preview.busy":
@@ -210,6 +198,7 @@ export const en = {
     "Restoring creates a new version and keeps the full history.",
   "history.changed":
     "The document has changed. Check the current version before restoring.",
+  "history.same": "The current version already has this content.",
   "changes.previous": "Previous version",
   "history.paging": "Revision history pages",
   "history.restore": "Restore this version",
@@ -242,7 +231,6 @@ export const en = {
   "result.restore": "Restored as a new version.",
   "preview.ready": "Preview ready.",
   "remove.deleted": "Document deleted.",
-  "import.discarded": "Partial upload discarded.",
   "export.ready": "File ready to save.",
   "export.action": "Export",
   "export.title": "Export {{title}}",
@@ -270,6 +258,10 @@ export const en = {
   "command.details": "Operation details",
   "command.running": "Working on it…",
   "command.unknown": "Outcome unconfirmed",
+  "command.full":
+    "There is no room for more documents. Delete some that you no longer need.",
+  "command.outdated":
+    "The document has a newer version. Check it, then try again.",
   "command.help":
     "Recovery may finish the original operation. You can cancel it only if it was never sent.",
   "command.openRevision": "Open this version",
@@ -458,7 +450,6 @@ export const en = {
   "revision.tools": "Preview and checks",
   "viewed.done": "Viewed",
   "viewed.pending": "To view",
-  "viewed.failed": "Couldn’t save the viewed state.",
   "link.open": "Open",
   "link.openNamed": "Open {{title}}",
   "link.descriptionUnavailable": "Couldn’t read the document description",

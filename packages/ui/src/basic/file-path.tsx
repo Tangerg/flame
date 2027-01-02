@@ -4,7 +4,7 @@ import { Fragment, useRef, type Ref } from "react";
 import { splitPath } from "./file-name";
 import { useSharedRef } from "../shared-ref";
 import { room } from "../tokens.stylex";
-import { useClampedText } from "./text-clipping";
+import { clipsText, useClampedText } from "./text-clipping";
 import { Tooltip } from "./tooltip";
 import { vocab } from "../vocabulary";
 
@@ -26,15 +26,9 @@ const styles = stylex.create({
   name: { minWidth: 0, flexShrink: 1 },
 });
 
-export function pathClips(element: Element) {
-  return [...element.querySelectorAll("[data-file-path-part]")].some(
-    (part) => part.scrollWidth > part.clientWidth,
-  );
-}
-
 export function useClippedPath(path: string | undefined) {
   const pathRef = useRef<HTMLSpanElement>(null);
-  const clipped = useClampedText(pathRef, path, undefined, pathClips);
+  const clipped = useClampedText(pathRef, path, undefined, clipsText);
   return { pathRef, expandedPath: clipped ? path : undefined };
 }
 
@@ -79,7 +73,6 @@ function CompactPath({ path }: { path: string }) {
     <>
       {folder && (
         <span
-          data-file-path-part=""
           {...stylex.props(styles.folder, styles.muted, vocab.truncateStart)}
         >
           {folder}
@@ -88,11 +81,7 @@ function CompactPath({ path }: { path: string }) {
       {path.includes("/") && (
         <span {...stylex.props(styles.slash, styles.muted)}>/</span>
       )}
-      <bdi
-        dir="ltr"
-        data-file-path-part=""
-        {...stylex.props(styles.name, vocab.truncate)}
-      >
+      <bdi dir="ltr" {...stylex.props(styles.name, vocab.truncate)}>
         {name}
       </bdi>
     </>

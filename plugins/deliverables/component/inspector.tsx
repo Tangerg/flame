@@ -120,13 +120,16 @@ export function Inspector({
               }}
             />
           </Disclosure>
-          <RevisionEditor
-            state={state}
-            document={document}
-            inspection={inspection.value}
-            catalog={catalog}
-            t={t}
-          />
+          <Disclosure summary={t("edit.title")} keepMounted>
+            <RevisionEditor
+              key={revision}
+              state={state}
+              document={document}
+              inspection={inspection.value}
+              catalog={catalog}
+              t={t}
+            />
+          </Disclosure>
         </>
       )}
       {preview}

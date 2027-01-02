@@ -1,6 +1,6 @@
 # `flame.deliverables.v1`
 
-Contract digest: `0c2002743f69f75e29b3c685b65a432a2a5b65aa86e49a1c9bfef31a7a7f6ea0`
+Contract digest: `d46deb8362c2e9f740fbcdce58eba11a6496041c877f2134384faa7cde099350`
 
 | Method | Kind | Target | Description |
 | --- | --- | --- | --- |
@@ -12,7 +12,6 @@ Contract digest: `0c2002743f69f75e29b3c685b65a432a2a5b65aa86e49a1c9bfef31a7a7f6e
 | `flame.deliverables/copy.v1` | command | installation | Start a new deliverable from an exact revision of another, such as a template. Its first revision carries that revision's native bytes, including masters, layouts, theme, styles and sample content, and records the source revision and its hash as processing evidence; later changes to the source do not affect it. |
 | `flame.deliverables/create.v1` | command | installation | Create an editable DOCX, XLSX or PPTX from the catalog's content schema. Author provenance is not independently verified evidence. Formula results require explicit recalculation. |
 | `flame.deliverables/describe.v1` | query | installation | Read the title, format and a short excerpt from one exact deliverable revision. |
-| `flame.deliverables/discard.v1` | command | installation | Discard the specified staging upload. This does not remove a published deliverable. |
 | `flame.deliverables/download.v1` | query | installation | Read the part of an exact immutable asset that begins at an offset: zero, or the next offset of the previous part. Verify the complete size and SHA-256 before saving; file saving is a separate host operation. |
 | `flame.deliverables/edit.v1` | command | installation | Apply catalog-defined local native edits to the exact current revision. Unaffected package parts are preserved; stale revisions are refused. A new revision has no inherited render or review. |
 | `flame.deliverables/export.v1` | command | installation | Prepare the exact native revision, its existing rendered PDF, one XLSX sheet as CSV (sheetPart required), or a ZIP with source, preview and evidence manifest. For an Office PDF or a ZIP, renderId selects a preview of this revision (default latest). CSV refuses missing/error formula caches and protects formula-like strings. This never sends or publishes a file. |
@@ -35,5 +34,5 @@ Contract digest: `0c2002743f69f75e29b3c685b65a432a2a5b65aa86e49a1c9bfef31a7a7f6e
 | `flame.deliverables/suggestions.v1` | query | installation | List a deliverable's suggested edits newest first, with the revision each was made against and whether the person adopted or dismissed it. |
 | `flame.deliverables/threads.v1` | query | installation | List a deliverable's comment threads, newest first: each anchor (the revision, object identity and quoted text it was made on), status and messages. A thread whose object no longer exists keeps its anchor and quote. |
 | `flame.deliverables/update-cells.v1` | command | installation | Copy reviewed cell results from an exact current workbook revision in the same project into an unchanged workbook. Preserve the source and target addresses with this edit. |
-| `flame.deliverables/upload.v1` | command | installation | Reserve a bounded native-file upload for the exact size and SHA-256. No host path or URL is read. |
-| `flame.deliverables/uploads.v1` | query | installation | Read admitted staging uploads and their current acknowledged offsets. Reselect only bytes matching the declared SHA-256 to resume. |
+| `flame.deliverables/upload.v1` | command | installation | Reserve a bounded native-file upload for the exact size and SHA-256, or go on with the one that holds the same bytes. The oldest upload makes room for another. No host path or URL is read. |
+| `flame.deliverables/uploads.v1` | query | installation | Read admitted staging uploads and their current acknowledged offsets. An upload is complete when received equals size. |

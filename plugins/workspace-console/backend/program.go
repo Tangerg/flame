@@ -2,10 +2,7 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
-	"log/slog"
 	"os/exec"
-	"strings"
 	"sync"
 	"time"
 
@@ -28,13 +25,11 @@ const (
 // people who watch it.
 type program struct {
 	*process
-	id, session, directory, command string
-	opened                          time.Time
+	identity
+	command string
 
 	// turn lets the calls of the model follow one another.
 	turn chan struct{}
-	// ended is closed once the program has exited with its last output shown.
-	ended chan struct{}
 
 	mu sync.Mutex
 	// interrupted tells that a person typed since the model last read the screen.
@@ -44,45 +39,26 @@ type program struct {
 func startProgram(session, directory, command string) (*program, error) {
 	cmd := exec.Command("sh", "-c", command)
 	cmd.Dir, cmd.Env = directory, shellEnvironment()
-	running, err := startProcess(cmd, programColumns, programRows)
+	running, err := startProcess(cmd, programColumns, programRows, func(p *process, output []byte) {
+		_ = p.write(p.screen.write(output), answerPatience)
+	})
 	if err != nil {
 		return nil, err
 	}
-	p := &program{
-		process: running, id: strings.ToLower(rand.Text()[:8]), session: session, directory: directory, command: command,
-		opened: time.Now(), turn: make(chan struct{}, 1), ended: make(chan struct{}),
-	}
-	drained := make(chan struct{})
-	go func() {
-		defer close(drained)
-		p.follow(func(output []byte) bool {
-			_ = p.write(p.screen.write(output), answerPatience)
-			return true
-		})
-	}()
-	go func() {
-		defer close(p.ended)
-		<-p.exited
-		select {
-		case <-drained:
-		case <-time.After(hangupGrace):
-			// What it left behind in the background still holds the terminal.
-		}
-		if err := p.close(); err != nil {
-			slog.Warn("workspace console: release a terminal", "error", err)
-		}
-	}()
-	return p, nil
+	return &program{
+		process: running, identity: newIdentity(session, directory), command: command,
+		turn: make(chan struct{}, 1),
+	}, nil
 }
 
-func (p *program) running() bool {
-	select {
-	case <-p.ended:
-		return false
-	default:
-		return true
+func (p *program) show(columns, rows int) (surface, error) {
+	if err := p.resize(columns, rows); err != nil {
+		return nil, err
 	}
+	return &viewer{program: p, drawn: make(chan uint64, 1)}, nil
 }
+
+func (p *program) busy() bool { return p.running() }
 
 // inTurn runs one call of the model at a time.
 func (p *program) inTurn(ctx context.Context, call func() error) error {
@@ -129,14 +105,6 @@ func (p *program) interrupt(input string) error {
 	}
 	p.interrupted = true
 	return p.write([]byte(input), inputPatience)
-}
-
-// resize keeps the last screen of a program that has ended as it was.
-func (p *program) resize(columns, rows int) error {
-	if !p.running() {
-		return nil
-	}
-	return p.process.resize(columns, rows)
 }
 
 // look is the terminal as the model gets to see it.

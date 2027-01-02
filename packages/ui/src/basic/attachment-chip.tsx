@@ -272,32 +272,34 @@ function PreviewButton({
   const [open, setOpen] = useState(false);
   const card = useRef<HTMLDivElement>(null);
   return (
-    <Popover openOnHover onPress={onOpen} open={open} onOpenChange={setOpen}>
-      <ButtonPrimitive
-        {...button}
-        aria-description={hint}
-        aria-keyshortcuts={onOpen ? "ArrowDown" : undefined}
-        onKeyDown={(event) => {
-          if (
-            !onOpen ||
-            event.key !== "ArrowDown" ||
-            event.defaultPrevented ||
-            event.altKey ||
-            event.ctrlKey ||
-            event.metaKey ||
-            event.shiftKey ||
-            isImeKey(event.nativeEvent)
-          ) {
-            return;
-          }
-          event.preventDefault();
-          if (open) {
-            card.current?.focus();
-          } else {
-            setOpen(true);
-          }
-        }}
-      />
+    <Popover open={open} onOpenChange={setOpen}>
+      <Popover.Trigger openOnHover onPress={onOpen}>
+        <ButtonPrimitive
+          {...button}
+          aria-description={hint}
+          aria-keyshortcuts={onOpen ? "ArrowDown" : undefined}
+          onKeyDown={(event) => {
+            if (
+              !onOpen ||
+              event.key !== "ArrowDown" ||
+              event.defaultPrevented ||
+              event.altKey ||
+              event.ctrlKey ||
+              event.metaKey ||
+              event.shiftKey ||
+              isImeKey(event.nativeEvent)
+            ) {
+              return;
+            }
+            event.preventDefault();
+            if (open) {
+              card.current?.focus();
+            } else {
+              setOpen(true);
+            }
+          }}
+        />
+      </Popover.Trigger>
       <Popover.Content
         ref={card}
         tabIndex={-1}
@@ -319,12 +321,12 @@ function PreviewButton({
           label={label}
           data-copyable=""
           data-focus-inset=""
-          styles={[
+          {...stylex.props(
             styles.text,
             !!details && [styles.quote, vocab.figures],
             code ? [styles.code, face.mono, type.code] : type.uiSm,
             !!origin && styles.underOrigin,
-          ]}
+          )}
         >
           {text}
         </ScrollRegion>
@@ -333,7 +335,7 @@ function PreviewButton({
             <ScrollRegion
               label={details.label}
               data-copyable=""
-              styles={[styles.notes, type.uiXs]}
+              {...stylex.props(styles.notes, type.uiXs)}
             >
               {details.text}
             </ScrollRegion>

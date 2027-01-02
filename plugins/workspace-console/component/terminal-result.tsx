@@ -20,8 +20,8 @@ import {
   RecordMeta,
   useInGlance,
 } from "@flame/ui";
-import { useAgentTerminals } from "./agent-terminals";
 import { catalogs } from "./catalogs";
+import { useTerminals } from "./terminals";
 
 const OPEN = "workspace_console_open_terminal";
 const CLOSE = "workspace_console_close_terminal";
@@ -105,7 +105,7 @@ function OpenedTerminal({
 }) {
   const t = useTranslator(catalogs, locale);
   const { toolResult, views } = context;
-  const { reading } = useAgentTerminals(context, toolResult.sessionId);
+  const { reading } = useTerminals(context, toolResult.sessionId);
   const isGone = reading.value?.every(({ id }) => id !== terminal);
   // The Dock tells what is wrong when there is no list.
   const canShow = isGone === undefined ? reading.error !== undefined : !isGone;

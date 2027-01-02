@@ -19,6 +19,9 @@ export const motion = stylex.defineVars({
   instant: "var(--dur-instant)",
   med: "var(--dur-med)",
   color: "var(--dur-color)",
+  // What slides at an edge, and all that moves along with it.
+  drawer: "var(--dur-drawer)",
+  easeDrawer: "var(--ease-drawer)",
   // Most waits end sooner than a word or a spinner about them can be read.
   wait: "250ms",
   easeOut: "var(--ease-out)",
@@ -30,6 +33,8 @@ export const motion = stylex.defineVars({
 
 export const surface = stylex.defineVars({
   texture: "var(--surface-texture)",
+  // Beneath the planes of a window.
+  floor: "var(--background)",
   canvas: "var(--color-canvas)",
   surfaceSecondary: "var(--surface-secondary)",
   surfaceTertiary: "var(--surface-tertiary)",
@@ -45,6 +50,7 @@ export const surface = stylex.defineVars({
   accent: "var(--accent)",
   accentSoft: "var(--accent-soft)",
   match: "var(--accent-match)",
+  selection: "var(--accent-selection)",
   dangerSoft: "var(--danger-soft)",
   warningSoft: "var(--warning-soft)",
   successSoft: "var(--success-soft)",
@@ -55,6 +61,14 @@ export const surface = stylex.defineVars({
   card: "var(--surface)",
   mediaScrim: "var(--color-media-scrim)",
   mediaField: "var(--color-media-preview)",
+  scrollThumb: "var(--scrollbar-thumb)",
+});
+
+/** What lifts a part off its ground. */
+export const shadow = stylex.defineVars({
+  card: "var(--surface-shadow)",
+  field: "var(--field-shadow)",
+  overlay: "var(--overlay-shadow)",
 });
 
 // Nested controls may resolve a smaller radius within their own surface.
@@ -72,8 +86,9 @@ export const radius = stylex.defineConsts({
   row: "var(--row-radius)",
   button: "var(--button-radius)",
   floatingPanel: "var(--floating-panel-radius)",
-  composer: "var(--shape-composer)",
+  draft: "var(--shape-draft)",
   xl: "var(--shape-xl)",
+  pill: "var(--shape-pill)",
 });
 
 export const space = stylex.defineVars({
@@ -128,13 +143,19 @@ export const fontSize = stylex.defineVars({
 
 export const edge = stylex.defineVars({
   control: "var(--control-edge-width)",
+  // The ring of the keyboard, for a part that shows it in place of another one.
+  // The document draws every other. Inside a part it stands at an offset, and
+  // takes this much of the edge.
+  focusRing: "var(--focus-ring)",
+  focusRingInside: "var(--focus-inset-offset)",
   focusInset: "var(--focus-inset-edge)",
 });
 
 /** What a text gives to a figure that stands in it. */
 export const prose = stylex.defineConsts({
-  // The step of its rhythm, a quarter of the size of its type.
-  step: "var(--prose-space)",
+  // The step of its rhythm, a quarter of the size of its type. Outside a text
+  // it is that of the page.
+  step: "var(--prose-space, var(--spacing))",
 });
 
 /** What a place gives to the parts in it. */
@@ -232,14 +253,19 @@ export const toast = stylex.defineConsts({
 
 // The draft keeps clear of its round corners. A button in one of them can only take a radius of
 // half its own height.
-const draftEdge = `max(calc(var(--spacing) * 2), calc(var(--shape-composer) - ${controlHeight} / 2))`;
+const draftEdge = `max(calc(var(--spacing) * 2), calc(var(--shape-draft) - ${controlHeight} / 2))`;
 
-/** The composer. What stands above it starts in line with its text. */
+/** The draft of a message. What stands above it starts where its text does. */
 export const draft = stylex.defineConsts({
   edge: draftEdge,
   textStart: `calc(${draftEdge} + var(--spacing) * 2)`,
   above: "calc(var(--spacing) * 3.5)",
   below: "calc(var(--spacing) * 2)",
+});
+
+/** What stands over what in a window. */
+export const layer = stylex.defineConsts({
+  drawer: "var(--layer-drawer)",
 });
 
 // Resolve layout at the control so a panel can override its spacing locally.
@@ -265,5 +291,15 @@ export const layout = stylex.defineConsts({
   fieldGap: "var(--layout-field-gap)",
   controlGap: "var(--layout-control-gap)",
   menuInset: "var(--layout-menu-inset)",
+  // The start of the top edge that the window's own buttons take.
+  windowControlsGutter: "var(--window-controls-gutter)",
+  // From the edge of a navigation to its rows.
+  navigationGutter: "var(--density-navigation-gutter)",
+  // The least size of what a finger presses. A mouse needs none.
+  targetMin: "var(--control-target-min)",
   menuRowHeight: "max(var(--control-target-min), var(--menu-row-height))",
+  // Where the words of its rows start, for what stands beside them.
+  menuTextStart: "calc(var(--layout-menu-inset) + var(--spacing) * 2)",
+  // A row of a navigation or of what was found.
+  rowHeight: "max(var(--control-target-min), var(--density-row-height))",
 });

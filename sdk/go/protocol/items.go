@@ -93,6 +93,8 @@ const (
 	BodyRestricted ItemBodyType = "restricted"
 )
 
+// ItemBody holds the fields of its Type. Target names what a Tool call acts on,
+// and is empty for a Tool that does not say.
 type ItemBody struct {
 	Type       ItemBodyType   `json:"type"`
 	Blocks     []Block        `json:"blocks,omitzero"`
@@ -101,7 +103,7 @@ type ItemBody struct {
 	Summary    string         `json:"summary,omitempty"`
 	Tool       *ToolID        `json:"tool,omitzero"`
 	Title      string         `json:"title,omitempty"`
-	Target     *string        `json:"target,omitzero"`
+	Target     string         `json:"target,omitempty"`
 	Arguments  jsontext.Value `json:"arguments,omitzero"`
 	Result     []Block        `json:"result,omitzero"`
 	Structured jsontext.Value `json:"structured,omitzero"`

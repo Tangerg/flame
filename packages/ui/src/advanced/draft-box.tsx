@@ -1,30 +1,33 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ReactNode, Ref } from "react";
 import { RAISED_SURFACE } from "../control-surface";
-import { raised } from "../control-surface.stylex";
-import { draftPlace } from "./draft.stylex";
-import { DraftInput } from "./draft-input";
+import { raised, raisedInUse } from "../control-surface.stylex";
+import {
+  draftAttached,
+  draftEditor,
+  draftPlace,
+  draftWords,
+} from "./draft.stylex";
+import { DraftInput, draftInputIn } from "./draft-input";
 import { FileDrop, type FileDropCue } from "./file-drop";
 import { SkeletonText } from "../basic/skeleton";
 import { color, draft, leading, motion, space, type } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 
-const writing =
-  ':has(:is([data-slot="draft-input"], [data-slot="draft-frame"]):focus-within, [aria-expanded="true"])';
-const choosing = ':has([data-slot="composer-controls"] [aria-expanded="true"])';
-const adding = ':has([data-slot="draft-actions"][data-follow-up])';
+const unfolded = ':has([aria-expanded="true"])';
+const choosing = ':has([data-slot="draft-controls"] [aria-expanded="true"])';
 
 const styles = stylex.create({
   surface: {
     [raised.edge]: {
       default: null,
-      "@media (hover: hover)": {
-        ":hover": "color-mix(in oklab, var(--foreground) 16%, transparent)",
-      },
+      "@media (hover: hover)": { ":hover": raisedInUse.edge },
     },
     [raised.shadow]: {
       default: null,
-      [writing]: "color-mix(in oklab, var(--shadow-cast) 30%, transparent)",
+      [stylex.when.descendant(":focus-within", draftEditor)]:
+        raisedInUse.shadow,
+      [unfolded]: raisedInUse.shadow,
     },
     [draftPlace.placeholder]: { default: null, [choosing]: 0 },
     display: "flex",
@@ -33,7 +36,9 @@ const styles = stylex.create({
     backgroundColor: {
       default:
         "color-mix(in oklab, var(--default) 10%, var(--field-background))",
-      [writing]: "var(--field-background)",
+      [stylex.when.descendant(":focus-within", draftEditor)]:
+        "var(--field-background)",
+      [unfolded]: "var(--field-background)",
     },
     caretColor: { default: "var(--focus)", [choosing]: "transparent" },
     transitionProperty: "background-color, box-shadow",
@@ -43,16 +48,19 @@ const styles = stylex.create({
       default: null,
       "@media (forced-colors: active)": {
         default: "1px solid CanvasText",
-        ':has(:is([data-slot="draft-input"], [data-slot="draft-frame"]):focus-within, [data-slot="file-drop-cue"])':
+        [stylex.when.descendant(":focus-within", draftEditor)]:
           "var(--focus-ring)",
       },
     },
+  },
+  dropping: {
+    outline: { "@media (forced-colors: active)": "var(--focus-ring)" },
   },
   editor: {
     [draftPlace.inset]: draft.textStart,
     [draftPlace.travel]: {
       default: draft.below,
-      ':has([data-slot="draft-attachments"][data-occupied])': "0px",
+      [stylex.when.descendant(":where(*)", draftAttached)]: "0px",
     },
     display: "flex",
     cursor: "text",
@@ -94,7 +102,10 @@ const styles = stylex.create({
   },
   controls: { marginInlineEnd: "auto" },
   actions: {
-    display: { default: "flex", [adding]: "contents" },
+    display: {
+      default: "flex",
+      [stylex.when.descendant(":where(*)", draftWords)]: "contents",
+    },
     justifyContent: "end",
   },
 });
@@ -130,9 +141,12 @@ function Box({
       {...props}
       ref={ref}
       drop={drop}
-      data-slot="composer-root"
-      data-surface-pending={loadingLabel ? "" : undefined}
-      {...stylex.props(RAISED_SURFACE.face, styles.surface)}
+      data-slot="draft-box"
+      {...stylex.props(
+        RAISED_SURFACE.face,
+        styles.surface,
+        drop && styles.dropping,
+      )}
     >
       <div
         {...stylex.props(styles.editor)}
@@ -148,9 +162,7 @@ function Box({
           if (onFocusEditor) {
             onFocusEditor();
           } else {
-            event.currentTarget
-              .querySelector<HTMLTextAreaElement>('[data-slot="draft-input"]')
-              ?.focus();
+            draftInputIn(event.currentTarget)?.focus();
           }
         }}
       >
@@ -173,12 +185,12 @@ function Box({
       {(controls != null || actions != null) && (
         <div
           ref={footerRef}
-          data-slot="composer-footer"
+          data-slot="draft-footer"
           {...stylex.props(styles.footer)}
         >
           {controls != null && (
             <Tooltip.ButtonGroup
-              data-slot="composer-controls"
+              data-slot="draft-controls"
               placement="top start"
               {...stylex.props(styles.group, styles.controls)}
             >
@@ -201,5 +213,5 @@ function Box({
 export const DraftBox = Object.assign(Box, { Input: DraftInput });
 
 export function closestDraftBox(element: Element): HTMLElement | null {
-  return element.closest<HTMLElement>('[data-slot="composer-root"]');
+  return element.closest<HTMLElement>('[data-slot="draft-box"]');
 }

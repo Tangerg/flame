@@ -26,7 +26,7 @@ import {
   Notice,
   useFocusReturn,
 } from "@flame/ui";
-import { workspaceLabels } from "@flame/ui/workspace-labels";
+import { distinctPathSuffixes } from "@flame/ui/distinct-names";
 import {
   isErrorType,
   type TaskTree,
@@ -267,7 +267,7 @@ function TaskWorktreePane({
 
   const sources = known?.result.sources ?? [];
   const pathOf = ({ root }: Workspace) => root.hostPath ?? root.label;
-  const labels = workspaceLabels(sources.map(pathOf));
+  const labels = distinctPathSuffixes(sources.map(pathOf));
   const labelOf = (value: Workspace) => labels.get(pathOf(value)) ?? value.name;
   const others = sources.filter(({ id }) => id !== home?.id);
   const scopes: ScopeOption[] = others.length

@@ -26,7 +26,7 @@ import { Skeleton, SkeletonGroup, SkeletonList } from "../basic/skeleton";
 import { StatusDot } from "../basic/status-dot";
 import type { Tone } from "../tone";
 import { toneInk } from "../tone-ink";
-import { color, layout, weight } from "../tokens.stylex";
+import { layout } from "../tokens.stylex";
 import { Tree } from "../basic/tree";
 import { vocab } from "../vocabulary";
 
@@ -196,14 +196,9 @@ function FileLabel({ entry }: { entry: FileTreeEntry }) {
   const cut = dot > 0 && dot < name.length - 1 ? dot : name.length;
   return (
     <bdi {...stylex.props(styles.name)}>
-      <span data-file-path-part="" {...stylex.props(vocab.truncate)}>
-        {name.slice(0, cut)}
-      </span>
+      <span {...stylex.props(vocab.truncate)}>{name.slice(0, cut)}</span>
       {cut < name.length && (
-        <span
-          data-file-path-part=""
-          {...stylex.props(styles.extension, vocab.truncate)}
-        >
+        <span {...stylex.props(styles.extension, vocab.truncate)}>
           {name.slice(cut)}
         </span>
       )}
@@ -375,7 +370,6 @@ export function FileTree({
           </div>
         )}
         <ContextMenu.Trigger
-          {...stylex.props(styles.pane)}
           onOpenForTarget={(target, trigger) => {
             const row = target.closest<HTMLElement>("[data-file-path]");
             if (!row?.dataset.filePath || !trigger.contains(row)) {
@@ -385,37 +379,39 @@ export function FileTree({
             return true;
           }}
         >
-          <Tree
-            ref={tree}
-            label={labels.title}
-            locale={locale}
-            expanded={expanded}
-            onExpandedChange={onExpandedChange}
-            reveal={
-              // A file outside the workspace has no row here.
-              currentPath && !currentPath.startsWith("/")
-                ? { id: currentPath, within: foldersAbove(currentPath) }
-                : undefined
-            }
-            empty={
-              !directory.failure &&
-              !directory.more?.manual &&
-              (directory.entries && !directory.more ? (
-                <p role="status">{labels.empty}</p>
-              ) : (
-                <SkeletonList
-                  variant="compact"
-                  count={6}
-                  label={labels.loading}
-                />
-              ))
-            }
-          >
-            <Items directory={directory} />
-            {directory.entries && <DirectoryLoader directory={directory} />}
-          </Tree>
-          <div {...stylex.props(styles.statuses)}>
-            <DirectoryFeedback directory={directory} focusTarget={tree} />
+          <div {...stylex.props(styles.pane)}>
+            <Tree
+              ref={tree}
+              label={labels.title}
+              locale={locale}
+              expanded={expanded}
+              onExpandedChange={onExpandedChange}
+              reveal={
+                // A file outside of these folders has no row here.
+                currentPath && !currentPath.startsWith("/")
+                  ? { id: currentPath, within: foldersAbove(currentPath) }
+                  : undefined
+              }
+              empty={
+                !directory.failure &&
+                !directory.more?.manual &&
+                (directory.entries && !directory.more ? (
+                  <p role="status">{labels.empty}</p>
+                ) : (
+                  <SkeletonList
+                    variant="compact"
+                    count={6}
+                    label={labels.loading}
+                  />
+                ))
+              }
+            >
+              <Items directory={directory} />
+              {directory.entries && <DirectoryLoader directory={directory} />}
+            </Tree>
+            <div {...stylex.props(styles.statuses)}>
+              <DirectoryFeedback directory={directory} focusTarget={tree} />
+            </div>
           </div>
         </ContextMenu.Trigger>
         <ContextMenu.Popover aria-label={menuPath}>

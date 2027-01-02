@@ -1,5 +1,5 @@
 import type { ToolID } from "@flame/runtime-client/wire";
-import { useInstalledPlugins } from "@/features/plugins/context";
+import { useInstalledPlugins } from "@/features/plugins/application/installedPluginsContext";
 import { labelIn } from "@/features/plugins/ui/pluginPresentation";
 import { useLocale } from "@/lib/i18n/index";
 

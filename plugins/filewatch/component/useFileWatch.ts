@@ -20,8 +20,8 @@ import {
 } from "../package/io.github.tangerg.flame/contracts/methods.generated";
 import { METHODS } from "./methods";
 
-export type Settings = MethodOutputs[typeof METHODS.get];
-export type Status = MethodOutputs[typeof METHODS.status];
+type Settings = MethodOutputs[typeof METHODS.get];
+type Status = MethodOutputs[typeof METHODS.status];
 export type Observation = MethodOutputs[typeof METHODS.events][number];
 export type Trigger = NonNullable<
   MethodInputs[typeof METHODS.configure]["trigger"]

@@ -11,22 +11,23 @@ import { useContentVisible } from "../content-visibility";
 import {
   availableFocusTarget,
   caretToEnd,
+  takeFreeFocus,
   useDialogButtonFocus,
 } from "../focus";
 import {
-  FORM_FIELD_CONTROL,
+  firstFieldControl,
   refusedControl,
   submitFromAnywhere,
 } from "../basic/form-attempt";
-import { Modal, type ModalContainerProps } from "../basic/modal";
-import { color, space, type } from "../tokens.stylex";
+import { Modal } from "../basic/modal";
+import type { OverlayFocus } from "../basic/overlay";
+import { space } from "../tokens.stylex";
 
 const styles = stylex.create({
   form: { display: "contents" },
-  header: { gap: space.s1 },
-  description: { margin: 0, color: color.muted },
-  body: { marginBlockStart: space.s4, color: color.foreground },
-  secondary: { "--ghost-hang": 1, marginInlineEnd: "auto" },
+  body: { marginBlockStart: space.s4 },
+  footer: { "--ghost-hang": 1 },
+  secondary: { marginInlineEnd: "auto" },
   actions: {
     display: "flex",
     flexWrap: "wrap",
@@ -38,6 +39,7 @@ const styles = stylex.create({
 
 export interface FormDialogProps {
   open: boolean;
+  /** Waits while its place is hidden, and then goes on where it was. */
   resumeOnShow?: boolean;
   title: ReactNode;
   description?: ReactNode;
@@ -64,8 +66,8 @@ export interface FormDialogProps {
   /** Keeps it from being submitted, not from being left. */
   disabled?: boolean;
   /** Focus starts in the first field otherwise. */
-  initialFocus?: ModalContainerProps["initialFocus"];
-  finalFocus?: ModalContainerProps["finalFocus"];
+  initialFocus?: OverlayFocus;
+  finalFocus?: OverlayFocus;
   onSubmit(): void;
   onClose(): void;
   onOpenChangeComplete?(open: boolean): void;
@@ -95,8 +97,7 @@ export function FormDialog({
   onClose,
   onOpenChangeComplete,
 }: FormDialogProps) {
-  const visible = useContentVisible();
-  const suspended = resumeOnShow && !visible;
+  const isVisible = useContentVisible();
   const body = useRef<HTMLDivElement>(null);
   const editing = useRef<HTMLElement | null>(null);
   const [attempts, setAttempts] = useState(0);
@@ -105,16 +106,7 @@ export function FormDialog({
   const isRunning = isPending || secondaryAction?.isPending === true;
   const { cancel, confirm } = useDialogButtonFocus(disabled && !isRunning);
   const restoreFocus = useEffectEvent(() => {
-    const page = body.current?.ownerDocument;
-    if (
-      open &&
-      !suspended &&
-      page &&
-      page.activeElement === page.body &&
-      availableFocusTarget(cancel.current)
-    ) {
-      cancel.current.focus({ preventScroll: true });
-    }
+    if (open && isVisible) takeFreeFocus(cancel.current);
   });
   useLayoutEffect(() => {
     if (attempts === answered.current || isRunning) return;
@@ -127,7 +119,7 @@ export function FormDialog({
     }
     // An attempt that still keeps the form disabled has its answer ahead.
     if (refused || !disabled) answered.current = attempts;
-  }, [attempts, isRunning, disabled, open, suspended]);
+  }, [attempts, isRunning, disabled, open, isVisible]);
 
   // An external store can settle the command before its reply replaces the fields.
   useLayoutEffect(() => {
@@ -151,7 +143,7 @@ export function FormDialog({
     ) {
       return last;
     }
-    const field = body.current?.querySelector<HTMLElement>(FORM_FIELD_CONTROL);
+    const field = firstFieldControl(body.current);
     if (field instanceof HTMLInputElement) field.select();
     if (field instanceof HTMLTextAreaElement) {
       // Start a long document in the same place as its preview.
@@ -167,24 +159,21 @@ export function FormDialog({
 
   return (
     <Modal
-      open={open && !suspended}
-      onOpenChange={(next, details) => {
-        if (next || (resumeOnShow && details.reason === "imperative-action")) {
-          return;
-        }
-        onClose();
+      open={open}
+      resumeOnShow={resumeOnShow}
+      onOpenChange={(next) => {
+        if (!next) onClose();
       }}
       onOpenChangeComplete={onOpenChangeComplete}
     >
       <Modal.Backdrop
-        keepMounted={resumeOnShow && open}
         isDismissable={false}
         isKeyboardDismissDisabled={isPending}
       >
         <Modal.Container
           size={size}
           initialFocus={initialFocus ?? firstField}
-          finalFocus={suspended ? undefined : finalFocus}
+          finalFocus={finalFocus}
         >
           <Modal.Dialog>
             <form
@@ -198,13 +187,10 @@ export function FormDialog({
               }}
               {...stylex.props(styles.form)}
             >
-              <Modal.Header {...stylex.props(styles.header)}>
+              <Modal.Header>
                 <Modal.Heading>{title}</Modal.Heading>
                 {(invalidated || description) && (
-                  <Modal.Description
-                    aria-live="polite"
-                    {...stylex.props(styles.description, type.uiMd)}
-                  >
+                  <Modal.Description aria-live="polite">
                     {invalidated || description}
                   </Modal.Description>
                 )}
@@ -221,7 +207,7 @@ export function FormDialog({
                 {!invalidated && feedback}
                 {children}
               </Modal.Body>
-              <Modal.Footer>
+              <Modal.Footer {...stylex.props(styles.footer)}>
                 {secondaryAction && (
                   <Button
                     variant="ghost"

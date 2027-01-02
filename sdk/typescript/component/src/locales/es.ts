@@ -20,7 +20,7 @@ export const es: Record<string, string> = {
   "common.outOfDate":
     "No se pudo actualizar. Lo que ves puede estar desactualizado.",
   "common.kept.read":
-    "No se pueden leer los borradores de este dispositivo. Vuelve a intentarlo antes de editar.",
+    "No se puede leer lo guardado en este dispositivo. Vuelve a intentarlo antes de editar.",
   "common.kept.write":
     "Los cambios solo se conservan en esta vista. Vuelve a intentarlo antes de cerrarla.",
   "common.kept.clear":
@@ -54,7 +54,7 @@ export const es: Record<string, string> = {
   "common.file.drop": "Suelta un archivo aquí",
   "common.file.unavailable": "No disponible",
   "common.file.single": "Suelta un solo archivo a la vez.",
-  "common.file.unsupported": "Aquí no se admite este tipo de archivo.",
+  "common.file.unsupported": "Este tipo de archivo no es compatible.",
   "common.removeFile": "Quitar archivo",
   "common.page": "Página {{page}}",
   "common.previousPage": "Página anterior",

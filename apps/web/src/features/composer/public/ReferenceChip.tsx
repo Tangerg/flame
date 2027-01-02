@@ -1,15 +1,15 @@
 import type { ReactElement } from "react";
 import { AttachmentChip, type AttachmentChipProps } from "@flame/ui";
 import {
+  readCodeReference,
   readReferenceSource,
   readInstalledViewReference,
   type InstalledViewTarget,
 } from "@flame/component-sdk/view-reference";
-import { iconGlyph } from "@/ui/icons/index";
+import { iconGlyph, fileIconName, type IconName } from "@/ui/icons/index";
 import { useOpenReferenceSource } from "@/features/workspace/public/useOpenReferenceSource";
 import { useWorkspaceViews, type WorkspaceViewSpec } from "@/features/workspace/public/views";
 import { readFileReference, type FileReference } from "@/features/workspace/public/fileReference";
-import { fileIconName, type IconName } from "@/ui/index";
 import { useT } from "@/lib/i18n/index";
 import { readTranscriptSource, type TranscriptSource } from "@/ui/agent/transcript-source";
 
@@ -46,12 +46,10 @@ interface Quote {
   code?: boolean;
 }
 
-const FENCED = /^(?:`([^`\n]+)`\n)?(`{3,})\n([\s\S]*)\n\2$/u;
-
 /** A quote without the marks that tell a model what it is. */
 function readQuote(text: string, fromView: boolean): Quote {
-  const fenced = FENCED.exec(text);
-  if (fenced) return { origin: fenced[1], text: fenced[3]!, code: true };
+  const marked = readCodeReference(text);
+  if (marked) return { ...marked, code: true };
   const end = fromView ? text.indexOf("\n\n") : -1;
   const lines = (end === -1 ? text : text.slice(0, end)).split("\n");
   if (lines.every((line) => line.startsWith(">"))) {

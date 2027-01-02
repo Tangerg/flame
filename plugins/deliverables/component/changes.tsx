@@ -258,7 +258,7 @@ function cellText(cell: SheetCellView | undefined): string {
   return shown ? `${cell.input.value} = ${shown}` : cell.input.value;
 }
 
-export type CellTarget = { sheet: string; ref: string };
+type CellTarget = { sheet: string; ref: string };
 
 export function SheetChanges({
   before,

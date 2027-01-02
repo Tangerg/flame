@@ -11,12 +11,13 @@ import type {
 import { definePlugin, type ContributionScope } from "@/extensions/definePlugin";
 import { loadPluginsForTest } from "@/test/kernel";
 import { DATA_PROVIDER } from "@/extensions/dataProvider";
+import { dataKey } from "@/extensions/dataQuery";
 import { queryClient } from "@/lib/queryClient";
 import { RuntimeConnectionGeneration, RuntimeProcess } from "@/features/connection/public/services";
 import { ComponentModules } from "@/features/plugins/adapters/componentModules";
 import { ComponentCompositions } from "@/features/plugins/ui/ComponentCompositions";
 import { RenderingComponent } from "@/features/plugins/ui/InstalledComponent";
-import { PACKAGES_KEY } from "@/features/plugins/adapters/packages";
+import { PACKAGES_KEY } from "@/features/plugins/application/packages";
 import { COMPOSITION_SAMPLES } from "./compositionFixtureStates";
 import { createCompositionTransport } from "./compositionTransport";
 import { VISUAL_RUNTIME_PROCESS } from "./agentFixtureFacts";
@@ -97,7 +98,7 @@ export async function createCompositionFixture(
       },
     }),
   );
-  queryClient.setQueryData([PACKAGES_KEY], rows);
+  queryClient.setQueryData(dataKey(PACKAGES_KEY), rows);
   const process = new RuntimeProcess(
     "composition-lab",
     VISUAL_RUNTIME_PROCESS.storeNamespace,

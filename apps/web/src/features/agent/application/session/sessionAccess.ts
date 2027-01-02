@@ -23,9 +23,9 @@ import type { SessionPlace } from "./sessionPlace";
 
 export type HistoryRefresh = "retain" | "invalidate";
 export type { AgentSessionLifecycle };
-export type SessionSelectionOutcome = "opened" | "missing" | "superseded";
+type SessionSelectionOutcome = "opened" | "missing" | "superseded";
 
-export interface AgentDraftOpening {
+interface AgentDraftOpening {
   /** Binds the Session while the draft stays on the page. */
   prepare(sessionId: string): void;
   /** Turns the page from the draft to its Session. False once the reader has left the draft. */
@@ -85,14 +85,14 @@ export type SynchronizeSessionAction = (
 ) => Promise<boolean>;
 
 /** A message sent again names the row it was drawn in, and stays there. */
-export type SendAgentInputAction = (
+type SendAgentInputAction = (
   input: DraftPart[],
   rowKey?: string,
 ) => Promise<AgentInputSettlement> | null;
 
-export type RetryOpeningAction = (command: AgentOpeningCommand) => Promise<RunAdmission> | null;
+type RetryOpeningAction = (command: AgentOpeningCommand) => Promise<RunAdmission> | null;
 
-export type RespondAction = (
+type RespondAction = (
   request: RespondRunRequest,
   onSettled?: () => void,
   onStartError?: () => void,
@@ -115,7 +115,7 @@ export interface AgentSessionViewEntry {
   openingCommands: readonly AgentOpeningCommand[];
 }
 
-export type SessionContent = "loading" | "empty" | "present";
+type SessionContent = "loading" | "empty" | "present";
 
 export function sessionContent(entry: AgentSessionViewEntry | undefined): SessionContent {
   if (!entry?.view.session) return "loading";

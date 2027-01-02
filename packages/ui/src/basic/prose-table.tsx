@@ -69,6 +69,11 @@ export function ProseCell({ numeric, ...props }: ProseCellProps<"td">) {
   );
 }
 
+/** Whether a cell holds a value. */
+export function isNumericCell(cell: Element): boolean {
+  return cell.hasAttribute("data-numeric");
+}
+
 /** Names a column of a `ProseTable`, or a row with `scope="row"`. */
 export function ProseHeaderCell({ numeric, ...props }: ProseCellProps<"th">) {
   const text = visibleText(props.children).trim();

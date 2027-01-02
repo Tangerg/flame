@@ -12,7 +12,7 @@ import { DATA_PROVIDER, requiredParams } from "@/extensions/dataProvider";
 import { ComponentCompositions } from "@/features/plugins/ui/ComponentCompositions";
 import { PACKAGE_ID_PREFIX } from "@flame/component-sdk/view-reference";
 import type { WorkbenchContext } from "@flame/component-sdk";
-import { replaceCachedRead } from "@/lib/queryClient";
+import { refreshData } from "@/extensions/dataQuery";
 import { settleBeforeAbort } from "@/lib/asyncOwnership";
 import { failureMessage } from "@/lib/diagnostics";
 import { retainThemeSelection } from "@/features/theme/public/appearance";
@@ -20,8 +20,8 @@ import { reportPluginError } from "@/extensions/errors";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { createLocaleReconciler } from "@/features/i18n/public/locales";
 import type { RuntimeProcess, RuntimeStream } from "@/features/connection/public/services";
-import { TrackedCommands } from "@/features/plugins/adapters/trackedCommands";
-import { PendingPluginCommands } from "@/features/plugins/adapters/pendingPluginCommands";
+import { TrackedCommands } from "@/features/plugins/application/trackedCommands";
+import { PendingPluginCommands } from "@/features/plugins/application/pendingPluginCommands";
 import {
   type InstalledPackage,
   BACKENDS_KEY,
@@ -38,7 +38,7 @@ import {
   PROVIDERS_KEY,
   RELEASE_KEY,
   REQUIREMENTS_KEY,
-} from "@/features/plugins/adapters/packages";
+} from "@/features/plugins/application/packages";
 import { contributeComponent, contributeThemes, localeSources } from "./contributionKinds";
 
 interface PackageHost {
@@ -186,7 +186,7 @@ export function registerPackageContributions(
   const requestPresentation = () => {
     if (signal.aborted) return;
     pending.resolve();
-    void replaceCachedRead({ queryKey: [PACKAGES_KEY] });
+    void refreshData(PACKAGES_KEY);
   };
   const withdrawn = new Set<string>();
   signal.addEventListener(
@@ -279,11 +279,13 @@ export function registerPackageContributions(
   });
   scope.add(DATA_PROVIDER, {
     key: BACKENDS_KEY,
+    follows: ["backends"],
     fetcher: (_params?: unknown, caller?: AbortSignal) =>
       track((owned) => client.backends.list({}, owned).autoPagingToArray(), caller),
   });
   scope.add(DATA_PROVIDER, {
     key: PROVIDERS_KEY,
+    follows: ["bindings"],
     fetcher: (_params?: unknown, caller?: AbortSignal) =>
       track((owned) => client.bindings.roles({}, owned).autoPagingToArray(), caller),
   });
@@ -298,6 +300,7 @@ export function registerPackageContributions(
   });
   scope.add(DATA_PROVIDER, {
     key: REQUIREMENTS_KEY,
+    follows: ["bindings"],
     fetcher: (params?: unknown, caller?: AbortSignal) => {
       const owner = requiredParams<Source>(REQUIREMENTS_KEY, params);
       return track(async (owned) => {
@@ -312,12 +315,6 @@ export function registerPackageContributions(
 
   lifetime.defer(
     process.followCatalogs((topics) => {
-      if (topics.includes("bindings")) {
-        for (const key of [PROVIDERS_KEY, REQUIREMENTS_KEY]) {
-          void replaceCachedRead({ queryKey: [key] });
-        }
-      }
-      if (topics.includes("backends")) void replaceCachedRead({ queryKey: [BACKENDS_KEY] });
       if (topics.includes("plugins")) requestRefresh();
     }),
   );

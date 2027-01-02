@@ -46,7 +46,7 @@ function Acceptance() {
         <Button onClick={() => growDialog((value) => !value)} variant="ghost">
           Grow dialog content
         </Button>
-        <Button onClick={() => setOpen(true)} variant="ghost">
+        <Button onClick={() => setOpen(true)} variant="ghost" aria-haspopup="dialog">
           Open native dialog
         </Button>
       </nav>

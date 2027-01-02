@@ -1,7 +1,7 @@
 import { ChevronDown } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import type { ComponentProps, ReactNode } from "react";
-import { composeClassName } from "../class-name";
+import { clsx } from "clsx";
 import { Icon } from "./font-scale";
 import { color, fontSize, motion, space } from "../tokens.stylex";
 import { Tooltip } from "./tooltip";
@@ -63,10 +63,7 @@ export function ToolButton({
   return (
     <Tooltip.Button
       {...props}
-      className={composeClassName(
-        stylex.props(styles.button).className,
-        className,
-      )}
+      className={clsx(stylex.props(styles.button).className, className)}
       aria-label={name}
       hint={hint ?? (popup ? value : actionLabel)}
       variant="ghost"

@@ -71,6 +71,8 @@ function read(text: string, lang: string, grammarState?: GrammarState) {
     theme: theme.name!,
     grammarState,
     tokenizeMaxLineLength: LONGEST_LINE,
+    // With a limit, a busy computer stops within a line and gives its rest one color.
+    tokenizeTimeLimit: 0,
   });
   return { lines: tokens.map(partsOf), state };
 }

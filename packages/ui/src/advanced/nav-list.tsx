@@ -7,48 +7,44 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { availableFocusTarget, useFocusExit } from "../focus";
-import { NavRow, type NavRowProps } from "../basic/nav-row";
+import { availableFocusTarget, takeFreeFocus, useFocusExit } from "../focus";
+import { closestHoverTrack } from "../basic/item-highlight";
+import { NavRow, navRowsIn, type NavRowProps } from "../basic/nav-row";
+import { focusRegion, recordList, reveal } from "../basic/record-focus";
 import { themeTransition } from "../theme-motion";
 import { vocab } from "../vocabulary";
 
 const styles = stylex.create({ item: { minWidth: 0, userSelect: "none" } });
 
-const ROW = '[data-slot="nav-row"]';
 function findRow(scope: HTMLElement, id: string) {
-  const rows = scope.querySelectorAll<HTMLButtonElement>(
-    `[data-nav-id="${CSS.escape(id)}"] ${ROW}`,
-  );
-  return [...rows].find(availableFocusTarget);
+  const items = scope.querySelectorAll(`[data-nav-id="${CSS.escape(id)}"]`);
+  return [...items].flatMap(navRowsIn).find(availableFocusTarget);
 }
 
+/** The focus of an item that goes moves to its new place or its neighbor. */
 function followItem(item: HTMLDivElement | null) {
   if (!item) return;
-  const page = item.ownerDocument;
-  const scope =
-    item.closest<HTMLElement>('[data-slot="hover-track"]') ??
-    item.parentElement;
+  const scope = closestHoverTrack(item) ?? item.parentElement;
   return () => {
     const id = item.dataset.navId;
     if (
       !id ||
       !scope ||
-      (!item.contains(page.activeElement) && !item.hasAttribute("data-engaged"))
+      (!item.contains(item.ownerDocument.activeElement) &&
+        !item.hasAttribute("data-engaged"))
     ) {
       return;
     }
     const neighbor = item.nextElementSibling ?? item.previousElementSibling;
+    const region = focusRegion(scope);
     requestAnimationFrame(() => {
-      if (
-        item.isConnected ||
-        !scope.isConnected ||
-        page.activeElement !== page.body
-      ) {
-        return;
+      if (item.isConnected) return;
+      const next = findRow(scope, id) ?? (neighbor && navRowsIn(neighbor)[0]);
+      if (next && takeFreeFocus(next)) {
+        reveal(next);
+      } else {
+        takeFreeFocus(region);
       }
-      const next =
-        findRow(scope, id) ?? neighbor?.querySelector<HTMLButtonElement>(ROW);
-      if (availableFocusTarget(next)) next.focus();
     });
   };
 }
@@ -74,7 +70,7 @@ export function NavList<Item extends { id: string }>({
 }: NavListProps<Item>) {
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
-  const reveal = useRef<string[]>([]);
+  const awaited = useRef<string[]>([]);
   const [expanded, setExpanded] = useState(false);
   const [engaged, setEngaged] = useState<string>();
   const extras = items.slice(initial).filter((item) => item.id !== currentId);
@@ -87,24 +83,28 @@ export function NavList<Item extends { id: string }>({
   const order = JSON.stringify(shown.map((item) => item.id));
   useLayoutEffect(() => {
     if (!list.current) return;
-    for (const id of reveal.current) {
+    for (const id of awaited.current) {
       const next = findRow(list.current, id);
       if (next) {
         next.focus();
         break;
       }
     }
-    reveal.current = [];
+    awaited.current = [];
   }, [expanded]);
   const toggleExit = useFocusExit(() => {
-    const rows = list.current?.querySelectorAll<HTMLButtonElement>(ROW);
-    if (rows) {
-      [...rows].findLast(availableFocusTarget)?.focus({ preventScroll: true });
-    }
+    const rows = list.current ? navRowsIn(list.current) : [];
+    rows.findLast(availableFocusTarget)?.focus({ preventScroll: true });
   });
   return (
     <div {...stylex.props(vocab.column)}>
-      <div id={id} ref={list} role="list" {...stylex.props(vocab.column)}>
+      <div
+        id={id}
+        ref={list}
+        role="list"
+        {...recordList}
+        {...stylex.props(vocab.column)}
+      >
         <AnimatePresence initial={false}>
           {shown.map((item) => (
             <motion.div
@@ -135,7 +135,7 @@ export function NavList<Item extends { id: string }>({
           aria-controls={id}
           expanded={expanded}
           onClick={() => {
-            if (!expanded) reveal.current = extras.map((item) => item.id);
+            if (!expanded) awaited.current = extras.map((item) => item.id);
             setExpanded(!expanded);
           }}
         >

@@ -1,4 +1,4 @@
-import { installationTarget, operationBinding } from "@/features/plugins/adapters/packages";
+import { installationTarget, operationBinding } from "@/features/plugins/application/packages";
 import { describe, expect, it } from "vitest";
 import {
   createFlameClient,

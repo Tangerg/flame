@@ -278,7 +278,6 @@ export function BlockEditor({
           <div
             ref={recover}
             key={typeof key + key}
-            data-block={key}
             role="listitem"
             {...stylex.props(styles.row, active && styles.active)}
           >
@@ -306,8 +305,7 @@ export function BlockEditor({
               />
             ) : (
               <ButtonPrimitive
-                nativeButton={false}
-                render={<div />}
+                as="div"
                 data-slot="block-trigger"
                 ref={index === tabStop ? current : undefined}
                 tabIndex={index === tabStop ? 0 : -1}

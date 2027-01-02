@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { Button, Icon, Tooltip } from "@flame/ui";
-import { color, face, motion, space, surface, type } from "@flame/ui/tokens.stylex";
+import { color, face, motion, shadow, space, surface, type } from "@flame/ui/tokens.stylex";
 import { Refresh } from "@flame/icons/react";
 import { lazy, Suspense, useState, type ComponentType, type SyntheticEvent } from "react";
 import { ErrorBoundary } from "react-error-boundary";
@@ -57,7 +57,7 @@ const styles = stylex.create({
     paddingInline: space.s12,
     borderRadius: 20,
     backgroundColor: surface.canvas,
-    boxShadow: "var(--surface-shadow)",
+    boxShadow: shadow.card,
     "--replay": { default: 0, ":hover": 1, ":focus-within": 1 },
   },
   replay: {

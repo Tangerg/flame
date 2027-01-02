@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { useContentVisible } from "../content-visibility";
-import { draftPlace } from "./draft.stylex";
+import { draftEditor, draftPlace } from "./draft.stylex";
 import { color, motion } from "../tokens.stylex";
 
 const styles = stylex.create({
@@ -92,7 +92,7 @@ export function DraftFrame({
     };
   }, [editor, visible]);
   return (
-    <div ref={frame} data-slot="draft-frame" {...stylex.props(styles.frame)}>
+    <div ref={frame} {...stylex.props(styles.frame, draftEditor)}>
       {children}
     </div>
   );

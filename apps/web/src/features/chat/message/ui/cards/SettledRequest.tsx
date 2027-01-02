@@ -87,7 +87,6 @@ function SettledPlan({ plan, resolution }: Extract<QuestionBody, { type: "planRe
           resting
           items={plan.steps}
           statusLabel={(status) => t(`taskOverview.step.${status}`)}
-          {...stylex.props(typeStep.uiMd)}
         />
         {resolution?.reason && <Answer>{resolution.reason}</Answer>}
       </div>
@@ -96,9 +95,5 @@ function SettledPlan({ plan, resolution }: Extract<QuestionBody, { type: "planRe
 }
 
 function Answer({ children }: { children: ReactNode }) {
-  return (
-    <div data-settled-answer="" {...stylex.props(styles.answer, typeStep.uiSm)}>
-      {children}
-    </div>
-  );
+  return <div {...stylex.props(styles.answer, typeStep.uiSm)}>{children}</div>;
 }

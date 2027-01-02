@@ -4,6 +4,7 @@ import {
   isErrorType,
   type Translate,
   type WorkbenchContext,
+  providerDisplayName,
 } from "@flame/component-sdk";
 import type { Provider } from "@flame/runtime-client/wire";
 import {
@@ -13,7 +14,6 @@ import {
   SecretField,
   type FormDialogProps,
 } from "@flame/ui";
-import { providerDisplayName } from "@flame/ui/provider-labels";
 import { ProviderEdit, type ProviderFields } from "./edit";
 import { CommandFeedback } from "./feedback";
 import { isHeld, type ProviderSettings } from "./settings";

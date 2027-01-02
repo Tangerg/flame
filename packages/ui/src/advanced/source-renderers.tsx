@@ -90,6 +90,11 @@ export interface ReviewReader {
   reveal(path: string, lines?: DiffLineRange): void;
   /** Goes to where a file starts at once, unless that is in view. */
   showStart(path: string): void;
+  /**
+   * Brings a part that has just been drawn into view, as soon as there is room
+   * for it. It scrolls no further than that takes.
+   */
+  show(part: HTMLElement): void;
   focus(): void;
   /** Opens a search of the text in the review. */
   find?(): void;
@@ -146,6 +151,7 @@ function PlainReviewSource({
   useImperativeHandle(ref, () => ({
     reveal,
     showStart: reveal,
+    show: (part) => part.scrollIntoView({ block: "nearest" }),
     focus: () => region.current?.focus({ preventScroll: true }),
     position: () => undefined,
   }));

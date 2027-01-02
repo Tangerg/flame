@@ -1,6 +1,5 @@
-import { iconGlyph } from "@/ui/icons/index";
+import { iconGlyph, Icon } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
-import { Icon } from "@/ui/index";
 import { FolderName, NavRow, type NavRowProps } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import type { WorkFolder, WorkSignal } from "@/features/navigation/public/workIndex";

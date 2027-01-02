@@ -4,7 +4,7 @@ import { useRuntimeAway } from "@/features/connection/public/serviceStatus";
 import { useT } from "@/lib/i18n";
 import { notCopied } from "@/ui/atoms/excerpt";
 import { iconGlyph } from "@/ui/icons/index";
-import { Elapsed } from "@/ui/index";
+import { Elapsed } from "@/ui/atoms/index";
 
 const styles = stylex.create({
   line: { pointerEvents: "none" },

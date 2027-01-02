@@ -42,13 +42,13 @@ export type ComposerPersistenceState =
   | { status: "failed"; operation: "read"; cause: unknown }
   | { status: "recovery-required"; cause: unknown };
 
-export interface ComposerImageIntake {
+interface ComposerImageIntake {
   current(): boolean;
   addFiles(files: File[]): void;
 }
 
 /** References their author keeps current. Each waits in a draft until it is sent or taken out. */
-export interface HeldReferences {
+interface HeldReferences {
   /** Adds to the draft that was current when captured. False once another draft has replaced it. */
   put(reference: ComposerDraftReference): boolean;
   remove(id: string): void;
@@ -130,6 +130,7 @@ export interface ComposerStatePort {
    * captured and reports false once another draft has replaced it.
    */
   captureAddReference(): (reference: ComposerReference) => boolean;
+  captureAddImage(): (file: File) => boolean;
   captureHeldReferences(): HeldReferences;
   useAttachments(side: "beforeEditor" | "afterEditor"): readonly ComposerAttachment[];
   hasInput(): boolean;
@@ -140,7 +141,6 @@ export interface ComposerStatePort {
   useAttachmentsReady(): boolean;
   useReadingImages(): boolean;
   useAddImageFiles(): (files: File[]) => void;
-  captureImageIntake(): ComposerImageIntake;
   useImageIntake(): ComposerImageIntake;
   useRemoveAttachment(): (id: string) => void;
   recallPreviousHistory(): boolean;

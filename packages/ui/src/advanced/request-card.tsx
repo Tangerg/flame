@@ -16,10 +16,10 @@ import { DecisionBar } from "./decision-bar";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { WholeCodeContext } from "../code-actions";
 import { RAISED_SURFACE } from "../control-surface";
-import { availableFocusTarget, isConcealed } from "../focus";
+import { availableFocusTarget, isConcealed, takeFreeFocus } from "../focus";
 import { Icon } from "../basic/font-scale";
 import { useHeadingTag } from "../heading-level";
-import { isImeKey } from "../keyboard";
+import { takeEscape } from "../keyboard";
 import { StepButton } from "./page-stepper";
 import { ScrollFrame } from "../basic/scroll-frame";
 import { useSharedRef } from "../shared-ref";
@@ -74,7 +74,7 @@ const styles = stylex.create({
   note: { flexShrink: 0, color: color.muted, fontWeight: weight.regular },
   toggle: {
     cursor: "var(--cursor-interactive)",
-    borderRadius: radius.composer,
+    borderRadius: radius.draft,
     "--request-caret": { default: color.muted, ":hover": color.foreground },
   },
   folded: {
@@ -92,7 +92,7 @@ const styles = stylex.create({
     transitionDuration: motion.med,
     transitionTimingFunction: motion.easeOut,
   },
-  // The card stands on the composer, so it opens upwards.
+  // The card stands on the draft, so it opens upwards.
   raises: { rotate: "180deg" },
   panel: {
     display: "grid",
@@ -134,7 +134,7 @@ const styles = stylex.create({
     paddingBlock: `${space.s2} ${space.s1}`,
   },
   footer: {
-    // Its last button stands over the composer's.
+    // Its last button stands over the draft's.
     paddingInline: `${space.s4} ${space.s2}`,
     paddingBlock: space.s2,
     marginBlockStart: "auto",
@@ -217,6 +217,7 @@ export function RequestCard({
   const card = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const subject = useRef<HTMLDivElement>(null);
   const editing = useRef<HTMLElement | null>(null);
   const [isFolded, setFolded] = useState(false);
   const [opening, setOpening] = useState<{ origin: Element | null }>();
@@ -272,7 +273,7 @@ export function RequestCard({
         field.focus();
         return;
       }
-      region.querySelector("[data-reading-scroll]")?.scrollTo({ top: 0 });
+      subject.current?.scrollTo({ top: 0 });
       const target =
         region.querySelector<HTMLElement>(
           '[aria-checked="true"]:not(:disabled)',
@@ -295,10 +296,7 @@ export function RequestCard({
 
   // The step that had the focus can go while the card stays.
   useLayoutEffect(() => {
-    const node = card.current;
-    if (!node || !hasFocus.current) return;
-    const { activeElement, body } = node.ownerDocument;
-    if (activeElement === body) node.focus({ preventScroll: true });
+    if (hasFocus.current) takeFreeFocus(card.current);
   });
 
   const escape = isFoldable ? (isOpen ? fold : undefined) : onEscape;
@@ -325,18 +323,7 @@ export function RequestCard({
         if (!currentTarget.contains(relatedTarget)) hasFocus.current = false;
       }}
       onKeyDown={(event) => {
-        if (
-          !escape ||
-          event.key !== "Escape" ||
-          event.defaultPrevented ||
-          isImeKey(event.nativeEvent) ||
-          !event.currentTarget.contains(event.target as Node)
-        ) {
-          return;
-        }
-        event.preventDefault();
-        event.stopPropagation();
-        if (!event.repeat) escape();
+        if (escape && takeEscape(event)) escape();
       }}
       {...stylex.props(RAISED_SURFACE.face, styles.card, type.uiMd)}
     >
@@ -400,6 +387,7 @@ export function RequestCard({
             )}
             {children && (
               <ScrollFrame
+                ref={subject}
                 contentElement={<div {...stylex.props(styles.subject)} />}
                 {...stylex.props(styles.scroller)}
               >

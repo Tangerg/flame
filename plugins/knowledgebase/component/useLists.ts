@@ -3,7 +3,7 @@ import {
   useRuntimeSnapshot,
   type WorkbenchContext,
 } from "@flame/component-sdk";
-import { distinctIdPrefixes } from "@flame/ui/workspace-labels";
+import { distinctIdPrefixes } from "@flame/ui/distinct-names";
 import type { Material, Operations } from "./operations";
 
 /** Everything the project keeps. A change of a material also changes what cites it. */

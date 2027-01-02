@@ -35,8 +35,7 @@ export function FileReference({
   return (
     <ButtonPrimitive
       {...props}
-      render={<span />}
-      nativeButton={false}
+      as="span"
       data-slot="file-reference"
       data-authored={label === undefined ? "" : undefined}
       onClick={(event) => {

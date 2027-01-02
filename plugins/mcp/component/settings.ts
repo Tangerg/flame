@@ -34,7 +34,7 @@ type Command =
       readonly checking?: boolean;
     };
 type ActiveCommand = Command & { readonly batch: CommandBatch };
-export type Feedback =
+type Feedback =
   | { kind: "error"; error: unknown }
   | { kind: "tested"; status: MCPStatus }
   /** Only the saved server has the stored values that the test needs. */

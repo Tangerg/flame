@@ -17,13 +17,15 @@ export interface FilterMenuProps {
 function FilterMenuRoot({ label, isActive, children }: FilterMenuProps) {
   return (
     <Dropdown>
-      <Tooltip.Button
-        aria-label={label}
-        variant={isActive ? "tertiary" : "ghost"}
-        isIconOnly
-      >
-        <Icon glyph={ListFilter} />
-      </Tooltip.Button>
+      <Dropdown.Trigger>
+        <Tooltip.Button
+          aria-label={label}
+          variant={isActive ? "tertiary" : "ghost"}
+          isIconOnly
+        >
+          <Icon glyph={ListFilter} />
+        </Tooltip.Button>
+      </Dropdown.Trigger>
       <Dropdown.Popover placement="bottom end">
         <Dropdown.Menu aria-label={label}>{children}</Dropdown.Menu>
       </Dropdown.Popover>

@@ -16,11 +16,15 @@ import {
 } from "@/features/chat/message-actions/public/messageActions";
 import { NotificationFeed } from "@/features/notifications/public/notifications";
 import type { RuntimeConnectionGeneration } from "@/features/connection/public/services";
+import { registerProjectDataProviders } from "@/features/projects/adapters/runtimeProjects";
+import { registerProviderDataProviders } from "@/features/providers/adapters/runtimeDataProviders";
+import { registerShellDataProviders } from "@/features/shells/adapters/runtimeShells";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { definePlugin } from "@/extensions/definePlugin";
 import { createMemoryNavigator } from "@/test/memoryNavigator";
 
-import { invalidateWorkspaceEvent } from "@/features/workspace/adapters/queryInvalidation";
+import { refreshWorkspaceReadModels } from "@/features/workspace/adapters/queryInvalidation";
+import { registerWorkspaceDataProviders } from "@/features/workspace/adapters/runtimeDataProviders";
 import { subscribeRuntimeWorkspaceEvents } from "@/features/workspace/adapters/runtimeWorkspaceEvents";
 import type { TopicName } from "@flame/runtime-client/wire";
 
@@ -202,19 +206,24 @@ export async function resendWebMessage(
 }
 
 /** Lets the reads of the app go through this client. */
-export async function provideAgentReads(
+export async function provideWebReads(
   client: FlameClient,
   { connection }: Pick<ReturnType<typeof openWebSession>, "connection">,
 ) {
   const kernel = await startKernel([
     definePlugin({
-      name: "flame.test.agent-reads",
+      name: "flame.test.web-reads",
       setup({ contributions }) {
+        const runtimeClient = () => client;
         registerAgentDataProviders(
           contributions,
-          () => client,
+          runtimeClient,
           connection.stream.connectionGeneration,
         );
+        registerProjectDataProviders(contributions, runtimeClient);
+        registerProviderDataProviders(contributions, runtimeClient);
+        registerShellDataProviders(contributions, runtimeClient);
+        registerWorkspaceDataProviders(contributions, runtimeClient);
       },
     }),
   ]);
@@ -226,7 +235,7 @@ export async function observeWebCatalog(
   client: FlameClient,
   web: ReturnType<typeof openWebSession>,
 ) {
-  await provideAgentReads(client, web);
+  await provideWebReads(client, web);
   const stop = new AbortController();
   const changes = await subscribeRuntimeWorkspaceEvents(() => client, [], stop.signal);
   const events = changes[Symbol.asyncIterator]();
@@ -242,7 +251,7 @@ export async function observeWebCatalog(
         "catalog refresh of " + [...pending].join(", "),
       );
       if (done) throw new Error("catalog ended before the change");
-      invalidateWorkspaceEvent(web.agent.access, value);
+      refreshWorkspaceReadModels(web.agent.access, value);
       for (const topic of value.topics) {
         pending.delete(topic);
       }

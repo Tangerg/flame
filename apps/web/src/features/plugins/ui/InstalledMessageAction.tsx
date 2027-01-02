@@ -1,7 +1,7 @@
 import { useMemo, type ComponentProps } from "react";
 import type { CapturedMessage, MessageActionInput } from "@flame/component-sdk";
 import { useSessionAnnotationCount } from "@/features/agent/public/sessionMaterial";
-import { usePluginProviders } from "../adapters/packages";
+import { usePluginProviders } from "@/features/plugins/application/packages";
 import { sourceKey } from "../application/sourceKey";
 import { useMessageActionsActive } from "@flame/ui";
 import { useMessageContext } from "@/features/chat/public/messageContext";

@@ -1,7 +1,7 @@
-import { releaseID } from "@/features/plugins/adapters/packages";
+import { releaseID } from "@/features/plugins/application/packages";
 import { openComponentRealm } from "./componentRealm";
 import { faultUnaryResponse, lookupKey } from "./transportFaults";
-import { openWebSession } from "./webSessionFixture";
+import { openWebSession, provideWebReads } from "./webSessionFixture";
 import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding";
 import {
   readRuntimeSessionSummaries,
@@ -24,7 +24,7 @@ import { startWorkspaceEventSubscription } from "@/features/workspace/applicatio
 import { subscribeWorkspaceReadTargets } from "@/features/workspace/adapters/workspaceReadObservation";
 import { subscribeRuntimeWorkspaceEvents } from "@/features/workspace/adapters/runtimeWorkspaceEvents";
 import {
-  invalidateWorkspaceEvent,
+  refreshWorkspaceReadModels,
   replaceWorkspaceReadModels,
   retireWorkspaceReadModels,
 } from "@/features/workspace/adapters/queryInvalidation";
@@ -51,7 +51,8 @@ import {
 } from "@flame/runtime-client/wire";
 import { validateMethodResult } from "@flame/runtime-client/validation";
 import type { WireMethodName } from "@flame/runtime-client/methods";
-import { WORKSPACE_READ_FILE_KEY } from "@/features/workspace/public/queries";
+import { dataKey } from "@/extensions/dataQuery";
+import { WORKSPACE_READ_FILE_KEY } from "@/features/workspace/application/workspaceQueries";
 import { fileReferenceHref, readFileReference } from "@/features/workspace/public/fileReference";
 import { queryClient } from "@/lib/queryClient";
 import { TaskWorktreeCommands } from "../../../../../plugins/task-worktrees/component/commands";
@@ -1270,9 +1271,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     const sessionId = asSessionId(card.session.id);
     const client = fixture.createRuntimeClient();
     const web = openWebSession(client, sessionId);
+    await provideWebReads(client, web);
     const sidecar = createSidecarClient({ baseUrl: fixture.baseUrl });
     const read = (path: string) => ({
-      queryKey: [WORKSPACE_READ_FILE_KEY, { cwd: root, workspaceId, path }],
+      queryKey: dataKey(WORKSPACE_READ_FILE_KEY, { cwd: root, workspaceId, path }),
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         client.files.read({ workspaceId, path, mode: "text" }, signal),
     });
@@ -1295,8 +1297,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
         subscribeWorkspaceReadTargets(web.connection.capabilities, update),
       subscribeRuntime: (reads, signal) =>
         subscribeRuntimeWorkspaceEvents(() => client, reads, signal),
-      handleEvent(event) {
-        invalidateWorkspaceEvent(web.agent.access, event);
+      refreshChanged(event) {
+        refreshWorkspaceReadModels(web.agent.access, event);
         if (event.workspaceIds?.includes(workspaceId)) ready.resolve();
         if (event.topics.includes("workspace") && event.topics.includes("sessions")) {
           recovered.resolve();
@@ -1362,7 +1364,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     } finally {
       stop();
       unwatch();
-      queryClient.removeQueries({ queryKey: [WORKSPACE_READ_FILE_KEY, { workspaceId }] });
+      queryClient.removeQueries({ queryKey: dataKey(WORKSPACE_READ_FILE_KEY, { workspaceId }) });
       unbind();
       unregister();
       web.dispose();
@@ -1986,7 +1988,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     await writeFile(join(fixture.root, path), "first line");
     const workspaceId = await fixture.resolveWorkspaceId(fixture.root);
     const request = { path, mode: "text", workspaceId, firstLine: 2, lineCount: 1 } as const;
-    const queryKey = [WORKSPACE_READ_FILE_KEY, { cwd: fixture.root, ...request }] as const;
+    const queryKey = dataKey(WORKSPACE_READ_FILE_KEY, { cwd: fixture.root, ...request });
     let attempts = 0;
     try {
       await expect(

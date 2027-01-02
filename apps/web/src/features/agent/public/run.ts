@@ -17,8 +17,4 @@ export {
   describeRunFailure,
   describeSessionProblem,
 } from "@/features/agent/presentation/runPresentation";
-export {
-  PENDING_RUN_INPUTS_KEY,
-  usePendingRunInputs,
-  type PendingRunInput,
-} from "@/features/agent/application/run/pendingInputs";
+export { usePendingRunInputs } from "@/features/agent/application/run/pendingInputs";

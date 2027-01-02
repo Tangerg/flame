@@ -7,8 +7,8 @@ import { ImageNotice, ButtonPrimitive, vocab } from "@flame/ui";
 import { radius, space } from "@flame/ui/tokens.stylex";
 import { inlineImageSize, isInlineImage } from "@/lib/inlineImage";
 const mi = stylex.create({
+  inline: { marginBlock: space.s3 },
   trigger: {
-    marginBlock: space.s3,
     display: "inline-block",
     borderWidth: 0,
     backgroundColor: "transparent",
@@ -17,13 +17,12 @@ const mi = stylex.create({
     verticalAlign: "top",
     cursor: "zoom-in",
   },
-  paragraph: { marginBlock: 0 },
   wide: { maxWidth: "100%" },
   measured: { maxWidth: "min(100%, 44rem)" },
   image: {
     display: "block",
     height: "auto",
-    maxHeight: "calc(var(--spacing) * 50)",
+    maxHeight: "12.5rem",
     maxWidth: "100%",
     borderRadius: radius.card,
     objectFit: "contain",
@@ -49,7 +48,7 @@ export function MarkdownImage({
   const size = inlineImageSize(src);
   const [failedSource, setFailedSource] = useState<string | null>(null);
   const unavailable = !isInlineImage(src) || failedSource === src;
-  const paragraphStyles = layout === "paragraph" && mi.paragraph;
+  const place = layout === "inline" && mi.inline;
 
   if (unavailable) {
     return (
@@ -57,7 +56,7 @@ export function MarkdownImage({
         label={alt}
         detail={t("message.image.unavailable")}
         title={title}
-        styles={paragraphStyles}
+        {...stylex.props(place)}
       />
     );
   }
@@ -87,11 +86,8 @@ export function MarkdownImage({
           aria-label={previewLabel}
           {...previewProps}
           className={
-            stylex.props(
-              mi.trigger,
-              layout === "paragraph" ? mi.wide : mi.measured,
-              paragraphStyles,
-            ).className
+            stylex.props(mi.trigger, layout === "paragraph" ? mi.wide : mi.measured, place)
+              .className
           }
         >
           <img

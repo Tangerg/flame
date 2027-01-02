@@ -4,6 +4,7 @@ import {
   EmptyState,
   focusBar,
   handoffFocus,
+  onResize,
   PanelHost,
   Retained,
   ViewLauncher,
@@ -16,7 +17,7 @@ import {
   FileBrowserContext,
   FileReaderViewContext,
   WorkspaceFolderContext,
-  fileBrowserCompanionAttribute,
+  fileBrowserCompanion,
   type FileBrowserControls,
   type WorkspaceFolderVisit,
 } from "@/features/workspace/public/fileBrowser";
@@ -30,7 +31,7 @@ import {
   soleFileBrowser,
   type WorkspaceViewSpec,
 } from "@/features/workspace/public/views";
-import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
+import { shellStyles as sh } from "./shellStyles";
 import type { InspectionFocus } from "./workspacePresentation";
 
 // Below this the lines beside the tree get too short to read.
@@ -131,8 +132,7 @@ export function WorkspaceViewStack({
   const inColumns = readingFile && fitsFileSplit;
   const split = inColumns && browserOpen;
 
-  const measured = useEffectEvent((element: HTMLElement) => {
-    const fits = element.clientWidth >= FILE_SPLIT_MIN_WIDTH;
+  const measured = useEffectEvent((element: HTMLElement, fits: boolean) => {
     const focused = element.ownerDocument.activeElement;
     if (
       readingFile &&
@@ -151,9 +151,10 @@ export function WorkspaceViewStack({
     const element = stack.current;
     if (!element) return;
     // A layout effect can still see the outgoing pane's width during the handoff.
-    const observer = new ResizeObserver(() => measured(element));
-    observer.observe(element);
-    return () => observer.disconnect();
+    return onResize([element], () => {
+      const fits = element.clientWidth >= FILE_SPLIT_MIN_WIDTH;
+      return () => measured(element, fits);
+    });
   }, [presentation]);
 
   const fileBrowser: FileBrowserControls | null =
@@ -211,7 +212,7 @@ export function WorkspaceViewStack({
             label={t("dock.action.add")}
             moreLabel={t("common.more")}
             groups={allOffered || overdue ? offers : []}
-            onOpen={workspace.navigation.addDockView}
+            onOpen={workspace.navigation.openDockView}
           />
         </div>
       )}
@@ -231,7 +232,7 @@ export function WorkspaceViewStack({
             id={isBrowser ? browserRegion : undefined}
             shown={visible}
             {...dockViewMarker(addressable ? viewId : undefined)}
-            {...(companion ? { [fileBrowserCompanionAttribute]: "" } : {})}
+            {...(companion && fileBrowserCompanion)}
             {...stylex.props(
               sh.overlay,
               focusBar.surface,

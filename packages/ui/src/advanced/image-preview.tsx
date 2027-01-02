@@ -12,14 +12,15 @@ import { ChevronLeft, ChevronRight, X } from "@flame/icons/react";
 import { Button } from "../basic/button";
 import { useFocusReturn } from "../basic/record-focus";
 import type { ImageSource, ImageViewportLabels } from "../image-view";
-import { ImageViewport, isImageCameraTarget } from "./image-viewport";
+import { ImageViewport } from "./image-viewport";
 import { isImeKey } from "../keyboard";
 import { LightboxDialog, type LightboxDialogProps } from "./lightbox-dialog";
 import { Notice } from "../basic/notice";
 import { ScrollRegion } from "../basic/scroll-region";
-import { radius, space, surface, type } from "../tokens.stylex";
+import { layout, radius, space, surface, type } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 import { Icon, type IconGlyph } from "../basic/font-scale";
+import { isZoomTarget } from "./zoom-surface";
 
 export interface ImagePreviewLabels extends ImageViewportLabels {
   close: string;
@@ -84,7 +85,7 @@ const styles = stylex.create({
     minWidth: 0,
     gap: space.s1,
     paddingBlock: space.s2,
-    paddingInlineStart: `max(${space.s3}, var(--window-controls-gutter))`,
+    paddingInlineStart: `max(${space.s3}, ${layout.windowControlsGutter})`,
     paddingInlineEnd: space.s3,
   },
   identity: {
@@ -176,7 +177,7 @@ export function ImageGallery({
       event.ctrlKey ||
       event.shiftKey ||
       isImeKey(event.nativeEvent) ||
-      isImageCameraTarget(event.target) ||
+      isZoomTarget(event.target) ||
       ((event.key === "Home" || event.key === "End") &&
         event.target instanceof HTMLElement &&
         event.target.scrollHeight > event.target.clientHeight)
@@ -215,7 +216,7 @@ export function ImageGallery({
             ref={description}
             as="span"
             label={labels.description}
-            styles={[styles.identity, type.uiSm]}
+            {...stylex.props(styles.identity, type.uiSm)}
           >
             {/* WebKit needs a new text node to repaint a changed caption. */}
             <Fragment key={pages?.index}>{label}</Fragment>
@@ -245,7 +246,7 @@ export function ImageGallery({
         {failure && (
           <ScrollRegion
             label={failure.title ?? failure.message}
-            styles={styles.feedback}
+            {...stylex.props(styles.feedback)}
           >
             <Notice
               id={failureId}

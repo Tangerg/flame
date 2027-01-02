@@ -82,12 +82,12 @@ function SettingRow({
       {...stylex.props(styles.row, oneLine && styles.oneLine)}
     >
       <div {...stylex.props(styles.words)}>
-        <Field.Label {...stylex.props(styles.name, type.uiMd)}>
-          {label}
+        <Field.Label>
+          <span {...stylex.props(styles.name, type.uiMd)}>{label}</span>
         </Field.Label>
         {description && (
-          <Field.Description render={<Metadata />}>
-            {description}
+          <Field.Description>
+            <Metadata>{description}</Metadata>
           </Field.Description>
         )}
         <FieldFeedback hint={hint} error={error} errorRef={errorRef} />

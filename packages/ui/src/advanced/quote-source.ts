@@ -20,7 +20,7 @@ function isQuoteKind(value: string): value is QuoteKind {
 }
 
 /**
- * Readers in the host and in installed components declare where quoted text came
+ * Readers in any React root of the page declare where quoted text came
  * from; the quote command reads the same attributes back from the selection.
  */
 export function quoteSourceProps(source: QuoteSource): Record<string, string> {

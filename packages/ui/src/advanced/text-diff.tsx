@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { createTwoFilesPatch } from "diff";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { CodeBody, CodeFrame } from "./code-block";
 import { CopyButton } from "../basic/copy-button";
 import { PatchPreview } from "./file-edit";
@@ -8,7 +8,6 @@ import { ScrollRegion } from "../basic/scroll-region";
 import { ContentTabs } from "../basic/content-tabs";
 import { compareWords } from "../basic/inline-diff";
 import { space, weight } from "../tokens.stylex";
-import { vocab } from "../vocabulary";
 import { diffBudget } from "../word-diff";
 
 const styles = stylex.create({
@@ -106,7 +105,7 @@ export function TextDiff(props: TextDiffProps) {
       );
     }
     return (
-      <ScrollRegion label={labels[view]} styles={styles.body}>
+      <ScrollRegion label={labels[view]} {...stylex.props(styles.body)}>
         {view === "changes" ? (
           changes
         ) : (

@@ -4,10 +4,10 @@ import {
   builtinToolName,
   recordedPath,
   requestedFileChanges,
+  requestedReplacement,
   toolActionLabel,
   type FileChange,
 } from "@/features/agent/public/messagePresentation";
-import { readReplacement } from "@/features/chat/public/tools/rendering";
 import { isMessageKey, type Translate } from "@/lib/i18n/index";
 
 /** An approval taken apart: what it asks, and what has to be seen before answering. */
@@ -61,7 +61,7 @@ export function readProposal(
   const script = name === "run_script" ? text(args.script) : undefined;
   const path = name === "read" ? text(args.path) : undefined;
   const isCompared = files.every(({ patch }) => patch);
-  const replacement = isCompared ? undefined : readReplacement(args);
+  const replacement = isCompared ? undefined : requestedReplacement(args);
   const patch = file || name !== "apply_patch" ? undefined : text(args.patch);
   const details: string[] = [];
   let question: string;

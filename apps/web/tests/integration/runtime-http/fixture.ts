@@ -1,4 +1,4 @@
-import { releaseID, type InstalledPackage } from "@/features/plugins/adapters/packages";
+import { releaseID, type InstalledPackage } from "@/features/plugins/application/packages";
 import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { appendFile, mkdir, writeFile, copyFile, cp, link, readFile } from "node:fs/promises";

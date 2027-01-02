@@ -31,7 +31,7 @@ import {
 } from "@flame/ui";
 import { codeLabels, type Translate } from "@flame/component-sdk";
 import { enterFind } from "./find";
-import { renderLine, type TextMatch } from "./terminal-line";
+import { currentMatch, renderLine, type TextMatch } from "./terminal-line";
 import { plainText, type TerminalLine } from "./terminal-text";
 
 export const outputSource = quoteSourceProps({ kind: "tool-output" });
@@ -43,7 +43,7 @@ export const outputText: CSSProperties = {
   lineHeight: token.leading.relaxed,
 };
 // The first line shares the height of the controls beside it.
-const besideControls = "calc((var(--control-height-sm) - 1lh) / 2)";
+const besideControls = `calc((${token.layout.controlHeightSm} - 1lh) / 2)`;
 export const outputHead: CSSProperties = {
   flex: 1,
   minWidth: 0,
@@ -208,11 +208,14 @@ export function OutputLines({
         animated: false,
         viewPosition: 0.5,
       })
-      .then(() =>
-        readingViewport(list)
-          ?.querySelector("mark[data-current]")
-          ?.scrollIntoView({ block: "nearest", inline: "nearest" }),
-      );
+      .then(() => {
+        const viewport = readingViewport(list);
+        if (!viewport) return;
+        currentMatch(viewport)?.scrollIntoView({
+          block: "nearest",
+          inline: "nearest",
+        });
+      });
   }, [reader, search, currentLine, currentStart]);
   const finding = search !== null;
   useLayoutEffect(() => {

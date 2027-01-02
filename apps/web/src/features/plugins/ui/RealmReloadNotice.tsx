@@ -1,6 +1,6 @@
 import { Refresh } from "@flame/icons/react";
 import { NoticeTray } from "@flame/ui";
-import { useInstalledPlugins } from "@/features/plugins/context";
+import { useInstalledPlugins } from "@/features/plugins/application/installedPluginsContext";
 import { useReloadIsSaid } from "@/features/plugins/public/reloadMessage";
 import { useT } from "@/lib/i18n/index";
 

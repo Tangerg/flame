@@ -14,6 +14,7 @@ import {
   RevisionChoice,
   type RevisionSide,
   bequeathFocus,
+  focusRegion,
 } from "@flame/ui";
 import { DocumentReadStatus } from "./archive";
 import type { LiveEditor } from "./live";
@@ -69,9 +70,8 @@ export function DraftReview<T, Operation>({
     const title = heading.current;
     if (!title || !visible) return;
     const page = title.ownerDocument;
-    const region = title.closest('[role="region"]');
     if (
-      page.activeElement === region ||
+      page.activeElement === focusRegion(title) ||
       (comparing.current && page.activeElement === page.body)
     ) {
       title.focus({ preventScroll: true });

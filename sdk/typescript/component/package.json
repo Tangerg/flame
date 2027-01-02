@@ -5,6 +5,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./browser-policy": "./src/browser-policy.generated.ts",
+    "./host": "./src/host.ts",
     "./notifications": "./src/notificationAuthorization.ts",
     "./recorded-result": "./src/recorded-result/index.ts",
     "./runtime-profile": "./src/runtime-profile.generated.ts",

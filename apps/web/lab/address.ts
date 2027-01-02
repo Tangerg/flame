@@ -12,7 +12,7 @@ import {
   type SceneVariant,
 } from "./story";
 
-export const LAB_PATH = "/lab/";
+const LAB_PATH = "/lab/";
 export const SCENE_REQUEST = "flame.lab.scene";
 export const FIXTURE_DEFAULT_LOCALE = "en";
 export const LAB_FONT_SIZES = Array.from(
@@ -21,7 +21,7 @@ export const LAB_FONT_SIZES = Array.from(
 );
 
 /** `system` follows the desktop's scheme. */
-export type LabTheme = Scheme | "system";
+type LabTheme = Scheme | "system";
 
 export interface LabAppearance {
   readonly theme: LabTheme;

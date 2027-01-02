@@ -35,7 +35,7 @@ import type {
   WorkspaceFileViewer,
 } from "@/features/workspace/application/navigationState";
 import {
-  fileBrowserCompanionAttribute,
+  isInFileBrowserCompanion,
   WorkspaceFolderContext,
 } from "@/features/workspace/public/fileBrowser";
 import { fileQuoteSourceProps } from "@/features/workspace/public/fileReference";
@@ -48,11 +48,11 @@ import { useFileRead } from "./useFileRead";
 import { fileKind } from "@/lib/fileKind";
 import { fileRangeText } from "@/lib/format";
 import { useReaderArrival } from "@/lib/highlight/codeReader";
-import { PierreReader, type SourceReader } from "@/lib/highlight/PierreReader";
+import { SourceReader, type SourceReaderHandle } from "@/lib/highlight/SourceReader";
 import { useT } from "@/lib/i18n/index";
 import { fileExtension, workspaceFilePath } from "@/lib/path";
-import { iconGlyph } from "@/ui/icons/index";
-import { DataError, fileIconName } from "@/ui/index";
+import { iconGlyph, fileIconName } from "@/ui/icons/index";
+import { DataError } from "@/ui/atoms/index";
 
 const styles = stylex.create({
   notices: {
@@ -80,9 +80,7 @@ function takesFocus(page: HTMLElement): boolean {
   const active = page.ownerDocument.activeElement;
   if (!active || active.contains(page)) return true;
   // A row that was clicked has done its part. One opened by key is where the reader goes on from.
-  return Boolean(
-    active.closest(`[${fileBrowserCompanionAttribute}]`) && !active.matches(":focus-visible"),
-  );
+  return isInFileBrowserCompanion(active) && !active.matches(":focus-visible");
 }
 
 /** Returns to where a document was left, and records where it is left again. */
@@ -177,10 +175,10 @@ export function FilePreview({
   const mode = viewer.mode ?? (viewer.intent.line > 0 ? "source" : "rendered");
   const rendered = whole && renderer !== undefined && mode === "rendered";
 
-  const reader = useRef<SourceReader>(null);
+  const reader = useRef<SourceReaderHandle>(null);
   const finding = useRef(false);
   // Finding shows the source first, which has to be drawn before it can be searched.
-  const attachReader = useCallback((next: SourceReader | null) => {
+  const attachReader = useCallback((next: SourceReaderHandle | null) => {
     reader.current = next;
     if (!next || !finding.current) return;
     finding.current = false;
@@ -195,7 +193,7 @@ export function FilePreview({
   const lines = file && { start: file.startLine, end: file.endLine };
   const quote = file && fileQuoteSourceProps(path, file.version, folder ? undefined : sessionId);
   const source = file && lines && quote && file.content !== "" && (
-    <PierreReader
+    <SourceReader
       key={path}
       ref={attachReader}
       path={path}

@@ -66,3 +66,14 @@ export function onResize(
     }
   };
 }
+
+/**
+ * Calls `measure` once, before the first paint in which the element has a size.
+ */
+export function onFirstSize(element: Element, measure: Measure): () => void {
+  const stop = onResize([element], () => {
+    stop();
+    return measure();
+  });
+  return stop;
+}

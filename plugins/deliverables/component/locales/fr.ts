@@ -46,30 +46,18 @@ export const fr = {
   "import.open": "Importer",
   "import.help": "DOCX, XLSX, PPTX, PDF",
   "import.file": "Fichier",
-  "import.hashing": "Vérification du fichier local…",
-  "import.limit": "Choisissez un fichier non vide de {{maximum}} Mio maximum.",
-  "import.readRequired": "Lisez l’état actuel du transfert avant de continuer.",
-  "import.missing": "Ce transfert temporaire n’est plus disponible.",
-  "import.mismatch":
-    "Sélectionnez le fichier d’origine : sa taille et son SHA-256 doivent correspondre.",
-  "import.resuming":
-    "Reprend le transfert {{id}}, qui a déjà reçu {{received}}.",
+  "import.limit": "Le fichier ne peut pas dépasser {{maximum}}.",
+  "import.empty": "Ce fichier est vide.",
+  "import.missing":
+    "Impossible de lire ce fichier. Il a peut-être été déplacé. Choisissez-le à nouveau.",
+  "import.unreadable":
+    "Impossible d’importer ce fichier. Il est peut-être endommagé, protégé par un mot de passe ou contient des macros ou des données externes.",
   "import.actions": "Importer un fichier",
-  "import.new": "Commencer un autre transfert",
-  "import.resume": "Reprendre et importer",
   "import.submit": "Importer",
-  "import.staged": "Transferts temporaires",
-  "import.stagedHelp":
-    "Reprenez avec les mêmes octets ou supprimez le transfert. Récupérez les commandes incertaines avec leur identité d’origine.",
-  "import.stagedId": "Identifiant du transfert",
-  "import.stagedActions": "Actions du transfert temporaire",
-  "import.select": "Reprendre ce transfert",
-  "import.discard": "Supprimer l’envoi",
   "file.size": "Taille",
   "file.hash": "SHA-256",
   "revision.processing": "Preuves du traitement",
   "transfer.title": "Transfert de fichier",
-  "transfer.bytes": "Reçu",
   "transfer.progress": "{{received}} sur {{total}}",
   "transfer.cancel": "Arrêter le téléchargement",
   "edit.title": "Modifier cette révision",
@@ -149,13 +137,13 @@ export const fr = {
   "preview.render": "Générer l’aperçu",
   "preview.recalculate": "Recalculer les formules",
   "preview.setupOffice":
-    "Pour prévisualiser les fichiers Office, indiquez le chemin complet de {{tools}} dans « Documents » sous « Outils et plugins ».",
+    "Pour prévisualiser les fichiers Office, indiquez le chemin complet de {{tools}} dans les paramètres.",
   "preview.setupPdf":
-    "Pour prévisualiser un PDF, indiquez le chemin complet de {{tools}} dans « Documents » sous « Outils et plugins ».",
+    "Pour prévisualiser un PDF, indiquez le chemin complet de {{tools}} dans les paramètres.",
   "preview.setupCalculation":
-    "Pour recalculer le classeur, indiquez le chemin complet de LibreOffice dans « Documents » sous « Outils et plugins ».",
+    "Pour recalculer le classeur, indiquez le chemin complet de LibreOffice dans les paramètres.",
   "preview.checkPaths":
-    "Dans « Outils et plugins », vérifiez les chemins et les dossiers d’installation des programmes de « Documents ».",
+    "Impossible de démarrer les outils de traitement de documents. Vérifiez leurs chemins et leurs dossiers d’installation dans les paramètres.",
   "preview.unavailable":
     "Ce système ne peut pas exécuter les outils de traitement de documents dans un environnement isolé.",
   "preview.busy":
@@ -218,6 +206,7 @@ export const fr = {
     "La restauration crée une nouvelle version et conserve tout l’historique.",
   "history.changed":
     "Le document a changé. Vérifiez la version actuelle avant de restaurer.",
+  "history.same": "La version actuelle a déjà ce contenu.",
   "changes.previous": "Version précédente",
   "history.paging": "Pages de l’historique",
   "history.restore": "Restaurer cette version",
@@ -251,7 +240,6 @@ export const fr = {
   "result.restore": "Restauration effectuée dans une nouvelle version.",
   "preview.ready": "Aperçu prêt.",
   "remove.deleted": "Document supprimé.",
-  "import.discarded": "Envoi incomplet supprimé.",
   "export.ready": "Fichier prêt à être enregistré.",
   "export.action": "Exporter",
   "export.title": "Exporter « {{title}} »",
@@ -280,6 +268,10 @@ export const fr = {
   "command.details": "Détails de l’opération",
   "command.running": "Traitement en cours…",
   "command.unknown": "Résultat à confirmer",
+  "command.full":
+    "Il n’y a plus de place pour d’autres documents. Supprimez ceux dont vous n’avez plus besoin.",
+  "command.outdated":
+    "Le document a une version plus récente. Consultez-la, puis réessayez.",
   "command.help":
     "La reprise peut terminer l’opération initiale. L’annulation n’est possible que si l’absence d’envoi est confirmée.",
   "command.openRevision": "Ouvrir cette version",
@@ -473,7 +465,6 @@ export const fr = {
   "revision.tools": "Aperçu et vérifications",
   "viewed.done": "Consulté",
   "viewed.pending": "À consulter",
-  "viewed.failed": "Impossible d’enregistrer l’état de consultation.",
   "link.open": "Ouvrir",
   "link.openNamed": "Ouvrir {{title}}",
   "link.descriptionUnavailable": "Impossible de charger l’aperçu du document",

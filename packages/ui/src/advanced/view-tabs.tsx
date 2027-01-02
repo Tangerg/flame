@@ -30,6 +30,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ComponentPropsWithRef,
   type MouseEventHandler,
   type ReactNode,
   type RefObject,
@@ -44,32 +45,44 @@ import { Icon } from "../basic/font-scale";
 import { isImeKey } from "../keyboard";
 import { MenuActions } from "./menu-actions";
 import { themeTiming } from "../theme-motion";
-import { Tabs, type TabsProps } from "../basic/tabs";
+import { Tabs } from "../basic/tabs";
 import { type } from "../tokens.stylex";
 import { tabStyles as styles } from "./view-tabs.styles";
 import { Tooltip } from "../basic/tooltip";
 import { ViewMenu, type ViewOption } from "./view-menu";
-import { activeViewTab, revealActiveTab, ViewTabStrip } from "./view-tab-strip";
+import {
+  activeTabIn,
+  closestTabViewport,
+  revealActiveTab,
+  stripTab,
+  ViewTabStrip,
+} from "./view-tab-strip";
 import { vocab } from "../vocabulary";
 
 export interface ViewTab extends ViewOption {
   file?: { path: string; pinned?: boolean };
   badge?: ReactNode;
+  /** What the title and the icon leave open. The tooltip tells it. */
   description?: string;
+  /** The view is in sight too, beside the selected one. */
+  isBeside?: boolean;
 }
 
-type Selection = {
+interface Selection {
   value: string | null;
-  onValueChange?(id: string | null): void;
-};
+  onValueChange?(id: string): void;
+}
 
-/** The id of the tab that an element stands in. */
-export function closestViewTab(element: Element): string | undefined {
-  return element.closest<HTMLElement>("[data-view-tab]")?.dataset.viewTab;
+/**
+ * The control of the active tab, asked from any element in the same `ViewTabs`.
+ */
+export function activeViewTab(element: Element | null): HTMLElement | null {
+  const tabs = element?.closest('[data-slot="view-tabs"]');
+  return tabs ? activeTabIn(tabs) : null;
 }
 
 export interface ViewTabsProps
-  extends Selection, Pick<TabsProps, "children" | "className" | "render"> {}
+  extends Selection, Omit<ComponentPropsWithRef<"div">, "defaultValue"> {}
 
 export interface ViewTabListProps {
   tabs: readonly ViewTab[];
@@ -77,6 +90,11 @@ export interface ViewTabListProps {
   allLabel: string;
   closeLabel(title: string): string;
   onClose(id: string): void;
+  /**
+   * The reader presses a tab or chooses it in the menu, rather than passing it
+   * with the arrow keys, and so wants to work in its view.
+   */
+  onOpen?(id: string): void;
   closeOthers?: { label: string; onClick(id: string): void };
   closeAll?: { label: string; onClick(): void };
   pin?: { label: string; onClick(id: string): void };
@@ -141,7 +159,9 @@ const sortBounds = [
   RestrictToElement.configure({
     element: ({ source, activatorEvent }) =>
       activatorEvent instanceof PointerEvent
-        ? (source?.element?.closest('[data-slot="view-tab-viewport"]') ?? null)
+        ? source?.element
+          ? closestTabViewport(source.element)
+          : null
         : null,
   }),
 ];
@@ -155,6 +175,7 @@ function SortableTabRow({
   dragging,
   reorderLabel,
   reorderInstructions,
+  onOpen,
   onClose,
 }: {
   tab: ViewTab;
@@ -165,6 +186,7 @@ function SortableTabRow({
   dragging: boolean;
   reorderLabel: string;
   reorderInstructions?: string;
+  onOpen?(id: string): void;
   onClose(source: HTMLElement): void;
 }) {
   const { ref, handleRef, isDragging, isDragSource } = useSortable({
@@ -178,9 +200,7 @@ function SortableTabRow({
     <div
       ref={ref}
       role="presentation"
-      data-active={selected ? "" : undefined}
-      data-view-tab={tab.id}
-      data-dragging={isDragSource ? "" : undefined}
+      {...stripTab(tab.id, { isActive: selected, isDragged: isDragSource })}
       onMouseDownCapture={(event) => {
         if (event.button === 1) event.preventDefault();
       }}
@@ -195,14 +215,20 @@ function SortableTabRow({
         tab.file && styles.fileTab,
         Boolean(tab.display) && styles.qualifiedTab,
         tab.file?.pinned && styles.pinnedTab,
+        tab.isBeside && styles.besideTab,
+        selected && styles.activeTab,
+        isDragSource && styles.draggedTab,
       )}
     >
-      <TabLabel
-        tab={tab}
-        selected={selected}
-        dragging={dragging}
-        onClose={onClose}
-      />
+      <ContextMenu.Trigger>
+        <TabLabel
+          tab={tab}
+          selected={selected}
+          dragging={dragging}
+          onOpen={onOpen}
+          onClose={onClose}
+        />
+      </ContextMenu.Trigger>
       {showHandle && (
         <Tooltip>
           <Button
@@ -241,17 +267,21 @@ function SortableTabRow({
   );
 }
 
+// The trigger of a context menu gives it what belongs to the button itself.
 function TabLabel({
   tab,
   selected,
+  onOpen,
   onClose,
   dragging,
+  ...trigger
 }: {
   tab: ViewTab;
   selected: boolean;
+  onOpen?(id: string): void;
   onClose(source: HTMLElement): void;
   dragging: boolean;
-}) {
+} & Omit<ComponentPropsWithRef<"button">, "value">) {
   const { file, display } = tab;
   const qualified = Boolean(display);
   const label = useRef<HTMLSpanElement>(null);
@@ -261,67 +291,60 @@ function TabLabel({
       delay={500}
       canOpen={() => {
         const node = label.current;
-        return !!file || (node !== null && node.scrollWidth > node.clientWidth);
+        return (
+          !!(file || tab.description) ||
+          (node !== null && node.scrollWidth > node.clientWidth)
+        );
       }}
     >
-      <ContextMenu.Trigger
-        render={
-          <Tabs.Tab
-            value={tab.id}
-            aria-label={file || display ? tab.title : undefined}
-            aria-description={tab.description}
-            onFocus={(event) => {
-              // A pointer press may turn into a drag. Only a completed click should switch views.
-              if (event.currentTarget.matches(":active")) {
-                event.preventBaseUIHandler();
-              }
-            }}
-            onClick={({ currentTarget }) => {
-              if (selected) revealActiveTab(currentTarget);
-            }}
-            onKeyDown={(event) => {
-              if (event.key !== "Delete" && event.key !== "Backspace") return;
-              if (event.defaultPrevented || isImeKey(event.nativeEvent)) return;
-              event.preventDefault();
-              onClose(event.currentTarget);
-            }}
-            {...stylex.props(
-              styles.label,
-              controlStyles.ringless,
-              type.uiSm,
-              qualified && styles.qualifiedFile,
-            )}
+      <Tabs.Tab
+        {...trigger}
+        value={tab.id}
+        aria-label={file || display ? tab.title : undefined}
+        aria-description={tab.description}
+        isDraggable
+        onClick={({ currentTarget }) => {
+          if (selected) revealActiveTab(currentTarget);
+          onOpen?.(tab.id);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "Delete" && event.key !== "Backspace") return;
+          if (event.defaultPrevented || isImeKey(event.nativeEvent)) return;
+          event.preventDefault();
+          onClose(event.currentTarget);
+        }}
+        {...stylex.props(
+          styles.label,
+          controlStyles.ringless,
+          type.uiSm,
+          qualified && styles.qualifiedFile,
+        )}
+      >
+        <Tabs.Indicator {...stylex.props(styles.indicator)} />
+        <Icon {...stylex.props(styles.tabIcon)} glyph={tab.icon} size="sm" />
+        <span ref={label} {...stylex.props(vocab.truncate)}>
+          {display?.name ?? tab.title}
+        </span>
+        {display && (
+          <bdi
+            dir="ltr"
+            {...stylex.props(styles.fileDirectory, vocab.truncate)}
           >
-            <Tabs.Indicator {...stylex.props(styles.indicator)} />
-            <Icon
-              {...stylex.props(styles.tabIcon)}
-              glyph={tab.icon}
-              size="sm"
-            />
-            <span ref={label} {...stylex.props(vocab.truncate)}>
-              {display?.name ?? tab.title}
-            </span>
-            {display && (
-              <bdi
-                dir="ltr"
-                {...stylex.props(styles.fileDirectory, vocab.truncate)}
-              >
-                {display.detail}
-              </bdi>
-            )}
-            {file?.pinned && (
-              <Icon glyph={Pin} size="xs" {...stylex.props(vocab.muted)} />
-            )}
-            {tab.badge != null && (
-              <span {...stylex.props(styles.badge, type.ui2xs)}>
-                {tab.badge}
-              </span>
-            )}
-          </Tabs.Tab>
-        }
-      />
+            {display.detail}
+          </bdi>
+        )}
+        {file?.pinned && (
+          <Icon glyph={Pin} size="xs" {...stylex.props(vocab.muted)} />
+        )}
+        {tab.badge != null && (
+          <span {...stylex.props(styles.badge, type.ui2xs)}>{tab.badge}</span>
+        )}
+      </Tabs.Tab>
       <Tooltip.Content placement="bottom">
         {file ? <FilePath path={file.path} variant="wrap" /> : tab.title}
+        {tab.description && (
+          <div {...stylex.props(vocab.muted)}>{tab.description}</div>
+        )}
       </Tooltip.Content>
     </Tooltip>
   );
@@ -414,6 +437,7 @@ function ViewTabList({
   onMouseDown,
   closeLabel,
   onClose,
+  onOpen,
   closeOthers,
   closeAll,
   pin,
@@ -493,7 +517,11 @@ function ViewTabList({
           currentId={value}
           finalFocus={(button, opened) => {
             if (restoreFocus?.()) return false;
-            return (opened && activeViewTab(button)) || true;
+            const tab = opened !== undefined && activeViewTab(button);
+            if (!tab) return true;
+            handoffFocus(tab.ownerDocument.documentElement, tab);
+            onOpen?.(opened);
+            return false;
           }}
           onOpen={(id, button) => {
             if (id === value) {
@@ -568,6 +596,7 @@ function ViewTabList({
                   dragging={dragging}
                   reorderLabel={reorder?.handleLabel(tab.title) ?? tab.title}
                   reorderInstructions={reorder?.instructions}
+                  onOpen={onOpen}
                   onClose={(source) => close(tab, source)}
                 />
                 <ContextMenu.Popover

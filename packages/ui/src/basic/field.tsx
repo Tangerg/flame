@@ -9,7 +9,12 @@ import { FORM_FIELD } from "./form-attempt";
 
 const InField = createContext(false);
 
-function FieldRoot(props: ComponentPropsWithRef<typeof BaseField.Root>) {
+export interface FieldProps extends ComponentPropsWithRef<"div"> {
+  /** Marks the control inside as one to correct. */
+  invalid?: boolean;
+}
+
+function FieldRoot(props: FieldProps) {
   return (
     <InField value>
       <BaseField.Root {...FORM_FIELD} {...props} />
@@ -17,25 +22,34 @@ function FieldRoot(props: ComponentPropsWithRef<typeof BaseField.Root>) {
   );
 }
 
-// A native label would also press the control: a select would open.
-function FieldLabel(props: ComponentPropsWithRef<typeof BaseField.Label>) {
-  return <BaseField.Label nativeLabel={false} render={<span />} {...props} />;
+interface PartProps {
+  children: ReactElement;
 }
 
-function FieldError(props: ComponentPropsWithRef<typeof BaseField.Error>) {
-  return <BaseField.Error match {...props} />;
+// A native label would also press the control: a select would open.
+function FieldLabel({ children }: PartProps) {
+  return <BaseField.Label nativeLabel={false} render={children} />;
+}
+
+function FieldDescription({ children }: PartProps) {
+  return <BaseField.Description render={children} />;
+}
+
+function FieldError({ children }: PartProps) {
+  return <BaseField.Error match render={children} />;
 }
 
 /** One of several choices in a field, whose label names them all and not each of them. */
-export function FieldOption({ children }: { children: ReactElement }) {
+export function FieldOption({ children }: PartProps) {
   return use(InField) ? <BaseField.Item render={children} /> : children;
 }
 
 /**
- * Its label names the control inside and its messages describe it. The looks are the caller's.
+ * Its label names the control inside and its messages describe it. Each part
+ * holds the element that says so, in the look of the caller.
  */
 export const Field = Object.assign(FieldRoot, {
   Label: FieldLabel,
-  Description: BaseField.Description,
+  Description: FieldDescription,
   Error: FieldError,
 });

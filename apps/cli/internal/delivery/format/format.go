@@ -31,7 +31,7 @@ func Unresolved(actions []protocol.Effect) string {
 	}
 	for _, action := range actions {
 		name := cmp.Or(action.Title, conversation.ToolLabel(action.Tool))
-		if action.Target != name {
+		if action.Target != "" {
 			name += Separator + action.Target
 		}
 		text.WriteString("\n" + strings.Join(strings.Fields(name), " "))

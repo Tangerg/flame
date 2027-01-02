@@ -10,7 +10,7 @@ import type { AgentAccess } from "@/features/agent/public/agent";
 import { describeRunFailure } from "@/features/agent/public/run";
 import type { NotificationAccess } from "@/features/notifications/public/notifier";
 import { t } from "@/lib/i18n/index";
-import { packageId } from "./packages";
+import { packageId } from "@/features/plugins/application/packages";
 
 function ownSubscription(
   signal: AbortSignal,

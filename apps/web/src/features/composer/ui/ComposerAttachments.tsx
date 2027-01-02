@@ -141,7 +141,6 @@ export function ComposerAttachments({ parts, onRemove, editor, composerInput }: 
             onRemove={remove}
             onSave={(value) => editor.current?.editText(id, value)}
             onMove={(value) => editor.current?.moveTextToEditor(id, value)}
-            focusAfterMove={() => editor.current?.focusEnd()}
           />
         ),
       };

@@ -73,7 +73,8 @@ reusing earlier data. Keep drafts and pending commands separate.
 
 `SnapshotStatus` uses
 `AsyncContent` from `@flame/ui` to show a placeholder on first load. If a read
-fails, it explains the error, flags any stale results and offers a retry.
+fails, it explains the error, flags any stale results and offers a retry, or
+leads to the settings where the Host knows the cause is put right.
 Pass a `placeholder` for a different loading shape or `null` for a quiet
 secondary read. Use `status="warning"` if the rest of the view stays useful.
 Set `finalFocus` to the field that takes focus when the retry button disappears.
@@ -103,6 +104,8 @@ drop messages for `ImportField`. `modelOptions(models)` offers models in a
 `Select` and adds the provider or ID where two would read the same.
 `localizedText(text, translations, locale)` picks what an author published for
 the reader, such as the title of a plugin from `plugins.list`.
+`providerDisplayName(id)` names a model provider, and `useProviderGlyph(id)`
+returns the mark that the Host has for it.
 
 For a `unified` comparison from `readDiff`, pass each file to
 `workspaceReviewFile(file, t)` for `ReviewBody`. The change record determines
@@ -114,25 +117,29 @@ words of the plugin that refused. `problemText(problem, t)` does the same for a
 problem that the Runtime has recorded, such as the outcome of a Run. The Host
 has the words for every code of the Runtime, so a catalog needs none for them.
 
+The Host supplies these words, its provider marks and the way to its settings
+through `@flame/component-sdk/host`. That entry is not for components.
+
 ## Choose a placement
 
 Declare the component's scope and placement together. Supply an English
 `title` and optional `localizedTitles` for entries visible before code loads.
 Use `locale` with `useTranslator` and formatters for mounted content.
 
-| Need                                        | Placement or selector                                                                                               |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| A navigable view                            | `workspaceView` or a client-scoped `projectView`                                                                    |
-| A settings page                             | `settingsPane`; a known `settingsIntent`, such as `hooks`, places it with the settings of that kind                 |
-| An action on captured changes               | `workspaceChangesAction` targeting a workspace view in this release                                                 |
-| An action on a selected Session             | `sessionAction` with `context.sessionTarget` and `SessionActionInput`                                               |
-| Session context                             | `sessionSummary`, `composerStatus`, `transcriptRail`, `transcriptSearch` or `goalEditor` with its declared workflow |
-| A small control next to the model picker    | `composerToolbar`, with `client` scope also in a new Session. Draw nothing while there is nothing to say            |
-| An appearance editor                        | `customThemeEditor` for the selected installation                                                                   |
-| An interactive block in an assistant answer | `assistantBlockRenderer` with `session` scope and an exact `markdownFence` selector                                 |
-| A file or recorded Tool result              | `fileExtension`, `builtInTool`, `resultShape` or `pluginTool` with the name of one of the plugin's own Tools        |
-| A background registration                   | `clientEffect` per installation or `sharedClientEffect` once per package and contribution in the workbench          |
-| A component supplied to another package     | `export` through a declared point value                                                                             |
+| Need                                        | Placement or selector                                                                                                                                                                           |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A navigable view                            | `workspaceView` or a client-scoped `projectView`; a `material` names what the view shows, for plugins that depend on this one. A known one, such as `diff`, has a place and an icon in the Dock |
+| A settings page                             | `settingsPane`; a known `settingsIntent`, such as `hooks`, places it with the settings of that kind                                                                                             |
+| An action on captured changes               | `workspaceChangesAction` targeting a workspace view in this release                                                                                                                             |
+| An action on a selected Session             | `sessionAction` with `context.sessionTarget` and `SessionActionInput`                                                                                                                           |
+| Session context                             | `sessionSummary`, `transcriptRail`, `transcriptSearch` or `goalEditor` with its declared workflow                                                                                               |
+| The plan at work                            | `composerStatus` receives the steps and stands above the composer while one of them is open. The conversation leaves out the calls that set them                                                |
+| A small control next to the model picker    | `composerToolbar`, with `client` scope also in a new Session. Draw nothing while there is nothing to say                                                                                        |
+| An appearance editor                        | `customThemeEditor` for the selected installation                                                                                                                                               |
+| An interactive block in an assistant answer | `assistantBlockRenderer` with `session` scope and an exact `markdownFence` selector                                                                                                             |
+| A file or recorded Tool result              | `fileExtension`, `builtInTool`, `resultShape` or `pluginTool` with the name of one of the plugin's own Tools                                                                                    |
+| A background registration                   | `clientEffect` per installation or `sharedClientEffect` once per package and contribution in the workbench                                                                                      |
+| A component supplied to another package     | `export` through a declared point value                                                                                                                                                         |
 
 Choose the props for the capture. `SessionComponentProps` exposes the
 captured history, session reads and authorized commands. A
@@ -244,8 +251,9 @@ through `context.interaction`. Use `context.message` for the original message.
   the parsed value back. Another release may have written it, so return
   `undefined` from `parse` for unrecognized data. Use a functional update
   to change only the entries you own, including when confirming a command.
-  For many separately keyed drafts, `useKeptRecords(prefix, parse)` reads
-  and updates individual records under an installation-specific prefix.
+  For many separately keyed values, or one that several components of the
+  plugin share, `useKeptRecords(prefix, parse)` reads and updates individual
+  records under an installation-specific prefix.
   Render `<KeptStateNotice issues={[issue]} t={t} />` where the user works.
   A failed write stays in the open view. Retry checks for a different
   stored value before writing and leaves it alone if it has changed.
@@ -354,11 +362,24 @@ refusal can invalidate the confirmation before the updated list arrives.
   `useSessionOpener(context, t)` opens one from a control and keeps the
   words for a deleted Session or a failure. Use `captureFocusReturn` when
   opening a temporary surface.
+- `const [target, goTo] = useViewTarget(context)` is the place that this view
+  shows. A link sets it before the first paint. `goTo` changes it from within
+  the view and keeps the address in step. Read the text in the render instead
+  of copying it into state. Use `views.subscribeTarget` alone for a target that
+  asks for an action, such as opening a page.
+- `views.focusWhenOpened(field)` puts the caret into the field where work in a
+  view begins, such as an address or a command line, whenever the user opens
+  the view. Call it in an effect once the field can be used, and return its
+  result, which ends it. A user who has pressed a key or the pointer since
+  opening the view keeps their place. Leave it out of a view that is read
+  first.
 - `views.openSettings(page)` opens this plugin among the others for `"plugin"`,
   its own settings for `"configuration"`, or else the page with that
   `settingsIntent`. Where a failure is settled there, offer
   `settingsAction(context, page, t)` as the action of a `Notice` or as the
   `remedy` of a `CommandStatus` or `SnapshotStatus`.
+- A link to a page outside Flame opens in the browser of the user, also from
+  the desktop window. It does not matter whether the user or code follows it.
 - `registerMessageSearch` answers the workbench search with messages, from one
   client effect at a time. Return at most one message per Session, the best
   first, with the passage on one line and its words as spans in UTF-16 units.
@@ -380,11 +401,14 @@ refusal can invalidate the confirmation before the updated list arrives.
   `saveFile({ filename, mime, bytes })` reports `requested` for a browser
   download request, `saved` for a confirmed write or `canceled`. A transfer
   cannot change the producer's revision or approval.
-- `composer.addReference` attaches text to the captured draft and takes the
-  user there. `composer.references` holds references a component keeps
+- `composer.addReference` attaches text to the captured draft and `addImage` a
+  picture. Both take the user there, also from a dialog that closes with the
+  same command. `composer.references` holds references a component keeps
   current, such as comments still being written. `put` adds one under an ID of
   the component's own or updates it in place. Sending the draft or removing the
-  reference from it ends the hold, which `has` reports.
+  reference from it ends the hold, which `has` reports. Write code or output
+  as `codeReference(text, origin)` of `@flame/component-sdk/view-reference`, so
+  that the Composer shows it as code and the model can tell where it ends.
 - Render captured results with `@flame/component-sdk/recorded-result`.
   `CommandOutput` is the card in which Flame shows a command. Give it the
   lines of `terminalLines(text)`, or those a `TerminalText` has read so far

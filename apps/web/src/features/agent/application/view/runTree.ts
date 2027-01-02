@@ -10,17 +10,9 @@ export interface DelegatedRunNarrative {
 
 export type DelegatedRunNarrativesByItemId = Record<string, DelegatedRunNarrative[]>;
 
-type AgentRootAttention =
-  { status: "idle"; runId: null } | { status: AgentRunView["status"]; runId: string };
-
 /** The Session card names the active root or, while idle, the last settled one. */
 export function selectCurrentRootRun(view: AgentSessionView): AgentRunView | null {
   return view.currentRootId === null ? null : (view.runsById.get(view.currentRootId) ?? null);
-}
-
-export function selectCurrentRootAttention(view: AgentSessionView): AgentRootAttention {
-  const root = selectCurrentRootRun(view);
-  return root ? { status: root.status, runId: root.id } : { status: "idle", runId: null };
 }
 
 export function selectRootNarrativeMessages(view: AgentSessionView): Message[] {

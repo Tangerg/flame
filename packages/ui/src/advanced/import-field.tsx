@@ -63,8 +63,13 @@ export function ImportField({
   value,
 }: ImportFieldProps) {
   const [refusal, setRefusal] = useState<"single" | "unsupported">();
+  // A file picker may also hand over what it does not offer.
   function choose(file: File | undefined) {
     if (disabled) return;
+    if (file && accept && !offered(file, accept)) {
+      setRefusal("unsupported");
+      return;
+    }
     setRefusal(undefined);
     onValueChange(file);
   }
@@ -77,10 +82,10 @@ export function ImportField({
       const [file] = files;
       if (files.length > 1) {
         setRefusal("single");
-      } else if (!file || (accept && !offered(file, accept))) {
-        setRefusal("unsupported");
-      } else {
+      } else if (file) {
         choose(file);
+      } else {
+        setRefusal("unsupported");
       }
     },
   });

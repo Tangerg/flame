@@ -58,6 +58,15 @@ export function indexedLine(root: ParentNode, index: string): Element | null {
   return root.querySelector(`[data-code] [data-line][data-line-index="${CSS.escape(index)}"]`);
 }
 
+export function rowAround(element: Element | null): Element | null {
+  return element?.closest("[data-line]") ?? null;
+}
+
+/** An element when it is a row, or else the first row in it. */
+export function firstRow(element: Element): Element | null {
+  return element.matches("[data-line]") ? element : element.querySelector("[data-line]");
+}
+
 /** Pierre numbers rows from 1 within the rendered text, not the source file. */
 export function rowNumber(line: Element): number {
   return Number(line.getAttribute("data-line"));

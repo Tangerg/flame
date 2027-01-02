@@ -1,5 +1,5 @@
 import { NavList, dayKey, formatClock, formatDay, useNow } from "@flame/ui";
-import { workspaceLabels } from "@flame/ui/workspace-labels";
+import { distinctPathSuffixes } from "@flame/ui/distinct-names";
 import { SessionRow } from "./SessionRow";
 import { useSidebar } from "./SidebarProvider";
 import { useLocale, useT, type Translate } from "@/lib/i18n/index";
@@ -17,7 +17,7 @@ function distinctFolderLabels(sessions: readonly WorkSession[]): string[] | unde
   ) {
     return undefined;
   }
-  const labels = workspaceLabels(
+  const labels = distinctPathSuffixes(
     sessions.flatMap(({ workspace, worktreeName }) => (worktreeName ? [] : [workspace.path])),
   );
   const parts = sessions.map(({ workspace, worktreeName }) =>

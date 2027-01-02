@@ -92,7 +92,7 @@ export function AppearanceProvider({
   return createElement(AppearanceContext, { value }, children);
 }
 
-export function useAppearanceProjection(): AppearanceProjection {
+function useAppearanceProjection(): AppearanceProjection {
   const value = useContext(AppearanceContext);
   if (!value) throw new Error("AppearanceProvider is missing");
   return value;

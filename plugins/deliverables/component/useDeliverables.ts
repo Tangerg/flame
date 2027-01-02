@@ -16,7 +16,7 @@ import {
   type WorkbenchContext,
 } from "@flame/component-sdk";
 import type { PageDirection } from "@flame/ui";
-import { distinctIdPrefixes } from "@flame/ui/workspace-labels";
+import { distinctIdPrefixes } from "@flame/ui/distinct-names";
 import { METHODS } from "../contracts/methods";
 import { LIMITS } from "../contracts/limits";
 import type {
@@ -294,13 +294,6 @@ export function useDeliverables(context: WorkbenchContext, locale: string) {
     return archivePager.stop;
   }, [current, listed, archivePager, navigation]);
   useEffect(() => {
-    if (!current || !archiveOpen || !showsArchive(navigation.snapshot())) {
-      return;
-    }
-    void query(METHODS.uploads, {});
-    return () => abort(METHODS.uploads);
-  }, [current, abort, archiveOpen, navigation, query]);
-  useEffect(() => {
     if (current && selection) {
       const { id, revision } = selection;
       void query(METHODS.read, { id, revision });
@@ -352,12 +345,7 @@ export function useDeliverables(context: WorkbenchContext, locale: string) {
         fail(error);
       }
     }
-    const { reload } = COMMAND_EFFECTS[method];
-    if (reload === "uploads") {
-      void query(METHODS.uploads, {});
-    } else if (reload === "views") {
-      refresh();
-    }
+    if (COMMAND_EFFECTS[method].reload === "views") refresh();
   };
   const journal = useDeliverableCommands({
     operations,
@@ -395,7 +383,6 @@ export function useDeliverables(context: WorkbenchContext, locale: string) {
     catalog,
     catalogError: support?.error ?? catalogError,
     list,
-    uploads: values[METHODS.uploads],
     read,
     shown,
     present,
@@ -412,7 +399,6 @@ export function useDeliverables(context: WorkbenchContext, locale: string) {
           ? undefined
           : previous,
       ),
-    refreshUploads: () => query(METHODS.uploads, {}),
     ...assets,
     clearSelection: navigation.clear,
   };

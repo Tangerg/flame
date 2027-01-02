@@ -27,10 +27,7 @@ export const segmentStyles = stylex.create({
     borderRadius: radius.button,
     backgroundColor: surface.default,
   },
-  small: {
-    "--segment-height":
-      "max(var(--control-target-min), var(--control-height-sm))",
-  },
+  small: { "--segment-height": layout.controlHeightSm },
   segment: {
     position: "relative",
     display: "inline-flex",

@@ -50,7 +50,6 @@ export function FileName({
     <span dir="ltr" {...stylex.props(styles.root)}>
       <span className="sr-only">{path}</span>
       <bdi
-        data-file-path-part=""
         aria-hidden="true"
         dir="ltr"
         {...stylex.props(styles.name, vocab.truncate)}
@@ -59,7 +58,6 @@ export function FileName({
       </bdi>
       {location && (
         <span
-          data-file-path-part=""
           aria-hidden="true"
           {...stylex.props(styles.folder, vocab.truncateStart)}
         >

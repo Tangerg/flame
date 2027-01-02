@@ -19,6 +19,7 @@ import {
   restoreEditorFocus,
 } from "@/features/composer/adapters/composerDocument";
 import { useComposer } from "@/features/composer/public/composer";
+import { draftRoom } from "@/features/composer/public/draftRoom.stylex";
 import {
   COMPOSER_KEY_BINDING,
   useSlashCommandSuggestions,
@@ -30,7 +31,7 @@ import { workspaceViewOwnsInitialFocus } from "@/features/workspace/public/viewR
 import { useT } from "@/lib/i18n/index";
 
 const styles = stylex.create({
-  text: { minHeight: "var(--composer-text-height, 1.5lh)", maxHeight: "8lh" },
+  text: { minHeight: draftRoom.text, maxHeight: "8lh" },
 });
 
 const ANSWERING = {
@@ -161,7 +162,7 @@ export function ComposerEditor({
       commands={wordsUse ? undefined : commands}
       onChange={access.checkpoint}
       onKey={onKey}
-      styles={styles.text}
+      className={stylex.props(styles.text).className}
     >
       <ComposerBinding draftKey={draftKey} />
     </DraftEditor>

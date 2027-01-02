@@ -1,11 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
 import {
   use,
+  useEffect,
   useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
-  type KeyboardEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
@@ -15,14 +16,18 @@ import {
   HeadingLevel,
   HoverTrack,
   InlineAutocomplete,
-  isImeKey,
+  isConcealed,
+  isFindKey,
   NavGroup,
   NavRow,
+  onResize,
+  overlayOf,
   Panel,
   PanelTitle,
   panelViewport,
   Retained,
   Tabs,
+  takeEscape,
   useContentVisible,
   useFieldVisibility,
   vocab,
@@ -80,7 +85,7 @@ const styles = stylex.create({
   compactPart: { gridArea: "1 / 1" },
   rail: { minHeight: 0 },
   list: {
-    paddingInline: "var(--density-navigation-gutter)",
+    paddingInline: layout.navigationGutter,
     paddingBlockEnd: space.s6,
     scrollPaddingBlock: space.s6,
   },
@@ -99,7 +104,6 @@ const styles = stylex.create({
     minHeight: 0,
   },
   page: { scrollPaddingBlock: space.s4 },
-  column: { "--layout-page-width": layout.readingWidth, "--layout-section-gap": space.s8 },
   sections: { display: "flex", flexDirection: "column", gap: layout.sectionGap, minWidth: 0 },
 });
 
@@ -108,11 +112,10 @@ function useCompact() {
   const [compact, setCompact] = useState(false);
   useLayoutEffect(() => {
     const element = frame.current!;
-    const measure = () => setCompact(element.clientWidth <= COMPACT_WIDTH);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
+    return onResize([element], () => {
+      const isNarrow = element.clientWidth <= COMPACT_WIDTH;
+      return () => setCompact(isNarrow);
+    });
   }, []);
   return { frame, compact };
 }
@@ -160,12 +163,12 @@ function OpenedPage({ item: { id, label, content }, titled, takesFocus, onFocusT
       <HeadingLevel value={1}>
         <Panel
           label={label}
+          measure="reading"
           header={
             <PanelTitle size="md" className={titled ? undefined : "sr-only"}>
               {label}
             </PanelTitle>
           }
-          {...stylex.props(styles.column)}
         >
           <div {...stylex.props(styles.sections)}>{content}</div>
         </Panel>
@@ -212,6 +215,21 @@ export function SettingsNavigation({
     if (visible) startInSearch();
   }, [visible]);
 
+  const find = useEffectEvent((event: KeyboardEvent) => {
+    const field = searchInput.current;
+    if (event.defaultPrevented || !isFindKey(event) || !field || isConcealed(field)) return;
+    if (event.target instanceof Element && overlayOf(event.target)) return;
+    event.preventDefault();
+    field.focus({ preventScroll: true });
+    field.select();
+  });
+  useEffect(() => {
+    if (!visible) return;
+    const onKeyDown = (event: KeyboardEvent) => find(event);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [visible]);
+
   const rowOf = (id: string) =>
     rail.current?.querySelector<HTMLElement>(`[data-settings-page="${CSS.escape(id)}"]`);
   const revealCurrentRow = useEffectEvent(() => {
@@ -232,7 +250,7 @@ export function SettingsNavigation({
       <Tabs
         orientation="vertical"
         value={activeId ?? null}
-        onValueChange={(next: string) => onOpen(next)}
+        onValueChange={onOpen}
         {...stylex.props(styles.frame, compact && styles.compact)}
       >
         {covering &&
@@ -252,20 +270,9 @@ export function SettingsNavigation({
         >
           <AgentRail
             ref={rail}
-            data-settings-rail=""
-            onKeyDown={(event: KeyboardEvent) => {
+            onKeyDown={(event: ReactKeyboardEvent) => {
               // The window's own Escape passes over fields.
-              if (
-                event.key !== "Escape" ||
-                event.target !== searchInput.current ||
-                event.defaultPrevented ||
-                event.repeat ||
-                isImeKey(event.nativeEvent)
-              ) {
-                return;
-              }
-              event.preventDefault();
-              search.onDismiss();
+              if (event.target === searchInput.current && takeEscape(event)) search.onDismiss();
             }}
           >
             <InlineAutocomplete

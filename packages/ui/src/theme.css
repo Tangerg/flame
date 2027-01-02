@@ -114,6 +114,7 @@
     );
     --accent-soft-hover: color-mix(in oklab, var(--accent) 20%, transparent);
     --accent-match: color-mix(in oklab, var(--accent) 28%, transparent);
+    --accent-selection: color-mix(in oklab, var(--accent) 30%, transparent);
 
     --success: oklch(0.7329 0.1935 150.81);
     --success-soft: color-mix(in oklab, var(--success) 15%, transparent);
@@ -279,7 +280,7 @@
     --shape-md: calc(8px * var(--radius-scale));
     --shape-lg: calc(10px * var(--radius-scale));
     --shape-xl: calc(12px * var(--radius-scale));
-    --shape-composer: calc(22px * var(--radius-scale));
+    --shape-draft: calc(22px * var(--radius-scale));
     --shape-pill: 9999px;
     --mark-radius: var(--shape-sm);
     --field-radius: var(--shape-md);

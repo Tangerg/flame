@@ -1,7 +1,7 @@
 import { ChevronDown } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useRef, type ComponentProps, type ReactNode } from "react";
-import { composeClassName } from "../class-name";
+import { clsx } from "clsx";
 import { Icon, type IconGlyph } from "./font-scale";
 import { color, radius, space, type } from "../tokens.stylex";
 import { useClampedText } from "./text-clipping";
@@ -123,10 +123,7 @@ function Trigger({
       variant="ghost"
       tone={prompt ? "accent" : "muted"}
       size="sm"
-      className={composeClassName(
-        stylex.props(styles.entry).className,
-        className,
-      )}
+      className={clsx(stylex.props(styles.entry).className, className)}
     >
       <Icon glyph={icon} size="sm" {...stylex.props(vocab.hold)} />
       <bdi {...stylex.props(vocab.truncate, type.uiSm)}>{children}</bdi>

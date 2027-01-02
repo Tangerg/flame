@@ -11,7 +11,7 @@ import {
   Select,
   Toolbar,
 } from "@flame/ui";
-import { distinctIdPrefixes } from "@flame/ui/workspace-labels";
+import { distinctIdPrefixes } from "@flame/ui/distinct-names";
 import { DocumentReadStatus, formatTimestamp } from "./archive";
 import { METHODS } from "../contracts/methods";
 import { recalculate } from "./sheets";

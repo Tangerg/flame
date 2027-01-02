@@ -17,7 +17,6 @@ import {
   fontSize,
   leading,
   motion,
-  radius,
   space,
   weight,
 } from "../tokens.stylex";
@@ -70,9 +69,9 @@ const styles = stylex.create({
     gridTemplateColumns: "minmax(0, 1fr) auto",
     columnGap: space.s3,
     rowGap: space.s1_5,
-    width: "min(19rem, 100dvw - 5rem)",
-    borderRadius: radius.lg,
-    padding: space.s3,
+    width: "18rem",
+    maxWidth: "100%",
+    paddingBlock: space.s1_5,
     fontSize: fontSize.uiSm,
     textAlign: "start",
     lineHeight: leading.body,
@@ -357,18 +356,20 @@ export function JumpRail({
           );
         })}
         {item && (
-          <Tooltip.Content placement="end" {...stylex.props(styles.preview)}>
-            <span dir="auto" {...stylex.props(styles.title)}>
-              {item.title || itemLabel(previewIndex + 1)}
-            </span>
-            <span dir="ltr" {...stylex.props(styles.position)}>
-              {previewIndex + 1} / {items.length}
-            </span>
-            {item.description && (
-              <span dir="auto" {...stylex.props(styles.description)}>
-                {item.description}
+          <Tooltip.Content placement="end">
+            <span {...stylex.props(styles.preview)}>
+              <span dir="auto" {...stylex.props(styles.title)}>
+                {item.title || itemLabel(previewIndex + 1)}
               </span>
-            )}
+              <span dir="ltr" {...stylex.props(styles.position)}>
+                {previewIndex + 1} / {items.length}
+              </span>
+              {item.description && (
+                <span dir="auto" {...stylex.props(styles.description)}>
+                  {item.description}
+                </span>
+              )}
+            </span>
           </Tooltip.Content>
         )}
       </Tooltip>

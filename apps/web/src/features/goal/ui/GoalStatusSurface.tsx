@@ -5,7 +5,7 @@ import { tupleKey } from "@/lib/tupleKey";
 import * as stylex from "@stylexjs/stylex";
 import { wasGenerationRetired } from "@/lib/asyncOwnership";
 import { useCallback, useRef, useState } from "react";
-import { Icon } from "@/ui/index";
+import { Icon } from "@/ui/icons/index";
 import { Slot } from "@/extensions/host/Slot";
 import {
   NoticeTray,
@@ -19,7 +19,7 @@ import {
   ReaderDialog,
   ButtonPrimitive,
 } from "@flame/ui";
-import { space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { layout, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useT } from "@/lib/i18n/index";
 import { durationText } from "@/lib/format";
 import { useElapsedMillis } from "@/lib/useElapsedMillis";
@@ -37,24 +37,29 @@ import {
   useRuntimeCommandsAvailable,
 } from "@/features/connection/public/serviceStatus";
 const gs = stylex.create({
-  bar: {
-    display: "flex",
-    flexWrap: "wrap",
-    width: "100%",
+  row: {
+    display: "grid",
+    gridTemplateColumns: "auto minmax(0, 1fr)",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: space.s2,
+    columnGap: space.s2,
     paddingInline: space.s3,
     paddingBlock: space.s1,
   },
-  identity: { minWidth: 0, flex: "1 1 16rem" },
+  bar: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: space.s2,
+  },
   summary: {
     display: "grid",
+    flex: "1 1 14rem",
     gridTemplateColumns: "minmax(0, 1fr)",
     justifyItems: "start",
     textAlign: "start",
     gap: space.s0_5,
-    minHeight: "max(calc(var(--spacing) * 6), var(--control-target-min))",
+    minHeight: layout.controlHeightXs,
     textDecorationLine: "underline",
     textDecorationColor: {
       default: "transparent",
@@ -77,13 +82,7 @@ const gs = stylex.create({
     gap: space.s2,
     marginInlineStart: "auto",
   },
-  reason: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0,1fr)",
-    gap: space.s1,
-    paddingInline: space.s3,
-    paddingBottom: space.s2,
-  },
+  reason: { gridColumn: 2, paddingBottom: space.s1 },
   reasonDetail: {
     maxHeight: "20vh",
     whiteSpace: "pre-wrap",
@@ -164,17 +163,12 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
 
   return (
     <>
-      <div data-slot="goal-status-row" {...stylex.props(gs.bar)}>
-        <div data-slot="goal-identity" {...stylex.props(vocab.line, gs.identity)}>
-          <Icon
-            name="target"
-            size="md"
-            className={stylex.props(vocab.hold, vocab.faint).className}
-          />
+      <div data-slot="goal-status-row" {...stylex.props(gs.row)}>
+        <Icon name="target" size="md" className={stylex.props(vocab.faint).className} />
+        <div {...stylex.props(gs.bar)}>
           <ButtonPrimitive
             type="button"
             ref={readerTrigger}
-            data-goal="summary"
             disabled={busy}
             aria-haspopup="dialog"
             onClick={() => setReaderOpen(true)}
@@ -194,52 +188,52 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
               </span>
             )}
           </ButtonPrimitive>
+          {writable && (
+            <div data-slot="goal-actions" {...stylex.props(gs.actions)}>
+              {createdAt !== null && <GoalElapsed createdAt={createdAt} />}
+              {canChangeStatus && (
+                <Button
+                  type="button"
+                  disabled={clearAction.busy || !runtimeAvailable}
+                  onClick={changeStatus}
+                  variant="ghost"
+                  size="sm"
+                  isPending={statusAction.busy}
+                >
+                  {t(canStop ? "goal.action.pause" : "goal.action.resume")}
+                </Button>
+              )}
+              {(canClear || (canEdit && openEditor)) && (
+                <MoreMenu
+                  ref={actionsTrigger}
+                  label={t("goal.action.more")}
+                  disabled={controlsDisabled}
+                >
+                  {canEdit && openEditor && (
+                    <MoreMenu.Item
+                      label={t("goal.action.edit")}
+                      onAfterClose={(opener) => {
+                        opener.focus();
+                        openEditor();
+                      }}
+                    />
+                  )}
+                  {canClear && (
+                    <MoreMenu.Item
+                      label={t("goal.action.clear")}
+                      variant="danger"
+                      onAfterClose={() => setConfirmingVersion(goal.version)}
+                    />
+                  )}
+                </MoreMenu>
+              )}
+            </div>
+          )}
         </div>
-        {writable && (
-          <div data-slot="goal-actions" {...stylex.props(gs.actions)}>
-            {createdAt !== null && <GoalElapsed createdAt={createdAt} />}
-            {canChangeStatus && (
-              <Button
-                type="button"
-                disabled={clearAction.busy || !runtimeAvailable}
-                onClick={changeStatus}
-                variant="ghost"
-                size="sm"
-                isPending={statusAction.busy}
-              >
-                {t(canStop ? "goal.action.pause" : "goal.action.resume")}
-              </Button>
-            )}
-            {(canClear || (canEdit && openEditor)) && (
-              <MoreMenu
-                ref={actionsTrigger}
-                label={t("goal.action.more")}
-                disabled={controlsDisabled}
-              >
-                {canEdit && openEditor && (
-                  <MoreMenu.Item
-                    label={t("goal.action.edit")}
-                    onAfterClose={(opener) => {
-                      opener.focus();
-                      openEditor();
-                    }}
-                  />
-                )}
-                {canClear && (
-                  <MoreMenu.Item
-                    label={t("goal.action.clear")}
-                    variant="danger"
-                    onAfterClose={() => setConfirmingVersion(goal.version)}
-                  />
-                )}
-              </MoreMenu>
-            )}
-          </div>
-        )}
+        <GoalStopReason goal={goal} />
       </div>
       {canEdit && (
-        // Installed editors can still render their own button; the menu uses
-        // their existing opener while their portaled dialog stays visible.
+        // The menu above opens the editor, whose dialog leaves this place.
         <div hidden>
           <GoalEditorTarget
             value={{ goal, disabled: controlsDisabled, registerOpen: registerEditor }}
@@ -248,7 +242,6 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
           </GoalEditorTarget>
         </div>
       )}
-      <GoalStopReason goal={goal} />
       <ConfirmDialog
         open={writable && confirmingCurrentGoal}
         title={t("goal.clear.title")}
@@ -277,21 +270,18 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
 
 function GoalStopReason({ goal }: { goal: GoalReadModel }) {
   const t = useT();
-  if (!goal.reason) return null;
+  const label = goal.reason && goalReasonLabel(goal.reason);
+  if (!label) return null;
   return (
-    <div data-slot="goal-stop-reason" {...stylex.props(gs.reason, vocab.muted)}>
-      {goal.reason.explanation ? (
-        <Disclosure summary={t(goalReasonLabel(goal.reason))} keepMounted>
-          <ScrollRegion
-            label={t(goalReasonLabel(goal.reason))}
-            styles={gs.reasonDetail}
-            data-focus-inset=""
-          >
+    <div data-slot="goal-stop-reason" {...stylex.props(gs.reason, vocab.muted, typeStep.uiSm)}>
+      {goal.reason?.explanation ? (
+        <Disclosure summary={t(label)} keepMounted>
+          <ScrollRegion label={t(label)} data-focus-inset="" {...stylex.props(gs.reasonDetail)}>
             {goal.reason.explanation}
           </ScrollRegion>
         </Disclosure>
       ) : (
-        <span>{t(goalReasonLabel(goal.reason))}</span>
+        t(label)
       )}
     </div>
   );

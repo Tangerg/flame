@@ -44,7 +44,7 @@ const styles = stylex.create({
       ":is([data-clipped])": "auto minmax(0, 1fr)",
     },
     alignItems: "start",
-    "--table-gap": { default: space.s1, ":is([data-prose] *)": prose.step },
+    "--table-gap": prose.step,
     rowGap: "var(--table-gap)",
     width: {
       default: "calc(100% + 2 * var(--table-bleed, 0px))",
@@ -77,7 +77,7 @@ const styles = stylex.create({
   },
   reveal: {
     "@media (hover: hover)": {
-      ':not([data-slot="table-reader"]:is(:hover, :focus-within) > [data-on-approach], [data-prose-level]:hover + [data-slot="table-reader"] > [data-on-approach])':
+      ':not([data-slot="table-reader"]:is(:hover, :focus-within) > [data-on-approach], [data-table-title]:hover + [data-slot="table-reader"] > [data-on-approach])':
         {
           opacity: 0,
           pointerEvents: "none",
@@ -98,11 +98,8 @@ const styles = stylex.create({
     maxWidth: "100%",
     maxHeight: "min(32rem, 66dvh)",
     clipPath: "inset(0)",
-    overscrollBehaviorX: {
-      default: "auto",
-      ":is([data-scrolls-across])": "contain",
-    },
   },
+  across: { overscrollBehaviorX: "contain" },
   preview: {
     "--table-edge": lightbox.documentInset,
     width: "max-content",
@@ -213,7 +210,9 @@ export function TableReader({
   const pendingPreview = useRef<TablePosition | null>(null);
 
   function handlePreviewOpenChange(open: boolean) {
-    pendingPreview.current = open ? tablePosition(tableRef.current) : null;
+    pendingPreview.current = open
+      ? tablePosition(viewportRef.current!, tableRef.current!)
+      : null;
     setPreview(open ? "open" : "closed");
   }
 
@@ -334,7 +333,7 @@ export function TableReader({
           <ProseTable ref={tableRef} pinnedHeader pinnedColumn={fit.pinned} />
         }
         data-slot="table-reader-viewport"
-        {...stylex.props(styles.viewport)}
+        {...stylex.props(styles.viewport, share.across < 1 && styles.across)}
         aria-describedby={rows ? rowCountId : undefined}
         data-whole-columns={fit.whole ? "" : undefined}
         data-focus-inset={reachable ? "" : undefined}

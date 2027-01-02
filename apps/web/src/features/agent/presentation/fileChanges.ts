@@ -7,6 +7,7 @@ import {
 } from "diff";
 import type { ToolCall } from "@/features/agent/public/sessionView";
 import { builtinToolName } from "@/features/agent/domain/toolCategory";
+import type { BuiltinToolName } from "@/foundation/protocolValues.generated";
 import { basename, workspaceFilePath } from "@/lib/path";
 
 type RecordedChange = NonNullable<ToolCall["changes"]>[number];
@@ -34,13 +35,24 @@ export function toolFileChanges(tool: ToolCall): readonly FileChange[] {
 
 /** What the arguments of an editing tool would change. */
 export function requestedFileChanges(
-  name: string | undefined,
+  name: BuiltinToolName | undefined,
   args: Record<string, unknown>,
 ): readonly FileChange[] {
   if (name === "apply_patch") {
     return typeof args.patch === "string" ? patchedFiles(args.patch) : [];
   }
   return name === "edit" && typeof args.path === "string" ? [replacedText(args.path, args)] : [];
+}
+
+/** The texts that an edit would exchange, as its arguments hold them. */
+export function requestedReplacement(args: Record<string, unknown>) {
+  const { old_string: before, new_string: after, replace_all: all } = args;
+  return typeof before === "string" &&
+    before &&
+    typeof after === "string" &&
+    (all === undefined || typeof all === "boolean")
+    ? { before, after, all: all === true }
+    : undefined;
 }
 
 function replacedText(path: string, args: Record<string, unknown>, times = 1): FileChange {

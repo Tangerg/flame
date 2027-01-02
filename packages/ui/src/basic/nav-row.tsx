@@ -25,8 +25,10 @@ import {
 } from "./nav-controls";
 import { navDescription, NavPreview, type NavRowPreview } from "./nav-preview";
 import { useNow } from "../now";
+import { recordControl } from "./record-focus";
 import {
   color,
+  layout,
   leading,
   motion,
   radius,
@@ -37,12 +39,19 @@ import {
   weight,
 } from "../tokens.stylex";
 import { useClampedText } from "./text-clipping";
-import { Tooltip, type TooltipActions } from "./tooltip";
+import { Tooltip, type TooltipHandle } from "./tooltip";
 import { vocab } from "../vocabulary";
 
 // A menu about the row is open: its own, that of a command in it, or one at the pointer.
 const MENU_OPEN =
   ":is([aria-haspopup][aria-expanded=true], :has([aria-haspopup][aria-expanded=true]), [data-popup-open] [data-approach])";
+
+const ROW = '[data-slot="nav-row"]';
+
+/** The rows of a navigation within an element. */
+export function navRowsIn(element: Element): HTMLButtonElement[] {
+  return [...element.querySelectorAll<HTMLButtonElement>(ROW)];
+}
 
 const rowStyles = stylex.create({
   held: {
@@ -57,7 +66,7 @@ const rowStyles = stylex.create({
     borderRadius: radius.row,
     fontWeight: weight.regular,
     height: "auto",
-    minHeight: "max(var(--density-row-height), var(--control-target-min))",
+    minHeight: layout.rowHeight,
     gap: "var(--density-row-gap)",
     paddingInline: space.s2,
     borderWidth: 0,
@@ -89,7 +98,6 @@ const rowStyles = stylex.create({
   tracked: {
     backgroundColor: {
       default: room.rowFill,
-      ":not([data-active]):has(> [data-slot=item-highlight])": "transparent",
       ":hover:not(:disabled, [aria-disabled=true], [data-disabled], [data-active])":
         "transparent",
       ":focus-visible:where(:not([data-active]))": surface.hover,
@@ -97,6 +105,14 @@ const rowStyles = stylex.create({
     },
     position: "relative",
     isolation: "isolate",
+  },
+  // The highlight of the track is its fill.
+  highlighted: {
+    backgroundColor: {
+      default: "transparent",
+      ":focus-visible:where(:not([data-active]))": surface.hover,
+      ":is([data-active])": surface.current,
+    },
   },
   stacked: {
     height: "auto",
@@ -368,17 +384,15 @@ export function NavRow({
   const description = details && navDescription(details, today);
   const preview = description ? details : undefined;
   const labelRef = useRef<HTMLSpanElement>(null);
-  const tooltipActions = useRef<TooltipActions>(null);
+  const tooltip = useRef<TooltipHandle>(null);
   const clipped = useClampedText(labelRef, text);
   useLayoutEffect(() => {
     if (
       !preview &&
       !clipped &&
-      labelRef.current
-        ?.closest('[data-slot="nav-row"]')
-        ?.matches(":hover, :focus-visible")
+      labelRef.current?.closest(ROW)?.matches(":hover, :focus-visible")
     ) {
-      tooltipActions.current?.close();
+      tooltip.current?.close();
     }
   }, [preview, clipped, text]);
   const stacked = Boolean(detail);
@@ -391,7 +405,8 @@ export function NavRow({
     tone === "faint" && rowStyles.faint,
     tone === "failed" && rowStyles.failed,
     active === "repeated" && rowStyles.repeated,
-    track ? rowStyles.tracked : null,
+    track && rowStyles.tracked,
+    track?.hovered && rowStyles.highlighted,
     !wrapped && rowStyles.held,
   );
   const button = (
@@ -411,6 +426,7 @@ export function NavRow({
         track?.onPointerEnter();
       }}
       data-slot="nav-row"
+      {...recordControl}
       data-approach={wrapped ? undefined : ""}
       className={clsx(skin.className, className)}
     >
@@ -449,7 +465,7 @@ export function NavRow({
           const label = labelRef.current;
           return label !== null && label.scrollWidth > label.clientWidth;
         }}
-        actionsRef={tooltipActions}
+        handle={tooltip}
         delay={500}
       >
         {button}

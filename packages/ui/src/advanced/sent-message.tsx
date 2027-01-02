@@ -12,10 +12,12 @@ import {
 import { flushSync } from "react-dom";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { Icon } from "../basic/font-scale";
+import { focusRegion } from "../basic/record-focus";
 import { SentMessageRow } from "./message-actions";
 import { draftPlace } from "./draft.stylex";
 import { closestReadingViewport } from "./reading-end";
 import { registerReadingFold } from "./reading-fold";
+import { readingAction, readingPreview } from "./reading-text";
 import { onResize } from "../resize";
 import { themeTiming } from "../theme-motion";
 import { color, leading, motion, radius, space, type } from "../tokens.stylex";
@@ -171,9 +173,7 @@ function MessageBody({
     const element = frame.current;
     if (!element) return;
     if (!expanded) {
-      element
-        .closest<HTMLElement>("[tabindex]")
-        ?.focus({ preventScroll: true });
+      focusRegion(element)?.focus({ preventScroll: true });
     }
     if (!hasPreview) {
       transition.current = resizeFold(element, expanded, transition.current);
@@ -197,9 +197,7 @@ function MessageBody({
           retiring &&
           retiring === retiring.ownerDocument.activeElement
         ) {
-          element
-            .closest<HTMLElement>("[tabindex]")
-            ?.focus({ preventScroll: true });
+          focusRegion(element)?.focus({ preventScroll: true });
         }
         setLong(nextOverflows);
       };
@@ -251,13 +249,12 @@ function MessageBody({
   const folded = !expanded;
   return (
     <>
-      {folded && hasPreview && <div data-reading-preview="">{preview}</div>}
+      {folded && hasPreview && <div {...readingPreview}>{preview}</div>}
       <div
         ref={frame}
         aria-hidden={(folded && hasPreview) || undefined}
         id={frameId}
         data-slot="message-fold"
-        data-folded={folded && overflows ? "" : undefined}
         onFocusCapture={() => {
           transition.current?.cancel();
           if (folded && overflows) setExpanded(true);
@@ -276,7 +273,7 @@ function MessageBody({
         <div {...stylex.props(styles.toggle)}>
           <ButtonPrimitive
             ref={toggle}
-            data-slot="message-toggle"
+            {...readingAction}
             {...stylex.props(styles.action, type.uiMd)}
             aria-expanded={expanded}
             aria-controls={frameId}

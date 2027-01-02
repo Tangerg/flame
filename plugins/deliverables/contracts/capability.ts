@@ -285,7 +285,6 @@ export const schemas = Object.freeze({
       .min(4)
       .max(Math.ceil(LIMITS.chunkBytes / 3) * 4),
   }),
-  uploadId: z.strictObject({ uploadId: id }),
   import: z.strictObject({
     title,
     format: formatSchema,
@@ -478,7 +477,7 @@ export const definitions = [
   method(
     "upload",
     "command",
-    "Reserve a bounded native-file upload for the exact size and SHA-256. No host path or URL is read.",
+    "Reserve a bounded native-file upload for the exact size and SHA-256, or go on with the one that holds the same bytes. The oldest upload makes room for another. No host path or URL is read.",
     schemas.upload,
     uploaded,
     "host",
@@ -486,7 +485,7 @@ export const definitions = [
   method(
     "uploads",
     "query",
-    "Read admitted staging uploads and their current acknowledged offsets. Reselect only bytes matching the declared SHA-256 to resume.",
+    "Read admitted staging uploads and their current acknowledged offsets. An upload is complete when received equals size.",
     empty,
     z.array(uploaded).max(LIMITS.uploads),
     "model",
@@ -497,14 +496,6 @@ export const definitions = [
     "Append one canonical base64 chunk at the exact acknowledged upload offset. Reuse the original command receipt after transport loss, never invent a retry identity.",
     schemas.append,
     uploaded,
-    "host",
-  ),
-  method(
-    "discard",
-    "command",
-    "Discard the specified staging upload. This does not remove a published deliverable.",
-    schemas.uploadId,
-    z.boolean(),
     "host",
   ),
   method(

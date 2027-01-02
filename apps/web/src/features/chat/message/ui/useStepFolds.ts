@@ -5,9 +5,7 @@ import { messageRowKey } from "@/features/agent/public/sessionView";
 import { useAppearance } from "@/features/theme/public/appearance";
 import type { BlockCtx } from "./blockContext";
 import { transcriptSourceRowKey } from "./revealTranscriptTarget";
-
-/** On the steps of a Run, wherever its transcript shows them. */
-export const STEPS_OF = "data-steps-of";
+import { runStepsIn } from "./transcriptParts";
 
 const NO_RUNS: ReadonlySet<string> = new Set();
 
@@ -28,8 +26,7 @@ function areBeingRead(runId: string, list: ReadingListHandle): boolean {
   const selection = viewport.ownerDocument.getSelection();
   const selected = selection && !selection.isCollapsed ? selection.getRangeAt(0) : undefined;
   const frame = viewport.getBoundingClientRect();
-  const steps = viewport.querySelectorAll(`[${STEPS_OF}="${CSS.escape(runId)}"]`);
-  return [...steps].some((part) => {
+  return runStepsIn(viewport, runId).some((part) => {
     if (part.contains(activeElement) || selected?.intersectsNode(part)) return true;
     if (hasOpenActivity(part)) return true;
     if (isAtEnd || isFollowingEnd) return false;

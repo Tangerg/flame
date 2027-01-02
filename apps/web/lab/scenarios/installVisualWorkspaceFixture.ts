@@ -6,7 +6,7 @@ import { isCancelledError, type Query } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import webPackageContent from "../../package.json?raw";
 import type { NotificationLevel } from "@/features/notifications/public/types";
-import { packageScopedId } from "@/features/plugins/adapters/packages";
+import { packageScopedId } from "@/features/plugins/application/packages";
 import { InstalledComponent } from "@/features/plugins/ui/InstalledComponent";
 import { InstalledCustomThemeEditor } from "@/features/plugins/ui/InstalledCustomThemeEditor";
 import { FileBrowser } from "../../../../plugins/file-browser/component/component";
@@ -124,6 +124,7 @@ import { PROJECT_HOME_VIEW } from "@/features/projects/public/projects";
 import { fileView } from "@/features/workspace/views";
 import { createWorkspaceEventsPlugin } from "@/features/workspace/events";
 import { DATA_PROVIDER } from "@/extensions/dataProvider";
+import { dataKey } from "@/extensions/dataQuery";
 import { contributionsTo } from "@/extensions/kernel";
 import { READY_HANDLER } from "@/extensions/lifecycle";
 import { contributeLayout } from "@/extensions/contributeHelpers";
@@ -755,7 +756,11 @@ function workspaceDataPlugin(
               request.recursive !== true
             ) {
               directoryQuery = queryClient.getQueryCache().find({
-                queryKey: [WORKSPACE_LIST_FILES_KEY, { ...request, cursor: undefined }, "pages"],
+                queryKey: dataKey(
+                  WORKSPACE_LIST_FILES_KEY,
+                  { ...request, cursor: undefined },
+                  "pages",
+                ),
                 exact: true,
               });
               const page = visualDirectoryState(directoryState, directoryPhase, request, signal);

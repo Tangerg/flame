@@ -22,7 +22,7 @@ import type { NotificationFeed } from "@/features/notifications/public/notificat
 import { failureMessage } from "@/lib/diagnostics";
 import { t } from "@/lib/i18n/index";
 import { rpcErrorText } from "@/lib/rpcErrors";
-import { packageId } from "@/features/plugins/adapters/packages";
+import { packageId } from "@/features/plugins/application/packages";
 import { pickTextFile } from "@/platform/pickTextFile";
 
 export function createTextSelectionActionRegistration(

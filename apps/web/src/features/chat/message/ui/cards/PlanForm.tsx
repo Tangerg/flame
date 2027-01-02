@@ -1,7 +1,5 @@
-import * as stylex from "@stylexjs/stylex";
 import { useEffect, useEffectEvent, useId } from "react";
 import { DecisionBar, RequestCard, Steps } from "@flame/ui";
-import { type as typeStep } from "@flame/ui/tokens.stylex";
 import { useRequestState, useShownRequest } from "@/features/agent/public/hitl";
 import { useDraftWords, type WordsPlace } from "@/features/chat/message/application/draftWords";
 import { useRequestAnswer } from "@/features/chat/message/application/questionRequest";
@@ -117,7 +115,6 @@ export function PlanForm({ request, asker, note, handle }: RequestFormProps<"pla
         resting
         items={request.options.plan.steps}
         statusLabel={(status) => t(`taskOverview.step.${status}`)}
-        {...stylex.props(typeStep.uiMd)}
       />
       {isRevising && (
         <RequestText

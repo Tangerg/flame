@@ -23,7 +23,7 @@ import { usePluginErrorStore } from "@/extensions/errors";
 import { useOnThisComputer, useRuntimeProcess } from "@/features/connection/public/runtime";
 import { useRuntimeLocationLabel } from "@/features/connection/public/runtimeLocation";
 import { useNotifications } from "@/features/notifications/public/notifier";
-import type { PackageChoice } from "@/features/plugins/adapters/packageSource";
+import type { PackageChoice } from "@/features/plugins/application/packageSource";
 import {
   configurationId,
   installationOf,
@@ -32,16 +32,16 @@ import {
   usePackages,
   type PackageOperations,
   type PackageRealizationFailure,
-} from "@/features/plugins/adapters/packages";
+} from "@/features/plugins/application/packages";
 import {
   configurePlugin,
   INSTALLING,
   installPlugin,
   takeRelease,
   uninstallPlugin,
-} from "@/features/plugins/adapters/pluginTasks";
-import { isHeld } from "@/features/plugins/adapters/trackedCommands";
-import { useInstalledPlugins } from "@/features/plugins/context";
+} from "@/features/plugins/application/pluginTasks";
+import { isHeld } from "@/features/plugins/application/trackedCommands";
+import { useInstalledPlugins } from "@/features/plugins/application/installedPluginsContext";
 import { REQUIRE_ISOLATION_FIELD, SettingsFieldFocus } from "@/features/settings/public/fieldFocus";
 import { PLUGINS_PANE } from "@/features/settings/public/paneIDs";
 import { useSettingsPanes } from "@/features/settings/public/panes";
@@ -351,7 +351,10 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
                 <CommandNotice
                   command={installing}
                   title={t("plugins.install.failed")}
-                  remedy={{ label: t("common.close"), onClick: () => commands.forget(INSTALLING) }}
+                  dismiss={{
+                    label: t("common.close"),
+                    onClick: () => commands.forget(INSTALLING),
+                  }}
                 />
               ))}
           </>

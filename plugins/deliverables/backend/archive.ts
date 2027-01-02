@@ -132,7 +132,7 @@ export class Archive {
     if ((this.#db.prepare(USED).get()!.used as bigint) > LIMITS.archiveBytes) {
       throw refusal(
         "archive_capacity",
-        "deliverable archive capacity is exhausted; remove retained files or discard uploads",
+        "deliverable archive capacity is exhausted; remove retained documents",
       );
     }
     return value;

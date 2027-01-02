@@ -1,5 +1,4 @@
 import * as stylex from "@stylexjs/stylex";
-import type { ReactNode } from "react";
 import { type ActivityLineProps, Button, Icon, Tooltip, vocab } from "@flame/ui";
 import { builtinToolName } from "@/features/agent/public/messagePresentation";
 import type { ToolCall } from "@/features/agent/public/sessionView";
@@ -7,10 +6,10 @@ import { ToolStatusMarks } from "./ToolRowParts";
 import {
   openShellOutput,
   shellIsRunning,
-  ShellStopButton,
   useSessionShell,
   type SessionShell,
 } from "@/features/shells/public/shells";
+import { ShellStopButton } from "@/features/shells/public/shellStopButton";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useT } from "@/lib/i18n/index";
 import { iconGlyph } from "@/ui/icons/index";

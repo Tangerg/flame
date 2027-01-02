@@ -1,71 +1,63 @@
-import { useEffect, useRef, useState } from "react";
+import { useSyncExternalStore } from "react";
 import {
   failureText,
   type Translate,
+  useContextState,
   type WorkbenchContext,
 } from "@flame/component-sdk";
 
-/** Notifies the reader once, when the command that runs now has ended. */
+/**
+ * Notifies the reader once, when what runs now has ended. The wish outlasts a
+ * refusal by the system, so it holds as soon as notifications are allowed.
+ */
 export function useCompletionReminder(
   context: WorkbenchContext,
-  ready: boolean,
-  onFeedback: (text: string) => void,
+  onFailure: (text: string) => void,
   t: Translate,
 ) {
-  const active = useRef<AbortController | null>(null);
-  const [isArmed, setArmed] = useState(false);
-  const [isAsking, setAsking] = useState(false);
-  function cancel() {
-    active.current?.abort();
-    active.current = null;
-    setArmed(false);
-    setAsking(false);
-  }
-  useEffect(() => {
-    if (!ready) cancel();
-    return () => active.current?.abort();
-  }, [ready, context.signal]);
+  const { notifications: channel, sessionId, signal } = context;
+  const permission = useSyncExternalStore(
+    channel.subscribe,
+    channel.authorization,
+  );
+  const [wish, setWish] = useContextState<"asking" | "answered">(context);
+  const isAllowed = permission === "granted";
 
-  async function toggle() {
-    if (active.current) return cancel();
-    const attempt = new AbortController();
-    active.current = attempt;
-    setAsking(true);
-    onFeedback("");
-    const refusal = await context.notifications.requestAuthorization().then(
-      (permission) => (permission === "granted" ? undefined : t("noNotify")),
-      (error: unknown) => failureText(error, t, t("noNotify")),
+  function fail(error: unknown) {
+    if (!signal.aborted) onFailure(failureText(error, t, t("noNotify")));
+  }
+
+  const cancel = () => setWish(undefined);
+  function arm() {
+    setWish((current) => current ?? "asking");
+    void channel.requestAuthorization().then(
+      () => setWish((current) => current && "answered"),
+      (error: unknown) => {
+        cancel();
+        fail(error);
+      },
     );
-    if (attempt.signal.aborted) return;
-    if (refusal === undefined) {
-      setArmed(true);
-      setAsking(false);
-    } else {
-      cancel();
-      onFeedback(refusal);
-    }
   }
 
   function remind(status: number) {
-    if (!active.current) return;
     cancel();
-    if (!isArmed || !context.sessionId) return;
-    const channel = context.notifications;
+    if (!wish || !isAllowed || !sessionId) return;
     void channel
       .send({
         id: crypto.randomUUID(),
-        sessionId: context.sessionId,
+        sessionId,
         title: channel.applicationName + " · " + t("terminal"),
         body: t("finished") + " · " + t("status") + " " + status,
       })
-      .then((sent) => {
-        if (!sent && !context.signal.aborted) onFeedback(t("noNotify"));
-      })
-      .catch((error) => {
-        if (!context.signal.aborted) {
-          onFeedback(failureText(error, t, t("noNotify")));
-        }
-      });
+      .then((isSent) => {
+        if (!isSent) onFailure(t("noNotify"));
+      }, fail);
   }
-  return { isArmed, isAsking, toggle, remind };
+  return {
+    isArmed: wish !== undefined && isAllowed,
+    isRefused: wish === "answered" && !isAllowed,
+    arm,
+    cancel,
+    remind,
+  };
 }

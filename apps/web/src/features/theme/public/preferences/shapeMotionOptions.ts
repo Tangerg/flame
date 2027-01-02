@@ -1,4 +1,4 @@
-import { APP_LAYOUTS, UI_DENSITY_MODES } from "@/features/theme/kit/appearance";
+import { APP_LAYOUTS, UI_DENSITY_MODES } from "@/features/theme/domain/appearance";
 
 export const LAYOUT_OPTIONS = APP_LAYOUTS.map((layout) => ({
   value: layout,

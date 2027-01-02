@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { ARTIFACT_SURFACE } from "./artifact-surface";
 import { CodeActions, CodeBody, CodeFrame } from "./code-block";
 import type { CodeActionLabels } from "../code-actions";
 import { Disclosure } from "../basic/disclosure";
@@ -18,7 +17,7 @@ function SourcePane({
   children,
 }: Omit<SourceDetailsProps, "labels">) {
   return (
-    <CodeFrame bounded styles={ARTIFACT_SURFACE.source}>
+    <CodeFrame bounded plane="source">
       <CodeBody label={summary} language={language}>
         {typeof children === "function" ? children() : children}
       </CodeBody>

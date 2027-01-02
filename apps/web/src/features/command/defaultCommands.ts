@@ -10,7 +10,8 @@ import {
   type CommandSpec,
 } from "@/features/command/public/commands";
 import { toggleThemeScheme } from "@/features/theme/public/scheme";
-import { closestViewTab, handoffFocus, isConcealed } from "@flame/ui";
+import { closestCloseSurface } from "@/features/command/public/closeSurface";
+import { closestViewTab, handoffFocus, isConcealed, overlayOf } from "@flame/ui";
 
 import {
   closeWorkspaceView,
@@ -101,39 +102,24 @@ function prepareFocusedClose(
   navigation: Navigator,
 ): CommandMenuAction | null {
   const origin = document.activeElement;
-  if (
-    !(origin instanceof HTMLElement) ||
-    isConcealed(origin) ||
-    origin.closest('[role="dialog"], [role="alertdialog"], [role="menu"]')
-  ) {
-    return null;
-  }
-
-  const surface = origin.closest<HTMLElement>("[data-workbench-close]");
-  if (!surface) return null;
-  const popupOwner = origin.closest(
-    '[aria-haspopup][aria-expanded="true"], [aria-autocomplete][aria-controls]',
-  );
-  if (popupOwner) {
-    const id = popupOwner.getAttribute("aria-controls");
-    const popup = id ? origin.ownerDocument.getElementById(id) : null;
-    const open =
-      popupOwner.getAttribute("aria-expanded") === "true" ||
-      popup?.checkVisibility({ visibilityProperty: true });
-    if (open && !surface.contains(popup)) return null;
-  }
+  if (!(origin instanceof HTMLElement) || isConcealed(origin) || overlayOf(origin)) return null;
+  const closing = closestCloseSurface(origin);
+  if (!closing) return null;
+  const { surface, closes } = closing;
   const location = navigation.get();
   const { session, view, dock } = location;
   const workspace = workspaceAccess.navigation;
   let close: () => void;
-  if (surface.dataset.workbenchClose === "conversation") {
+  if (closes === "conversation") {
     if (!session) return null;
     close = () => agentAccess.closeActiveAgentSession();
   } else if (view && !workspace.dock().filling) {
     close = () => closeWorkspaceView(workspaceAccess, view);
   } else {
     if (!dock) return null;
-    const tab = closestViewTab(origin) ?? dock;
+    // A view can have tabs of its own.
+    const focused = closestViewTab(origin);
+    const tab = workspace.dock().tabs.find(({ viewId }) => viewId === focused)?.viewId ?? dock;
     close = () => {
       if (tab === WORKSPACE_DOCK_LAUNCHER) {
         workspace.collapseDock();

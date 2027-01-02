@@ -4,7 +4,7 @@ import {
   type ChangeEvent,
   type KeyboardEvent,
 } from "react";
-import { isImeKey } from "../keyboard";
+import { takeEscape } from "../keyboard";
 import { useInputValidity } from "./use-input-validity";
 
 export interface RangeFieldOptions {
@@ -97,16 +97,7 @@ export function useRangeField({
       },
       onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
         if (edit === undefined) return input.onKeyDown(event);
-        if (
-          event.defaultPrevented ||
-          event.key !== "Escape" ||
-          isImeKey(event.nativeEvent)
-        ) {
-          return;
-        }
-        event.preventDefault();
-        event.stopPropagation();
-        discard();
+        if (takeEscape(event)) discard();
       },
     },
   };

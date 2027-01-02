@@ -11,9 +11,9 @@ import {
   UI_DENSITY_MODES,
   type AppearanceEdit,
   type AppearancePreference,
-} from "@/features/theme/kit/appearance";
-import { APPEARANCE_STORAGE_KEY } from "@/features/theme/kit/documentTheme";
-import { CUSTOM_THEME, previewCustomTheme } from "@/features/theme/kit/customPalette";
+} from "@/features/theme/domain/appearance";
+import { APPEARANCE_STORAGE_KEY } from "@/features/theme/domain/documentTheme";
+import { CUSTOM_THEME, previewCustomTheme } from "@/features/theme/domain/customPalette";
 
 const HEX_COLOUR = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const themeColors = z.object({ bg: HEX_COLOUR, fg: HEX_COLOUR });

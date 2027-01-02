@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.ed0c0a6d173be110d20dcede37226aedc8a3ed6849d3be69a3183cea4fa51e6f";
+export const PROTOCOL_VERSION = "flame.rpc.350470c647bb6e49a9e26de7febc00504f75ade1931fe05d8131a0b576ae690f";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -1001,7 +1001,7 @@ export type DraftUnavailable = "expired" | "removed" | "noOpening";
 export interface Effect {
   acknowledgedAt?: string;
   id: string;
-  target: string;
+  target?: string;
   title?: string;
   tool: ToolID;
 }
@@ -1453,7 +1453,7 @@ export interface Item {
   state: ItemState;
 }
 
-export type ItemBody = ({ type: "message"; arguments?: never; asker?: never; blocks: Block[]; childIds?: never; content?: never; delivery?: Delivery; editedArguments?: never; effects?: never; fields?: never; phase?: MessagePhase; plan?: never; problem?: never; resolution?: never; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; title?: never; tool?: never } | { type: "tool"; arguments?: unknown; asker?: never; blocks?: never; childIds: string[]; content?: never; delivery?: never; editedArguments?: unknown; effects: Effect[]; fields?: never; phase?: never; plan?: never; problem?: FailureData; resolution?: Resolution; result?: Block[]; resultRef?: Content; structured?: unknown; summary?: never; target: string; title?: string; tool: ToolID } | { type: "question"; arguments?: never; asker?: Asker; blocks?: never; childIds?: never; content?: never; delivery?: never; editedArguments?: never; effects?: never; fields: Field[]; phase?: never; plan?: never; problem?: never; resolution?: Resolution; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; title?: never; tool?: never } | { type: "planReview"; arguments?: never; asker?: never; blocks?: never; childIds?: never; content?: never; delivery?: never; editedArguments?: never; effects?: never; fields?: never; phase?: never; plan: Plan; problem?: never; resolution?: Resolution; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; title?: never; tool?: never } | { type: "compaction"; arguments?: never; asker?: never; blocks?: never; childIds?: never; content?: never; delivery?: never; editedArguments?: never; effects?: never; fields?: never; phase?: never; plan?: never; problem?: never; resolution?: never; result?: never; resultRef?: never; structured?: never; summary: string; target?: never; title?: never; tool?: never } | { type: "deferred"; arguments?: never; asker?: never; blocks?: never; childIds?: never; content: Content; delivery?: never; editedArguments?: never; effects?: never; fields?: never; phase?: never; plan?: never; problem?: never; resolution?: never; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; title?: never; tool?: never } | { type: "restricted"; arguments?: never; asker?: never; blocks?: never; childIds?: never; content?: never; delivery?: never; editedArguments?: never; effects?: never; fields?: never; phase?: never; plan?: never; problem?: never; resolution?: never; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; title?: never; tool?: never }) & ({ resultRef?: never } | { structured?: never });
+export type ItemBody = ({ type: "message"; arguments?: never; asker?: never; blocks: Block[]; childIds?: never; content?: never; delivery?: Delivery; editedArguments?: never; effects?: never; fields?: never; phase?: MessagePhase; plan?: never; problem?: never; resolution?: never; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; title?: never; tool?: never } | { type: "tool"; arguments?: unknown; asker?: never; blocks?: never; childIds: string[]; content?: never; delivery?: never; editedArguments?: unknown; effects: Effect[]; fields?: never; phase?: never; plan?: never; problem?: FailureData; resolution?: Resolution; result?: Block[]; resultRef?: Content; structured?: unknown; summary?: never; target?: string; title?: string; tool: ToolID } | { type: "question"; arguments?: never; asker?: Asker; blocks?: never; childIds?: never; content?: never; delivery?: never; editedArguments?: never; effects?: never; fields: Field[]; phase?: never; plan?: never; problem?: never; resolution?: Resolution; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; title?: never; tool?: never } | { type: "planReview"; arguments?: never; asker?: never; blocks?: never; childIds?: never; content?: never; delivery?: never; editedArguments?: never; effects?: never; fields?: never; phase?: never; plan: Plan; problem?: never; resolution?: Resolution; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; title?: never; tool?: never } | { type: "compaction"; arguments?: never; asker?: never; blocks?: never; childIds?: never; content?: never; delivery?: never; editedArguments?: never; effects?: never; fields?: never; phase?: never; plan?: never; problem?: never; resolution?: never; result?: never; resultRef?: never; structured?: never; summary: string; target?: never; title?: never; tool?: never } | { type: "deferred"; arguments?: never; asker?: never; blocks?: never; childIds?: never; content: Content; delivery?: never; editedArguments?: never; effects?: never; fields?: never; phase?: never; plan?: never; problem?: never; resolution?: never; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; title?: never; tool?: never } | { type: "restricted"; arguments?: never; asker?: never; blocks?: never; childIds?: never; content?: never; delivery?: never; editedArguments?: never; effects?: never; fields?: never; phase?: never; plan?: never; problem?: never; resolution?: never; result?: never; resultRef?: never; structured?: never; summary?: never; target?: never; title?: never; tool?: never }) & ({ resultRef?: never } | { structured?: never });
 
 export type ItemBodyType = "message" | "tool" | "question" | "planReview" | "compaction" | "deferred" | "restricted";
 
@@ -2378,7 +2378,7 @@ export interface Proposal {
   arguments: unknown;
   digest: string;
   risk: Risk;
-  targetLabel: string;
+  targetLabel?: string;
   title?: string;
   tool: ToolID;
 }

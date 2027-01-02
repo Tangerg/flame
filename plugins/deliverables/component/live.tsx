@@ -57,7 +57,7 @@ export type LiveState = Pick<
   | "threads"
 >;
 
-export type ProjectionRead<T> = { value?: T; error?: unknown };
+type ProjectionRead<T> = { value?: T; error?: unknown };
 
 type ProjectionMethod = (typeof METHODS)["slides" | "sheets" | "blocks"];
 
@@ -463,7 +463,9 @@ export function useHandoff(
         </SavedButton>
       ) : (
         <Dropdown>
-          <Button variant="ghost">{trigger}</Button>
+          <Dropdown.Trigger>
+            <Button variant="ghost">{trigger}</Button>
+          </Dropdown.Trigger>
           <Dropdown.Popover>
             <Dropdown.Menu>
               <MenuActions

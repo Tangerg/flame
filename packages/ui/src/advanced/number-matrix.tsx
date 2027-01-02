@@ -3,20 +3,11 @@ import { useState } from "react";
 import { FormField } from "./form";
 import { Table } from "./table";
 import { Input } from "../basic/text-field";
-import { space, weight } from "../tokens.stylex";
+import { space } from "../tokens.stylex";
 
 const styles = stylex.create({
+  // Over the names, which start inside their fields.
   corner: { display: "block", paddingInlineStart: space.s1_5 },
-  input: {
-    minWidth: 0,
-    paddingInline: space.s1_5,
-    textOverflow: "ellipsis",
-  },
-  heading: { fontWeight: weight.medium },
-  numberColumn: {
-    textAlign: "end",
-    fontVariantNumeric: "tabular-nums",
-  },
   cell: { contain: "inline-size" },
 });
 
@@ -97,7 +88,6 @@ export function NumberMatrix({
   readOnly,
 }: NumberMatrixProps) {
   const { rows, columns, checked } = field;
-  const heading = stylex.props(styles.input, styles.heading);
   return (
     <Table label={label} layout="fields" bleed={false}>
       <Table.Header>
@@ -107,11 +97,6 @@ export function NumberMatrix({
         {columns.map(({ name }, column) => (
           <Table.Column key={column}>
             <Input
-              {...stylex.props(
-                styles.input,
-                styles.heading,
-                styles.numberColumn,
-              )}
               aria-label={labels.column(column + 1)}
               placeholder={labels.column(column + 1)}
               size={1}
@@ -122,6 +107,7 @@ export function NumberMatrix({
               }
               face="quiet"
               fullWidth
+              numeric
               readOnly={readOnly}
             />
           </Table.Column>
@@ -132,7 +118,6 @@ export function NumberMatrix({
           <Table.Row key={row}>
             <Table.RowHeader>
               <Input
-                {...heading}
                 aria-label={labels.row(row + 1)}
                 placeholder={labels.row(row + 1)}
                 size={1}
@@ -155,7 +140,6 @@ export function NumberMatrix({
                       error={checked && invalid(parse(text)) && labels.invalid}
                     >
                       <Input
-                        {...stylex.props(styles.input, styles.numberColumn)}
                         aria-label={`${columnName} · ${rowName}`}
                         inputMode="decimal"
                         placeholder="–"
@@ -165,6 +149,7 @@ export function NumberMatrix({
                         }
                         face="quiet"
                         fullWidth
+                        numeric
                         readOnly={readOnly}
                       />
                     </FormField>

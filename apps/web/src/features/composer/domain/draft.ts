@@ -22,7 +22,7 @@ export interface ComposerDraftReference extends ComposerReference {
   readonly id: string;
 }
 
-export interface ComposerImage extends InputImage {
+interface ComposerImage extends InputImage {
   readonly name?: string;
   readonly id: string;
 }
@@ -35,7 +35,7 @@ export type ImageReadResult = { status: "ready"; image: InputImage } | { status:
 
 const PARAGRAPH_BREAK = "\n\n";
 
-export interface ComposerSlashCommand {
+interface ComposerSlashCommand {
   command: string;
   args: string;
 }

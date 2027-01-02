@@ -12,13 +12,13 @@ import {
 } from "@flame/ui";
 import type { BackendState } from "@flame/runtime-client/wire";
 import type { PluginError } from "@/extensions/errors";
-import type { PackageOperations } from "@/features/plugins/adapters/packages";
+import type { PackageOperations } from "@/features/plugins/application/packages";
 import {
   missingSettings,
   restartBackend,
   setPluginEnabled,
-} from "@/features/plugins/adapters/pluginTasks";
-import { isHeld, type CommandState } from "@/features/plugins/adapters/trackedCommands";
+} from "@/features/plugins/application/pluginTasks";
+import { isHeld, type CommandState } from "@/features/plugins/application/trackedCommands";
 import { useT } from "@/lib/i18n/index";
 import { Icon } from "@/ui/icons/index";
 import { CommandNotice } from "./CommandNotice";

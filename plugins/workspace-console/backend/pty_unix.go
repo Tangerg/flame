@@ -52,6 +52,18 @@ func startPTY(cmd *exec.Cmd, columns, rows int) (*os.File, func() error, error) 
 	return device, stop, nil
 }
 
+// foregroundPTY returns the process group that reads the keyboard.
+func foregroundPTY(device *os.File) (int, error) {
+	conn, err := device.SyscallConn()
+	if err != nil {
+		return 0, err
+	}
+	var group int
+	var groupErr error
+	controlErr := conn.Control(func(fd uintptr) { group, groupErr = unix.IoctlGetInt(int(fd), unix.TIOCGPGRP) })
+	return group, errors.Join(controlErr, groupErr)
+}
+
 func resizePTY(device *os.File, columns, rows int) error {
 	conn, err := device.SyscallConn()
 	if err != nil {

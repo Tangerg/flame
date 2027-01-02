@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useT } from "./i18n/index";
 import { failureText } from "./rpcErrors";
 
-export type AsyncFeedback =
+type AsyncFeedback =
   { state: "idle" | "busy" } | { state: "ok" } | { state: "error"; reason: string };
 
 export function useAsyncFeedback(materialGeneration?: unknown) {

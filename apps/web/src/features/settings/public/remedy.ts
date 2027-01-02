@@ -1,6 +1,6 @@
 import type { NoticeCommand } from "@flame/ui";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
-import { useWorkspace } from "@/features/workspace/public/workspace";
+import { useOptionalWorkspace } from "@/features/workspace/public/workspace";
 import { useT } from "@/lib/i18n/index";
 import { settingsPaneForIntent } from "./intent";
 import { PLUGINS_PANE } from "./paneIDs";
@@ -19,16 +19,17 @@ function remedyFor(code: string | undefined) {
   }
 }
 
-/** The way to the settings where such a failure is put right, if it can be there. */
-export function useSettingsRemedy(code: string | undefined): NoticeCommand | undefined {
+/** Knows the way to the settings where a failure is put right, if it can be there. */
+export function useSettingsRemedy(): (code: string | undefined) => NoticeCommand | undefined {
   const t = useT();
-  const workspace = useWorkspace();
-  const remedy = remedyFor(code);
-  return (
-    remedy && {
+  const workspace = useOptionalWorkspace();
+  return (code) => {
+    const remedy = remedyFor(code);
+    if (!workspace || !remedy) return;
+    return {
       label: t(remedy.label),
       onClick: ({ currentTarget }) =>
         openWorkspaceSettingsPane(workspace, remedy.pane(), currentTarget),
-    }
-  );
+    };
+  };
 }

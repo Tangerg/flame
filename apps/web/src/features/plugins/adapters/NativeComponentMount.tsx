@@ -25,7 +25,15 @@ import type {
   SaveFileRequest,
 } from "@flame/component-sdk";
 import * as stylex from "@stylexjs/stylex";
-import { Placed, useContentVisible, usePlacement, type Placement, isConcealed } from "@flame/ui";
+import {
+  focusRegion,
+  handoffFocus,
+  Placed,
+  takeFreeFocus,
+  useContentVisible,
+  usePlacement,
+  type Placement,
+} from "@flame/ui";
 
 const styles = stylex.create({ container: { display: "contents" } });
 const ComponentUse = createContext<Use | undefined>(undefined);
@@ -173,11 +181,6 @@ function ownedInput(
   return { ...input, context };
 }
 
-function readingHost(root: HTMLElement): HTMLElement | null {
-  if (!root.isConnected || isConcealed(root)) return null;
-  return root.parentElement?.closest<HTMLElement>("[tabindex]") ?? null;
-}
-
 // The component draws in a React root of its own. A layout effect there reaches
 // the host in the same frame, so neither a gap nor both of them ever show.
 function Drawn({ onDrawn, children }: { onDrawn(): void; children: ReactNode }) {
@@ -221,11 +224,7 @@ export function NativeComponentMount({
     const root = container.current!;
     const signal = input.context.signal;
     // Context retirement removes the reader without a React render error.
-    const retire = () => {
-      if (root.contains(root.ownerDocument.activeElement)) {
-        readingHost(root)?.focus({ preventScroll: true });
-      }
-    };
+    const retire = () => void handoffFocus(root, focusRegion(root));
     signal.addEventListener("abort", retire, { once: true });
     return () => signal.removeEventListener("abort", retire);
   }, [input.context.signal, visible]);
@@ -258,14 +257,7 @@ export function NativeComponentMount({
       focused.current = null;
       const root = container.current;
       // Frame's separate React root removes the focused node before reporting failure.
-      if (
-        source &&
-        !source.isConnected &&
-        root &&
-        root.ownerDocument.activeElement === root.ownerDocument.body
-      ) {
-        readingHost(root)?.focus({ preventScroll: true });
-      }
+      if (source && !source.isConnected && root) takeFreeFocus(focusRegion(root));
       setFailure({ error });
     };
     const setup = async () => {

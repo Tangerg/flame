@@ -1516,7 +1516,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     target: text(),
     title: text(),
     tool: ref(() => CHECKS.ToolID),
-  }, ["id", "target", "tool"]),
+  }, ["id", "tool"]),
   EffectiveMode: object({
     base: ref(() => CHECKS.ApprovalMode),
     gates: array(ref(() => CHECKS.Gate)),
@@ -2291,7 +2291,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         plan: absent(),
         summary: absent(),
         type: literal("tool"),
-      }, ["childIds", "effects", "target", "tool", "type"]),
+      }, ["childIds", "effects", "tool", "type"]),
       fields({
         arguments: absent(),
         blocks: absent(),
@@ -3921,7 +3921,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     targetLabel: text(),
     title: text(),
     tool: ref(() => CHECKS.ToolID),
-  }, ["arguments", "digest", "risk", "targetLabel", "tool"]),
+  }, ["arguments", "digest", "risk", "tool"]),
   ProposalStatus: enumOf(["open", "approved", "rejected"]),
   Provider: object({
     baseUrl: text(),

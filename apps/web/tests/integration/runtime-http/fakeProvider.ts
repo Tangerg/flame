@@ -500,7 +500,7 @@ function scriptedReply(body: FakeChatRequest): ScriptedReply {
       description: "Print a marker after review",
     });
   }
-  const share = /E2E_DOCK_SHARE (terminal|browser) ([A-Z2-7]+)/.exec(
+  const share = /E2E_DOCK_SHARE (terminal|browser) (\w+)/.exec(
     JSON.stringify(messages[prompt]?.content),
   );
   if (share) {

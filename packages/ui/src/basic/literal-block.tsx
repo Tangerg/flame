@@ -2,19 +2,21 @@ import * as stylex from "@stylexjs/stylex";
 import { Fragment, use, useRef, type ComponentProps } from "react";
 import { WholeCodeContext } from "../code-actions";
 import { CopyButton } from "./copy-button";
+import { noticeMark } from "./notice.stylex";
 import { ReadingBlock } from "./reading-block";
 import {
   color,
   face,
   layout,
   leading,
+  room,
   space,
   surface,
   type,
 } from "../tokens.stylex";
 import { WELL_SURFACE } from "./well-surface";
 
-const NOTICE = ":is([data-slot='notice'] *)";
+const NOTICE = `:is(${noticeMark.box} *)`;
 
 const styles = stylex.create({
   inline: {
@@ -35,6 +37,7 @@ const styles = stylex.create({
     paddingBlock: `max(0px, (${layout.controlHeightSm} - 1lh) / 2)`,
   },
   block: {
+    [room.source]: "min(15rem, 50dvh)",
     "--literal-inset": { default: space.s2_5, [NOTICE]: space.s1 },
     display: "flex",
     alignItems: "flex-start",
@@ -90,9 +93,9 @@ const styles = stylex.create({
     backgroundColor: "transparent",
   },
   flush: { paddingInline: 0 },
-  viewport: { maxHeight: "min(15rem, 50dvh)" },
-  unbounded: { maxHeight: "none" },
+  unbounded: { [room.source]: "none" },
   changes: {
+    [room.source]: `min(calc(8lh + 2 * ${space.s1_5}), 32dvh)`,
     display: "grid",
     gridTemplateColumns: "minmax(0, 1fr)",
     lineHeight: leading.body,
@@ -124,9 +127,6 @@ const styles = stylex.create({
     color: color.successSoftForeground,
   },
   pane: { display: "flex", flex: 1, minWidth: 0, margin: 0 },
-  half: {
-    maxHeight: `min(calc(8lh + 2 * ${space.s1_5}), 32dvh)`,
-  },
   compact: { paddingBlock: space.s1_5 },
   empty: { color: color.muted },
 });
@@ -203,15 +203,7 @@ function LiteralPane({
   const wrapped = wrap || isWhole;
   const change = empty !== undefined;
   return (
-    <ReadingBlock
-      label={label}
-      source={text ? { content, text } : undefined}
-      styles={[
-        styles.viewport,
-        change && styles.half,
-        isWhole && styles.unbounded,
-      ]}
-    >
+    <ReadingBlock label={label} source={text ? { content, text } : undefined}>
       <code
         ref={content}
         dir="ltr"
@@ -279,7 +271,7 @@ export interface LiteralBlockProps {
 
 export function LiteralBlock({ copy, ...props }: LiteralBlockProps) {
   // The surface that holds the whole text also scrolls it.
-  const isWhole = use(WholeCodeContext) && !props.diff;
+  const isWhole = use(WholeCodeContext);
   return (
     <div
       data-slot="literal-block"
@@ -288,7 +280,7 @@ export function LiteralBlock({ copy, ...props }: LiteralBlockProps) {
         type.code,
         styles.block,
         props.diff && styles.patch,
-        isWhole && styles.bare,
+        isWhole && [styles.unbounded, !props.diff && styles.bare],
       )}
     >
       <LiteralPane {...props} />
@@ -312,6 +304,7 @@ export function LiteralChange({
   revised,
   labels,
 }: LiteralChangeProps) {
+  const isWhole = use(WholeCodeContext);
   function line(text: string, added: boolean) {
     const label = added ? labels.revised : labels.original;
     return (
@@ -332,7 +325,12 @@ export function LiteralChange({
     <dl
       data-slot="literal-change"
       dir="ltr"
-      {...stylex.props(WELL_SURFACE.face, type.code, styles.changes)}
+      {...stylex.props(
+        WELL_SURFACE.face,
+        type.code,
+        styles.changes,
+        isWhole && styles.unbounded,
+      )}
     >
       {line(original, false)}
       {line(revised, true)}

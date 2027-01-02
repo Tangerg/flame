@@ -3,7 +3,10 @@ import { handoffFocus } from "../focus";
 import { isReaderKey } from "../reader-selection";
 import type { Write } from "../resize";
 import { hasScrollRange } from "../scroll-reach";
-import { scrollWithHorizontalArrow } from "../basic/scroll-region";
+import {
+  closestScrollRegion,
+  scrollWithHorizontalArrow,
+} from "../basic/scroll-region";
 import { readingRangeRevealed } from "./reading-range";
 
 const SCROLL_EDGE_TOLERANCE = 0.5;
@@ -28,17 +31,11 @@ function bodyViewport(table: HTMLTableElement, viewport: HTMLElement) {
   };
 }
 
-function visibleBodyRows(table: HTMLTableElement | null) {
-  const viewport = table?.parentElement;
+function visibleBodyRows(viewport: HTMLElement, table: HTMLTableElement) {
   // Measure against the full box. Reserving space for the horizontal
   // thumb must not keep a short table in vertical scrolling mode.
-  if (
-    !table ||
-    !viewport ||
-    !hasScrollRange(viewport.scrollHeight, viewport.offsetHeight)
-  ) {
+  if (!hasScrollRange(viewport.scrollHeight, viewport.offsetHeight))
     return null;
-  }
 
   const { top, bottom } = bodyViewport(table, viewport);
   if (top >= bottom) return null;
@@ -130,7 +127,7 @@ export function handleTableKeyDown(
   table: HTMLTableElement | null,
 ): void {
   if (!table) return;
-  const viewport = table.closest<HTMLElement>('[role="region"][aria-label]');
+  const viewport = closestScrollRegion(table);
   if (!viewport || !isReaderKey(event, viewport)) return;
   if (event.key !== "Tab") {
     if (!viewport.hasAttribute("data-whole-columns")) return;
@@ -260,7 +257,7 @@ export function trackRows(
     if (!revealed && !isHeight(now)) return;
     if (left === observedLeft && top === observedTop) return;
     if (top !== observedTop) {
-      const rows = visibleBodyRows(table);
+      const rows = visibleBodyRows(viewport, table);
       anchor = rows?.anchor ?? null;
       showing(rows)?.();
     }
@@ -292,7 +289,7 @@ export function trackRows(
     if (anchor && table.contains(anchor.row)) {
       return anchoredScrollTop(viewport, table, anchor) ?? currentTop;
     }
-    anchor = visibleBodyRows(table)?.anchor ?? null;
+    anchor = visibleBodyRows(viewport, table)?.anchor ?? null;
     return currentTop;
   };
   const focusRevealingTop = (plannedTop: number) => {
@@ -318,7 +315,7 @@ export function trackRows(
       sizes = next;
       const { scrollLeft: currentLeft, scrollTop: currentTop } = viewport;
       if (!last) {
-        const rows = visibleBodyRows(table);
+        const rows = visibleBodyRows(viewport, table);
         anchor = rows?.anchor ?? null;
         focused = visibleCellFocus(viewport, table);
         observedLeft = currentLeft;
@@ -332,7 +329,7 @@ export function trackRows(
         from.left === currentLeft &&
         from.top === currentTop
       ) {
-        return showing(visibleBodyRows(table));
+        return showing(visibleBodyRows(viewport, table));
       }
       // A new horizontal thumb takes space from the last row. Keep that
       // edge in view without following new rows as a reply streams.
@@ -362,7 +359,7 @@ export function trackRows(
         // rows arrive later, resize from that updated reading position.
         observedLeft = viewport.scrollLeft;
         observedTop = viewport.scrollTop;
-        const rows = visibleBodyRows(table);
+        const rows = visibleBodyRows(viewport, table);
         if (keepBottom) anchor = rows?.anchor ?? null;
         return showing(rows);
       };
@@ -387,11 +384,11 @@ export function trackRows(
 }
 
 function trailingVisibleHeaderIndex(
-  table: HTMLTableElement | null,
+  viewport: HTMLElement,
+  table: HTMLTableElement,
 ): number | null {
-  const viewport = table?.parentElement;
-  const header = table?.tHead?.rows.item(0);
-  if (!viewport || !header || viewport.clientWidth <= 0) return null;
+  const header = table.tHead?.rows.item(0);
+  if (!header || viewport.clientWidth <= 0) return null;
 
   const rtl = getComputedStyle(viewport).direction === "rtl";
   if (
@@ -451,10 +448,13 @@ export interface TablePosition {
   headerIndex: number | null;
 }
 
-export function tablePosition(table: HTMLTableElement | null): TablePosition {
+export function tablePosition(
+  viewport: HTMLElement,
+  table: HTMLTableElement,
+): TablePosition {
   return {
-    rowIndex: visibleBodyRows(table)?.previewRow ?? null,
-    headerIndex: trailingVisibleHeaderIndex(table),
+    rowIndex: visibleBodyRows(viewport, table)?.previewRow ?? null,
+    headerIndex: trailingVisibleHeaderIndex(viewport, table),
   };
 }
 

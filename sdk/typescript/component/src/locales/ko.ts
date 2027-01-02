@@ -20,7 +20,7 @@ export const ko: Record<string, string> = {
   "common.outOfDate":
     "다시 읽을 수 없어 표시된 내용이 최신이 아닐 수 있습니다.",
   "common.kept.read":
-    "이 기기의 초안을 읽을 수 없습니다. 편집하기 전에 다시 시도하세요.",
+    "이 기기에 저장된 내용을 읽을 수 없습니다. 편집하기 전에 다시 시도하세요.",
   "common.kept.write":
     "변경 사항은 현재 화면에만 남아 있습니다. 닫기 전에 다시 시도하세요.",
   "common.kept.clear":
@@ -52,7 +52,7 @@ export const ko: Record<string, string> = {
   "common.file.drop": "여기에 파일 놓기",
   "common.file.unavailable": "사용할 수 없음",
   "common.file.single": "한 번에 파일 하나만 놓으세요.",
-  "common.file.unsupported": "이 형식의 파일은 여기에 놓을 수 없습니다.",
+  "common.file.unsupported": "지원하지 않는 파일 형식입니다.",
   "common.removeFile": "파일 제거",
   "common.page": "{{page}}페이지",
   "common.previousPage": "이전 페이지",

@@ -10,10 +10,9 @@ import {
   Tooltip,
   useCopy,
 } from "@flame/ui";
-import { space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { space } from "@flame/ui/tokens.stylex";
 import { useLocale, useT } from "@/lib/i18n/index";
-import { Icon } from "@/ui/index";
-import { iconGlyph } from "@/ui/icons/index";
+import { iconGlyph, Icon } from "@/ui/icons/index";
 import { Slot } from "@/extensions/host/Slot";
 import { useTranscriptActions } from "@/ui/agent/transcript-reader";
 import {
@@ -42,14 +41,13 @@ import { useActiveGoalMaterial } from "@/features/goal/public/goals";
 import { useRendererTitle } from "@/features/plugins/public/renderers";
 import type { CommandMenuAction } from "@/features/command/public/commands";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
+import { openShellOutput, useRunningShells } from "@/features/shells/public/shells";
+import { ShellStopButton } from "@/features/shells/public/shellStopButton";
 import {
-  openShellOutput,
-  ShellStopButton,
-  useRunningShells,
-} from "@/features/shells/public/shells";
-import { openWorkspaceSubagentRun } from "@/features/workspace/public/navigation";
+  openWorkspaceSubagentRun,
+  selectWorkspaceChat,
+} from "@/features/workspace/public/navigation";
 import { useOpenRequest } from "@/features/workspace/public/useOpenRequest";
-import { useShowTranscript } from "@/features/workspace/public/useShowTranscript";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { EnvironmentRows } from "./SessionEnvironment";
 import { taskOverviewEvidence } from "./taskOverviewEvidence";
@@ -59,12 +57,6 @@ import { useHistoryLoading } from "./historyLoading";
 const styles = stylex.create({
   trigger: { position: "relative" },
   mark: { position: "absolute", insetBlockStart: space.s0_5, insetInlineEnd: space.s0_5 },
-  // A step of one line is as high as the other rows.
-  steps: {
-    "--layout-content-gap": "calc(var(--menu-row-height) - 1lh)",
-    paddingInline: space.s2,
-    paddingBlock: "calc((var(--menu-row-height) - 1lh) / 2)",
-  },
   sources: { paddingInline: space.s2, paddingBlock: space.s1 },
 });
 
@@ -126,7 +118,6 @@ function Overview({ session }: { session: AgentSessionSummary }) {
   const t = useT();
   const locale = useLocale();
   const workspace = useWorkspace();
-  const showTranscript = useShowTranscript();
   const transcript = useTranscriptActions();
   const openRequest = useOpenRequest();
 
@@ -226,7 +217,7 @@ function Overview({ session }: { session: AgentSessionSummary }) {
               onPress={
                 hasRunOutcomeDetails(failure.outcome) && transcript
                   ? () => {
-                      showTranscript(session.id);
+                      selectWorkspaceChat(workspace);
                       transcript.setReveal({
                         kind: "runOutcome",
                         sessionId: session.id,
@@ -253,10 +244,10 @@ function Overview({ session }: { session: AgentSessionSummary }) {
       {steps.length > 0 && (
         <GlanceSection title={t("taskOverview.plan")}>
           <Steps
+            asRows
             items={steps}
             resting={root.status !== "running"}
             statusLabel={(status) => t(`taskOverview.step.${status}`)}
-            {...stylex.props(styles.steps, typeStep.uiMd)}
           />
         </GlanceSection>
       )}

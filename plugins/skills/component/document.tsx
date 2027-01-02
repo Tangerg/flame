@@ -153,10 +153,7 @@ export function ProposalDocument({
             {proposal.revises && <span>{t("proposal.revises")}</span>}
             <span>{t(`origin.${proposal.origin}`)}</span>
             {sourceSessionId && open && (
-              <Link
-                render={<button type="button" />}
-                onClick={() => open(sourceSessionId)}
-              >
+              <Link onClick={() => open(sourceSessionId)}>
                 {t("common.openSession")}
                 <Link.Icon />
               </Link>

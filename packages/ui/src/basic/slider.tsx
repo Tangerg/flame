@@ -1,6 +1,6 @@
 import { Slider as BaseSlider } from "@base-ui/react/slider";
 import * as stylex from "@stylexjs/stylex";
-import type { ComponentPropsWithRef, Ref } from "react";
+import type { ComponentPropsWithRef } from "react";
 import { composeClassName } from "../class-name";
 import { controlStyles } from "../control.styles";
 import {
@@ -94,21 +94,23 @@ const styles = stylex.create({
   resting: { cursor: "default" },
 });
 
-export interface SliderProps
-  extends
-    Pick<
-      BaseSlider.Root.Props<number>,
-      "className" | "disabled" | "max" | "min" | "step" | "style"
-    >,
-    Pick<
-      ComponentPropsWithRef<typeof BaseSlider.Thumb>,
-      "aria-describedby" | "aria-label" | "aria-labelledby"
-    > {
+export interface SliderProps extends Pick<
+  ComponentPropsWithRef<"input">,
+  | "aria-describedby"
+  | "aria-label"
+  | "aria-labelledby"
+  | "className"
+  | "disabled"
+  | "ref"
+  | "style"
+> {
   value: number;
   onValueChange(value: number): void;
+  min?: number;
+  max?: number;
+  step?: number;
   /** Writes the figure after the bar, where it says something to the reader. */
   showValue?: boolean;
-  ref?: Ref<HTMLInputElement>;
 }
 
 /** A value picked by feel within its range. */

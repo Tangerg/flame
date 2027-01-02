@@ -11,8 +11,8 @@ import type { Element, RootContent } from "hast";
 import type { Components, ExtraProps } from "react-markdown";
 import * as stylex from "@stylexjs/stylex";
 import {
-  Callout,
   InlineCode,
+  MarkdownQuote,
   ProseCell,
   ProseHeaderCell,
   ProseHeading,
@@ -20,7 +20,6 @@ import {
   TaskListItem,
   taskListContent,
   visibleText,
-  type CalloutKind,
   type ProseLevel,
   type TableReaderPreviewProps,
 } from "@flame/ui";
@@ -35,7 +34,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { CodeArtifact } from "@/ui/index";
+import { CodeArtifact } from "@/ui/atoms/index";
 import { useT } from "@/lib/i18n/index";
 import { copyRichText } from "@/lib/clipboard";
 import {
@@ -258,14 +257,6 @@ function MarkdownItem({
       {children}
     </li>
   );
-}
-
-function MarkdownQuote({
-  children,
-  "data-callout": kind,
-}: ComponentProps<"blockquote"> & { "data-callout"?: CalloutKind }) {
-  if (kind) return <Callout kind={kind}>{children}</Callout>;
-  return <blockquote dir="auto">{children}</blockquote>;
 }
 
 interface FenceProps {

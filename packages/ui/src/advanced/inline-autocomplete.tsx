@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import { Fragment, useRef, type ReactNode } from "react";
 import { Autocomplete } from "../basic/autocomplete";
+import { noticeMark } from "../basic/notice.stylex";
 import { optionItem } from "../basic/option-item.styles";
 import type { FilterBarProps } from "./filter-bar";
 import { useSharedRef } from "../shared-ref";
@@ -20,7 +21,7 @@ import { vocab } from "../vocabulary";
 const gutter = "var(--density-navigation-gutter)";
 
 // A card has an edge of its own, which lines up with the field's.
-const HOLDS_NOTICE = ":has(> [data-slot='notice'])";
+const HOLDS_NOTICE = `:has(> ${noticeMark.box})`;
 
 const styles = stylex.create({
   header: {
@@ -53,7 +54,7 @@ const styles = stylex.create({
   row: {
     display: "flex",
     alignItems: "center",
-    minHeight: "var(--density-row-height)",
+    minHeight: layout.rowHeight,
     boxSizing: "border-box",
     gap: `${space.s0_5} var(--density-row-gap)`,
     minWidth: 0,
@@ -199,7 +200,7 @@ export function InlineAutocomplete<Item extends InlineResult>({
                   onClick={() => {
                     if (field.current) onSelect(item, field.current);
                   }}
-                  className={(state) =>
+                  look={(state) =>
                     stylex.props(
                       type.uiMd,
                       menu

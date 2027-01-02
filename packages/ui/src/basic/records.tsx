@@ -24,7 +24,12 @@ import { Icon, type IconGlyph } from "./font-scale";
 import { recordRow } from "./record-row.styles";
 import { RowEnd, type RowEndProps } from "./row-end";
 import { useSharedRef } from "../shared-ref";
-import { bequeathFocus } from "./record-focus";
+import {
+  bequeathFocus,
+  namedRecord,
+  recordControl,
+  recordList,
+} from "./record-focus";
 import { SurfaceContext } from "../surface-context";
 import type { Tone } from "../tone";
 import { toneInk } from "../tone-ink";
@@ -317,22 +322,19 @@ export type Fact = readonly [label: string, value: ReactNode];
 export function RecordGroup({
   children,
   variant = "sections",
-  styles: extra,
   className,
   ...props
 }: ComponentPropsWithRef<"section"> & {
   variant?: "sections" | "list" | "cards";
-  styles?: stylex.StyleXArray<stylex.StyleXStyles | null | false>;
 }) {
   const styled = stylex.props(
     styles.group,
     variant === "list" && styles.list,
     variant === "cards" && styles.cards,
-    extra,
   );
   return (
     <section
-      data-slot={variant === "list" ? "record-list" : undefined}
+      {...(variant === "list" && { "data-slot": "record-list", ...recordList })}
       {...props}
       {...styled}
       className={clsx(styled.className, className)}
@@ -519,8 +521,8 @@ export function RecordButton({
     <ButtonPrimitive
       {...props}
       ref={target}
-      data-slot="record-button"
-      data-record-id={recordId}
+      {...recordControl}
+      {...namedRecord(recordId)}
       data-focus-inset=""
       {...stylex.props(
         isRow ? row : [recordRow.subject, recordRow.cover, controlStyles.cover],

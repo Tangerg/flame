@@ -5,7 +5,8 @@ import { activityLine, Disclosure, Icon, RecordBody, vocab } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { describeRunFailure, isAgentRunFailure } from "@/features/agent/public/run";
 import type { AgentRunOutcome } from "@/features/agent/public/sessionView";
-import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { color, layout, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { runOutcomeMarker } from "./transcriptParts";
 
 const ro = stylex.create({
   frame: { display: "flex", flexDirection: "column", gap: space.s1 },
@@ -26,10 +27,10 @@ const ro = stylex.create({
     display: "flex",
     flexWrap: "wrap",
     gap: space.s2,
-    marginBlock: "calc((1lh - var(--control-height-sm)) / 2)",
+    marginBlock: `calc((1lh - ${layout.controlHeightSm}) / 2)`,
   },
   canceled: { color: color.foregroundFaint },
-  details: { marginInlineStart: space.s6, color: color.muted },
+  details: { marginInlineStart: space.s6 },
 });
 
 /** How a Run ended other than well, said in one line, with what can be done about it. */
@@ -54,8 +55,7 @@ export function RootRunOutcome({
   return (
     <div
       ref={ref}
-      data-slot="run-outcome"
-      data-run-id={runId}
+      {...runOutcomeMarker(runId)}
       role="group"
       tabIndex={-1}
       aria-labelledby={reasonId}
@@ -88,11 +88,7 @@ export function RootRunOutcome({
         </div>
       </div>
       {failure?.detail && (
-        <Disclosure
-          detail
-          summary={t("agent.runOutcome.details")}
-          {...stylex.props(ro.details, typeStep.uiSm)}
-        >
+        <Disclosure detail summary={t("agent.runOutcome.details")} {...stylex.props(ro.details)}>
           <RecordBody>{failure.detail}</RecordBody>
         </Disclosure>
       )}

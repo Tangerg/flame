@@ -1,147 +1,134 @@
 import {
-  failureText,
   type PluginComponentProps,
   SnapshotStatus,
+  type Translate,
   useTranslator,
 } from "@flame/component-sdk";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
-import terminalCSS from "@xterm/xterm/css/xterm.css?raw";
-import { Pencil, TerminalSquare, X } from "@flame/icons/react";
 import {
-  LimitedTextField,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import terminalCSS from "@xterm/xterm/css/xterm.css?raw";
+import { Eye, TerminalSquare } from "@flame/icons/react";
+import {
   Button,
   ConfirmDialog,
   DialogPresence,
   EmptyState,
-  FormDialog,
-  MoreMenu,
   Notice,
   SplitView,
-  type SplitSelection,
+  takeFreeFocus,
+  useContentVisible,
+  type ViewTab,
 } from "@flame/ui";
-import { color, surface } from "@flame/ui/tokens.stylex";
-import { workspaceLabels } from "@flame/ui/workspace-labels";
-import { useAgentTerminals } from "./agent-terminals";
+import { color, radius, room } from "@flame/ui/tokens.stylex";
+import { distinctPathSuffixes } from "@flame/ui/distinct-names";
+import {
+  answered,
+  entered,
+  listed,
+  NOTHING_SHOWN,
+  opened,
+  opening,
+  refused,
+  selected,
+  sought,
+} from "./arrangement";
 import { catalogs } from "./catalogs";
+import { refusalText } from "./refusals";
 import { styles } from "./surface";
 import { TerminalPane } from "./terminal-pane";
-import type { CommandResult } from "./terminal-screen";
+import { type SessionTerminal, useTerminals } from "./terminals";
 
 const terminalStyles = `${terminalCSS}
-.xterm { text-spacing-trim: space-all; text-autospace: no-autospace; }
-/* Where a contrast is asked for, xterm compares inverse text with itself and turns it gray. */
-.xterm-rows .xterm-bg-257:not([class*="xterm-fg-"]) { color: ${surface.canvas} !important; }
+.xterm .xterm-viewport { background-color: transparent; }
+.xterm .xterm-scrollable-element > .scrollbar > .slider {
+  box-sizing: border-box;
+  border: 2px solid transparent;
+  border-radius: ${radius.pill};
+  background-clip: content-box !important;
+}
+.xterm {
+  --vscode-scrollbar-shadow: transparent;
+  text-spacing-trim: space-all;
+  text-autospace: no-autospace;
+}
+/* With a least contrast, xterm compares inverse text with itself: gray. */
+.xterm-rows .xterm-bg-257:not([class*="xterm-fg-"]) { color: ${room.ground} !important; }
 `;
 
 export function TerminalView(props: PluginComponentProps) {
   const t = useTranslator(catalogs, props.locale);
   const { sessionId, workspace } = props.context;
-  if (!sessionId || !workspace) {
-    return <EmptyState icon={TerminalSquare} title={t("choose")} />;
-  }
-  const path = workspace.hostPath;
-  return (
-    <TerminalTabs
-      key={JSON.stringify([sessionId, path])}
+  return sessionId && workspace ? (
+    <SessionTerminals
+      key={sessionId}
       {...props}
       sessionId={sessionId}
-      path={path}
+      path={workspace.hostPath}
     />
+  ) : (
+    <EmptyState icon={TerminalSquare} title={t("choose")} />
   );
 }
 
-/** A terminal that the reader opened. */
-interface OwnTab {
-  value: string;
-  name?: string;
-  /** Counts the shells that ran in this place. */
-  process: number;
-  last?: CommandResult;
+interface TerminalTab extends ViewTab {
+  terminal: SessionTerminal;
 }
 
-/** Tabs keep their places, and a new one comes last. */
-function arrange(order: readonly string[], open: readonly string[]) {
-  return [
-    ...order.filter((value) => open.includes(value)),
-    ...open.filter((value) => !order.includes(value)),
-  ];
+function tabOf(terminal: SessionTerminal, t: Translate): TerminalTab {
+  const isShell = terminal.kind === "shell";
+  const isShared = !isShell || terminal.isShared;
+  const exitCode = isShell ? undefined : terminal.exitCode;
+  return {
+    id: terminal.id,
+    title: isShell
+      ? (terminal.running ?? t("terminal") + " " + terminal.number)
+      : terminal.command,
+    icon: isShared ? Eye : TerminalSquare,
+    description: isShared ? t("shared") : undefined,
+    badge: exitCode ? (
+      <span
+        aria-label={t("status") + " " + exitCode}
+        style={{ color: color.dangerSoftForeground }}
+      >
+        {exitCode}
+      </span>
+    ) : undefined,
+    terminal,
+  };
 }
 
-/** What is shown stays until it is gone. */
-function settle(
-  selection: SplitSelection | undefined,
-  tabs: readonly { value: string }[],
-): SplitSelection | undefined {
-  const isOpen = (value: string | undefined) =>
-    tabs.some((tab) => tab.value === value);
-  const active = selection?.active;
-  const beside = selection?.beside;
-  if (active !== undefined && isOpen(active)) {
-    return beside === undefined || isOpen(beside) ? selection : { active };
-  }
-  const next =
-    beside !== undefined && isOpen(beside) ? beside : tabs.at(-1)?.value;
-  return next === undefined ? undefined : { active: next };
-}
-
-/** The terminal that someone asked to see in another view. */
-interface Sought {
-  terminal: string;
-  /** The list from before, which may not know the terminal yet. */
-  before: unknown;
-}
-
-/** A question about one tab, which goes when the tab does. */
-interface TabDialog {
-  kind: "rename" | "close";
-  value: string;
-  isPending?: boolean;
-  problem?: string;
-}
-
-function TerminalTabs({
+function SessionTerminals({
   sessionId,
+  path,
   ...props
 }: PluginComponentProps & { sessionId: string; path: string }) {
-  const { context, locale, path } = props;
+  const { context, locale } = props;
   const t = useTranslator(catalogs, locale);
-  const { reading, close } = useAgentTerminals(context, sessionId);
-  const [own, setOwn] = useState<readonly OwnTab[]>([]);
-  const [order, setOrder] = useState<readonly string[]>([]);
-  const [chosen, select] = useState<SplitSelection>();
-  const [sought, seek] = useState<Sought>();
-  const [dialog, setDialog] = useState<TabDialog>();
-  const [name, setName] = useState("");
-  const menu = useRef<HTMLButtonElement>(null);
-  const start = useRef<HTMLButtonElement>(null);
+  const visible = useContentVisible();
+  const { reading, open, close } = useTerminals(context, sessionId);
+  const [former, arrange] = useState(NOTHING_SHOWN);
+  const [closing, setClosing] = useState<string>();
+  const [problem, setProblem] = useState("");
+  const view = useRef<HTMLElement>(null);
+  const field = useRef<HTMLElement>(null);
 
-  const open = [
-    ...(reading.value ?? []).map((agent) => ({
-      value: agent.id,
-      label: agent.command,
-      status: agent.exitCode,
-      agent,
-      own: undefined,
-    })),
-    ...own.map((tab) => ({
-      value: tab.value,
-      label: tab.name ?? t("terminal") + " " + tab.value,
-      status: tab.last?.status,
-      agent: undefined,
-      own: tab,
-    })),
-  ];
-  const places = arrange(
-    order,
-    open.map((tab) => tab.value),
-  );
-  if (places.join() !== order.join()) setOrder(places);
-  const tabs = places.map((value) => open.find((tab) => tab.value === value)!);
-  const selection = settle(chosen, tabs);
-  if (selection !== chosen) select(selection);
+  const tabs = reading.value?.map((terminal) => tabOf(terminal, t));
+  const arrangement = tabs
+    ? listed(
+        former,
+        tabs.map(({ id }) => id),
+      )
+    : former;
+  if (arrangement !== former) arrange(arrangement);
+  const { selection, asked, isOpening } = arrangement;
 
   const look = useEffectEvent((terminal: string) => {
-    seek({ terminal, before: reading.value });
+    arrange((state) => sought(state, terminal));
     reading.reload();
     context.views?.replaceTarget?.(null);
   });
@@ -149,195 +136,129 @@ function TerminalTabs({
     () => context.views?.subscribeTarget((terminal) => look(terminal)),
     [context.views],
   );
-  if (sought && reading.value) {
-    const isOpen = tabs.some((tab) => tab.value === sought.terminal);
-    if (isOpen || reading.value !== sought.before) seek(undefined);
-    if (isOpen && selection?.beside !== sought.terminal) {
-      select({ active: sought.terminal, beside: selection?.beside });
-    }
-  }
 
-  function add() {
-    const value = String(Math.max(0, ...own.map((tab) => +tab.value)) + 1);
-    setOwn((items) => [...items, { value, process: 1 }]);
-    return value;
-  }
-  function change(value: string, next: (tab: OwnTab) => OwnTab) {
-    setOwn((items) =>
-      items.map((tab) => (tab.value === value ? next(tab) : tab)),
+  async function add(beside?: string) {
+    setProblem("");
+    arrange(opening);
+    await open(path, context.project?.id ?? "").then(
+      (active) => {
+        arrange((state) => opened(state, { active, beside }));
+        reading.reload();
+      },
+      (error: unknown) => {
+        arrange(refused);
+        setProblem(refusalText(error, t));
+      },
     );
   }
+  const isLoaded = tabs !== undefined;
+  const start = useEffectEvent(() => {
+    if (!selection && !isOpening && !arrangement.awaited) void add();
+  });
+  useLayoutEffect(() => {
+    if (isLoaded && visible) start();
+  }, [isLoaded, visible]);
 
-  const subject = dialog && tabs.find((tab) => tab.value === dialog.value);
-  if (dialog && !subject) setDialog(undefined);
-
-  function remove(value: string, isOwn: boolean) {
-    const index = tabs.findIndex((tab) => tab.value === value);
-    const next = (tabs[index + 1] ?? tabs[index - 1])?.value;
-    const moveOn = () =>
-      select((shown) => {
-        if (shown?.active !== value) return shown;
-        const active = shown.beside ?? next;
-        return active === undefined ? undefined : { active };
-      });
-    if (isOwn) {
-      setOwn((items) => items.filter((tab) => tab.value !== value));
-      moveOn();
-      return;
-    }
-    // The question stays until the list no longer has the terminal.
-    setDialog({ kind: "close", value, isPending: true });
-    void close(value).then(moveOn, (error: unknown) =>
-      setDialog({ kind: "close", value, problem: failureText(error, t) }),
+  async function end(terminal: string, onlyIdle: boolean) {
+    setProblem("");
+    await close(terminal, { onlyIdle }).then(
+      (isBusy) => {
+        if (isBusy) setClosing(terminal);
+      },
+      (error: unknown) => setProblem(refusalText(error, t)),
     );
   }
+  async function replace(terminal: string, beside: string | undefined) {
+    await add(beside);
+    await end(terminal, false);
+  }
+  const question = tabs?.find(({ id }) => id === closing);
 
-  const current =
-    selection && tabs.find((tab) => tab.value === selection.active);
   return (
-    <section style={styles.pane} aria-label={t("terminal")}>
+    <section ref={view} style={styles.pane} aria-label={t("terminal")}>
       <style>{terminalStyles}</style>
       <SnapshotStatus snapshot={reading} placeholder={null} t={t} />
-      {current ? (
+      {tabs && selection && (
         <SplitView
+          items={tabs}
+          selection={selection}
+          onSelectionChange={(next) =>
+            arrange((state) => selected(state, next))
+          }
+          onOpen={(id) => arrange((state) => entered(state, id))}
           label={t("terminal")}
           allLabel={t("allTerminals")}
           splitLabel={t("split")}
           singleLabel={t("single")}
-          selection={selection}
-          onSelectionChange={select}
-          add={{ label: t("newTerminal"), create: add }}
-          items={tabs.map((tab) => ({
-            ...tab,
-            detail: tab.status ? (
-              <span
-                aria-label={t("status") + " " + tab.status}
-                style={{ color: color.dangerSoftForeground }}
-              >
-                {tab.status}
-              </span>
-            ) : undefined,
-          }))}
-          actions={
-            <MoreMenu
-              ref={menu}
-              label={t("tabActions") + " · " + current.label}
-            >
-              {current.own && (
-                <MoreMenu.Item
-                  label={t("rename")}
-                  icon={Pencil}
-                  onAfterClose={() => {
-                    setName(current.label);
-                    setDialog({ kind: "rename", value: current.value });
-                  }}
-                />
-              )}
-              <MoreMenu.Item
-                label={t("remove")}
-                icon={X}
-                variant="danger"
-                onAfterClose={() =>
-                  setDialog({ kind: "close", value: current.value })
-                }
-              />
-            </MoreMenu>
-          }
+          closeLabel={(name) => t("closeNamed", { name })}
+          onClose={(id) => void end(id, true)}
+          add={{ label: t("newTerminal"), onAdd: (beside) => void add(beside) }}
         >
-          {(tab) =>
-            tab.own ? (
-              <TerminalPane
-                key={tab.own.process}
-                {...props}
-                title={tab.label}
-                split={!!selection.beside}
-                own={{
-                  last: tab.own.last,
-                  setLast: (last) =>
-                    change(tab.value, (item) => ({ ...item, last })),
-                  restart: () =>
-                    change(tab.value, ({ process, ...item }) => ({
-                      ...item,
-                      process: process + 1,
-                      last: undefined,
-                    })),
-                }}
-              />
-            ) : (
-              <TerminalPane
-                {...props}
-                path={tab.agent.directory}
-                title={tab.label}
-                split={!!selection.beside}
-                agent={tab.agent}
-              />
-            )
-          }
-        </SplitView>
-      ) : (
-        (reading.value || reading.error !== undefined) && (
-          <div style={styles.start}>
-            <EmptyState
-              icon={TerminalSquare}
-              title={workspaceLabels([path]).get(path) ?? path}
-              style={{ marginBlock: "auto" }}
-              action={
-                <Button
-                  ref={start}
-                  variant="primary"
-                  onClick={() => select({ active: add() })}
-                >
-                  {t("openTerminal")}
-                </Button>
-              }
+          {({ id, title, terminal }) => (
+            <TerminalPane
+              {...props}
+              terminal={terminal}
+              title={title}
+              isActive={id === selection.active}
+              isAsked={id === asked}
+              onAnswered={() => arrange(answered)}
+              onReplace={() => void replace(id, selection.beside)}
+              view={view}
+              field={field}
             />
-          </div>
-        )
+          )}
+        </SplitView>
+      )}
+      {tabs && !selection && !isOpening && (
+        <div style={styles.start}>
+          <EmptyState
+            icon={TerminalSquare}
+            title={distinctPathSuffixes([path]).get(path) ?? path}
+            style={{ marginBlock: "auto" }}
+            action={
+              <Button
+                // A terminal that is gone has left the focus to nobody.
+                ref={(button) => {
+                  takeFreeFocus(button);
+                }}
+                variant="primary"
+                onClick={() => void add()}
+              >
+                {t("openTerminal")}
+              </Button>
+            }
+          />
+        </div>
+      )}
+      {problem && (
+        <Notice
+          status="danger"
+          dismiss={{
+            label: t("common.close"),
+            onClick() {
+              setProblem("");
+              field.current?.focus({ preventScroll: true });
+            },
+          }}
+        >
+          {problem}
+        </Notice>
       )}
       <DialogPresence>
-        {subject && dialog.kind === "rename" && (
-          <FormDialog
-            open
-            title={t("rename")}
-            size="sm"
-            submitLabel={t("common.save")}
-            cancelLabel={t("common.cancel")}
-            finalFocus={menu}
-            onClose={() => setDialog(undefined)}
-            onSubmit={() => {
-              change(subject.value, (tab) => ({
-                ...tab,
-                name: name.trim() || undefined,
-              }));
-              setDialog(undefined);
-            }}
-          >
-            <LimitedTextField
-              limitLabel={t("common.textLimit")}
-              label={t("name")}
-              value={name}
-              onValueChange={setName}
-              maxLength={60}
-            />
-          </FormDialog>
-        )}
-        {subject && dialog.kind === "close" && (
+        {question && (
           <ConfirmDialog
             open
             destructive
-            title={t("remove") + " · " + subject.label}
-            description={t("stopTab")}
-            confirmLabel={t("remove")}
+            title={t("closeQuestion", { name: question.title })}
+            description={t("closeDetail")}
+            confirmLabel={t("closeTerminal")}
             cancelLabel={t("common.cancel")}
-            isPending={dialog.isPending}
-            feedback={
-              dialog.problem && (
-                <Notice status="danger">{dialog.problem}</Notice>
-              )
-            }
-            finalFocus={() => menu.current ?? start.current}
-            onCancel={() => setDialog(undefined)}
-            onConfirm={() => remove(subject.value, !!subject.own)}
+            finalFocus={() => field.current ?? false}
+            onCancel={() => setClosing(undefined)}
+            onConfirm={() => {
+              setClosing(undefined);
+              void end(question.id, false);
+            }}
           />
         )}
       </DialogPresence>

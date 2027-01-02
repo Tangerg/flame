@@ -13,8 +13,8 @@ import {
   type PluginOutput,
 } from "@flame/runtime-client/wire";
 import { describe, expect, it, vi } from "vitest";
-import { PendingPluginCommands } from "@/features/plugins/adapters/pendingPluginCommands";
-import { operationBinding } from "@/features/plugins/adapters/packages";
+import { PendingPluginCommands } from "@/features/plugins/application/pendingPluginCommands";
+import { operationBinding } from "@/features/plugins/application/packages";
 import { faultUnaryResponse } from "./transportFaults";
 import { within } from "./observation";
 import { METHODS } from "../../../../../plugins/memory/component/methods";

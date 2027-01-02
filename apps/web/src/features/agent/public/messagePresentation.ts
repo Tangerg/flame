@@ -1,8 +1,4 @@
-export {
-  approvalHeadline,
-  toolActionLabel,
-  type ToolDetail,
-} from "@/features/agent/presentation/toolLabel";
+export { toolActionLabel, type ToolDetail } from "@/features/agent/presentation/toolLabel";
 export { builtinToolName } from "@/features/agent/domain/toolCategory";
 export {
   planRenderUnits,
@@ -14,6 +10,7 @@ export {
   type FileChange,
   recordedPath,
   requestedFileChanges,
+  requestedReplacement,
   toolFileChanges,
 } from "@/features/agent/presentation/fileChanges";
 export {
@@ -28,11 +25,7 @@ export {
   toolIntent,
   toolMetaItems,
 } from "@/features/agent/presentation/toolPresentation";
-export type {
-  ToolIntent,
-  ToolMetaItem,
-  ToolMetaTone,
-} from "@/features/agent/presentation/toolPresentation";
+export type { ToolIntent, ToolMetaItem } from "@/features/agent/presentation/toolPresentation";
 export {
   answerExpectation,
   answerFits,

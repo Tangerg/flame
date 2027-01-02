@@ -2,30 +2,41 @@ import type { KeyboardEvent } from "react";
 import { availableFocusTarget } from "../focus";
 import { isImeKey } from "../keyboard";
 
-/** Marks a control with its label, or several under one label. */
+/** Marks a control with its label. */
 export const FORM_FIELD = { "data-slot": "form-field" };
-const FIELD_CONTROL =
+
+/** Marks controls under one label. They have no `Field` to refuse them. */
+export function formFieldGroup(isRefused: boolean) {
+  return { ...FORM_FIELD, "data-invalid": isRefused ? "" : undefined };
+}
+
+const FIELD = '[data-slot="form-field"]';
+const CONTROL =
   ':is(input,textarea,button,[tabindex]):not(:disabled,[tabindex="-1"])';
-export const FORM_FIELD_CONTROL = `[data-slot="form-field"] ${FIELD_CONTROL}`;
-const REFUSED_FIELD = '[data-slot="form-field"][data-invalid]';
+
+/** The first control of a field. */
+export function firstFieldControl(root: Element | null) {
+  return root?.querySelector<HTMLElement>(`${FIELD} ${CONTROL}`);
+}
 
 export function firstEditableControl(
   root: Element | null | undefined,
-  selector = FIELD_CONTROL,
+  /** Leaves out what belongs to no field, such as the command of a page. */
+  { inField = false } = {},
 ) {
   if (!root) return;
   const controls = root.querySelectorAll<HTMLElement>(
-    `${selector}:not([readonly], [aria-disabled="true"], [type="hidden"])`,
+    `${inField ? `${FIELD} ` : ""}${CONTROL}:not([readonly], [aria-disabled="true"], [type="hidden"])`,
   );
   return Array.from(controls).find(availableFocusTarget);
 }
 
 /** In a refused group, the control that the refusal is about. */
 export function refusedControl(form: HTMLElement | null) {
-  const field = form?.querySelector(REFUSED_FIELD);
+  const field = form?.querySelector(`${FIELD}[data-invalid]`);
   return (
     field?.querySelector<HTMLElement>('[aria-invalid="true"]') ??
-    field?.querySelector<HTMLElement>(FIELD_CONTROL)
+    field?.querySelector<HTMLElement>(CONTROL)
   );
 }
 

@@ -27,15 +27,10 @@
       "stylex": "./src/styles.css",
       "default": "./dist/styles.css"
     },
-    "./workspace-labels": {
-      "stylex": "./src/workspace-labels.ts",
-      "types": "./dist/workspace-labels.d.ts",
-      "import": "./dist/workspace-labels.js"
-    },
-    "./provider-labels": {
-      "stylex": "./src/provider-labels.ts",
-      "types": "./dist/provider-labels.d.ts",
-      "import": "./dist/provider-labels.js"
+    "./distinct-names": {
+      "stylex": "./src/distinct-names.ts",
+      "types": "./dist/distinct-names.d.ts",
+      "import": "./dist/distinct-names.js"
     },
     "./typography": {
       "stylex": "./src/typography.ts",

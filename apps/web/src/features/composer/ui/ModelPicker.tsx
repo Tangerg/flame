@@ -10,24 +10,24 @@ import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { useHeld } from "@/lib/useHeld";
-import { Icon } from "@/ui/index";
+import { Icon } from "@/ui/icons/index";
 import {
+  Icon as SizedIcon,
   RankedCatalogPicker,
   ToolButton,
   useChoiceFocus,
   Notice,
   Button,
-  ProviderIcon,
   ToggleButtonGroup,
   ToggleButton,
   Tooltip,
   vocab,
 } from "@flame/ui";
-import { providerDisplayName } from "@flame/ui/provider-labels";
-import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { color, layout, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
 import { settingsPaneForIntent } from "@/features/settings/public/intent";
+import { providerDisplayName, useProviderGlyph } from "@flame/component-sdk";
 import { useModelCatalog } from "@/features/providers/public/queries";
 import { reasoningEffortLabel } from "@/features/providers/public/reasoningEffort";
 import { useRecentModelsStore } from "@/features/composer/adapters/recentModels";
@@ -57,20 +57,22 @@ const styles = stylex.create({
   },
   effortLabel: { paddingInlineStart: space.s2 },
   levels: {
-    flexWrap: "wrap",
-    justifyContent: "start",
-    gap: space.s0_5,
+    display: "flex",
     maxWidth: "100%",
     maxHeight: "5.5rem",
     overflowY: "auto",
     padding: space.s0_5,
   },
   level: {
-    minWidth: "max(2rem, var(--control-target-min))",
-    minHeight: "var(--control-target-min)",
+    minWidth: `max(2rem, ${layout.targetMin})`,
+    minHeight: layout.targetMin,
     maxWidth: "100%",
   },
 });
+
+function ProviderMark({ provider }: { provider: string }) {
+  return <SizedIcon glyph={useProviderGlyph(provider)} />;
+}
 
 export function ModelPicker() {
   const t = useT();
@@ -120,7 +122,7 @@ export function ModelPicker() {
       id: tupleKey(model.provider, model.id),
       label: model.label,
       group: showProvider ? { id: model.provider, label: providerName } : undefined,
-      leading: showProvider ? <ProviderIcon provider={model.provider} /> : undefined,
+      leading: showProvider ? <ProviderMark provider={model.provider} /> : undefined,
       keywords: [model.provider, model.id, providerName],
       active: model.provider === selection?.provider && model.id === selection.modelId,
       warning:
@@ -224,36 +226,37 @@ export function ModelPicker() {
           {selected && effort !== undefined && (
             <div {...stylex.props(styles.effort, typeStep.uiSm)}>
               <span {...stylex.props(styles.effortLabel)}>{t("composer.reasoningEffort")}</span>
-              <ToggleButtonGroup
-                aria-label={t("composer.switchReasoningEffort")}
-                className={stylex.props(styles.levels).className}
-                size="sm"
-                disabled={disabled}
-                disallowEmptySelection
-                value={[effort]}
-                onValueChange={([next]) => {
-                  if (next === undefined) return;
-                  popup.resumeOnClose();
-                  setModel({
-                    provider: selected.provider,
-                    model: selected.id,
-                    reasoningEffort: next,
-                  });
-                }}
-              >
-                {selected.reasoningLevels.map((level) => (
-                  <ToggleButton
-                    key={level}
-                    value={level}
-                    variant="ghost"
-                    {...stylex.props(styles.level)}
-                  >
-                    <span {...stylex.props(vocab.truncate, typeStep.uiSm)}>
-                      {reasoningEffortLabel(level, t)}
-                    </span>
-                  </ToggleButton>
-                ))}
-              </ToggleButtonGroup>
+              <div {...stylex.props(styles.levels)}>
+                <ToggleButtonGroup
+                  aria-label={t("composer.switchReasoningEffort")}
+                  size="sm"
+                  disabled={disabled}
+                  disallowEmptySelection
+                  value={[effort]}
+                  onValueChange={([next]) => {
+                    if (next === undefined) return;
+                    popup.resumeOnClose();
+                    setModel({
+                      provider: selected.provider,
+                      model: selected.id,
+                      reasoningEffort: next,
+                    });
+                  }}
+                >
+                  {selected.reasoningLevels.map((level) => (
+                    <ToggleButton
+                      key={level}
+                      value={level}
+                      variant="ghost"
+                      {...stylex.props(styles.level)}
+                    >
+                      <span {...stylex.props(vocab.truncate, typeStep.uiSm)}>
+                        {reasoningEffortLabel(level, t)}
+                      </span>
+                    </ToggleButton>
+                  ))}
+                </ToggleButtonGroup>
+              </div>
             </div>
           )}
           <Button

@@ -1,8 +1,8 @@
 import { useComposer } from "@/features/composer/public/composer";
 import { useWorkspace } from "@/features/workspace/public/workspace";
-import { fileBrowserCompanionAttribute } from "@/features/workspace/public/fileBrowser";
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { activeViewTab, handoffFocus, isConcealed, isImeKey } from "@flame/ui";
+import { isInFileBrowserCompanion } from "@/features/workspace/public/fileBrowser";
+import { useEffectEvent, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { activeViewTab, closestDialog, handoffFocus, isConcealed, takeEscape } from "@flame/ui";
 import { focusComposer as focusComposerTarget } from "@/features/composer/public/focus";
 import { useOpenReferenceSource } from "@/features/workspace/public/useOpenReferenceSource";
 import { readTranscriptSource } from "@/ui/agent/transcript-source";
@@ -61,7 +61,7 @@ function returnSourcePresented(
 }
 
 function staysBesideFile(active: Element | null): boolean {
-  return Boolean(active?.closest(`[${fileBrowserCompanionAttribute}]`) && !isConcealed(active));
+  return active !== null && isInFileBrowserCompanion(active) && !isConcealed(active);
 }
 
 export function useInspectionFocus({
@@ -101,9 +101,10 @@ export function useInspectionFocus({
   const delivered = useRef<WorkspaceInspection | null>(null);
   const returningRef = useRef<ReturnFocus | null>(null);
   const settingsReturningRef = useRef<SettingsReturnFocus | null>(null);
+  const workAreaRef = useRef<HTMLElement>(null);
   const workspaceLayerRef = useRef<HTMLDivElement>(null);
   const settingsLayerRef = useRef<HTMLDivElement>(null);
-  const dockRef = useRef<HTMLElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const conversationRef = useRef<HTMLDivElement>(null);
   const mainViewRef = useRef<HTMLDivElement>(null);
@@ -116,12 +117,12 @@ export function useInspectionFocus({
   });
   const composerRequest = useRef<ComposerRequest | null>(null);
   const [composerRender, setComposerRender] = useState<symbol | null>(null);
+  const [dialogRequest, setDialogRequest] = useState<() => void>();
 
   useLayoutEffect(
     () =>
       workspaceAccess.navigation.registerSettingsFocusCapture((opener) => {
-        // The full-pane header sits outside the Settings body but inside the workspace.
-        const workspace = conversationRef.current?.closest("main");
+        const workspace = workAreaRef.current;
         if (!workspace) return;
         const doc = workspace.ownerDocument;
         const origin = opener ?? doc.activeElement;
@@ -288,9 +289,7 @@ export function useInspectionFocus({
       previous.fullPaneViewId === WORKSPACE_SETTINGS_VIEW &&
       fullPaneViewId !== WORKSPACE_SETTINGS_VIEW &&
       (active === doc.body ||
-        (active &&
-          active === settingsReturning.activeElement &&
-          (isConcealed(active) || active.closest('[data-slot="workspace-window-header"]')))) &&
+        (active && active === settingsReturning.activeElement && isConcealed(active))) &&
       settingsReturning.restore()
     ) {
       return;
@@ -359,7 +358,11 @@ export function useInspectionFocus({
     const conversation = conversationRef.current;
     if (!conversation) return;
     const doc = conversation.ownerDocument;
-    if (doc.activeElement?.closest('[role="dialog"], [role="alertdialog"]')) return;
+    if (doc.activeElement && closestDialog(doc.activeElement)) {
+      // The command that added it can close the dialog, which shows once it is rendered.
+      if (source === "reference" && focus !== dialogRequest) setDialogRequest(() => focus);
+      return;
+    }
     if (fullPaneViewId === null) {
       composerRequest.current = null;
       focus();
@@ -370,10 +373,7 @@ export function useInspectionFocus({
       source !== "reference" ||
       !workspaceAccess.navigation.resumeChatFromMaterial(dockAvailable)
     ) {
-      selectWorkspaceChat(
-        workspaceAccess,
-        dockFills && mainViewId === null ? "hide-dock" : "preserve-dock",
-      );
+      selectWorkspaceChat(workspaceAccess);
     }
     const request: ComposerRequest = {
       completion: Symbol(),
@@ -386,6 +386,12 @@ export function useInspectionFocus({
     composerRequest.current = request;
     setComposerRender(request.completion);
   };
+  const leaveDialog = useEffectEvent((focus: () => void) =>
+    requestComposerFocus(focus, "reference"),
+  );
+  useLayoutEffect(() => {
+    if (dialogRequest) leaveDialog(dialogRequest);
+  }, [dialogRequest]);
   const leavable =
     !settingsOpen && (dockFills || showingLauncher || !!taskSource || inspected !== null);
   const leaveMaterial = () => {
@@ -400,21 +406,11 @@ export function useInspectionFocus({
     }
   };
   const onMaterialKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (
-      !leavable ||
-      event.key !== "Escape" ||
-      event.defaultPrevented ||
-      isImeKey(event.nativeEvent) ||
-      !event.currentTarget.contains(event.target as Node)
-    ) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    leaveMaterial();
+    if (leavable && takeEscape(event)) leaveMaterial();
   };
 
   return {
+    workAreaRef,
     workspaceLayerRef,
     settingsLayerRef,
     dockRef,

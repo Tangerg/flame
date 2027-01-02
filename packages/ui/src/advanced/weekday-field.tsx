@@ -1,7 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { FormGroup } from "./form";
 import { ToggleButton, ToggleButtonGroup } from "../basic/toggle-button";
-import { space } from "../tokens.stylex";
 
 const styles = stylex.create({
   week: {
@@ -16,7 +15,6 @@ const styles = stylex.create({
       default: "repeat(7, minmax(0, 1fr))",
       "@container (width < 16rem)": "repeat(4, minmax(0, 1fr))",
     },
-    gap: space.s1,
   },
 });
 

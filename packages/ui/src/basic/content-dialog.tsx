@@ -1,13 +1,14 @@
 import { useRef, type ReactElement, type ReactNode } from "react";
-import { firstEditableControl, FORM_FIELD_CONTROL } from "./form-attempt";
+import { firstEditableControl } from "./form-attempt";
 import { Modal, type ModalContainerProps } from "./modal";
+import type { OverlayFocus } from "./overlay";
 
 export type ContentDialogProps = {
   title: string;
   closeLabel: string;
   children: ReactNode;
   size?: ModalContainerProps["size"];
-  finalFocus?: ModalContainerProps["finalFocus"];
+  finalFocus?: OverlayFocus;
   isDismissable?: boolean;
 } & (
   | { trigger: ReactElement; open?: never; onClose?: never }
@@ -33,15 +34,15 @@ export function ContentDialog({
         if (!next) onClose?.();
       }}
     >
-      {trigger}
+      {trigger && <Modal.Trigger>{trigger}</Modal.Trigger>}
       <Modal.Backdrop isDismissable={isDismissable}>
         <Modal.Container
           ref={popup}
           size={size}
-          initialFocus={(interaction) =>
-            interaction === "touch"
+          initialFocus={(by) =>
+            by === "touch"
               ? popup.current
-              : (firstEditableControl(popup.current, FORM_FIELD_CONTROL) ??
+              : (firstEditableControl(popup.current, { inField: true }) ??
                 popup.current)
           }
           finalFocus={finalFocus}

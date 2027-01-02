@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useRef, type ComponentProps, type ReactNode } from "react";
 import { Disclosure, type DisclosureProps } from "../basic/disclosure";
-import { bequeathFocus } from "../basic/record-focus";
+import { bequeathFocus, recordControl } from "../basic/record-focus";
 import { recordRow } from "../basic/record-row.styles";
 import { RecordSummary } from "../basic/records";
 import { RowEnd, type RowEndProps } from "../basic/row-end";
@@ -73,13 +73,13 @@ export function RecordDisclosure({
     <Disclosure
       {...disclosure}
       ref={useSharedRef(bequeathFocus, ref)}
-      data-record-disclosure=""
       data-approach=""
     >
       <div {...stylex.props(recordRow.row, recordRow.opens)}>
         <Disclosure.Heading {...stylex.props(recordRow.subject)}>
-          <Disclosure.Trigger
+          <Disclosure.Button
             ref={useSharedRef(trigger, triggerRef)}
+            {...recordControl}
             {...stylex.props(
               styles.trigger,
               recordRow.cover,
@@ -95,7 +95,7 @@ export function RecordDisclosure({
               time={time}
               size={size}
             />
-          </Disclosure.Trigger>
+          </Disclosure.Button>
         </Disclosure.Heading>
         <RowEnd actions={actions} controls={controls} />
       </div>

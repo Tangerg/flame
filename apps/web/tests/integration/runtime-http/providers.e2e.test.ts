@@ -19,7 +19,7 @@ import {
   readRuntimeSessionSummary,
 } from "@/features/agent/adapters/runtimeSessionSummary";
 import { readModelCatalog } from "@/features/providers/adapters/runtimeDataProviders";
-import { installationTarget } from "@/features/plugins/adapters/packages";
+import { installationTarget } from "@/features/plugins/application/packages";
 import { createProviderGate, type ModelCatalogResponse } from "./fakeProvider";
 import {
   awaitRun,

@@ -1,5 +1,6 @@
 import type { Translate } from "@flame/component-sdk";
 import type { UsageSummary } from "@flame/runtime-client/wire";
+import { formatExactMoney, formatMoney } from "@flame/ui";
 
 export const TOKENS = [
   "input",
@@ -42,23 +43,10 @@ export function makeFormatters(locale: string) {
     /** Short enough for a headline. The accounting details state it exactly. */
     figure: (value: number) =>
       value < 100_000 ? count.format(value) : compact.format(value),
-    money(amount: number, currency: string) {
-      const format = new Intl.NumberFormat(locale, {
-        style: "currency",
-        currency,
-      });
-      const cent = 10 ** -format.resolvedOptions().maximumFractionDigits!;
-      // A charge too small to round up is still not free.
-      return amount > 0 && amount < cent / 2
-        ? "<" + format.format(cent)
-        : format.format(amount);
-    },
+    money: (amount: number, currency: string) =>
+      formatMoney(locale, amount, currency),
     exactMoney: (amount: string, currency: string) =>
-      new Intl.NumberFormat(locale, {
-        style: "currency",
-        currency,
-        maximumFractionDigits: 9,
-      }).format(Number(amount)),
+      formatExactMoney(locale, amount, currency),
     /** An amount on the plot's axis. */
     moneyTick: (currency: string) => {
       const format = new Intl.NumberFormat(locale, {

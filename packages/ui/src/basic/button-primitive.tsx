@@ -1,15 +1,46 @@
-import { useState, type ComponentPropsWithRef } from "react";
+import {
+  useState,
+  type ComponentPropsWithRef,
+  type MouseEvent,
+  type Ref,
+} from "react";
 import { Button as BaseButton } from "@base-ui/react/button";
-import { useRender } from "@base-ui/react/use-render";
 
-export type ButtonPrimitiveProps = ComponentPropsWithRef<typeof BaseButton> & {
+export interface ButtonPrimitiveProps extends Omit<
+  ComponentPropsWithRef<"button">,
+  "ref"
+> {
+  ref?: Ref<HTMLElement>;
   /** Marks the operation the button starts as running: focusable, inert and busy. */
   isPending?: boolean;
-};
+  /** Keeps its place in the order of the Tab key while it is disabled. */
+  focusableWhenDisabled?: boolean;
+  /** For content that no native button can hold, such as paragraphs. */
+  as?: "button" | "div" | "span";
+  /** A page that it leads to, in place of a command. */
+  href?: string;
+  /** Opens that page beside this one. */
+  target?: "_blank";
+}
 
-/** Base UI's button with Flame's focus retention; HeroUI's `Button` styles it. */
+/**
+ * WebKit leaves the focus around a button that was pressed, and a dialog would
+ * return it there.
+ */
+function takePressedFocus({ currentTarget, detail }: MouseEvent<HTMLElement>) {
+  const { activeElement } = currentTarget.ownerDocument;
+  if (
+    detail > 0 &&
+    activeElement !== currentTarget &&
+    activeElement?.contains(currentTarget)
+  ) {
+    currentTarget.focus({ preventScroll: true, focusVisible: false });
+  }
+}
+
+/** The behavior of a button, in the look of the component that draws it. */
 export function ButtonPrimitive({
-  className,
+  as = "button",
   type = "button",
   children,
   isPending,
@@ -19,19 +50,33 @@ export function ButtonPrimitive({
   focusableWhenDisabled,
   onFocus,
   onBlur,
-  render,
-  ref,
+  href,
+  target,
   ...props
 }: ButtonPrimitiveProps) {
   const [focused, setFocused] = useState(false);
   // A control disabled under the user's focus (its own command running, its
   // work done) keeps that focus until the user moves on, instead of dropping it
   // to the document. `focusableWhenDisabled` keeps a control tabbable as well.
-  const focusable = isPending || focusableWhenDisabled || (disabled && focused);
+  const tabbable = isPending || focusableWhenDisabled || (disabled && focused);
+  // A popup gives the focus back to a button that its own choice disabled.
+  const focusable = tabbable || (disabled && !!props["aria-haspopup"]);
+  const Element = (href === undefined ? as : "a") as "button";
+  const link = href !== undefined && {
+    role: "link",
+    href,
+    target,
+    rel: target && "noopener noreferrer",
+  };
   return (
     <BaseButton
       data-control="button"
+      {...link}
       {...props}
+      onClick={(event) => {
+        if (props["aria-haspopup"] === "dialog") takePressedFocus(event);
+        onClick?.(event);
+      }}
       onFocus={(event) => {
         setFocused(true);
         onFocus?.(event);
@@ -40,65 +85,31 @@ export function ButtonPrimitive({
         setFocused(false);
         onBlur?.(event);
       }}
-      ref={ref}
       disabled={disabled || isPending}
       focusableWhenDisabled={focusable}
-      render={(elementProps, state) => (
-        <ButtonElement
-          {...elementProps}
-          render={render}
-          state={state}
-          focusableWhenDisabled={focusable}
-          nonActivationKeyDown={onKeyDown}
+      tabIndex={focusable && !tabbable ? -1 : props.tabIndex}
+      nativeButton={Element === "button"}
+      render={(element, state) => (
+        <Element
+          {...element}
+          onKeyDown={(event) => {
+            // Base UI also cancels unrelated commands while focusably disabled.
+            // Keep its activation guard and leave other keys with their owner.
+            const isGuarded = event.key === "Enter" || event.key === " ";
+            if (state.disabled && focusable && !isGuarded) {
+              onKeyDown?.(event);
+            } else {
+              element.onKeyDown?.(event);
+            }
+          }}
         />
       )}
-      type={type}
-      onClick={onClick}
+      type={Element === "button" ? type : undefined}
       onKeyDown={onKeyDown}
       data-pending={isPending ? "" : undefined}
       aria-busy={isPending || props["aria-busy"]}
-      className={className}
     >
       {children}
     </BaseButton>
   );
-}
-
-function ButtonElement({
-  render,
-  state,
-  focusableWhenDisabled,
-  nonActivationKeyDown,
-  onKeyDown,
-  ...props
-}: useRender.ElementProps<"button"> & {
-  render?: ButtonPrimitiveProps["render"];
-  state: BaseButton.State;
-  focusableWhenDisabled?: boolean;
-  nonActivationKeyDown?: ButtonPrimitiveProps["onKeyDown"];
-}) {
-  return useRender({
-    defaultTagName: "button",
-    render,
-    state: { disabled: state.disabled },
-    props: {
-      ...props,
-      onKeyDown(
-        event: Parameters<NonNullable<ButtonPrimitiveProps["onKeyDown"]>>[0],
-      ) {
-        // Base UI also cancels unrelated native commands while focusably disabled.
-        // Keep its activation guard, leaving other keys with their existing owner.
-        if (
-          state.disabled &&
-          focusableWhenDisabled &&
-          event.key !== "Enter" &&
-          event.key !== " "
-        ) {
-          nonActivationKeyDown?.(event);
-          return;
-        }
-        onKeyDown?.(event);
-      },
-    },
-  });
 }

@@ -66,6 +66,7 @@ export type {
 export { mutationSettlementIsUnknown } from "@flame/runtime-client";
 export { isErrorType } from "@flame/runtime-client";
 export { modelKey, modelOptions, type ModelRef } from "./modelOptions";
+export { providerDisplayName, useProviderGlyph } from "./providers";
 export { failureText, problemText } from "./errorText";
 export { SnapshotStatus } from "./snapshotStatus";
 export {
@@ -76,6 +77,7 @@ export {
   type Remedy,
 } from "./commandStatus";
 export { settingsAction } from "./settingsAction";
+export { useViewTarget } from "./viewTarget";
 export { CursorPager } from "./cursorPager";
 export { useKeptState, useKeptRecords, type KeptStateIssue } from "./keptState";
 export { KeptStateNotice } from "./keptStateNotice";
@@ -85,7 +87,6 @@ export { bindOperations } from "./operations";
 export {
   codeLabels,
   createTranslator,
-  HostWordings,
   imageLabels,
   importLabels,
   localizedText,
@@ -318,8 +319,6 @@ export interface CapturedInteraction {
   submit(input: InteractionInput): Promise<InteractionSubmission>;
 }
 
-// The Composer draft current when the context was captured. Appending only
-// edits that draft; the user still owns sending it.
 export interface ComposerReference {
   /** One line naming what the user pointed at. */
   readonly label: string;
@@ -327,8 +326,12 @@ export interface ComposerReference {
   readonly text: string;
 }
 
+/**
+ * The Composer draft current when the context was captured. Adding to it takes
+ * the user there, also from a dialog that closes with the same command. They
+ * still own sending it. False when another Session's draft has replaced it.
+ */
 export interface CapturedComposer {
-  // False when another Session's draft has replaced the captured one.
   addReference(reference: ComposerReference): boolean;
   addImage?(file: File): boolean;
   readonly references?: HeldReferences;
@@ -446,6 +449,7 @@ export interface TranscriptRailLayout {
   readonly contentLength: number;
 }
 
+/** The plan of the Session, which a composer status shows while it is open. */
 export interface ComposerStatusInput {
   readonly steps: readonly Readonly<PlanStep>[];
 }
@@ -461,8 +465,11 @@ export interface TranscriptRailInput {
 
 export interface TranscriptSearchInput {
   readonly scrollport: HTMLElement;
-  readonly messageSelector: string;
   readonly closeLabel: string;
+  /** The messages within an element, or the one that it is. */
+  messagesIn(element: Element): HTMLElement[];
+  /** The message that an element stands in. */
+  messageAround(element: Element): HTMLElement | null;
   presentationOf(element: Element): "assistive" | "action" | undefined;
   isDiagramText(element: Element): element is SVGTextElement;
   requestComplete(hasSearchAnchor?: () => boolean): () => void;
@@ -497,6 +504,7 @@ export interface GoalEditorInput {
   readonly version: string;
   readonly objective: string;
   readonly disabled: boolean;
+  /** The goal's menu opens the editor; only a dialog of its component shows. */
   registerOpen(open: () => void): () => void;
   save(objective: string): Promise<void>;
 }
@@ -657,6 +665,11 @@ export type WorkspaceComponentContext<Resources extends ComponentResource> =
 export interface ComponentViews {
   open(componentId: string, target?: string, origin?: HTMLElement): void;
   replaceTarget?(target: string | null): void;
+  /**
+   * Puts the caret into the field where the work in this view begins, whenever
+   * the reader opens the view. Returns what ends this.
+   */
+  focusWhenOpened(field: HTMLElement): () => void;
   href(componentId: string, target?: string): string;
   /** Undefined when the host cannot share the complete target. */
   reference(componentId: string, target: string): string | undefined;

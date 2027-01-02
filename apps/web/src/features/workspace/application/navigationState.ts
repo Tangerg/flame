@@ -81,8 +81,6 @@ export interface WorkspaceInspection {
 
 export type WorkspaceDockPresentation = "dock" | "when-narrow";
 
-export type WorkspaceChatPresentation = "preserve-dock" | "hide-dock";
-
 export interface WorkspaceViewOpen {
   origin?: HTMLElement;
   target?: string | null;
@@ -164,17 +162,22 @@ export interface WorkspaceNavigationPort {
   useDockWidth(): WorkspacePanelWidth;
   toggleSidebar(): void;
   closeCompactSidebar(): void;
-  selectChat(presentation?: WorkspaceChatPresentation): void;
+  /** Brings the conversation into sight. The Dock stays beside it where it fits. */
+  selectChat(): void;
   resumeChatFromMaterial(showDock: boolean): boolean;
   openView(id: string, options?: WorkspaceViewOpen): void;
   replaceViewTarget(id: string, target: string | null): void;
+  /** Puts the caret into the field whenever the reader opens the view, until the call is undone. */
+  focusWhenOpened(id: string, field: HTMLElement): () => void;
   /** Calls the listener with each target the view is shown with, the current one first. */
   subscribeViewTarget(id: string, listener: (target: string) => void): () => void;
   viewHref(id: string, target?: string): string;
   viewReference(id: string, target: string): string | undefined;
   taskViewReference(id: string, target: string, openedTarget: string): string | undefined;
+  /** Shows a tab of the Dock. */
   selectDockView(id: string): void;
-  addDockView(id: string): void;
+  /** Shows the view in the Dock for the reader to work in, so the caret goes to its field. */
+  openDockView(id: string): void;
   /** Gives the Dock the conversation's room, or gives that room back. */
   fillWithDock(fill: boolean): void;
   closeDockView(id: string): void;

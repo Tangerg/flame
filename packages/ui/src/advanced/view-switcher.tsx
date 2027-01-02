@@ -117,15 +117,17 @@ export function ViewSwitcher({
         </div>
       </ScrollShadow>
       <Dropdown>
-        <Tooltip.Button
-          aria-label={allLabel}
-          size="sm"
-          variant="ghost"
-          isIconOnly
-          {...stylex.props(!overflow && styles.fits)}
-        >
-          <Icon glyph={ChevronDown} />
-        </Tooltip.Button>
+        <Dropdown.Trigger>
+          <Tooltip.Button
+            aria-label={allLabel}
+            size="sm"
+            variant="ghost"
+            isIconOnly
+            {...stylex.props(!overflow && styles.fits)}
+          >
+            <Icon glyph={ChevronDown} />
+          </Tooltip.Button>
+        </Dropdown.Trigger>
         <Dropdown.Popover
           placement="bottom end"
           finalFocus={() => (overflow ? true : selected.current)}

@@ -1385,30 +1385,6 @@
       "target": "installation"
     },
     {
-      "description": "Discard the specified staging upload. This does not remove a published deliverable.",
-      "input": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "uploadId": {
-            "pattern": "^[a-f0-9]{64}$",
-            "type": "string"
-          }
-        },
-        "required": [
-          "uploadId"
-        ],
-        "type": "object"
-      },
-      "kind": "command",
-      "name": "flame.deliverables/discard.v1",
-      "output": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "boolean"
-      },
-      "target": "installation"
-    },
-    {
       "description": "Read the part of an exact immutable asset that begins at an offset: zero, or the next offset of the previous part. Verify the complete size and SHA-256 before saving; file saving is a separate host operation.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -6531,7 +6507,7 @@
       "target": "installation"
     },
     {
-      "description": "Reserve a bounded native-file upload for the exact size and SHA-256. No host path or URL is read.",
+      "description": "Reserve a bounded native-file upload for the exact size and SHA-256, or go on with the one that holds the same bytes. The oldest upload makes room for another. No host path or URL is read.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -6588,7 +6564,7 @@
       "target": "installation"
     },
     {
-      "description": "Read admitted staging uploads and their current acknowledged offsets. Reselect only bytes matching the declared SHA-256 to resume.",
+      "description": "Read admitted staging uploads and their current acknowledged offsets. An upload is complete when received equals size.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,

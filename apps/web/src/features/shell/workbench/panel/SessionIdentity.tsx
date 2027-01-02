@@ -6,7 +6,7 @@ import {
   SessionDialogHost,
 } from "@/features/navigation/public/SessionActionsMenu";
 import { ArrivingText, Button, Tooltip, useClampedText, vocab } from "@flame/ui";
-import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
+import { color, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { windowBar } from "@/ui/agent/shell.stylex";
 import { Icon } from "@/ui/icons/index";
 
@@ -19,14 +19,11 @@ const si = stylex.create({
     alignItems: "center",
   },
   heading: {
+    "--ghost-hang": 1,
     margin: 0,
     minWidth: 0,
     maxWidth: "36rem",
     display: "flex",
-  },
-  trigger: {
-    "--ghost-hang": 1,
-    minWidth: 0,
   },
   title: {
     minWidth: 0,
@@ -74,7 +71,7 @@ export function SessionIdentity({ session, title }: Props): ReactElement {
         }}
         renderTarget={header}
         trigger={
-          <Button variant="ghost" size="sm" {...stylex.props(si.trigger)}>
+          <Button variant="ghost" size="sm" {...stylex.props(vocab.min)}>
             {label}
             <Icon name="chevron-down" size="sm" {...stylex.props(vocab.muted)} />
           </Button>

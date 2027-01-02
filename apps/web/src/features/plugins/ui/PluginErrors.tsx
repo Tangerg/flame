@@ -1,7 +1,7 @@
 import { Button, CodeBlock, formatClock, PanelSection } from "@flame/ui";
 import { usePluginErrorStore, type PluginError, type PluginErrorSource } from "@/extensions/errors";
 import { useLocale, useT, type MessageKey } from "@/lib/i18n/index";
-import { useCodeActionLabels } from "@/ui/index";
+import { useCodeActionLabels } from "@/ui/atoms/index";
 
 const SOURCES: Record<PluginErrorSource, MessageKey> = {
   setup: "plugins.errorSource.setup",

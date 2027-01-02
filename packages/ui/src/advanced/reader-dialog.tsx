@@ -9,12 +9,7 @@ import { color, layout, space, type } from "../tokens.stylex";
 
 const styles = stylex.create({
   feedback: { marginBlockStart: space.s3 },
-  body: {
-    color: color.foreground,
-    gap: layout.contentGap,
-    overscrollBehavior: "contain",
-    scrollPaddingBlock: space.s2,
-  },
+  body: { gap: layout.contentGap, scrollPaddingBlock: space.s2 },
   source: {
     margin: 0,
     color: color.muted,
@@ -84,7 +79,7 @@ export function ReaderDialog({
                   scrollReaderWithLocalArrow(event);
                 }
               }}
-              {...stylex.props(styles.body, type.uiMd)}
+              {...stylex.props(styles.body)}
             >
               {source && (
                 <p data-copyable="" {...stylex.props(styles.source, type.uiSm)}>

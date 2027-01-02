@@ -10,7 +10,7 @@ import { isBlankBetween, lineStart, type Placed } from "./markdownPlaces";
 import { finish, markdownProcessor, type MarkdownSetting } from "./markdownProcessor";
 import { markArrivals, streamingMarkdown } from "./streamMarkdown";
 
-export interface MarkdownInput extends MarkdownSetting {
+interface MarkdownInput extends MarkdownSetting {
   view: RevealedText;
   /** More of the text is to come. */
   pending: boolean;

@@ -25,10 +25,10 @@ export async function presentationFacts(repository = root) {
 import { PRODUCT_NAME, PRODUCT_SLUG } from "@/app/product";
 import { en } from "@/lib/i18n/locales/en";
 import { desktopProduct } from ${JSON.stringify(join(repository, "apps/desktop/build/product.mjs"))};
-import { APP_LAYOUTS, defaultAppearance } from "@/features/theme/kit/appearance";
-import { APPEARANCE_STORAGE_KEY, THEME_PAINT_STORAGE_KEY } from "@/features/theme/kit/documentTheme";
-import { paletteThemeContribution } from "@/features/theme/kit/palette";
-import { depthStep } from "@/features/theme/kit/tokens";
+import { APP_LAYOUTS, defaultAppearance } from "@/features/theme/domain/appearance";
+import { APPEARANCE_STORAGE_KEY, THEME_PAINT_STORAGE_KEY } from "@/features/theme/domain/documentTheme";
+import { paletteThemeContribution } from "@/features/theme/domain/palette";
+import { depthStep } from "@/features/theme/domain/tokens";
 const preference = defaultAppearance();
 const palette = (scheme) => ({
   ...paletteThemeContribution({ id: scheme, label: scheme, scheme, palette: {} }, preference.accent, preference.contrast, preference).tokens,

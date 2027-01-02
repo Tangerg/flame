@@ -8,6 +8,7 @@ import {
   useLayoutEffect,
   useRef,
   type ComponentPropsWithRef,
+  type KeyboardEvent,
   type ReactElement,
   type RefObject,
 } from "react";
@@ -49,9 +50,17 @@ const PreviousIndicatorContext =
   createContext<RefObject<IndicatorPosition | null> | null>(null);
 const SelectedContext = createContext(false);
 
-export type TabsProps = BaseTabs.Root.Props;
+export interface TabsProps<Value extends string | number> extends Omit<
+  ComponentPropsWithRef<"div">,
+  "defaultValue"
+> {
+  /** `null` while no tab is selected. */
+  value: Value | null;
+  onValueChange?(value: Value): void;
+  orientation?: "horizontal" | "vertical";
+}
 
-function TabsRoot(props: TabsProps) {
+function TabsRoot<Value extends string | number>(props: TabsProps<Value>) {
   const previous = useRef<IndicatorPosition | null>(null);
   return (
     <PreviousIndicatorContext value={previous}>
@@ -60,7 +69,12 @@ function TabsRoot(props: TabsProps) {
   );
 }
 
-export type TabsListProps = ComponentPropsWithRef<typeof BaseTabs.List>;
+export interface TabsListProps extends ComponentPropsWithRef<"div"> {
+  /** The arrow keys select the tab that they come to. */
+  activateOnFocus?: boolean;
+  /** From the last tab the arrow keys go on to the first one. */
+  loopFocus?: boolean;
+}
 
 function TabsList({ onKeyDown, ...props }: TabsListProps) {
   return (
@@ -74,12 +88,13 @@ function TabsList({ onKeyDown, ...props }: TabsListProps) {
           return;
         }
         onKeyDown?.(event);
+        const { target, currentTarget } = event;
         // Actions beside a tab (such as a reorder button) own their own arrow keys.
-        if (
-          event.target !== event.currentTarget &&
-          event.target instanceof Element &&
-          !event.target.closest('[role="tab"]')
-        ) {
+        const isBesideTab =
+          target !== currentTarget &&
+          target instanceof Element &&
+          !target.closest('[role="tab"]');
+        if (isBesideTab || passDisabledTabs(event)) {
           event.preventBaseUIHandler();
         }
       }}
@@ -87,19 +102,65 @@ function TabsList({ onKeyDown, ...props }: TabsListProps) {
   );
 }
 
-export type TabProps = Omit<BaseTabs.Tab.Props, "render"> & {
+/** Base UI stops at a disabled tab, which has nothing to show. */
+function passDisabledTabs(event: KeyboardEvent<HTMLDivElement>): boolean {
+  const { key, currentTarget, target } = event;
+  if (
+    event.defaultPrevented ||
+    event.shiftKey ||
+    event.ctrlKey ||
+    event.altKey ||
+    event.metaKey ||
+    !(target instanceof HTMLButtonElement) ||
+    !["ArrowLeft", "ArrowRight", "Home", "End"].includes(key)
+  ) {
+    return false;
+  }
+  const tabs = Array.from(
+    currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+  );
+  const rtl = getComputedStyle(currentTarget).direction === "rtl";
+  const step =
+    key === "End" || key === (rtl ? "ArrowRight" : "ArrowLeft") ? -1 : 1;
+  let index =
+    key === "Home" ? -1 : key === "End" ? tabs.length : tabs.indexOf(target);
+  for (let i = 0; i < tabs.length; i++) {
+    index = (index + step + tabs.length) % tabs.length;
+    const tab = tabs[index]!;
+    if (tab.matches(':disabled,[aria-disabled="true"]')) continue;
+    if (i === 0) return false;
+    event.preventDefault();
+    tab.focus();
+    return true;
+  }
+  return false;
+}
+
+export interface TabProps extends Omit<
+  ComponentPropsWithRef<"button">,
+  "value"
+> {
+  value: string | number;
+  /** A press may turn into a drag, so the tab is selected once it is let go. */
+  isDraggable?: boolean;
   /** Draws it as another control, which takes these props as its own. */
-  render?: (
+  render?(
     tab: ComponentPropsWithRef<"button">,
     state: { active: boolean },
-  ) => ReactElement;
-};
+  ): ReactElement;
+}
 
-function Tab({ render = plainTab, ...props }: TabProps) {
+function Tab({ isDraggable, onFocus, render = plainTab, ...props }: TabProps) {
   return (
     <BaseTabs.Tab
       data-slot="tabs-tab"
       {...props}
+      onFocus={(event) => {
+        onFocus?.(event);
+        if (isDraggable && event.currentTarget.matches(":active")) {
+          event.preventBaseUIHandler();
+        }
+      }}
       render={(tab, state) => (
         <SelectedContext value={state.active}>
           {render(tab, state)}
@@ -181,6 +242,18 @@ function SelectedTabIndicator({
   );
 }
 
+/** How the indicator moves among some tabs, while it does. */
+export function indicatorSlide(tabs: Element): CSSTransition | undefined {
+  return tabs
+    .querySelector('[data-slot="tabs-indicator"]')
+    ?.getAnimations()
+    .find(
+      (animation): animation is CSSTransition =>
+        animation instanceof CSSTransition &&
+        animation.transitionProperty === "translate",
+    );
+}
+
 function indicatorPosition(
   element: HTMLSpanElement,
   list: HTMLElement,
@@ -199,7 +272,11 @@ function indicatorPosition(
   };
 }
 
-export type TabsPanelProps = ComponentPropsWithRef<typeof BaseTabs.Panel>;
+export interface TabsPanelProps extends ComponentPropsWithRef<"div"> {
+  value: string | number;
+  /** Keeps what stands in it while another tab is selected. */
+  keepMounted?: boolean;
+}
 
 function TabsPanel(props: TabsPanelProps) {
   return <BaseTabs.Panel data-slot="tabs-panel" {...props} />;

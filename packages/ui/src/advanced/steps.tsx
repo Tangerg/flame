@@ -1,9 +1,9 @@
 import { Circle, CircleCheck, CircleHalf } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
-import type { ComponentPropsWithRef } from "react";
+import type { ComponentPropsWithRef, Ref } from "react";
 import { Icon } from "../basic/font-scale";
-import { color, layout, space, weight } from "../tokens.stylex";
+import { color, layout, space, type, weight } from "../tokens.stylex";
 import { vocab } from "../vocabulary";
 
 // The ring fills as a step advances, so its state reads without color.
@@ -24,6 +24,11 @@ const styles = stylex.create({
     padding: 0,
     listStyle: "none",
   },
+  rows: {
+    gap: "calc(var(--menu-row-height) - 1lh)",
+    paddingInline: space.s2,
+    paddingBlock: "calc((var(--menu-row-height) - 1lh) / 2)",
+  },
   step: { display: "flex", gap: space.s2 },
   mark: { color: color.muted },
   text: { minWidth: 0, overflowWrap: "anywhere" },
@@ -39,6 +44,14 @@ export interface StepItem {
   description: string;
 }
 
+/** Which step is under way, or else comes next. It is -1 once all are done. */
+export function currentStep(items: readonly StepItem[]): number {
+  const active = items.findIndex(({ status }) => status === "in_progress");
+  return active < 0
+    ? items.findIndex(({ status }) => status === "pending")
+    : active;
+}
+
 export interface StepsProps extends Omit<
   ComponentPropsWithRef<"ol">,
   "children"
@@ -46,17 +59,29 @@ export interface StepsProps extends Omit<
   items: readonly StepItem[];
   statusLabel(status: StepStatus): string;
   resting?: boolean;
+  /** Has the height and inset of the rows of a menu or a `Glance` around it. */
+  asRows?: boolean;
+  /** The step that is under way, or else comes next. */
+  currentRef?: Ref<HTMLLIElement>;
 }
 
 export function Steps({
   items,
   statusLabel,
   resting,
+  asRows,
+  currentRef,
   className,
   ...props
 }: StepsProps) {
   if (!items.length) return null;
-  const styled = stylex.props(styles.list, resting && styles.resting);
+  const reached = currentStep(items);
+  const styled = stylex.props(
+    styles.list,
+    type.uiMd,
+    asRows && styles.rows,
+    resting && styles.resting,
+  );
   return (
     <ol
       role="list"
@@ -70,6 +95,7 @@ export function Steps({
         return (
           <li
             key={id || index}
+            ref={index === reached ? currentRef : undefined}
             aria-current={current ? "step" : undefined}
             {...stylex.props(
               styles.step,

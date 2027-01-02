@@ -40,14 +40,14 @@ import {
   AGENT_SESSION_SUMMARY_KEY,
   invalidateAgentSessions,
   type AgentSessionSummary,
-} from "@/features/agent/public/session";
+} from "@/features/agent/application/session/sessionQueries";
 
 import { AGENT_SESSIONS } from "@/features/agent/public/services";
+import type { Policy } from "@/features/agent/public/approvalPolicy";
 import {
   APPROVAL_MODE_KEY,
   SESSION_APPROVAL_MODE_KEY,
-  type Policy,
-} from "@/features/agent/public/approvalPolicy";
+} from "@/features/agent/application/approvalPolicyQueries";
 import {
   createComposerBootstrap,
   composerKeymap,
@@ -67,25 +67,24 @@ import { workbenchChat, workbenchSettings } from "@/features/shell/workbench/ind
 import shortcutsSettings from "@/features/command/shortcuts/index";
 import { workspaceKeymap } from "@/features/workspace/keymap";
 import { createProviderCatalogPlugin } from "@/features/providers/index";
-import { queryClient, replaceCachedRead } from "@/lib/queryClient";
+import { queryClient } from "@/lib/queryClient";
 import { loadPluginsForTest } from "@/test/kernel";
 import toolViewOpener from "@/features/workspace/toolViewOpener";
 import { visualRequestAnswers } from "./requestAnswers";
 import { SessionPreviews } from "@/features/agent/adapters/sessionPreviews";
 import { openingDraft } from "@/features/agent/adapters/runtimeContent";
 import { DATA_PROVIDER, requiredParams } from "@/extensions/dataProvider";
+import { dataKey, refreshData } from "@/extensions/dataQuery";
 import { definePlugin } from "@/extensions/definePlugin";
 import { visualNavigationBootstrap, visualRuntimeStream } from "./visualRuntimePorts";
 import { visualRenderers } from "./visualRenderers";
 import {
-  WORKSPACE_FOLDERS_KEY,
-  type WorkspaceFolderSummary,
-} from "@/features/workspace/public/queries";
-import {
   WORKSPACE_CHECKOUT_KEY,
+  WORKSPACE_FOLDERS_KEY,
   WORKSPACE_LIST_FILES_KEY,
   type WorkspaceCheckoutQuery,
   type WorkspaceFileEntry,
+  type WorkspaceFolderSummary,
   type WorkspaceListFilesQuery,
 } from "@/features/workspace/application/workspaceQueries";
 import { visualCheckout } from "./worktreeSnapshot";
@@ -440,8 +439,8 @@ function visualAgentRuntimeGateway(
     previewAnswer,
     setApprovalMode: async (request) => {
       const policy = await runtimeClient().approval.setMode(request);
-      queryClient.setQueryData([APPROVAL_MODE_KEY], policy);
-      await replaceCachedRead({ queryKey: [SESSION_APPROVAL_MODE_KEY] });
+      queryClient.setQueryData(dataKey(APPROVAL_MODE_KEY), policy);
+      await refreshData(SESSION_APPROVAL_MODE_KEY);
       return policy;
     },
     forgetApprovalRule: async (ruleId, version) => {
@@ -691,11 +690,14 @@ export async function installVisualAgentFixture(
     draftPlace: { folder: { workspaceId: VISUAL_WORKSPACE_ID, path: VISUAL_WORKSPACE_PATH } },
   });
   visual.navigation.go({ session: projectless ? "" : VISUAL_SESSION_ID });
-  queryClient.setQueryDefaults([AGENT_SESSIONS_KEY], { staleTime: Infinity });
-  queryClient.setQueryDefaults([WORKSPACE_FOLDERS_KEY], { staleTime: Infinity });
-  queryClient.setQueryDefaults([APPROVAL_MODE_KEY], { staleTime: Infinity });
-  queryClient.setQueryData<WorkspaceFolderSummary[]>([WORKSPACE_FOLDERS_KEY], []);
-  queryClient.setQueryData<Policy>([APPROVAL_MODE_KEY], await runtimeClient().approval.getMode());
+  queryClient.setQueryDefaults(dataKey(AGENT_SESSIONS_KEY), { staleTime: Infinity });
+  queryClient.setQueryDefaults(dataKey(WORKSPACE_FOLDERS_KEY), { staleTime: Infinity });
+  queryClient.setQueryDefaults(dataKey(APPROVAL_MODE_KEY), { staleTime: Infinity });
+  queryClient.setQueryData<WorkspaceFolderSummary[]>(dataKey(WORKSPACE_FOLDERS_KEY), []);
+  queryClient.setQueryData<Policy>(
+    dataKey(APPROVAL_MODE_KEY),
+    await runtimeClient().approval.getMode(),
+  );
   await loadPluginsForTest(
     flameLight(visual.theme.access.preference),
     defaultAccents,
@@ -734,7 +736,7 @@ export async function installVisualAgentFixture(
     ),
     fileListProvider(fileListState),
   );
-  queryClient.setQueryData([AGENT_SESSIONS_KEY], [...sessions.values()]);
+  queryClient.setQueryData(dataKey(AGENT_SESSIONS_KEY), [...sessions.values()]);
 
   seedComposer(visual.composer.store.getState(), state, fileListState);
 

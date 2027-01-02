@@ -12,18 +12,18 @@ import {
 
 const IDENTIFIER = /^[a-z][a-z0-9-]*$/;
 
-export interface StoryGroup {
+interface StoryGroup {
   readonly title: LabText;
   readonly stories: readonly LabStory[];
 }
 
-export interface StoryMatch {
+interface StoryMatch {
   readonly story: LabStory;
   /** Set when the words describe this variant rather than the story itself. */
   readonly variant?: LabVariant;
 }
 
-export class StoryCatalog {
+class StoryCatalog {
   readonly #stories: readonly LabStory[];
 
   constructor(stories: readonly LabStory[]) {

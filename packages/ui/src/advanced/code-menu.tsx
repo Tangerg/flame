@@ -4,7 +4,6 @@ import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { setCodeWrap, useCodeWrap } from "../code-actions";
 import { Dropdown } from "../basic/dropdown";
 import { BarField } from "./find-bar";
-import { Icon } from "../basic/font-scale";
 import { findKeyLabel, isImeKey } from "../keyboard";
 import { MoreMenu } from "./more-menu";
 import { Popover } from "../basic/popover";
@@ -151,8 +150,7 @@ export function CodeMenu({
             selectedKeys={wrapped ? ["wrap"] : []}
             onSelectionChange={(keys) => setCodeWrap(keys.has("wrap"))}
           >
-            <Dropdown.Item id="wrap" textValue={wrapLabel}>
-              <Icon glyph={WrapText} size="md" />
+            <Dropdown.Item id="wrap" icon={WrapText}>
               {wrapLabel}
             </Dropdown.Item>
           </Dropdown.Section>

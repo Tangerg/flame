@@ -61,7 +61,7 @@ export const en: Record<string, string> = {
   "mcp.form.executable": "Program",
   "mcp.form.executable.choose": "Choose a program",
   "mcp.form.executable.none":
-    "No programs are enabled in the Runtime configuration.",
+    "No programs are allowed yet. Add their full paths to mcp.executables in config.yaml in the Runtime data directory, then restart the Runtime.",
   "mcp.form.executable.missing": "Choose a program.",
   "mcp.form.workspace": "Folder",
   "mcp.form.workspace.default": "None",
@@ -77,8 +77,7 @@ export const en: Record<string, string> = {
   "mcp.form.description": "Description",
   "mcp.form.handshakeMs": "Connection timeout (seconds)",
   "mcp.form.handshakeMs.missing": "Enter the number of seconds.",
-  "mcp.form.handshakeMs.invalid":
-    "Enter a positive time up to {{max}} seconds with at most 3 decimal places.",
+  "mcp.form.handshakeMs.invalid": "Enter a number of seconds greater than 0.",
   "mcp.form.handshakeMs.decrease": "Shorter timeout",
   "mcp.form.handshakeMs.increase": "Longer timeout",
   "mcp.test": "Test connection",

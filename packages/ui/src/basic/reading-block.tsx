@@ -18,7 +18,6 @@ export interface ReadingBlockProps {
   source?: { content: RefObject<Element | null>; text: string };
   focusMode?: "overflow" | "always";
   ref?: Ref<HTMLDivElement>;
-  styles?: stylex.StyleXArray<stylex.StyleXStyles | null | false>;
 }
 
 export function ReadingBlock({
@@ -27,7 +26,6 @@ export function ReadingBlock({
   source,
   focusMode = "overflow",
   ref,
-  styles: extra,
 }: ReadingBlockProps) {
   const text = typeof children === "string";
   return (
@@ -37,12 +35,7 @@ export function ReadingBlock({
       label={label}
       focusMode={focusMode}
       data-slot="reading-block"
-      {...stylex.props(
-        vocab.sourceHeight,
-        styles.body,
-        text && styles.text,
-        extra,
-      )}
+      {...stylex.props(vocab.sourceHeight, styles.body, text && styles.text)}
       onCopy={(event) => {
         if (source?.content.current) {
           copyReaderSelection(event, source.text, source.content.current);

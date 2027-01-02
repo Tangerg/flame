@@ -3,10 +3,7 @@ import { RpcError, RpcProtocolError, RpcStreamError } from "@flame/runtime-clien
 import { ASYNC_OWNERSHIP_RETIRED as ABORTED, settleBeforeDeadline } from "@/lib/asyncOwnership";
 import { delayUntilAborted } from "@/lib/abortableDelay";
 import { cappedExponentialBackoffMs } from "@/lib/backoff";
-import {
-  workspaceCatalogTopics,
-  type WorkspaceInvalidationEvent,
-} from "@/features/workspace/domain/eventInvalidation";
+import { OBSERVED_CATALOGS, type CatalogChange } from "@/extensions/catalogs";
 import {
   followRuntime,
   type RuntimeConnectionGeneration,
@@ -35,8 +32,8 @@ interface WorkspaceEventSubscription {
   subscribeRuntime(
     target: readonly WorkspaceReadTarget[],
     signal: AbortSignal,
-  ): Promise<AsyncIterable<WorkspaceInvalidationEvent>>;
-  handleEvent(ev: WorkspaceInvalidationEvent): void;
+  ): Promise<AsyncIterable<CatalogChange>>;
+  refreshChanged(change: CatalogChange): void;
   invalidateAll(): void;
   reportWatchFailure(error: unknown): void;
 }
@@ -66,9 +63,9 @@ function followCatalogs(deps: WorkspaceEventSubscription, generation: RuntimeCon
   let target: readonly WorkspaceReadTarget[] = [];
   let live: AbortController | undefined;
   let opening: AbortController | undefined;
-  const receive = (event: WorkspaceInvalidationEvent) => {
-    generation.process.announceCatalogs(event.topics);
-    deps.handleEvent(event);
+  const receive = (change: CatalogChange) => {
+    generation.process.announceCatalogs(change.topics);
+    deps.refreshChanged(change);
   };
   // One Host subscription keeps short commands off the browser's queue
   // behind permanent HTTP/1 streams. Hand over only after the new catalog
@@ -101,7 +98,7 @@ function followCatalogs(deps: WorkspaceEventSubscription, generation: RuntimeCon
         opening = undefined;
         previous?.abort();
         if (!previous) {
-          const everything = [...workspaceCatalogTopics, "workspace"] as const;
+          const everything = [...OBSERVED_CATALOGS, "workspace"] as const;
           if (deps.stream.catalogGeneration() === generation) {
             // Close the catalog gap without replacing the connection or live Session watches.
             receive({ topics: everything });
@@ -119,10 +116,10 @@ function followCatalogs(deps: WorkspaceEventSubscription, generation: RuntimeCon
             workspaceIds: reads.map((read) => read.workspaceId),
           });
         }
-        for await (const event of events) {
+        for await (const change of events) {
           if (lifetime.aborted) return;
           if (reads.length) streamFailures = 0;
-          receive(event);
+          receive(change);
         }
         if (!lifetime.aborted) throw new Error("Runtime catalog observation ended");
         return;

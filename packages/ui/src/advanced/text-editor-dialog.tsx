@@ -24,12 +24,6 @@ const styles = stylex.create({
     whiteSpace: "nowrap",
   },
   editor: { maxHeight: "50dvh" },
-  literal: {
-    height: "min(20lh, 50dvh)",
-    resize: "none",
-    paddingBlock: space.s3,
-    paddingInline: space.s4,
-  },
 });
 
 export interface TextEditorFieldProps {
@@ -71,8 +65,8 @@ export function TextEditorField({
         {...control}
         {...(label ? { label } : { "aria-label": title })}
         error={error}
+        rows="page"
         onValueChange={onValueChange}
-        styles={[styles.editor, styles.literal]}
       />
     );
   }

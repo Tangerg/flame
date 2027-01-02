@@ -19,8 +19,8 @@ import type {
 } from "@flame/runtime-client/wire";
 
 export const SECTIONS = ["available", "proposals", "library"] as const;
-export type Section = (typeof SECTIONS)[number];
-export type Decision = ReviewSkillRequest["decision"];
+type Section = (typeof SECTIONS)[number];
+type Decision = ReviewSkillRequest["decision"];
 
 /** What is read in the place of the list, and the row it was opened from. */
 type Opened = { row: HTMLElement } & (

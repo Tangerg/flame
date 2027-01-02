@@ -18,10 +18,10 @@ import {
   useRequirements,
   type InstalledPackage,
   type PackageOperations,
-} from "@/features/plugins/adapters/packages";
+} from "@/features/plugins/application/packages";
 import { useT } from "@/lib/i18n/index";
 import { failureText } from "@/lib/rpcErrors";
-import { useCodeActionLabels } from "@/ui/index";
+import { useCodeActionLabels } from "@/ui/atoms/index";
 import { PointInspection } from "./PointInspection";
 
 /** What a contribution needs from other plugins, and who provides it now. */

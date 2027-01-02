@@ -1,5 +1,5 @@
 import { Briefcase, FileText, Folder, Pin, PinOff, Plus } from "@flame/icons/react";
-import { workspaceLabels } from "@flame/ui/workspace-labels";
+import { distinctPathSuffixes } from "@flame/ui/distinct-names";
 import * as stylex from "@stylexjs/stylex";
 import { useId, useState } from "react";
 import {
@@ -36,24 +36,26 @@ export function FolderNameExample({ variant, observe }: LabExampleProps) {
       : variant === views.unicode.id
         ? ["/survey/东岸/النهر", "/survey/西岸/النهر", "/survey/观察日志/渡船"]
         : ["/survey/photos", "/survey/maps", "/survey/recordings"];
-  const labels = workspaceLabels(paths);
+  const labels = distinctPathSuffixes(paths);
   return (
-    <HoverTrack styles={vocab.column}>
-      {paths.map((path, i) => (
-        <NavRow
-          key={path}
-          icon={Folder}
-          preview={{ facts: [{ value: path, dir: "ltr" }] }}
-          active={selected === i}
-          aria-current={selected === i ? "page" : undefined}
-          onClick={() => {
-            select(i);
-            observe("path", path);
-          }}
-        >
-          <FolderName suffix={labels.get(path) ?? path} />
-        </NavRow>
-      ))}
+    <HoverTrack>
+      <div {...stylex.props(vocab.column)}>
+        {paths.map((path, i) => (
+          <NavRow
+            key={path}
+            icon={Folder}
+            preview={{ facts: [{ value: path, dir: "ltr" }] }}
+            active={selected === i}
+            aria-current={selected === i ? "page" : undefined}
+            onClick={() => {
+              select(i);
+              observe("path", path);
+            }}
+          >
+            <FolderName suffix={labels.get(path) ?? path} />
+          </NavRow>
+        ))}
+      </div>
     </HoverTrack>
   );
 }
@@ -78,71 +80,73 @@ export function NavRowExample({ locale, variant, observe }: LabExampleProps) {
     observe("selected", index);
   };
   return (
-    <HoverTrack styles={vocab.column}>
-      {nested && (
-        <NavRow
-          icon={Folder}
-          active={selected === -1}
-          aria-current={selected === -1 ? "page" : undefined}
-          onClick={() => pick(-1)}
-          toggle={{
-            label: copy.navOpenNotes,
-            open,
-            controls: id,
-            onToggle: () => {
-              setOpen(!open);
-              observe("open", !open);
-            },
-          }}
-          note={String(entries.length)}
-          action={{
-            label: copy.navNewNote,
-            icon: Plus,
-            onClick: () => {
-              setCreated(created + 1);
-              setOpen(true);
-              pick(entries.length);
-            },
-          }}
-        >
-          {copy.readerTitle}
-        </NavRow>
-      )}
-      <div id={id} hidden={!open}>
-        {entries.map((entry, i) => (
+    <HoverTrack>
+      <div {...stylex.props(vocab.column)}>
+        {nested && (
           <NavRow
-            key={i}
-            icon={nested ? undefined : FileText}
-            indent={nested ? "nested" : "none"}
-            active={selected === i}
-            aria-current={selected === i ? "page" : undefined}
-            disabled={variant === views.disabled.id}
-            onClick={() => pick(i)}
-            detail={variant === views.withDetails.id ? journal[i]?.[1] : undefined}
-            preview={
-              preview
-                ? {
-                    time: { locale, value: `2025-04-1${i + 2}T06:15:00Z` },
-                    facts: [
-                      { icon: Briefcase, value: i === 2 ? undefined : copy.readerTitle },
-                      {
-                        icon: Folder,
-                        value:
-                          i === 0
-                            ? "/survey/field-station-east/observations/ferries"
-                            : "/survey/maps",
-                        dir: "ltr",
-                      },
-                    ],
-                  }
-                : undefined
-            }
-            note={preview || hint ? undefined : journal[i]?.[0]}
-            hint={hint && <ShortcutKeys combo={`Mod+${i + 1}`} compact />}
+            icon={Folder}
+            active={selected === -1}
+            aria-current={selected === -1 ? "page" : undefined}
+            onClick={() => pick(-1)}
+            toggle={{
+              label: copy.navOpenNotes,
+              open,
+              controls: id,
+              onToggle: () => {
+                setOpen(!open);
+                observe("open", !open);
+              },
+            }}
+            note={String(entries.length)}
+            action={{
+              label: copy.navNewNote,
+              icon: Plus,
+              onClick: () => {
+                setCreated(created + 1);
+                setOpen(true);
+                pick(entries.length);
+              },
+            }}
           >
-            {entry}
+            {copy.readerTitle}
           </NavRow>
-        ))}
+        )}
+        <div id={id} hidden={!open}>
+          {entries.map((entry, i) => (
+            <NavRow
+              key={i}
+              icon={nested ? undefined : FileText}
+              indent={nested ? "nested" : "none"}
+              active={selected === i}
+              aria-current={selected === i ? "page" : undefined}
+              disabled={variant === views.disabled.id}
+              onClick={() => pick(i)}
+              detail={variant === views.withDetails.id ? journal[i]?.[1] : undefined}
+              preview={
+                preview
+                  ? {
+                      time: { locale, value: `2025-04-1${i + 2}T06:15:00Z` },
+                      facts: [
+                        { icon: Briefcase, value: i === 2 ? undefined : copy.readerTitle },
+                        {
+                          icon: Folder,
+                          value:
+                            i === 0
+                              ? "/survey/field-station-east/observations/ferries"
+                              : "/survey/maps",
+                          dir: "ltr",
+                        },
+                      ],
+                    }
+                  : undefined
+              }
+              note={preview || hint ? undefined : journal[i]?.[0]}
+              hint={hint && <ShortcutKeys combo={`Mod+${i + 1}`} compact />}
+            >
+              {entry}
+            </NavRow>
+          ))}
+        </div>
       </div>
     </HoverTrack>
   );
@@ -169,35 +173,39 @@ export function NavGroupExample({ locale, variant, observe }: LabExampleProps) {
   ));
   if (variant === views.alwaysOpen.id) {
     return (
-      <HoverTrack styles={vocab.column}>
-        <NavGroup label={copy.readerTitle}>{entries}</NavGroup>
+      <HoverTrack>
+        <div {...stylex.props(vocab.column)}>
+          <NavGroup label={copy.readerTitle}>{entries}</NavGroup>
+        </div>
       </HoverTrack>
     );
   }
   return (
-    <HoverTrack styles={vocab.column}>
-      <NavGroup
-        label={copy.readerTitle}
-        count={rows.length}
-        open={open}
-        onOpenChange={(next) => {
-          setOpen(next);
-          observe("open", next);
-        }}
-        action={{
-          label: copy.navNewNote,
-          icon: Plus,
-          onClick: () => {
-            const name = copy.readerTitle + " " + (rows.length + 1);
-            setRows([...rows, name]);
-            select(rows.length);
-            setOpen(true);
-            observe("added", name);
-          },
-        }}
-      >
-        {entries}
-      </NavGroup>
+    <HoverTrack>
+      <div {...stylex.props(vocab.column)}>
+        <NavGroup
+          label={copy.readerTitle}
+          count={rows.length}
+          open={open}
+          onOpenChange={(next) => {
+            setOpen(next);
+            observe("open", next);
+          }}
+          action={{
+            label: copy.navNewNote,
+            icon: Plus,
+            onClick: () => {
+              const name = copy.readerTitle + " " + (rows.length + 1);
+              setRows([...rows, name]);
+              select(rows.length);
+              setOpen(true);
+              observe("added", name);
+            },
+          }}
+        >
+          {entries}
+        </NavGroup>
+      </div>
     </HoverTrack>
   );
 }
@@ -306,19 +314,21 @@ export function NavListExample({ locale, variant, observe }: LabExampleProps) {
     );
   };
   return (
-    <HoverTrack styles={vocab.column}>
-      {movable ? (
-        <>
-          <NavGroup label={copy.tabPinned} open={pinnedOpen} onOpenChange={showPinned}>
-            {list(true)}
-          </NavGroup>
-          <NavGroup label={copy.recentNotes} open={recentOpen} onOpenChange={showRecent}>
-            {list(false)}
-          </NavGroup>
-        </>
-      ) : (
-        list(false)
-      )}
+    <HoverTrack>
+      <div {...stylex.props(vocab.column)}>
+        {movable ? (
+          <>
+            <NavGroup label={copy.tabPinned} open={pinnedOpen} onOpenChange={showPinned}>
+              {list(true)}
+            </NavGroup>
+            <NavGroup label={copy.recentNotes} open={recentOpen} onOpenChange={showRecent}>
+              {list(false)}
+            </NavGroup>
+          </>
+        ) : (
+          list(false)
+        )}
+      </div>
     </HoverTrack>
   );
 }

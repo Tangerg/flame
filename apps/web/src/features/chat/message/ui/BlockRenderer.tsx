@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { face, leading, room, space, type } from "@flame/ui/tokens.stylex";
 import { themeTransition, ActivityFold, activityLine, SentMessage } from "@flame/ui";
+import { clsx } from "clsx";
 import { AnimatePresence, motion } from "motion/react";
 import {
   type ComponentProps,
@@ -51,9 +52,9 @@ import {
 } from "@/features/chat/message/ui/MessageAttachments";
 import { InteractionPreview } from "./InteractionPreview";
 import { SearchableSteps, TranscriptReaders } from "./TranscriptReaders";
-import { STEPS_OF } from "./useStepFolds";
 import type { Translate } from "@/lib/i18n/index";
-import { TRANSCRIPT_MESSAGE_ITEM } from "@/ui/agent/transcript-source";
+import { transcriptItemMarker } from "@/ui/agent/transcript-source";
+import { runStepsMarker } from "./transcriptParts";
 export type { BlockCtx } from "@/features/chat/message/ui/blockContext";
 
 const styles = stylex.create({
@@ -112,7 +113,7 @@ function renderBlock(
       return (
         <div
           key={key}
-          {...{ [TRANSCRIPT_MESSAGE_ITEM]: block.itemId }}
+          {...transcriptItemMarker("message", block.itemId)}
           {...stylex.props(styles.text)}
         >
           <MarkdownMessage
@@ -262,7 +263,7 @@ function Steps({
 }: StepFold & { runId?: string; children: ReactNode }) {
   return (
     <ActivityFold
-      {...{ [STEPS_OF]: runId }}
+      {...runStepsMarker(runId)}
       label={label}
       open={steps?.open ?? true}
       reveal={steps?.reveal}
@@ -333,7 +334,7 @@ export function renderMessageBlocks(
     visitedSteps,
     visitStep,
     fold,
-    room,
+    firstUnitClassName,
   }: {
     t: Translate;
     /** The Run goes on right after this row. */
@@ -344,8 +345,7 @@ export function renderMessageBlocks(
     visitedSteps: ReadonlySet<string>;
     visitStep(toolId: string): void;
     fold: StepFold;
-    /** What sets the first unit off from the row before, if the row itself does not. */
-    room?: stylex.StyleXStyles;
+    firstUnitClassName?: string;
   },
 ) {
   const rowKey = messageRowKey(message);
@@ -402,17 +402,18 @@ export function renderMessageBlocks(
         {...(isWritten ? {} : arrive)}
         onFocusCapture={visit}
         onPointerDownCapture={visit}
-        className={
+        className={clsx(
           stylex.props(
             styles.arrival,
-            previous ? seamStep[SEAM[unitVoice(previous)][unitVoice(unit)]] : room,
+            previous && seamStep[SEAM[unitVoice(previous)][unitVoice(unit)]],
             inlineReply && [activityLine.text, styles.reply],
-          ).className
-        }
+          ).className,
+          !previous && firstUnitClassName,
+        )}
       >
         {submission ? (
           <div
-            {...{ [TRANSCRIPT_MESSAGE_ITEM]: submission.itemId }}
+            {...transcriptItemMarker("message", submission.itemId)}
             {...stylex.props(styles.text, styles.literal, type.code, face.mono)}
           >
             {submission.text}
@@ -436,7 +437,14 @@ export function renderMessageBlocks(
   if (restingSince !== undefined && !(last?.kind === "toolGroup" && !last.alone)) {
     rendered.push({
       element: (
-        <div key="next" {...stylex.props(last ? seamStep[SEAM[unitVoice(last)].process] : room)}>
+        <div
+          key="next"
+          className={
+            last
+              ? stylex.props(seamStep[SEAM[unitVoice(last)].process]).className
+              : firstUnitClassName
+          }
+        >
           <ThinkingLine since={restingSince} delay={last ? PAUSE : "0s"} />
         </div>
       ),

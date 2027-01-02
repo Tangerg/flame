@@ -13,7 +13,7 @@ import {
   SkeletonForm,
   SkeletonList,
 } from "@flame/ui";
-import { useCodeActionLabels } from "@/ui/index";
+import { useCodeActionLabels } from "@/ui/atoms/index";
 import { space } from "@flame/ui/tokens.stylex";
 import { worktreeLabels } from "@/features/workspace/public/queries";
 import {

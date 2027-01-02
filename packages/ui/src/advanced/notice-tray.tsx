@@ -13,6 +13,7 @@ import { useContentVisible } from "../content-visibility";
 import { useFocusExit, handoffFocus } from "../focus";
 import { Icon, type IconGlyph } from "../basic/font-scale";
 import type { NoticeCommand } from "../basic/notice";
+import { focusRegion } from "../basic/record-focus";
 import { useNoticeActionFocus } from "../notice-focus";
 import { onResize } from "../resize";
 import { ScrollRegion } from "../basic/scroll-region";
@@ -33,7 +34,7 @@ const styles = stylex.create({
     display: "flex",
     flexDirection: "column",
     minWidth: 0,
-    marginInline: radius.composer,
+    marginInline: radius.draft,
     overflow: "clip",
     borderTopLeftRadius: radius.card,
     borderTopRightRadius: radius.card,
@@ -92,10 +93,7 @@ function Tray({
     const region = viewport.current;
     if (!region || !visible) return;
     const release = () => {
-      handoffFocus(
-        region,
-        region.parentElement?.closest<HTMLElement>('[role="region"]'),
-      );
+      handoffFocus(region, focusRegion(region));
     };
     let present: boolean | undefined;
     const stop = onResize([region], () => {
@@ -121,7 +119,7 @@ function Tray({
       data-focus-inset=""
       aria-hidden={!occupied || undefined}
       tabIndex={occupied ? 0 : -1}
-      styles={[styles.viewport, styles.limit(maxHeight)]}
+      {...stylex.props(styles.viewport, styles.limit(maxHeight))}
     >
       <div {...stylex.props(styles.tray)}>{children}</div>
     </ScrollRegion>

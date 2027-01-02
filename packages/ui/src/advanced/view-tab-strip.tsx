@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { useContentVisible } from "../content-visibility";
 import { handoffFocus } from "../focus";
+import { indicatorSlide } from "../basic/tabs";
 import { hasScrollRange } from "../scroll-reach";
 import { space } from "../tokens.stylex";
 
@@ -44,6 +45,36 @@ const styles = stylex.create({
     },
   },
 });
+
+/** Goes on each tab of the strip, which finds it by this. */
+export function stripTab(
+  id: string,
+  { isActive, isDragged }: { isActive: boolean; isDragged: boolean },
+) {
+  return {
+    "data-view-tab": id,
+    "data-active": isActive ? "" : undefined,
+    "data-dragging": isDragged ? "" : undefined,
+  };
+}
+
+/** The id of the tab that an element stands in. */
+export function closestViewTab(element: Element): string | undefined {
+  return element.closest<HTMLElement>("[data-view-tab]")?.dataset.viewTab;
+}
+
+/** What scrolls the tab that an element stands in. */
+export function closestTabViewport(element: Element): HTMLElement | null {
+  return element.closest<HTMLElement>('[data-slot="view-tab-viewport"]');
+}
+
+/** The control of the active tab within an element. */
+export function activeTabIn(element: Element): HTMLElement | null {
+  return element.querySelector<HTMLElement>(
+    '[data-view-tab][data-active] [role="tab"]',
+  );
+}
+
 function tabOverflow(element: HTMLElement, available = element.clientWidth) {
   // A departing indicator or a dragged tab can temporarily extend scrollWidth.
   const last = element.querySelector<HTMLElement>("[data-view-tab]:last-child");
@@ -60,16 +91,6 @@ function reflectOverflow(element: HTMLElement): void {
   element.toggleAttribute(
     "data-overflow-end",
     maxScrollLeft - element.scrollLeft > 1,
-  );
-}
-
-export function activeViewTab(element: HTMLElement | null) {
-  return (
-    element
-      ?.closest('[data-slot="view-tabs"]')
-      ?.querySelector<HTMLElement>(
-        '[data-view-tab][data-active] [role="tab"]',
-      ) ?? null
   );
 }
 
@@ -120,7 +141,7 @@ export function ViewTabStrip({
     const strip = stripRef.current;
     if (!visible || !root || !strip || strip.hidden) return;
     if (root.ownerDocument.activeElement === root) {
-      handoffFocus(root, activeViewTab(root));
+      handoffFocus(root, activeTabIn(root));
     }
     const interrupt = () => cancelAnimationFrame(scrollFrame.current);
     const reflect = () => {
@@ -185,14 +206,7 @@ export function ViewTabStrip({
     if (from === to) return;
     // Match the indicator's actual curve, including an interrupted switch. A separate
     // smooth scroll lets the highlight pass the selected tab and leave the viewport.
-    const slide = root
-      .querySelector('[data-slot="tabs-indicator"]')
-      ?.getAnimations()
-      .find(
-        (animation) =>
-          animation instanceof CSSTransition &&
-          animation.transitionProperty === "translate",
-      );
+    const slide = indicatorSlide(root);
     const follow = () => {
       const progress = slide?.effect?.getComputedTiming().progress ?? 1;
       root.scrollLeft = from + (to - from) * progress;

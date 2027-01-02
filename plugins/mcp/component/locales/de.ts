@@ -62,7 +62,7 @@ export const de: Record<string, string> = {
   "mcp.form.executable": "Programm",
   "mcp.form.executable.choose": "Programm wählen",
   "mcp.form.executable.none":
-    "In der Runtime-Konfiguration ist kein Programm aktiviert.",
+    "Noch sind keine Programme erlaubt. Trage ihre vollständigen Pfade in der config.yaml im Datenverzeichnis der Runtime unter mcp.executables ein und starte die Runtime neu.",
   "mcp.form.executable.missing": "Wähle ein Programm.",
   "mcp.form.workspace": "Ordner",
   "mcp.form.workspace.default": "Keiner",
@@ -79,8 +79,7 @@ export const de: Record<string, string> = {
   "mcp.form.description": "Beschreibung",
   "mcp.form.handshakeMs": "Verbindungs-Timeout (Sekunden)",
   "mcp.form.handshakeMs.missing": "Gib die Anzahl der Sekunden ein.",
-  "mcp.form.handshakeMs.invalid":
-    "Gib eine positive Dauer bis {{max}} Sekunden mit höchstens 3 Nachkommastellen ein.",
+  "mcp.form.handshakeMs.invalid": "Gib eine Sekundenzahl über 0 ein.",
   "mcp.form.handshakeMs.decrease": "Timeout verkürzen",
   "mcp.form.handshakeMs.increase": "Timeout verlängern",
   "mcp.test": "Verbindung testen",

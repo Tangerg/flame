@@ -67,7 +67,7 @@ export function useFileDrop({
       },
     });
     const view = element.ownerDocument.defaultView;
-    // Wails resets the copy effect after the adapter’s capture listeners.
+    // A native window resets the copy effect after the adapter’s listeners.
     const preserveFileDrop = (event: DragEvent) => {
       if (
         observed &&

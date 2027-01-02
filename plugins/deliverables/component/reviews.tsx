@@ -15,7 +15,7 @@ import { bindDeliverableOperations } from "./operations";
 import { DELIVERABLES_VIEW, encodeTarget } from "./targets";
 import { outstanding } from "./archive";
 import { catalogs } from "./catalogs";
-import { subscribeViewedRevisions, viewedRevision } from "./viewed-revision";
+import { useViewedRevisions } from "./viewed-revisions";
 
 type Review = SessionReview & { needsAction: boolean };
 
@@ -79,6 +79,7 @@ async function readReviews(
 export function DeliverableReviews({ context, locale }: PluginComponentProps) {
   const t = useTranslator(catalogs, locale);
   const register = context.registerSessionReviews;
+  const revisions = useViewedRevisions(context);
   const capabilities = useRuntimeSnapshot(context, [], async (signal) => {
     if (!register) return;
     const { features } = await context.runtime.runtime.describe(signal);
@@ -107,27 +108,15 @@ export function DeliverableReviews({ context, locale }: PluginComponentProps) {
     }
   }, [failure]);
   useEffect(() => {
-    if (!register || !reviews?.length) return;
-    const installation = context.component.installationId;
-    let unregister: (() => void) | undefined;
-    const publish = () => {
-      if (context.signal.aborted) return;
-      unregister?.();
-      unregister = register(
-        reviews
-          .filter(
-            ({ id, needsAction }) =>
-              needsAction || viewedRevision(installation, id) === false,
-          )
-          .map(({ needsAction: _, ...review }) => review),
-      );
-    };
-    publish();
-    const stop = subscribeViewedRevisions(installation, publish);
-    return () => {
-      stop();
-      unregister?.();
-    };
-  }, [context, register, reviews]);
+    if (!register || !reviews?.length || context.signal.aborted) return;
+    return register(
+      reviews
+        .filter(
+          ({ id, needsAction }) =>
+            needsAction || revisions.get(id).viewed === false,
+        )
+        .map(({ needsAction: _, ...review }) => review),
+    );
+  }, [context, register, reviews, revisions]);
   return null;
 }

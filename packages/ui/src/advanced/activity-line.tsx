@@ -16,20 +16,13 @@ import { ButtonPrimitive } from "../basic/button-primitive";
 import { ContentVisibility, useContentVisible } from "../content-visibility";
 import { controlStyles } from "../control.styles";
 import { Disclosure } from "../basic/disclosure";
-import { useClippedPath } from "../basic/file-path";
+import { FilePath, useClippedPath } from "../basic/file-path";
 import { handoffFocus } from "../focus";
 import { Icon, type IconGlyph } from "../basic/font-scale";
 import { SurfaceContext } from "../surface-context";
+import { clipsText } from "../basic/text-clipping";
 import { themeTiming, useMotionDisabled } from "../theme-motion";
-import {
-  color,
-  layout,
-  leading,
-  motion,
-  room,
-  space,
-  type,
-} from "../tokens.stylex";
+import { color, layout, leading, room, space, type } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 import { toneInk } from "../tone-ink";
 import { vocab } from "../vocabulary";
@@ -224,7 +217,6 @@ const styles = stylex.create({
   },
   path: {
     userSelect: "text",
-    display: "block",
     marginBlockEnd: space.s1_5,
     color: color.foregroundFaint,
   },
@@ -273,12 +265,6 @@ export interface ActivityLinkProps extends FrameProps {
 const text = (part: Text) => (typeof part === "string" ? part : part.value);
 const pathOf = (part?: Text) =>
   typeof part === "object" && part.kind === "path" ? part.value : undefined;
-const clipped = (row: Element) =>
-  Array.from(row.querySelectorAll("span,bdi")).some(
-    (el) =>
-      el.scrollWidth > el.clientWidth &&
-      getComputedStyle(el).textOverflow === "ellipsis",
-  );
 
 function leaveToLine(controls: HTMLElement | null) {
   if (!controls) return;
@@ -416,13 +402,21 @@ function LineWords({
           data-slot="activity-label"
           {...stylex.props(styles.phrase, styles.verb)}
         >
-          <ActivityText value={label} styles={styles.full} wrap={wrap} />
+          <ActivityText
+            value={label}
+            wrap={wrap}
+            {...stylex.props(styles.full)}
+          />
         </span>
         {detail && (
           <span
             {...stylex.props(styles.phrase, !pathOf(detail) && styles.detail)}
           >
-            <ActivityText value={detail} ref={pathRef} styles={styles.full} />
+            <ActivityText
+              ref={pathRef}
+              value={detail}
+              {...stylex.props(styles.full)}
+            />
           </span>
         )}
       </span>
@@ -528,7 +522,7 @@ function ActivityHeader({
       data-approach=""
       {...stylex.props(styles.header, link?.current && styles.current)}
     >
-      <Tooltip canOpen={clipped}>
+      <Tooltip canOpen={clipsText}>
         {link ? (
           <ButtonPrimitive
             {...props}
@@ -538,8 +532,8 @@ function ActivityHeader({
             {words}
           </ButtonPrimitive>
         ) : expanded !== undefined ? (
-          <Disclosure.Trigger render={<ButtonPrimitive />} {...props}>
-            {words}
+          <Disclosure.Trigger>
+            <ButtonPrimitive {...props}>{words}</ButtonPrimitive>
           </Disclosure.Trigger>
         ) : (
           <div {...props} data-copyable="" tabIndex={-1}>
@@ -622,7 +616,6 @@ export function ActivityLine({
       onOpenChange={onOpenChange ?? setLocal}
       disabled={!expandable}
       data-slot="activity"
-      data-tone={tone}
       className={clsx(stylex.props(vocab.min).className, className)}
     >
       <ActivityHeader
@@ -650,11 +643,9 @@ export function ActivityLine({
           <div {...stylex.props(styles.body)}>
             <ActivityBody open={open}>
               {expandedPath && (
-                <ActivityText
-                  value={{ kind: "path", value: expandedPath }}
-                  styles={styles.path}
-                  wrap
-                />
+                <div {...stylex.props(styles.path)}>
+                  <FilePath path={expandedPath} variant="wrap" />
+                </div>
               )}
               {children}
             </ActivityBody>

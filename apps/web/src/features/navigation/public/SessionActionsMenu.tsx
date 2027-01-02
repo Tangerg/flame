@@ -19,6 +19,7 @@ import {
   MenuActions,
   type MenuAction,
   type MenuActionsProps,
+  useFocusReturn,
   vocab,
 } from "@flame/ui";
 import {
@@ -40,9 +41,7 @@ import { useNotifications } from "@/features/notifications/public/notifier";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { writeToClipboard } from "@/lib/clipboard";
 import { useLocale, useT } from "@/lib/i18n/index";
-import { closestSidebar } from "@/ui/agent/index";
-import { Icon } from "@/ui/index";
-import { iconGlyph } from "@/ui/icons/index";
+import { iconGlyph, Icon } from "@/ui/icons/index";
 
 type SessionTarget = CapturedSession &
   SessionListEntry &
@@ -127,18 +126,8 @@ export function SessionActionsMenu({
       label: t(hidden ? "session.action.showInLists" : "session.action.hideFromLists"),
       disabled: !available || session.status !== "idle",
       onClick: () => {
-        const row = finalFocus?.current;
-        const sidebar = row && closestSidebar(row);
-        if (!setSessionHidden(session, !hidden)) return;
-        if (!hidden) messages.show({ level: "success", message: t("session.hidden.notice") });
-        if (sidebar) {
-          requestAnimationFrame(() => {
-            const doc = sidebar.ownerDocument;
-            if (!row?.isConnected && sidebar.isConnected && doc.activeElement === doc.body) {
-              sidebar.focus();
-            }
-          });
-        }
+        if (!setSessionHidden(session, !hidden) || hidden) return;
+        messages.show({ level: "success", message: t("session.hidden.notice") });
       },
     },
     {
@@ -186,24 +175,21 @@ export function SessionActionsMenu({
       />
     </>
   );
-  const triggerLabel = t("session.row.more", { title });
   const more = (
     <Dropdown>
-      {trigger ? (
-        <Dropdown.Trigger ref={triggerRef} aria-label={triggerLabel} render={trigger} />
-      ) : (
-        <Button
-          ref={triggerRef}
-          data-focus-inset=""
-          aria-label={triggerLabel}
-          {...stylex.props(vocab.hold)}
-          variant="ghost"
-          isIconOnly
-          size="sm"
-        >
-          <Icon name="more" size="sm" />
-        </Button>
-      )}
+      <Dropdown.Trigger ref={triggerRef} aria-label={t("session.row.more", { title })}>
+        {trigger ?? (
+          <Button
+            data-focus-inset=""
+            {...stylex.props(vocab.hold)}
+            variant="ghost"
+            isIconOnly
+            size="sm"
+          >
+            <Icon name="more" size="sm" />
+          </Button>
+        )}
+      </Dropdown.Trigger>
       <Dropdown.Popover aria-label={title}>
         <Dropdown.Menu>{menuItems}</Dropdown.Menu>
       </Dropdown.Popover>
@@ -212,7 +198,7 @@ export function SessionActionsMenu({
 
   return (
     <ContextMenu>
-      <ContextMenu.Trigger render={renderTarget(more)} />
+      <ContextMenu.Trigger>{renderTarget(more)}</ContextMenu.Trigger>
       <ContextMenu.Popover aria-label={title}>
         <ContextMenu.Menu>{menuItems}</ContextMenu.Menu>
       </ContextMenu.Popover>
@@ -230,20 +216,26 @@ export function SessionDialogHost({
 }: {
   children: ReactNode;
   covered?: boolean;
-  returnFocus?(origin: HTMLElement, sessionId: string): HTMLElement | false;
+  /** Where the focus goes instead of the control that opened the dialog. */
+  returnFocus?(origin: HTMLElement, sessionId: string): HTMLElement | null | undefined;
 }) {
   const t = useT();
   const remove = useDeleteSession();
   const visible = useContentVisible();
+  const { openedFrom, finalFocus: returnToOrigin } = useFocusReturn();
   const [dialog, setDialog] = useState<DialogRequest>();
   if ((!visible || covered) && dialog) setDialog(undefined);
 
+  const open = (request: DialogRequest) => {
+    openedFrom(request.origin);
+    setDialog(request);
+  };
   const dismiss = () => setDialog((current) => (current === dialog ? undefined : current));
   const finalFocus = () =>
-    dialog ? (returnFocus?.(dialog.origin, dialog.session.id) ?? dialog.origin) : false;
+    (dialog && returnFocus?.(dialog.origin, dialog.session.id)) ?? returnToOrigin();
 
   return (
-    <DialogOwner value={setDialog}>
+    <DialogOwner value={open}>
       {children}
       <DialogPresence>
         {dialog?.kind === "contributed" && (

@@ -13,7 +13,7 @@ import {
 import type { Comparison, ComparisonMode } from "@flame/runtime-client/wire";
 import { parseVisualDiff, readVisualDiff, type VisualDiff } from "./visualDiff";
 
-export interface Read {
+interface Read {
   loading: boolean;
   accepted?: VisualDiff;
   /** Why the latest read failed. It stays until a read succeeds. */

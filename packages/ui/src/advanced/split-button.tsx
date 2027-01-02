@@ -4,19 +4,20 @@ import { Button, type ButtonProps } from "../basic/button";
 import { ButtonGroup } from "../basic/button-group";
 import { Dropdown } from "../basic/dropdown";
 import { Icon } from "../basic/font-scale";
-import type { Placement } from "../basic/overlay-placement";
+import type { OverlayPlacement } from "../basic/overlay-placement";
 import { useSharedRef } from "../shared-ref";
+import { ownsPopupFocus } from "./choice-focus";
 
 export type SplitButtonProps = Omit<
   ButtonProps,
-  "id" | "isIconOnly" | "isPending" | "render"
+  "id" | "isIconOnly" | "isPending"
 > &
   (
     | {
         menu: ReactNode;
         menuLabel: string;
         menuRef?: Ref<HTMLButtonElement>;
-        menuPlacement?: Placement;
+        menuPlacement?: OverlayPlacement;
         pending?: "primary" | "menu";
         picker?: never;
       }
@@ -46,57 +47,46 @@ export function SplitButton({
   if (!picker && Children.toArray(menu).length === 0) {
     return <Button {...props} isPending={!!pending} />;
   }
+  const choose = (
+    <Button
+      ref={ref}
+      {...(picker && {
+        "aria-haspopup": "dialog",
+        "aria-expanded": picker.open,
+        onClick(event) {
+          event.currentTarget.focus({ preventScroll: true });
+          picker.onOpen();
+        },
+      })}
+      variant={props.variant}
+      size={props.size}
+      disabled={props.disabled}
+      focusableWhenDisabled={props.focusableWhenDisabled}
+      aria-label={picker?.label ?? menuLabel}
+      isPending={pending === "menu"}
+      isIconOnly
+    >
+      <Icon glyph={ChevronDown} />
+    </Button>
+  );
   const buttons = (
     <ButtonGroup aria-labelledby={id} isPending={!!pending}>
       <Button {...props} id={id} isPending={pending === "primary"} />
-      <Button
-        ref={ref}
-        {...(picker
-          ? {
-              "aria-haspopup": "dialog" as const,
-              "aria-expanded": picker.open,
-              onClick: (event) => {
-                event.currentTarget.focus({ preventScroll: true });
-                picker.onOpen();
-              },
-            }
-          : { render: <Dropdown.Trigger /> })}
-        variant={props.variant}
-        size={props.size}
-        disabled={props.disabled}
-        focusableWhenDisabled={props.focusableWhenDisabled}
-        aria-label={picker?.label ?? menuLabel}
-        isPending={pending === "menu"}
-        isIconOnly
-      >
-        <Icon glyph={ChevronDown} />
-      </Button>
+      {picker ? choose : <Dropdown.Trigger>{choose}</Dropdown.Trigger>}
     </ButtonGroup>
   );
   if (picker) return buttons;
   return (
     <Dropdown>
-      {() => (
-        <>
-          {buttons}
-          <Dropdown.Popover
-            ref={popup}
-            placement={menuPlacement}
-            aria-label={menuLabel}
-            finalFocus={() => {
-              const button = trigger.current;
-              if (!button) return false;
-              const doc = button.ownerDocument;
-              return doc.activeElement === doc.body ||
-                popup.current?.contains(doc.activeElement)
-                ? button
-                : false;
-            }}
-          >
-            <Dropdown.Menu>{menu}</Dropdown.Menu>
-          </Dropdown.Popover>
-        </>
-      )}
+      {buttons}
+      <Dropdown.Popover
+        ref={popup}
+        placement={menuPlacement}
+        aria-label={menuLabel}
+        finalFocus={() => ownsPopupFocus(trigger.current, popup.current)}
+      >
+        <Dropdown.Menu>{menu}</Dropdown.Menu>
+      </Dropdown.Popover>
     </Dropdown>
   );
 }

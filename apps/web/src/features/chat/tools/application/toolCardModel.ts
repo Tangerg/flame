@@ -14,7 +14,7 @@ import type { ToolViewOpenerSpec } from "@/features/chat/public/tools/types";
 import type { BuiltinToolName } from "@/foundation/protocolValues.generated";
 
 /** Transcript label, counts and disclosure state for a tool call. */
-export interface ToolCardModel {
+interface ToolCardModel {
   status: ToolCallStatus;
   disclosable: boolean;
   intent: ToolIntent;

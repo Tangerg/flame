@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useEffect, useSyncExternalStore } from "react";
-import { Icon } from "@/ui/index";
+import { Icon } from "@/ui/icons/index";
 import { ConfirmDialog, DialogPresence, GlyphSwap, ToolButton, vocab } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { useActiveSessionId, useConversationKey } from "@/features/agent/public/session";

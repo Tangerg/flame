@@ -1,8 +1,8 @@
 import { useWorkspace } from "@/features/workspace/public/workspace";
-import { useState, type KeyboardEvent } from "react";
+import { useState } from "react";
 import { Waiting } from "@/ui/deferred";
 import { SettingsNavigation } from "@/features/settings/ui/SettingsNavigation";
-import { isConcealed, isFindKey, searchWithWordSegmentation, SkeletonList } from "@flame/ui";
+import { searchWithWordSegmentation, SkeletonList } from "@flame/ui";
 import { SettingsFieldFocus } from "@/features/settings/public/fieldFocus";
 import { labelText, type MessageKey, useT } from "@/lib/i18n/index";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
@@ -36,19 +36,6 @@ function matchesSearchTerms(
     queryTerms.some(matchesName) &&
     queryTerms.every((term) => matchesName(term) || context.includes(term))
   );
-}
-
-export function handleSettingsFind(event: KeyboardEvent<HTMLElement>) {
-  if (event.defaultPrevented || !isFindKey(event.nativeEvent)) return;
-  // The window owns its title bar and initial focus, but not portalled menus.
-  if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
-  const field = event.currentTarget.querySelector<HTMLInputElement>(
-    '[data-settings-rail] input[role="combobox"]',
-  );
-  if (!field || isConcealed(field)) return;
-  event.preventDefault();
-  field.focus({ preventScroll: true });
-  field.select();
 }
 
 export function SettingsPage() {

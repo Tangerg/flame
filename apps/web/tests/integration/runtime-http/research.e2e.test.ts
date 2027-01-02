@@ -1,6 +1,6 @@
 import { beforeAll, expect, it } from "vitest";
 import { passageAt, passageText } from "@flame/ui";
-import { operationBinding } from "@/features/plugins/adapters/packages";
+import { operationBinding } from "@/features/plugins/application/packages";
 import { METHODS } from "../../../../../plugins/knowledgebase/component/methods";
 import { bindResearch } from "../../../../../plugins/knowledgebase/component/operations";
 import {

@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useEffect, useEffectEvent, useId, useRef, type Ref } from "react";
+import { useEffect, useEffectEvent, useId, useRef, type Ref, type RefCallback } from "react";
 import type { Field, Value } from "@flame/runtime-client/wire";
 import {
   ChoiceList,
@@ -54,7 +54,7 @@ export function QuestionForm({ request, asker, note, handle }: RequestFormProps<
   const t = useT();
   const id = useId();
   const composer = useComposer();
-  const written = useRef<HTMLDivElement>(null);
+  const written = useRef<HTMLElement>(null);
   const { isPending, isSettled, disabled, submit } = useRequestAnswer(request);
   const [progress, setProgress] = useRequestState<Progress>(request, () => ({
     values: questionDraft(fields),
@@ -108,7 +108,7 @@ export function QuestionForm({ request, asker, note, handle }: RequestFormProps<
     if (isPending) return;
     if (!answerFits(field, answer)) {
       setProgress({ ...progress, isRefused: true });
-      written.current?.querySelector<HTMLElement>("input, textarea")?.focus();
+      written.current?.focus();
       return;
     }
     if (!last) {
@@ -225,7 +225,6 @@ export function QuestionForm({ request, asker, note, handle }: RequestFormProps<
     >
       {!(isInDraft && field.kind === "text") && (
         <div
-          ref={written}
           // Before the choices, which keep a plain Enter from doing anything.
           onKeyDownCapture={(event) => {
             const inText = event.target instanceof HTMLTextAreaElement;
@@ -244,6 +243,9 @@ export function QuestionForm({ request, asker, note, handle }: RequestFormProps<
         >
           <QuestionControls
             choices={choices}
+            written={(own) => {
+              written.current = own;
+            }}
             promptId={promptId}
             expectationId={expectationId}
             field={field}
@@ -261,6 +263,7 @@ export function QuestionForm({ request, asker, note, handle }: RequestFormProps<
 
 function QuestionControls({
   choices,
+  written,
   promptId,
   expectationId,
   field,
@@ -271,6 +274,8 @@ function QuestionControls({
   onWrite,
 }: {
   choices: Ref<ChoiceListHandle>;
+  /** The field that an answer in own words is written in. */
+  written: RefCallback<HTMLElement>;
   promptId: string;
   expectationId?: string;
   field: Field;
@@ -283,6 +288,7 @@ function QuestionControls({
 }) {
   const t = useT();
   const words = {
+    ref: written,
     label: field.prompt,
     placeholder: t("question.freetext.placeholder"),
     value: value.text ?? "",

@@ -27,14 +27,8 @@ function LinkButton({
       isIconOnly
       variant="ghost"
       aria-label={label}
-      nativeButton={false}
-      render={
-        outside ? (
-          <a role="link" href={href} target="_blank" rel="noreferrer" />
-        ) : (
-          <a role="link" href={href} />
-        )
-      }
+      href={href}
+      target={outside ? "_blank" : undefined}
       onClick={outside ? undefined : (event) => follow(event, href)}
     >
       {children}

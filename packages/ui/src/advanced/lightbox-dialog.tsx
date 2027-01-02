@@ -15,6 +15,17 @@ const styles = stylex.create({
     maxWidth: "min(1400px, 100%)",
     overflow: "auto",
   },
+  // The figure fills it under controls of its own.
+  viewer: {
+    display: "flex",
+    flexDirection: "column",
+    width: "min(92vw, 1400px)",
+    height: "min(85dvh, 900px)",
+    maxWidth: "none",
+    maxHeight: "none",
+    padding: 0,
+    overflow: "hidden",
+  },
   document: {
     width: "fit-content",
     minWidth: `min(calc(${layout.readingWidth} + 2 * ${layout.cardPadding}), 80vw)`,
@@ -69,13 +80,12 @@ interface LightboxBaseProps extends Pick<
   renderEntry?: (trigger: ReactElement | undefined) => ReactNode;
   title: ReactNode;
   children: ReactNode;
-  styles?: stylex.StyleXArray<stylex.StyleXStyles | null | false>;
 }
 
 export type LightboxDialogProps = LightboxBaseProps &
   (
     | {
-        kind?: "figure" | "media";
+        kind?: "figure" | "media" | "viewer";
         initialFocus?: ModalContainerProps["initialFocus"];
       }
     | {
@@ -99,7 +109,6 @@ export function LightboxDialog(props: LightboxDialogProps) {
     renderEntry,
     title,
     children,
-    styles: extra,
   } = props;
   const kind = props.kind ?? "figure";
   const entryId = useId();
@@ -114,71 +123,65 @@ export function LightboxDialog(props: LightboxDialogProps) {
 
   // A decorated entry can restore its trigger while the same popup is open.
   const entry = trigger && (
-    <Modal.Trigger id={renderEntry ? entryId : undefined} render={trigger} />
+    <Modal.Trigger id={renderEntry ? entryId : undefined}>
+      {trigger}
+    </Modal.Trigger>
   );
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
-      {() => (
-        <>
-          {renderEntry ? renderEntry(entry) : entry}
-          <Modal.Backdrop {...stylex.props(styles.backdrop)}>
-            <Modal.Container
-              ref={popupRef}
-              size={kind === "media" ? "full" : undefined}
-              initialFocus={
-                props.kind === "document"
-                  ? initialDocumentFocus
-                  : (props.initialFocus ?? popupRef)
-              }
-              finalFocus={finalFocus}
-              onKeyDown={onKeyDown}
-            >
-              <Modal.Dialog
-                {...stylex.props(
-                  styles.dialog,
-                  styles[kind],
-                  kind === "media" && MEDIA_SURFACE.field,
-                  extra,
-                )}
-              >
-                {props.kind === "document" ? (
-                  <>
-                    <Modal.CloseTrigger aria-label={props.closeLabel} />
-                    <Modal.Header {...stylex.props(styles.documentHeader)}>
-                      <Modal.Heading>{title}</Modal.Heading>
-                    </Modal.Header>
-                    <ScrollRegion
-                      ref={documentRef}
-                      dir={props.contentDirection}
-                      label={props.contentLabel}
-                      data-focus-inset=""
-                      styles={[
-                        styles.documentBody,
-                        props.edgeToEdge && styles.edgeToEdge,
-                      ]}
-                      onKeyDown={(event) => {
-                        if (
-                          event.key === "ArrowUp" ||
-                          event.key === "ArrowDown"
-                        ) {
-                          scrollReaderWithLocalArrow(event);
-                        }
-                      }}
-                    >
-                      {children}
-                    </ScrollRegion>
-                  </>
-                ) : (
-                  <>
-                    <Modal.Heading className="sr-only">{title}</Modal.Heading>
-                    {children}
-                  </>
-                )}
-              </Modal.Dialog>
-            </Modal.Container>
-          </Modal.Backdrop>
-        </>
-      )}
+      {renderEntry ? renderEntry(entry) : entry}
+      <Modal.Backdrop {...stylex.props(styles.backdrop)}>
+        <Modal.Container
+          ref={popupRef}
+          size={kind === "media" ? "full" : undefined}
+          initialFocus={
+            props.kind === "document"
+              ? initialDocumentFocus
+              : (props.initialFocus ?? popupRef)
+          }
+          finalFocus={finalFocus}
+          onKeyDown={onKeyDown}
+        >
+          <Modal.Dialog
+            {...stylex.props(
+              styles.dialog,
+              styles[kind],
+              kind === "media" && MEDIA_SURFACE.field,
+            )}
+          >
+            {props.kind === "document" ? (
+              <>
+                <Modal.CloseTrigger aria-label={props.closeLabel} />
+                <Modal.Header {...stylex.props(styles.documentHeader)}>
+                  <Modal.Heading>{title}</Modal.Heading>
+                </Modal.Header>
+                <ScrollRegion
+                  ref={documentRef}
+                  dir={props.contentDirection}
+                  label={props.contentLabel}
+                  data-focus-inset=""
+                  {...stylex.props(
+                    styles.documentBody,
+                    props.edgeToEdge && styles.edgeToEdge,
+                  )}
+                  onKeyDown={(event) => {
+                    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+                      scrollReaderWithLocalArrow(event);
+                    }
+                  }}
+                >
+                  {children}
+                </ScrollRegion>
+              </>
+            ) : (
+              <>
+                <Modal.Heading className="sr-only">{title}</Modal.Heading>
+                {children}
+              </>
+            )}
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
     </Modal>
   );
 }

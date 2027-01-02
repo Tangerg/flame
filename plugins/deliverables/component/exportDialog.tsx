@@ -1,9 +1,10 @@
-import { useState, type RefObject } from "react";
+import { useState } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
   ChoiceField,
   type ChoiceOption,
   FormDialog,
+  type FormDialogProps,
   FormField,
   Metadata,
   Notice,
@@ -40,7 +41,7 @@ export function ExportDialog({
   sheetId?: string;
   view: ReturnType<typeof useRenderSelection>;
   dateTime: Intl.DateTimeFormat;
-  finalFocus: RefObject<HTMLButtonElement | null>;
+  finalFocus: FormDialogProps["finalFocus"];
   onClose(): void;
   t: Translate;
 }) {

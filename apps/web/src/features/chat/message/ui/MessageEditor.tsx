@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId, useRef, useState } from "react";
-import { Button, Checkbox, isHanText, isImeKey, vocab } from "@flame/ui";
+import { Button, Checkbox, isHanText, takeEscape, vocab } from "@flame/ui";
 import { leading, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useAgent } from "@/features/agent/public/agent";
 import {
@@ -10,12 +10,11 @@ import {
 import { useResendAvailable } from "@/features/agent/public/input";
 import type { Message } from "@/features/agent/public/sessionView";
 import { resendEditedMessage } from "@/features/chat/message-actions/public/messageActions";
-import { useComposer } from "@/features/composer/public/composer";
+import { type MessageDraft, useComposer } from "@/features/composer/public/composer";
 import {
   ComposerAttachments,
   DraftEditor,
   type DraftEditorHandle,
-  type MessageDraft,
 } from "@/features/composer/public/draftEditor";
 import { useSelectedModelSelection } from "@/features/composer/public/selectedModel";
 import { runtimeCapability } from "@/features/connection/public/capabilities";
@@ -103,10 +102,7 @@ export function MessageEditor({
         send();
       }}
       onKeyDown={(event) => {
-        if (event.key !== "Escape" || event.defaultPrevented || isImeKey(event.nativeEvent)) return;
-        event.preventDefault();
-        event.stopPropagation();
-        onCancel();
+        if (takeEscape(event)) onCancel();
       }}
       {...stylex.props(styles.form, han ? styles.hanLines : styles.lines)}
     >
@@ -137,7 +133,7 @@ export function MessageEditor({
           }}
           onAddImages={onAddImages}
           acceptsImages={acceptsImages}
-          styles={styles.text}
+          className={stylex.props(styles.text).className}
         />
       </div>
       <div role="status" id={warningId}>
@@ -150,9 +146,10 @@ export function MessageEditor({
       <div {...stylex.props(styles.footer)}>
         {canRestoreFiles && (
           <Checkbox
+            size="sm"
             checked={restoresFiles}
             onCheckedChange={(checked) => messageDrafts.setRestoresFiles(id, checked)}
-            className={stylex.props(styles.files, typeStep.uiSm).className}
+            {...stylex.props(styles.files)}
           >
             {t("msgActions.editRestoreFiles")}
           </Checkbox>

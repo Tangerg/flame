@@ -1,9 +1,10 @@
 import * as stylex from "@stylexjs/stylex";
 import type { Ref } from "react";
 import { LatestButton, type ReadingState } from "@flame/ui";
-import { layout } from "@flame/ui/tokens.stylex";
+import { layout, space } from "@flame/ui/tokens.stylex";
 import { useT } from "@/lib/i18n/index";
 import { focusedDraft } from "./draft-focus";
+import { conversationEnd } from "./shell.stylex";
 
 type JumpDockPlacement = "above-composer" | "reader-footer";
 
@@ -14,7 +15,7 @@ const styles = stylex.create({
     left: "50%",
     translate: "-50% 0",
     zIndex: 3,
-    bottom: "calc(100% + var(--transcript-jump-gap))",
+    bottom: `calc(100% + ${conversationEnd.jumpGap})`,
   },
   readerFooter: {
     display: "flex",
@@ -22,7 +23,7 @@ const styles = stylex.create({
     alignItems: "center",
     flexShrink: 0,
     paddingBlockStart: layout.controlGap,
-    paddingBlockEnd: "var(--transcript-jump-gap)",
+    paddingBlockEnd: space.s4,
   },
 });
 
@@ -36,13 +37,9 @@ export function AgentJumpToBottom({
   dockRef?: Ref<HTMLDivElement>;
 }) {
   const t = useT();
-  const aboveComposer = placement === "above-composer";
+  const place = placement === "above-composer" ? styles.aboveComposer : styles.readerFooter;
   return (
-    <div
-      ref={dockRef}
-      data-slot={aboveComposer ? "composer-jump" : undefined}
-      {...stylex.props(styles.dock, aboveComposer ? styles.aboveComposer : styles.readerFooter)}
-    >
+    <div ref={dockRef} {...stylex.props(styles.dock, place)}>
       <LatestButton
         inline
         reader={reader}

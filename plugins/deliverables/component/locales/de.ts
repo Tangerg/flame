@@ -44,32 +44,18 @@ export const de = {
   "import.open": "Importieren",
   "import.help": "DOCX, XLSX, PPTX, PDF",
   "import.file": "Datei",
-  "import.hashing": "Lokale Datei wird geprüft…",
-  "import.limit": "Eine nicht leere Datei bis {{maximum}} MiB auswählen.",
-  "import.readRequired":
-    "Vor dem Fortsetzen den aktuellen Uploadstatus abrufen.",
+  "import.limit": "Die Datei darf höchstens {{maximum}} groß sein.",
+  "import.empty": "Diese Datei ist leer.",
   "import.missing":
-    "Dieser zwischengespeicherte Upload ist nicht mehr verfügbar.",
-  "import.mismatch":
-    "Originaldatei erneut auswählen: Größe und SHA-256 müssen übereinstimmen.",
-  "import.resuming":
-    "Setzt Upload {{id}} fort; {{received}} sind bereits angekommen.",
+    "Diese Datei kann nicht gelesen werden. Vielleicht wurde sie verschoben. Wähle sie erneut aus.",
+  "import.unreadable":
+    "Diese Datei kann nicht importiert werden. Sie ist möglicherweise beschädigt, durch ein Passwort geschützt oder enthält Makros oder externe Daten.",
   "import.actions": "Datei importieren",
-  "import.new": "Separaten Upload beginnen",
-  "import.resume": "Fortsetzen und importieren",
   "import.submit": "Importieren",
-  "import.staged": "Zwischengespeicherte Uploads",
-  "import.stagedHelp":
-    "Mit denselben lokalen Bytes fortsetzen oder Zwischenspeicher verwerfen. Ungeklärte Befehle unter ihrer ursprünglichen Identität abgleichen.",
-  "import.stagedId": "Uploadkennung",
-  "import.stagedActions": "Aktionen für zwischengespeicherte Uploads",
-  "import.select": "Diesen Upload fortsetzen",
-  "import.discard": "Upload verwerfen",
   "file.size": "Größe",
   "file.hash": "SHA-256",
   "revision.processing": "Verarbeitungsnachweise",
   "transfer.title": "Dateiübertragung",
-  "transfer.bytes": "Empfangen",
   "transfer.progress": "{{received}} von {{total}}",
   "transfer.cancel": "Download stoppen",
   "edit.title": "Diese Revision bearbeiten",
@@ -147,13 +133,13 @@ export const de = {
   "preview.render": "Vorschau erstellen",
   "preview.recalculate": "Formeln neu berechnen",
   "preview.setupOffice":
-    "Gib für die Office-Vorschau unter „Tools & Plugins“ bei „Dokumente“ den vollständigen Pfad für {{tools}} an.",
+    "Gib für die Office-Vorschau in den Einstellungen den vollständigen Pfad für {{tools}} an.",
   "preview.setupPdf":
-    "Gib für die PDF-Vorschau unter „Tools & Plugins“ bei „Dokumente“ den vollständigen Pfad für {{tools}} an.",
+    "Gib für die PDF-Vorschau in den Einstellungen den vollständigen Pfad für {{tools}} an.",
   "preview.setupCalculation":
-    "Gib für die Neuberechnung unter „Tools & Plugins“ bei „Dokumente“ den vollständigen Pfad zu LibreOffice ein.",
+    "Gib für die Neuberechnung in den Einstellungen den vollständigen Pfad zu LibreOffice an.",
   "preview.checkPaths":
-    "Prüfe unter „Tools & Plugins“ bei „Dokumente“ die Programmpfade und Installationsordner.",
+    "Die Dokumentwerkzeuge lassen sich nicht starten. Prüfe ihre Pfade und Installationsordner in den Einstellungen.",
   "preview.unavailable":
     "Auf diesem System lassen sich die Dokumentwerkzeuge nicht isoliert ausführen.",
   "preview.busy": "Ein anderer Vorgang läuft noch. Versuche es danach erneut.",
@@ -217,6 +203,7 @@ export const de = {
     "Beim Wiederherstellen wird eine neue Version erstellt. Alle bisherigen Versionen bleiben erhalten.",
   "history.changed":
     "Das Dokument wurde geändert. Prüfe vor dem Wiederherstellen die aktuelle Version.",
+  "history.same": "Die aktuelle Version hat bereits diesen Inhalt.",
   "changes.previous": "Vorherige Version",
   "history.paging": "Seiten des Revisionsverlaufs",
   "history.restore": "Diese Version wiederherstellen",
@@ -250,7 +237,6 @@ export const de = {
   "result.restore": "Als neue Version wiederhergestellt.",
   "preview.ready": "Vorschau erstellt.",
   "remove.deleted": "Dokument gelöscht.",
-  "import.discarded": "Unvollständiger Upload verworfen.",
   "export.ready": "Die Datei kann jetzt gespeichert werden.",
   "export.action": "Exportieren",
   "export.title": "„{{title}}“ exportieren",
@@ -280,6 +266,10 @@ export const de = {
   "command.details": "Vorgangsdetails",
   "command.running": "Wird bearbeitet …",
   "command.unknown": "Ergebnis unbestätigt",
+  "command.full":
+    "Es ist kein Platz für weitere Dokumente. Lösche zuerst Dokumente, die du nicht mehr brauchst.",
+  "command.outdated":
+    "Das Dokument hat eine neuere Version. Prüfe sie und versuche es erneut.",
   "command.help":
     "Die Wiederherstellung kann den ursprünglichen Vorgang abschließen. Ein Abbruch ist nur möglich, wenn der Vorgang nachweislich nie gesendet wurde.",
   "command.openRevision": "Diese Version öffnen",
@@ -472,7 +462,6 @@ export const de = {
   "revision.tools": "Vorschau und Prüfungen",
   "viewed.done": "Angesehen",
   "viewed.pending": "Noch anzusehen",
-  "viewed.failed": "Der Lesestatus konnte nicht gespeichert werden.",
   "link.open": "Öffnen",
   "link.openNamed": "{{title}} öffnen",
   "link.descriptionUnavailable": "Dokumentvorschau konnte nicht geladen werden",

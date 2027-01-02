@@ -1,6 +1,9 @@
 import { runtimeFailure } from "@flame/runtime-client";
-import type { ComposerAccess, ComposerDraftRecovery } from "@/features/composer/public/composer";
-import type { MessageDraft } from "@/features/composer/public/draftEditor";
+import type {
+  ComposerAccess,
+  ComposerDraftRecovery,
+  MessageDraft,
+} from "@/features/composer/public/composer";
 import type { AgentAccess } from "@/features/agent/public/agent";
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import type { Message } from "@/features/agent/public/sessionView";
@@ -15,7 +18,6 @@ import {
   canRollbackMessage,
   canRegenerateMessage,
 } from "./messageActionAvailability";
-export type { RollbackScope };
 
 function reportRollbackError(notifications: NotificationFeed, err: unknown): void {
   const copy = rpcErrorText(t, err);

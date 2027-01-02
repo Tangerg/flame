@@ -1,4 +1,4 @@
-import { ButtonPrimitive, useContentVisible } from "@flame/ui";
+import { ButtonPrimitive, takeFreeFocus, useContentVisible } from "@flame/ui";
 import * as stylex from "@stylexjs/stylex";
 import {
   useCallback,
@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
-import { CodeArtifact } from "@/ui/index";
+import { CodeArtifact } from "@/ui/atoms/index";
 import { useT } from "@/lib/i18n/index";
 import { ImagePreviewGallery } from "@/features/chat/message/ui/ImagePreviewGallery";
 const sa = stylex.create({
@@ -24,7 +24,7 @@ const sa = stylex.create({
   },
   preview: {
     display: "block",
-    maxHeight: "calc(var(--spacing) * 96)",
+    maxHeight: "24rem",
     width: "100%",
     objectFit: "contain",
   },
@@ -72,15 +72,7 @@ export function SvgArtifact({ code, lang }: { code: string; lang: string }) {
   useLayoutEffect(() => {
     const retiring = retiredEntry.current;
     retiredEntry.current = null;
-    const target = entry.current;
-    if (
-      visible &&
-      retiring?.isConnected === false &&
-      target?.isConnected &&
-      target.ownerDocument.activeElement === target.ownerDocument.body
-    ) {
-      target.focus({ preventScroll: true });
-    }
+    if (visible && retiring?.isConnected === false) takeFreeFocus(entry.current);
   }, [previewSrc, visible]);
 
   return (

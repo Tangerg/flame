@@ -7,11 +7,10 @@ import { DiffFileTooltip } from "./diff-files";
 import { Disclosure } from "../basic/disclosure";
 import { splitPath } from "../basic/file-name";
 import { FileLabel, fileRow, type FileSummary } from "./file-row";
-import { font, room, space, surface, type } from "../tokens.stylex";
+import { font, space, type } from "../tokens.stylex";
 import { vocab } from "../vocabulary";
 
 const styles = stylex.create({
-  frame: { [room.ground]: surface.canvas, backgroundColor: surface.canvas },
   heading: {
     display: "flex",
     width: "100%",
@@ -61,15 +60,13 @@ function PatchSection({
     <Disclosure defaultOpen className={stylex.props(vocab.min).className}>
       <Disclosure.Heading>
         <DiffFileTooltip file={file}>
-          <Disclosure.Trigger
-            render={<ButtonPrimitive />}
-            type="button"
-            data-focus-inset=""
-            className={
-              stylex.props(styles.heading, fileRow.action, type.uiMd).className
-            }
-          >
-            <FileLabel file={file} mark={<Disclosure.Indicator />} />
+          <Disclosure.Trigger>
+            <ButtonPrimitive
+              data-focus-inset=""
+              {...stylex.props(styles.heading, fileRow.action, type.uiMd)}
+            >
+              <FileLabel file={file} mark={<Disclosure.Indicator />} />
+            </ButtonPrimitive>
           </Disclosure.Trigger>
         </DiffFileTooltip>
       </Disclosure.Heading>
@@ -159,7 +156,7 @@ export function FileEdit({ path, before, after, labels }: FileEditProps) {
     excerpt: true,
   };
   return (
-    <CodeFrame styles={styles.frame}>
+    <CodeFrame plane="canvas">
       <PatchSection file={file}>
         {change ? (
           patchBody(file)

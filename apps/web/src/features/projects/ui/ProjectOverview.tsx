@@ -1,8 +1,8 @@
-import { iconGlyph } from "@/ui/icons/index";
+import { iconGlyph, Icon } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import type { ReactNode } from "react";
 import { compareRuntimeInstants } from "@flame/runtime-client";
-import { NavRow, PanelSection, RecordGroup, RecordTime, SkeletonList, vocab } from "@flame/ui";
+import { NavRow, PanelSection, RecordTime, SkeletonList, vocab } from "@flame/ui";
 import { color, layout, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import {
   type AgentSessionRootOutcome,
@@ -23,7 +23,7 @@ import { describeWorkspaceViews, useWorkspaceViews } from "@/features/workspace/
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { localeToBcp47, useLocale, useT } from "@/lib/i18n/index";
 import { useTranscriptActions } from "@/ui/agent/transcript-reader";
-import { DataError, Icon } from "@/ui/index";
+import { DataError } from "@/ui/atoms/index";
 
 const styles = stylex.create({
   overview: {
@@ -32,7 +32,13 @@ const styles = stylex.create({
     flexWrap: "wrap",
     gap: layout.sectionGap,
   },
-  activity: { flex: "3 1 24rem", minWidth: 0, gap: layout.sectionGap },
+  activity: {
+    display: "grid",
+    flex: "3 1 24rem",
+    gridTemplateColumns: "minmax(0, 1fr)",
+    gap: layout.sectionGap,
+    minWidth: 0,
+  },
   tools: { flex: "2 1 16rem" },
   list: {
     display: "flex",
@@ -40,7 +46,7 @@ const styles = stylex.create({
     gap: space.s0_5,
     listStyle: "none",
     marginBlock: 0,
-    marginInline: "calc(-1 * var(--spacing) * 2)",
+    marginInline: `calc(-1 * ${space.s2})`,
     padding: 0,
   },
   stamp: { color: color.muted, fontVariantNumeric: "tabular-nums" },
@@ -128,7 +134,7 @@ function ProjectActivity({ projectId }: { projectId: string }) {
 
   const open = (sessionId: string, runId?: string) => {
     actions.selectSession(sessionId);
-    selectWorkspaceChat(workspace, runId ? "hide-dock" : undefined);
+    selectWorkspaceChat(workspace);
     if (runId) transcript?.setReveal({ kind: "runResult", sessionId, runId });
   };
   const sessionRow = (session: WorkSession, run?: AgentSessionRootOutcome) => {
@@ -156,7 +162,7 @@ function ProjectActivity({ projectId }: { projectId: string }) {
   };
 
   return (
-    <RecordGroup styles={[styles.activity]}>
+    <div {...stylex.props(styles.activity)}>
       {(pending.length > 0 || inputFailure) && (
         <PanelSection title={t("workIndex.section.pending")}>
           {pending.length > 0 && (
@@ -216,7 +222,7 @@ function ProjectActivity({ projectId }: { projectId: string }) {
           ) : null}
         </PanelSection>
       )}
-    </RecordGroup>
+    </div>
   );
 }
 

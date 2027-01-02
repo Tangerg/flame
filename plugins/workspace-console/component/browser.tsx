@@ -1,12 +1,22 @@
-import { type PluginComponentProps, useTranslator } from "@flame/component-sdk";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  type PluginComponentProps,
+  type Translate,
+  useTranslator,
+} from "@flame/component-sdk";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   type PageCapture,
   type ScreenCapture,
   Screenshot,
   Snapshot,
 } from "./snapshot";
-import { styles, useLaunchFocus } from "./surface";
+import { styles } from "./surface";
 import { catalogs } from "./catalogs";
 import { Globe } from "@flame/icons/react";
 import {
@@ -15,6 +25,7 @@ import {
   EmptyState,
   FindBar,
   Notice,
+  takeFreeFocus,
   useContentVisible,
   useFindBar,
   useFocusReturn,
@@ -27,10 +38,24 @@ import {
   useAddressEntry,
   webAddress,
 } from "./address";
-import { type Frame, useConsoleChannel } from "./channel";
+import { type Frame, type Problem, useConsoleChannel } from "./channel";
 import { PageTools } from "./page-tools";
 import { RemotePage, useRemoteInput } from "./remote-page";
 import { useWebKit } from "./webkit";
+
+function explain({ code }: Problem, isReady: boolean, t: Translate) {
+  if (!isReady) return t("chromeUnavailable");
+  switch (code) {
+    case "navigation_failed":
+      return t("pageFailed");
+    case "navigation_timeout":
+      return t("pageDelayed");
+    case "stale_document":
+      return t("pageChanged");
+    default:
+      return t("browserActionFailed");
+  }
+}
 
 export function BrowserView(props: PluginComponentProps) {
   const { context, locale } = props;
@@ -127,49 +152,54 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
     dismissError: dismissChromeError,
   } = useConsoleChannel(
     context,
-    { surface: "browser" },
-    (message) => {
-      if (message.type === "frame") {
-        if (
-          message.document !== frame?.document &&
-          message.url &&
-          message.url !== "about:blank"
-        ) {
-          settleAddress(true);
+    {
+      explain: (problem, isReady) => explain(problem, isReady, t),
+      refer: (name) => ({
+        label: t("browser"),
+        text: `The user shared the live Dock browser document text, including offscreen content until the page navigates or reloads. Load workspace_console_read_browser_page with search_tools if needed, then call it with reference ${name}.`,
+      }),
+      receive(event) {
+        if (event.type === "frame") {
+          if (
+            event.document !== frame?.document &&
+            event.url &&
+            event.url !== "about:blank"
+          ) {
+            settleAddress(true);
+          }
+          setFrame(event);
+        } else if (event.type === "error") {
+          if (
+            event.code === "navigation_failed" ||
+            event.code === "navigation_timeout" ||
+            event.code === "input_denied"
+          ) {
+            settleAddress(false);
+          }
+        } else if (event.type === "snapshot") {
+          const { scope, url, title, data } = event;
+          const label = t(scope === "inspect" ? "element.picked" : scope);
+          show(
+            data ? { kind: scope, label, url, title, text: data } : undefined,
+          );
         }
-        setFrame(message);
-      }
-      if (
-        message.type === "error" &&
-        (message.code === "navigation_failed" ||
-          message.code === "navigation_timeout" ||
-          message.code === "input_denied")
-      ) {
-        settleAddress(false);
-      }
-      if (message.type === "snapshot") {
-        show(
-          message.data
-            ? {
-                kind: message.scope,
-                label: t(
-                  message.scope === "inspect"
-                    ? "element.picked"
-                    : message.scope,
-                ),
-                url: message.url,
-                title: message.title,
-                text: message.data,
-              }
-            : undefined,
-        );
-      }
+      },
     },
     t,
   );
   const chromeReady = state?.phase === "ready";
   const ready = chromeReady || !!preview;
-  useLaunchFocus(ready, () => (visible ? address.current : null));
+  const begin = useEffectEvent(() => {
+    if (visible) takeFreeFocus(address.current);
+  });
+  useLayoutEffect(() => {
+    if (ready) begin();
+  }, [ready]);
+  const { views } = context;
+  useEffect(() => {
+    const field = visible && !ready && address.current;
+    if (field) return views?.focusWhenOpened(field);
+  }, [visible, ready, views]);
   const connecting = state?.phase === "connecting" || native.opening;
   const page = preview ? native.page : frame;
   const engine = preview ? "WebKit" : "Chrome";
@@ -440,7 +470,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
       )}
       {feedback && (
         <Notice
-          action={{ label: t("common.close"), onClick: () => setFeedback("") }}
+          dismiss={{ label: t("common.close"), onClick: () => setFeedback("") }}
         >
           {feedback}
         </Notice>

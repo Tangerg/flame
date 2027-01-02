@@ -1,5 +1,4 @@
-import * as stylex from "@stylexjs/stylex";
-import { Disclosure, vocab } from "@flame/ui";
+import { Disclosure } from "@flame/ui";
 import { AgentWorkIndexGroupList } from "@/ui/agent/index";
 import { CollectionLoading } from "@/features/sidebar/ui/CollectionLoading";
 import { CollectionSection } from "@/features/sidebar/ui/CollectionSection";
@@ -38,7 +37,7 @@ function FolderGroupNode({
   const open = expanded.has(key);
 
   return (
-    <Disclosure open={open} {...stylex.props(vocab.column)}>
+    <Disclosure open={open}>
       <FolderRow
         folder={group.folder}
         active={id === activeWorkspaceId && !open && groupMark}
@@ -74,6 +73,7 @@ function FoldersSection() {
       section="folders"
       action={{
         label: t("workIndex.action.addFolder"),
+        "aria-haspopup": "dialog",
         disabled: !available,
         onClick: actions.addFolder,
       }}

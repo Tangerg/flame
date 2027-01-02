@@ -2,7 +2,6 @@ export const zh: Record<string, string> = {
   "settings.completionSound": "完成提示音",
   "settings.preview": "试听",
   "settings.previewFailed": "无法播放提示音。",
-  "settings.readFailed": "无法读取通知设置。",
   "settings.permissionFailed": "无法确认通知权限。",
   "settings.background": "Flame 在后台时",
   "settings.notifications": "系统通知",
@@ -20,5 +19,4 @@ export const zh: Record<string, string> = {
   "notify.canceled.body": "智能体运行已取消。",
   "notify.unconfirmed.title": "{{product}} 运行已结束",
   "notify.unconfirmed.body": "本轮已结束，结果未确认。",
-  "settings.failed": "此项设置未保存。",
 };

@@ -1,13 +1,7 @@
-import {
-  type CSSProperties,
-  type RefObject,
-  useEffectEvent,
-  useLayoutEffect,
-} from "react";
-import { handoffFocus } from "@flame/ui";
+import type { CSSProperties } from "react";
 import {
   color,
-  font,
+  fontSize,
   layout,
   radius,
   space,
@@ -24,19 +18,36 @@ export const styles = {
     gap: space.s2,
     padding: layout.compactGutter,
   },
-  toolbar: {
+  terminal: {
     display: "flex",
-    alignItems: "center",
-    flexWrap: "wrap",
+    flexDirection: "column",
+    flex: 1,
+    minWidth: 0,
+    minHeight: 0,
     gap: space.s2,
   },
-  terminal: {
-    flex: "1 1 0",
-    minHeight: 0,
-    overflow: "hidden",
-    backgroundColor: surface.canvas,
-    color: color.foreground,
-    fontFamily: font.mono,
+  stage: { position: "relative", flex: "1 1 0", minHeight: 0 },
+  wait: {
+    position: "absolute",
+    insetBlockStart: 0,
+    insetInlineStart: 0,
+    margin: 0,
+    color: color.muted,
+  },
+  finder: {
+    position: "absolute",
+    insetBlockStart: 0,
+    insetInlineEnd: space.s2,
+    maxWidth: "100%",
+  },
+  ended: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: space.s2,
+    minHeight: layout.controlHeightSm,
+    color: color.muted,
+    fontSize: fontSize.uiSm,
   },
   start: {
     display: "flex",
@@ -66,27 +77,6 @@ export const styles = {
     userSelect: "none",
   },
 } satisfies Record<string, CSSProperties>;
-
-/** Finish the handoff only if the user hasn't moved to another control. */
-export function useLaunchFocus(
-  ready: boolean,
-  input: () => HTMLElement | null | undefined,
-  launch?: RefObject<HTMLElement | null>,
-) {
-  const focusInput = useEffectEvent(() => {
-    const target = input();
-    if (!target) return;
-    const doc = target.ownerDocument;
-    if (doc.activeElement === doc.body) {
-      handoffFocus(doc.body, target);
-    } else if (launch?.current) {
-      handoffFocus(launch.current, target);
-    }
-  });
-  useLayoutEffect(() => {
-    if (ready) focusInput();
-  }, [ready]);
-}
 
 // Keep escaped UTF-8 input below the local socket packet limit.
 export function sendText(data: string, send: (chunk: string) => boolean) {

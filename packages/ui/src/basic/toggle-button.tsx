@@ -1,6 +1,7 @@
 import { Toggle as BaseToggle } from "@base-ui/react/toggle";
 import { ToggleGroup as BaseToggleGroup } from "@base-ui/react/toggle-group";
 import * as stylex from "@stylexjs/stylex";
+import { clsx } from "clsx";
 import { createContext, use, type ComponentPropsWithRef } from "react";
 import { composeClassName } from "../class-name";
 import { space } from "../tokens.stylex";
@@ -29,9 +30,13 @@ const GroupContext = createContext<{
 
 export interface ToggleButtonProps
   extends
-    ComponentPropsWithRef<typeof BaseToggle>,
+    Omit<ComponentPropsWithRef<"button">, "value">,
     Pick<ButtonLook, "isIconOnly" | "size" | "fullWidth"> {
   variant?: "outline" | "ghost";
+  pressed?: boolean;
+  onPressedChange?(pressed: boolean): void;
+  /** Its value in a `ToggleButtonGroup`, which then holds its state. */
+  value?: string;
 }
 
 export function ToggleButton({
@@ -40,6 +45,7 @@ export function ToggleButton({
   size,
   fullWidth,
   variant = "outline",
+  onPressedChange,
   ...props
 }: ToggleButtonProps) {
   const group = use(GroupContext);
@@ -51,6 +57,7 @@ export function ToggleButton({
       data-slot="toggle-button"
       {...props}
       {...press.events}
+      onPressedChange={(pressed) => onPressedChange?.(pressed)}
       className={composeClassName(
         ({ disabled, pressed: selected }) =>
           buttonClassName(
@@ -75,9 +82,14 @@ export function ToggleButton({
 }
 
 export interface ToggleButtonGroupProps<Value extends string> extends Omit<
-  BaseToggleGroup.Props<Value>,
-  "orientation"
+  ComponentPropsWithRef<"div">,
+  "defaultValue"
 > {
+  value: readonly Value[];
+  onValueChange?(value: Value[]): void;
+  /** Lets several be pressed at once. */
+  multiple?: boolean;
+  disabled?: boolean;
   size?: Size;
   /** Keeps one button selected, as a segmented choice does. */
   disallowEmptySelection?: boolean;
@@ -105,12 +117,9 @@ export function ToggleButtonGroup<Value extends string>({
             details.cancel();
             return;
           }
-          onValueChange?.(value, details);
+          onValueChange?.(value);
         }}
-        className={composeClassName(
-          stylex.props(styles.group).className,
-          className,
-        )}
+        className={clsx(stylex.props(styles.group).className, className)}
       />
     </GroupContext>
   );

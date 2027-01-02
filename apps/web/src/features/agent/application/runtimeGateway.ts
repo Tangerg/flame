@@ -7,7 +7,6 @@ import type {
   Policy,
   HistoryPreview,
   HistoryProposal,
-  InputBlock,
   Action,
   Answer,
   Item,

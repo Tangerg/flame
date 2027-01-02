@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { createContext, use, type ComponentPropsWithoutRef } from "react";
-import { layout, space } from "@flame/ui/tokens.stylex";
+import { closestFindBar } from "@flame/ui";
+import { layout, motion, space } from "@flame/ui/tokens.stylex";
 import { readingGutter, shell, windowBar } from "./shell.stylex";
 
 const styles = stylex.create({
@@ -14,8 +15,8 @@ const styles = stylex.create({
     gap: space.s2,
     // WebKit does not run a transition of `padding-inline`.
     transitionProperty: "padding-inline-start, padding-inline-end",
-    transitionDuration: "var(--dur-drawer)",
-    transitionTimingFunction: "var(--ease-drawer)",
+    transitionDuration: motion.drawer,
+    transitionTimingFunction: motion.easeDrawer,
   },
 });
 
@@ -24,7 +25,7 @@ const afterSidebarButton = `calc(${windowBar.afterSidebarButton} - ${shell.gap})
 
 const starts = stylex.create({
   free: { "--header-start": "0px" },
-  system: { "--header-start": `calc(var(--window-controls-gutter) - ${shell.gap})` },
+  system: { "--header-start": `calc(${layout.windowControlsGutter} - ${shell.gap})` },
   sidebar: { "--header-start": afterSidebarButton },
   // The same button of a narrow window, where the sidebar opens over the work.
   drawer: { "--header-start": afterSidebarButton, transitionProperty: "none" },
@@ -61,7 +62,7 @@ const places = stylex.create({
     paddingInlineEnd: pageEnd,
   },
   settings: {
-    paddingInlineStart: `max(calc(var(--density-navigation-gutter) + ${space.s2}), var(--header-start))`,
+    paddingInlineStart: `max(calc(${layout.navigationGutter} + ${space.s2}), var(--header-start))`,
     paddingInlineEnd: pageEnd,
   },
   dock: {
@@ -75,7 +76,7 @@ const CONVERSATION = "data-conversation-header";
 
 /** Whether the element is a part of the conversation's own search, which stands in its header. */
 export function inConversationFind(element: Element): boolean {
-  return element.closest(`[${CONVERSATION}] [role="search"]`) !== null;
+  return closestFindBar(element)?.closest(`[${CONVERSATION}]`) != null;
 }
 
 /** The part of the window's bar over a plane. Without a place it is the bare strip. */

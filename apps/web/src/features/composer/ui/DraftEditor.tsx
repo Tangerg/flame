@@ -61,6 +61,8 @@ import type { SlashCommandSuggestion } from "@/features/composer/public/extensio
 import { DraftSuggestions } from "@/features/composer/ui/DraftSuggestions";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { useT } from "@/lib/i18n/index";
+import { draftTextMark } from "@/ui/agent/index";
+import { clsx } from "clsx";
 
 const TEXT_FORMAT_KEYS = ["b", "i", "u"];
 
@@ -73,10 +75,10 @@ const theme = { paragraph: stylex.props(styles.paragraph).className };
 
 export interface DraftEditorHandle {
   editText(id: string, text: string): void;
+  /** Puts the caret after the text. */
   moveTextToEditor(id: string, text: string): void;
   removeText(id: string): void;
   captureFocusReturn(): (() => void) | null;
-  focusEnd(): void;
 }
 
 interface DraftInput {
@@ -89,7 +91,7 @@ interface DraftInput {
   acceptsImages: boolean;
 }
 
-export interface DraftEditorProps extends DraftInput {
+interface DraftEditorProps extends DraftInput {
   /** Whether a new editor starts with the caret, and so with the focus. Read once. */
   startsSelected: () => boolean;
   inputRef: RefObject<HTMLDivElement | null>;
@@ -97,8 +99,8 @@ export interface DraftEditorProps extends DraftInput {
   placeholder: string;
   describedBy?: string;
   commands?: readonly SlashCommandSuggestion[];
-  /** How far the text grows before it scrolls. */
-  styles: stylex.StyleXStyles;
+  /** Says how far the text grows before it scrolls. */
+  className?: string;
   children?: ReactNode;
 }
 
@@ -112,7 +114,7 @@ export function DraftEditor({
   placeholder,
   describedBy,
   commands = NO_COMMANDS,
-  styles: limits,
+  className,
   children,
   ...input
 }: DraftEditorProps) {
@@ -151,8 +153,8 @@ export function DraftEditor({
                   {placeholder}
                 </span>
               )}
-              data-slot="composer-input"
-              {...stylex.props(draftText.text, limits, typeStep.prose)}
+              {...draftTextMark}
+              className={clsx(stylex.props(draftText.text, typeStep.prose).className, className)}
             />
           }
           ErrorBoundary={LexicalErrorBoundary}
@@ -183,8 +185,10 @@ function Input({ ref, currentDraft, onChange, onKey, onAddImages, acceptsImages 
           editor,
           currentDraft().editText(id, text, () => crypto.randomUUID()),
         ),
-      moveTextToEditor: (id, text) =>
-        restoreEditor(editor, currentDraft().moveTextToEditor(id, text)),
+      moveTextToEditor: (id, text) => {
+        restoreEditor(editor, currentDraft().moveTextToEditor(id, text));
+        restoreEditorFocus(editor, "end");
+      },
       removeText: (id) => restoreEditor(editor, currentDraft().removeAttachment(id)),
       captureFocusReturn: () => {
         const root = editor.getRootElement();
@@ -194,7 +198,6 @@ function Input({ ref, currentDraft, onChange, onKey, onAddImages, acceptsImages 
           if (editor.getRootElement() === root) restoreEditorFocus(editor, range);
         };
       },
-      focusEnd: () => restoreEditorFocus(editor, "end"),
     }),
     [editor, currentDraft],
   );

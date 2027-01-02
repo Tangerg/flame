@@ -1,6 +1,6 @@
-import { formatHex, formatHex8, rgbColor } from "@/features/theme/kit/color";
+import { formatHex, formatHex8, rgbColor } from "@/features/theme/domain/color";
 import type { Scheme } from "@/lib/appearance";
-import { THEME_PAINT_STORAGE_KEY } from "@/features/theme/kit/documentTheme";
+import { THEME_PAINT_STORAGE_KEY } from "@/features/theme/domain/documentTheme";
 import { withLocalStorage } from "@/lib/localStorage";
 
 export function rememberThemePaint(theme: string, scheme: Scheme, background: string): void {

@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import type { ReactNode, Ref } from "react";
 import { Field } from "../basic/field";
 import { FormField } from "./form";
+import { formMark } from "../basic/form-attempt.stylex";
 import { Input, TextArea } from "../basic/text-field";
 import { color, type } from "../tokens.stylex";
 
@@ -15,7 +16,7 @@ const styles = stylex.create({
     color: color.muted,
     visibility: {
       default: "hidden",
-      ':is([data-slot="form-field"]:focus-within [data-text-limit])': "visible",
+      [`:is(${formMark.field}:focus-within *)`]: "visible",
     },
   },
 });
@@ -37,7 +38,9 @@ export type LimitedTextFieldProps = {
   | { rows: number; ref?: Ref<HTMLTextAreaElement> }
 );
 
-/** Shows the count while editing and announces when no more text fits. */
+const CROWDED = 0.8;
+
+/** Shows the count while room runs out and announces when no more text fits. */
 export function LimitedTextField({
   label,
   hint,
@@ -55,6 +58,7 @@ export function LimitedTextField({
   const length =
     rows === undefined ? value.length : value.replace(/\r\n/g, "\n").length;
   const full = length >= maxLength;
+  const crowded = length >= maxLength * CROWDED;
   const props = {
     value,
     maxLength,
@@ -70,20 +74,19 @@ export function LimitedTextField({
       error={error}
       detail={
         <>
-          <span
-            aria-hidden
-            data-text-limit=""
-            dir="ltr"
-            {...stylex.props(styles.count, type.uiXs, !full && styles.quiet)}
-          >
-            {length} / {maxLength}
-          </span>
-          <Field.Description
-            render={<span />}
-            role="status"
-            className="sr-only"
-          >
-            {full && limitLabel}
+          {crowded && (
+            <span
+              aria-hidden
+              dir="ltr"
+              {...stylex.props(styles.count, type.uiXs, !full && styles.quiet)}
+            >
+              {length} / {maxLength}
+            </span>
+          )}
+          <Field.Description>
+            <span role="status" className="sr-only">
+              {full && limitLabel}
+            </span>
           </Field.Description>
         </>
       }

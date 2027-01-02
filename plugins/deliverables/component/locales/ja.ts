@@ -43,30 +43,18 @@ export const ja = {
   "import.open": "読み込む",
   "import.help": "DOCX, XLSX, PPTX, PDF",
   "import.file": "ファイル",
-  "import.hashing": "ローカルファイルを照合中…",
-  "import.limit": "空でない {{maximum}} MiB 以下のファイルを選択してください。",
-  "import.readRequired": "続行前に現在のアップロード状態を確認してください。",
-  "import.missing": "この一時アップロードは利用できません。",
-  "import.mismatch":
-    "元のファイルを選び直してください。サイズと SHA-256 が一致する必要があります。",
-  "import.resuming":
-    "アップロード {{id}} を再開します。受信済みは {{received}} です。",
+  "import.limit": "ファイルは {{maximum}} 以下にしてください。",
+  "import.empty": "このファイルは空です。",
+  "import.missing":
+    "このファイルを読み取れません。移動された可能性があります。もう一度選択してください。",
+  "import.unreadable":
+    "このファイルは読み込めません。破損しているか、パスワードで保護されているか、マクロや外部データを含んでいる可能性があります。",
   "import.actions": "ファイルを読み込む",
-  "import.new": "別のアップロードを開始",
-  "import.resume": "再開して取り込む",
   "import.submit": "読み込む",
-  "import.staged": "一時アップロード",
-  "import.stagedHelp":
-    "同一ファイルで再開するか、不要な一時データを破棄します。結果不明のコマンドは元の識別子で回復してください。",
-  "import.stagedId": "アップロード識別子",
-  "import.stagedActions": "一時アップロード操作",
-  "import.select": "このアップロードを再開",
-  "import.discard": "アップロードを破棄",
   "file.size": "サイズ",
   "file.hash": "SHA-256",
   "revision.processing": "処理の証跡",
   "transfer.title": "ファイル転送",
-  "transfer.bytes": "受信済み",
   "transfer.progress": "{{received}} / {{total}}",
   "transfer.cancel": "ダウンロードを停止",
   "edit.title": "この版を編集",
@@ -143,13 +131,13 @@ export const ja = {
   "preview.render": "プレビューを生成",
   "preview.recalculate": "数式を再計算",
   "preview.setupOffice":
-    "Office ファイルをプレビューするには、「ツールとプラグイン」の「ドキュメント」で {{tools}} のフルパスを設定してください。",
+    "Office ファイルをプレビューするには、設定で {{tools}} のフルパスを入力してください。",
   "preview.setupPdf":
-    "PDF をプレビューするには、「ツールとプラグイン」の「ドキュメント」で {{tools}} のフルパスを設定してください。",
+    "PDF をプレビューするには、設定で {{tools}} のフルパスを入力してください。",
   "preview.setupCalculation":
-    "ブックを再計算するには、「ツールとプラグイン」の「ドキュメント」で LibreOffice のフルパスを設定してください。",
+    "ブックを再計算するには、設定で LibreOffice のフルパスを入力してください。",
   "preview.checkPaths":
-    "「ツールとプラグイン」の「ドキュメント」でプログラムのパスとインストール先を確認してください。",
+    "ドキュメント処理ツールを起動できません。設定でパスとインストール先を確認してください。",
   "preview.unavailable":
     "このシステムではドキュメント処理ツールを隔離環境で実行できません。",
   "preview.busy": "別の処理が進行中です。完了してからもう一度お試しください。",
@@ -209,6 +197,7 @@ export const ja = {
     "復元すると新しいバージョンが作成され、これまでの履歴はすべて残ります。",
   "history.changed":
     "文書が更新されました。復元する前に最新版を確認してください。",
+  "history.same": "最新版と内容が同じため、復元の必要はありません。",
   "changes.previous": "前の版",
   "history.paging": "版履歴のページ",
   "history.restore": "この版を復元",
@@ -241,7 +230,6 @@ export const ja = {
   "result.restore": "新しいバージョンとして復元しました。",
   "preview.ready": "プレビューを作成しました。",
   "remove.deleted": "ドキュメントを削除しました。",
-  "import.discarded": "途中のアップロードを破棄しました。",
   "export.ready": "ファイルを保存できます。",
   "export.action": "エクスポート",
   "export.title": "「{{title}}」をエクスポート",
@@ -270,6 +258,10 @@ export const ja = {
   "command.details": "操作の詳細",
   "command.running": "処理しています…",
   "command.unknown": "結果未確認",
+  "command.full":
+    "ドキュメントを保存する空き容量がありません。不要なドキュメントを削除してください。",
+  "command.outdated":
+    "文書に新しい版があります。確認してから、もう一度お試しください。",
   "command.help":
     "復旧すると元の操作が完了する場合があります。送信していないことを確認できた場合のみキャンセルできます。",
   "command.openRevision": "このバージョンを開く",
@@ -456,7 +448,6 @@ export const ja = {
   "revision.tools": "プレビューとチェック",
   "viewed.done": "確認済み",
   "viewed.pending": "未確認",
-  "viewed.failed": "確認状態を保存できませんでした。",
   "link.open": "開く",
   "link.openNamed": "{{title}}を開く",
   "link.descriptionUnavailable": "文書のプレビューを読み込めませんでした",

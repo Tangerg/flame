@@ -19,7 +19,7 @@ import {
 
 export type DocOperation = DraftOperation<"docx">;
 type Of<T extends DocOperation["type"]> = Extract<DocOperation, { type: T }>;
-export type InsertedParagraph = Of<"insertParagraph">;
+type InsertedParagraph = Of<"insertParagraph">;
 export type ParagraphStyle = Of<"setParagraphStyle">["style"];
 export const styleOf = (style: string) => style || DEFAULT_PARAGRAPH_STYLE;
 

@@ -6,8 +6,10 @@ import { pendingRunInputTitle } from "@/features/agent/public/runPresentation";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useOpenRequest } from "@/features/workspace/public/useOpenRequest";
-import { useShowTranscript } from "@/features/workspace/public/useShowTranscript";
-import { openWorkspaceSubagentRun } from "@/features/workspace/public/navigation";
+import {
+  openWorkspaceSubagentRun,
+  selectWorkspaceChat,
+} from "@/features/workspace/public/navigation";
 import type { WorkSession } from "@/features/navigation/domain/workIndex";
 import { useWorkIndexActions } from "./workIndexActions";
 import { useSessionReviews } from "./sessionReviews";
@@ -32,7 +34,6 @@ export function useWorkAttention(sessions: readonly WorkSession[]) {
   const actions = useWorkIndexActions();
   const workspace = useWorkspace();
   const openRequest = useOpenRequest();
-  const showTranscript = useShowTranscript();
   const transcript = useTranscriptActions();
   const sessionById = new Map(sessions.map((session) => [session.id, session]));
   const pending: WorkAttentionItem[] = [];
@@ -97,7 +98,7 @@ export function useWorkAttention(sessions: readonly WorkSession[]) {
     if (kind === "childFailure") {
       openWorkspaceSubagentRun(workspace, id, origin);
     } else {
-      showTranscript(sessionId);
+      selectWorkspaceChat(workspace);
     }
   };
 

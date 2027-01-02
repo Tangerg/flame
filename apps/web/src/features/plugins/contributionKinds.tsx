@@ -23,6 +23,7 @@ import { openWorkspaceViewAtPath } from "@/features/workspace/public/navigation"
 import { localizedText } from "@flame/component-sdk";
 import { activeLocale } from "@/lib/i18n/index";
 import type { ThemeAccess } from "@/features/theme/public/theme";
+import type { BuiltinToolName } from "@/foundation/protocolValues.generated";
 import type { ComponentProps, ComponentType } from "react";
 import { ComponentModules } from "@/features/plugins/adapters/componentModules";
 import {
@@ -55,7 +56,7 @@ import {
   installedWorkspaceViewTitle,
   releaseID,
   packageScopedId,
-} from "@/features/plugins/adapters/packages";
+} from "@/features/plugins/application/packages";
 
 type ComponentEntry = PluginClientComponent;
 
@@ -208,6 +209,8 @@ function contributeSessionAction({ lifetime, entry, id, rendering }: PackageComp
   );
 }
 
+const PLAN_TOOL: BuiltinToolName = "set_plan";
+
 // Effects and toolbar actions have no surface of their own to show loading or recovery in.
 const SURFACELESS_PLACEMENTS = new Set<ComponentEntry["placement"]>([
   "clientEffect",
@@ -274,7 +277,7 @@ function contributePlacedComponent(target: PackageComponent, workspace: Workspac
   switch (placement) {
     case "composerStatus":
       contributeLayout(lifetime, "composer.status", { id, component: PlacedComponent });
-      lifetime.add(TOOL_STANDING_SURFACE, id, { key: "set_plan" });
+      lifetime.add(TOOL_STANDING_SURFACE, id, { key: PLAN_TOOL });
       return;
     case "composerToolbar":
       contributeLayout(lifetime, "composer.toolbar.end", {

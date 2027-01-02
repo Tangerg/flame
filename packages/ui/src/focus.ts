@@ -21,6 +21,26 @@ export function availableFocusTarget(
   return target.checkVisibility({ visibilityProperty: true });
 }
 
+function isFocusFree({ activeElement, body }: Document): boolean {
+  return !activeElement || activeElement === body;
+}
+
+/** Whether the focus is in a part or nowhere, and so for that part to place. */
+export function ownsFocus(part: HTMLElement): boolean {
+  const page = part.ownerDocument;
+  return isFocusFree(page) || part.contains(page.activeElement);
+}
+
+/** Gives an element the focus that nobody has. Whoever has it keeps it. */
+export function takeFreeFocus(target: HTMLElement | null | undefined): boolean {
+  if (!availableFocusTarget(target) || !isFocusFree(target.ownerDocument)) {
+    return false;
+  }
+  target.focus({ preventScroll: true });
+  return target.ownerDocument.activeElement === target;
+}
+
+/** Passes the focus on from a part that has it to another element. */
 export function handoffFocus(
   source: HTMLElement,
   target: HTMLElement | null | undefined,

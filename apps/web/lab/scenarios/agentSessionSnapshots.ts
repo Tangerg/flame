@@ -16,6 +16,7 @@ import type {
   ItemBody,
   PatchResult,
 } from "@flame/runtime-client/wire";
+import { isJSONObject } from "@frame/sdk/json";
 import { runtimeRun } from "@/features/agent/adapters/runtimeAgentFacts";
 import type { AgentSessionSnapshot } from "@/features/agent/application/runtimeGateway";
 import { BUILTIN_TOOLS, type BuiltinToolName } from "@/foundation/protocolValues.generated";
@@ -99,6 +100,15 @@ export function run(status: Run["status"], patch: Partial<Run> = {}): Run {
 function item(id: string, runId = ROOT_RUN_ID, createdAt = CREATED_AT) {
   return { ...SCOPE, id, runId, createdAt, revision: "1", ordinal: "0" };
 }
+
+/** What the Runtime says that a call acts on. */
+export function callTarget({ origin, name }: ToolID, input: unknown): string | undefined {
+  const fields: Record<string, string> = { shell: "command", read: "path", edit: "path" };
+  const field = origin === "builtin" ? fields[name] : undefined;
+  const target = field && isJSONObject(input) ? input[field] : undefined;
+  return typeof target === "string" ? target : undefined;
+}
+
 /** Match the transcript distinction between literal blocks and structured results. */
 export function toolBody(
   tool: FixtureTool,
@@ -115,12 +125,11 @@ export function toolBody(
     typeof tool === "string"
       ? { origin: "builtin", name: tool, fingerprint: "2".repeat(64) }
       : tool;
-  const { command, path } = fields.editedArguments ?? fields.arguments;
   return {
     type: "tool",
     tool: identity,
     title: typeof tool === "string" ? BUILTIN_TOOLS[tool].title : undefined,
-    target: String(command ?? path ?? identity.name),
+    target: callTarget(identity, fields.editedArguments ?? fields.arguments),
     arguments: fields.arguments,
     editedArguments: fields.editedArguments,
     ...(typeof fields.result === "string"

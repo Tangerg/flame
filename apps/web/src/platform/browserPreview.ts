@@ -1,4 +1,5 @@
 import type { BrowserPreview, OpenBrowserPreview } from "@flame/component-sdk";
+import { isConcealed, shownOverlays } from "@flame/ui";
 import { callDesktop } from "./desktopCall";
 import { PreviewChangedEvent, PreviewUpdateSchema } from "./desktop.generated";
 
@@ -6,18 +7,21 @@ type Binding = Parameters<typeof callDesktop>[0];
 type Bounds = { x: number; y: number; width: number; height: number };
 const hidden: Bounds = { x: 0, y: 0, width: 0, height: 0 };
 
-// A native child sits above all DOM layers. Yield the entire rectangle if a
-// dialog, menu, or another pane covers it, including across a shadow boundary.
+function overlap(a: DOMRect, b: DOMRect): boolean {
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
+
+// A native child sits above the whole page, so it goes when anything covers a part of it.
 function visibleBounds(viewport: HTMLElement): Bounds {
   if (
     document.hidden ||
-    !viewport.isConnected ||
-    !viewport.checkVisibility({ visibilityProperty: true, opacityProperty: true }) ||
-    viewport.closest("[inert],[aria-hidden=true]")
+    isConcealed(viewport) ||
+    !viewport.checkVisibility({ visibilityProperty: true, opacityProperty: true })
   ) {
     return hidden;
   }
-  const { left, top, right, bottom } = viewport.getBoundingClientRect();
+  const frame = viewport.getBoundingClientRect();
+  const { left, top, right, bottom } = frame;
   const x = Math.ceil(left);
   const y = Math.ceil(top);
   const width = Math.floor(right) - x;
@@ -25,26 +29,16 @@ function visibleBounds(viewport: HTMLElement): Bounds {
   if (width < 2 || height < 2 || x < 0 || y < 0 || right > innerWidth || bottom > innerHeight) {
     return hidden;
   }
-  let target: Element = viewport;
-  for (;;) {
-    const root = target.getRootNode();
-    if (!(root instanceof Document || root instanceof ShadowRoot)) return hidden;
-    for (const surface of root.querySelectorAll(
-      ":modal, [popover]:popover-open, [role=dialog]:not([aria-hidden=true]), [role=menu]:not([aria-hidden=true])",
-    )) {
-      if (!surface.contains(target) && surface.checkVisibility({ visibilityProperty: true })) {
-        return hidden;
-      }
+  const isCovered = shownOverlays(document).some(
+    (overlay) => !overlay.contains(viewport) && overlap(overlay.getBoundingClientRect(), frame),
+  );
+  if (isCovered) return hidden;
+  const dx = Math.min(8, width / 2);
+  const dy = Math.min(8, height / 2);
+  for (const px of [x + dx, x + width / 2, x + width - dx]) {
+    for (const py of [y + dy, y + height / 2, y + height - dy]) {
+      if (!viewport.contains(document.elementFromPoint(px, py))) return hidden;
     }
-    const dx = Math.min(8, width / 2),
-      dy = Math.min(8, height / 2);
-    for (const px of [x + dx, x + width / 2, x + width - dx]) {
-      for (const py of [y + dy, y + height / 2, y + height - dy]) {
-        if (!target.contains(root.elementFromPoint(px, py))) return hidden;
-      }
-    }
-    if (root instanceof Document) break;
-    target = root.host;
   }
   return { x, y, width, height };
 }
@@ -90,19 +84,14 @@ function followBounds(
   const intersection = new IntersectionObserver(schedule, { threshold: [0, 1] });
   intersection.observe(element);
   const mutations = new MutationObserver(schedule);
-  let root = element.getRootNode();
-  for (;;) {
-    mutations.observe(root, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["inert", "aria-hidden", "hidden", "open", "data-state", "style", "class"],
-    });
-    root.addEventListener("scroll", schedule, { capture: true, signal });
-    root.addEventListener("toggle", schedule, { capture: true, signal });
-    root.addEventListener("transitionend", schedule, { capture: true, signal });
-    if (!(root instanceof ShadowRoot)) break;
-    root = root.host.getRootNode();
+  mutations.observe(document, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["inert", "aria-hidden", "hidden", "open", "style", "class"],
+  });
+  for (const moved of ["scroll", "toggle", "transitionend", "animationend"]) {
+    document.addEventListener(moved, schedule, { capture: true, signal });
   }
   window.addEventListener("resize", schedule, { signal });
   document.addEventListener("visibilitychange", measure, { signal });

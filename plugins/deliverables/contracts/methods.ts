@@ -14,7 +14,6 @@ export const METHODS = Object.freeze({
   upload: "flame.deliverables/upload.v1",
   uploads: "flame.deliverables/uploads.v1",
   append: "flame.deliverables/append.v1",
-  discard: "flame.deliverables/discard.v1",
   import: "flame.deliverables/import.v1",
   render: "flame.deliverables/render.v1",
   recalculate: "flame.deliverables/recalculate.v1",

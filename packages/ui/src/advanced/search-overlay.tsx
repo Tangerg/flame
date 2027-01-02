@@ -3,8 +3,7 @@ import {
   type ReactElement,
   type ReactNode,
   type RefObject,
-  use,
-  useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -15,28 +14,22 @@ import { Search } from "@flame/icons/react";
 import { Icon } from "../basic/font-scale";
 import { Autocomplete } from "../basic/autocomplete";
 import { Modal } from "../basic/modal";
+import { noticeMark } from "../basic/notice.stylex";
 import { optionItem } from "../basic/option-item.styles";
 import { ScrollShadow } from "../basic/scroll-shadow";
 import { controlStyles } from "../control.styles";
 import { NoticeFocus } from "../notice-focus";
-import {
-  color,
-  fontSize,
-  layout,
-  radius,
-  space,
-  type,
-  weight,
-} from "../tokens.stylex";
+import { color, fontSize, layout, space, type, weight } from "../tokens.stylex";
+import { ownsPopupFocus } from "./choice-focus";
 
 const styles = stylex.create({
   place: { paddingBlockStart: space.s24 },
-  panel: { padding: 0, borderRadius: radius.floatingPanel },
+  panel: { padding: 0 },
   queryRow: {
     display: "flex",
     alignItems: "center",
     gap: space.s2_5,
-    paddingInline: `calc(${layout.menuInset} + ${space.s2})`,
+    paddingInline: layout.menuTextStart,
     paddingBlock: space.s2_5,
     color: color.muted,
     flexShrink: 0,
@@ -65,13 +58,21 @@ const styles = stylex.create({
     justifyContent: "flex-end",
     padding: layout.menuInset,
   },
+  remarks: {
+    display: "grid",
+    gap: space.s0_5,
+    paddingInline: space.s2,
+    // The live region stays to be heard, and takes room only when it speaks.
+    paddingBlockEnd: { default: 0, ":has(> :not(:empty))": space.s2 },
+    color: color.muted,
+  },
   // Apart from the fill of the first result.
   notices: {
     display: "grid",
     gap: space.s1,
     paddingBlockEnd: {
       default: 0,
-      ":has(> [data-slot='notice'])": space.s1,
+      [`:has(> ${noticeMark.box})`]: space.s1,
     },
   },
   // Its name is closer to its own rows than to the group before.
@@ -111,7 +112,10 @@ interface SearchOverlayProps {
     onChange: (value: string) => void;
     ref?: RefObject<HTMLInputElement | null>;
   };
-  descriptionId?: string;
+  /** What to know about the search itself. It also describes the query. */
+  description?: string;
+  /** How far the search has come or what it missed, which is announced. */
+  status?: string;
   empty: ReactNode;
   feedback?: ReactElement | null;
   notice?: ReactNode;
@@ -119,15 +123,12 @@ interface SearchOverlayProps {
 }
 
 interface Opening {
-  readonly completion: symbol;
   readonly origin: HTMLElement | null;
   readonly restore: (() => void) | null;
 }
 
-interface Delivery {
-  readonly completion: symbol;
-  deliver: (() => void) | undefined;
-}
+/** The chosen option, which leaves the focus to what it runs. */
+type Handoff = { run?: SearchOption["onSelect"] };
 
 function captureOpening(
   captureFocusReturn: SearchOverlayProps["captureFocusReturn"],
@@ -135,7 +136,6 @@ function captureOpening(
   const active = document.activeElement;
   const origin = active instanceof HTMLElement ? active : null;
   return {
-    completion: Symbol(),
     origin,
     restore: origin ? (captureFocusReturn?.(origin) ?? null) : null,
   };
@@ -149,7 +149,8 @@ export function SearchOverlay({
   placeholder,
   options,
   query,
-  descriptionId,
+  description,
+  status,
   empty,
   feedback,
   notice,
@@ -160,67 +161,45 @@ export function SearchOverlay({
   const [opening, setOpening] = useState(() =>
     open ? captureOpening(captureFocusReturn) : null,
   );
-  const pending = useRef<Delivery | null>(null);
+  const handoff = useRef<Handoff | null>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const ownQuery = useRef<HTMLInputElement>(null);
   const queryRef = query?.ref ?? ownQuery;
   const returnToQuery = { previous: queryRef, body: popupRef };
-  const [completion, setCompletion] = useState<symbol | null>(null);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) setOpening(captureOpening(captureFocusReturn));
   }
 
   useLayoutEffect(() => {
-    if (open) pending.current = null;
+    if (open) handoff.current = null;
   }, [open]);
 
-  useEffect(() => {
-    const delivery = pending.current;
+  function leave({ origin, restore }: Opening) {
+    const run = handoff.current?.run;
     if (
-      !delivery?.deliver ||
-      open ||
-      delivery.completion !== completion ||
-      completion !== opening?.completion
+      (run || restore) &&
+      ownsPopupFocus(origin, popupRef.current) &&
+      !isConcealed(origin)
     ) {
-      return;
+      if (restore) {
+        restore();
+      } else {
+        origin.focus({ preventScroll: true });
+      }
     }
-    const deliver = delivery.deliver;
-    // Keep the intent until reopening: Base UI may still settle its return focus.
-    delivery.deliver = undefined;
-    deliver();
-  }, [completion, open, opening]);
+    if (!run) return;
+    // The dialog can still ask where the focus goes after this.
+    handoff.current = {};
+    run(origin ?? undefined);
+  }
 
   return (
     <Modal
       open={open}
       onOpenChange={onOpenChange}
-      onOpenChangeComplete={(nextOpen) => {
-        if (nextOpen || open || !opening) return;
-        const { origin, restore } = opening;
-        if (!pending.current && origin && restore) {
-          const popup = popupRef.current;
-          pending.current = {
-            completion: opening.completion,
-            deliver: () => {
-              const doc = origin.ownerDocument;
-              const active = doc.activeElement;
-              if (
-                (active === doc.body ||
-                  active === origin ||
-                  popup?.contains(active)) &&
-                origin.isConnected &&
-                !isConcealed(origin)
-              ) {
-                restore();
-              }
-            },
-          };
-        }
-        // The next committed effect runs after the modal's isolation cleanup.
-        if (pending.current?.completion === opening.completion) {
-          setCompletion(opening.completion);
-        }
+      onOpenChangeComplete={(isOpen) => {
+        if (!isOpen && !open && opening) leave(opening);
       }}
     >
       <Modal.Backdrop>
@@ -236,16 +215,8 @@ export function SearchOverlay({
             }
           }}
           finalFocus={() => {
-            if (pending.current || opening?.restore) return false;
+            if (handoff.current) return false;
             const opener = opening?.origin;
-            const active = document.activeElement;
-            if (
-              active !== document.body &&
-              active !== opener &&
-              !popupRef.current?.contains(active)
-            ) {
-              return false;
-            }
             return availableFocusTarget(opener) ? opener : fallbackFocus();
           }}
           {...stylex.props(styles.place)}
@@ -259,36 +230,16 @@ export function SearchOverlay({
                 placeholder={placeholder}
                 options={options}
                 query={query}
-                descriptionId={descriptionId}
+                description={description}
+                status={status}
                 empty={empty}
                 feedback={feedback}
                 notice={notice}
                 footer={footer}
                 queryRef={queryRef}
                 onChoose={(option) => {
-                  if (!open || !opening || pending.current) return;
-                  const run = option.onSelect;
-                  const { origin: opener, restore } = opening;
-                  const popup = popupRef.current;
-                  pending.current = {
-                    completion: opening.completion,
-                    deliver: () => {
-                      const doc = popup?.ownerDocument ?? document;
-                      const active = doc.activeElement;
-                      if (
-                        (active === doc.body || popup?.contains(active)) &&
-                        opener?.isConnected &&
-                        !isConcealed(opener)
-                      ) {
-                        if (restore) {
-                          restore();
-                        } else {
-                          opener.focus({ preventScroll: true });
-                        }
-                      }
-                      run(opener ?? undefined);
-                    },
-                  };
+                  if (!open || handoff.current) return;
+                  handoff.current = { run: option.onSelect };
                   onOpenChange(false);
                 }}
               />
@@ -314,7 +265,8 @@ function SearchOverlayContent({
   placeholder,
   options,
   query: controlledQuery,
-  descriptionId,
+  description,
+  status,
   empty,
   feedback,
   notice,
@@ -325,6 +277,7 @@ function SearchOverlayContent({
   const [input, setInput] = useState("");
   const query = controlledQuery?.value ?? input;
   const viewportRef = useRef<HTMLDivElement>(null);
+  const descriptionId = useId();
   const results = feedback == null ? options(query) : [];
   const items =
     "groups" in results
@@ -335,9 +288,7 @@ function SearchOverlayContent({
       key={option.id}
       value={option}
       index={index}
-      className={(state) =>
-        stylex.props(optionItem(state), styles.option).className
-      }
+      look={(state) => stylex.props(optionItem(state), styles.option).className}
       onClick={() => onChoose(option)}
     >
       {option.children}
@@ -359,11 +310,15 @@ function SearchOverlayContent({
           viewport={viewportRef}
           placeholder={placeholder}
           aria-label={placeholder}
-          aria-describedby={descriptionId}
+          aria-describedby={description ? descriptionId : undefined}
           {...stylex.props(styles.input, controlStyles.ringless)}
         />
       </div>
       <ScrollShadow ref={viewportRef} size={24} {...stylex.props(styles.list)}>
+        <div {...stylex.props(styles.remarks, type.uiXs)}>
+          {description && <div id={descriptionId}>{description}</div>}
+          <div role="status">{status}</div>
+        </div>
         <div {...stylex.props(styles.notices)}>{notice}</div>
         <Autocomplete.List aria-label={label} hidden={feedback != null}>
           {(item: SearchGroup | SearchOption, index: number) =>

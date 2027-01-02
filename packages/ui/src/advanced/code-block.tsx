@@ -11,7 +11,6 @@ import {
   type Ref,
 } from "react";
 import { actionVisibility } from "../action-visibility";
-import { ARTIFACT_SURFACE } from "./artifact-surface";
 import { clipboardCode } from "../clipboard";
 import {
   setCodeWrap,
@@ -21,6 +20,7 @@ import {
 } from "../code-actions";
 import { CopyButton } from "../basic/copy-button";
 import { copyReaderSelection, selectAllInReader } from "../reader-selection";
+import { onResize } from "../resize";
 import { trackHorizontalScroll } from "../basic/scroll-region";
 import { ScrollFrame } from "../basic/scroll-frame";
 import { useSharedRef } from "../shared-ref";
@@ -32,11 +32,14 @@ import {
 } from "./source-renderers";
 import {
   color,
+  edge,
   font,
   layout,
   leading,
   radius,
+  room,
   space,
+  surface,
   type,
   weight,
 } from "../tokens.stylex";
@@ -51,12 +54,27 @@ const OPENS_FRAME = ":is([data-slot='code-frame'] > :first-child > *)";
 
 const styles = stylex.create({
   frame: {
+    [room.ground]: surface.card,
     position: "relative",
     display: "flex",
     flexDirection: "column",
     minWidth: 0,
     maxWidth: "100%",
     overflow: "hidden",
+    borderWidth: edge.control,
+    borderStyle: "solid",
+    borderColor: surface.border,
+    borderRadius: radius.lg,
+    backgroundColor: surface.card,
+  },
+  source: {
+    [room.ground]: room.sourceFill,
+    borderWidth: 0,
+    backgroundColor: room.sourceFill,
+  },
+  canvas: {
+    [room.ground]: surface.canvas,
+    backgroundColor: surface.canvas,
   },
   literalFrame: {
     minHeight: 0,
@@ -143,21 +161,21 @@ export function CodeFrame({
   children,
   actions,
   bounded = false,
+  plane = "card",
   className,
-  styles: extra,
   ...props
 }: Omit<ComponentPropsWithRef<"div">, "style"> & {
   /** Commands over its corner, shown on approach, for source without a caption. */
   actions?: ReactNode;
   /** Scrolls what does not fit the height that source may have here. */
   bounded?: boolean;
-  styles?: stylex.StyleXArray<stylex.StyleXStyles | null | false>;
+  /** `source` has no edge, and `canvas` stands out from the card around it. */
+  plane?: "card" | "source" | "canvas";
 }) {
   const styled = stylex.props(
-    ARTIFACT_SURFACE.face,
     styles.frame,
+    plane !== "card" && styles[plane],
     bounded && [vocab.sourceHeight, styles.literalFrame, type.code],
-    extra,
   );
   return (
     <div
@@ -289,13 +307,34 @@ export function CodeCaption({
   );
 }
 
+/** Keeps the last line in view until the reader scrolls away from it. */
+function followEnd(viewport: HTMLElement, source: HTMLElement): () => void {
+  let pinned = true;
+  const follow = () => {
+    if (pinned) viewport.scrollTop = viewport.scrollHeight;
+  };
+  const notice = () => {
+    const below =
+      viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop;
+    pinned = below <= 1;
+  };
+  const stop = onResize([source], () => follow);
+  viewport.addEventListener("scroll", notice, { passive: true });
+  return () => {
+    stop();
+    viewport.removeEventListener("scroll", notice);
+    // The last line comes in with the end.
+    follow();
+  };
+}
+
 export function CodeBody({
   children,
   label,
   language = "text",
   firstLine,
   arriving,
-  styles: extra,
+  followsEnd = false,
   ref,
 }: {
   children: string;
@@ -305,7 +344,11 @@ export function CodeBody({
   firstLine?: number;
   /** The end of source that is still being written. */
   arriving?: ArrivingCode;
-  styles?: stylex.StyleXArray<stylex.StyleXStyles | null | false>;
+  /**
+   * Keeps the last line in view while more comes in, until the reader scrolls
+   * away from it.
+   */
+  followsEnd?: boolean;
   ref?: Ref<HTMLDivElement>;
 }) {
   const wrapped = useCodeWrap();
@@ -316,6 +359,9 @@ export function CodeBody({
     if (wrapped || !body) return;
     return trackHorizontalScroll(body);
   }, [wrapped]);
+  useLayoutEffect(() => {
+    if (followsEnd) return followEnd(viewport.current!, source.current!);
+  }, [followsEnd]);
   return (
     <ScrollFrame
       ref={useSharedRef(viewport, ref)}
@@ -324,7 +370,6 @@ export function CodeBody({
       focusMode="always"
       data-slot="code-body"
       data-focus-inset=""
-      data-wrap={wrapped}
       onKeyDown={(event) => selectAllInReader(event, source.current!)}
       onCopy={(event) => {
         const copied = copyReaderSelection(event, children, source.current!);
@@ -340,7 +385,6 @@ export function CodeBody({
         firstLine !== undefined && styles.numbered,
         type.code,
         wrapped && literalSourceStyles.wrapped,
-        extra,
       )}
     >
       <CodeLines
@@ -380,8 +424,8 @@ export function CodeBlock({
   return (
     <CodeFrame
       bounded
+      plane="source"
       actions={!name && <CodeActions code={children} labels={labels} />}
-      styles={ARTIFACT_SURFACE.source}
     >
       {name && <CodeCaption language={name} code={children} labels={labels} />}
       <CodeBody ref={sourceBodyRef} label={label} language={language || "text"}>

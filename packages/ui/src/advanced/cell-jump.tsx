@@ -43,16 +43,18 @@ export function CellJump({
         setEntry(open ? address : undefined);
       }}
     >
-      <Tooltip.Button
-        aria-label={labels.open}
-        variant="ghost"
-        size="sm"
-        {...stylex.props(styles.trigger)}
-      >
-        <bdi dir="ltr" {...stylex.props(styles.address)}>
-          {address}
-        </bdi>
-      </Tooltip.Button>
+      <Popover.Trigger>
+        <Tooltip.Button
+          aria-label={labels.open}
+          variant="ghost"
+          size="sm"
+          {...stylex.props(styles.trigger)}
+        >
+          <bdi dir="ltr" {...stylex.props(styles.address)}>
+            {address}
+          </bdi>
+        </Tooltip.Button>
+      </Popover.Trigger>
       <Popover.Content
         aria-label={labels.field}
         placement="bottom start"

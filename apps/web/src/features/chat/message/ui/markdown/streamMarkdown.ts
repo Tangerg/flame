@@ -51,7 +51,7 @@ export function tableColumnCount(row: string) {
 }
 
 /** A fence that a plugin draws. */
-export interface RenderFence {
+interface RenderFence {
   /** Stays the same while the fence is written. */
   identity: object;
   language: string;

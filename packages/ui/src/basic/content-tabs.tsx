@@ -7,7 +7,7 @@ import { color, motion, space, type } from "../tokens.stylex";
 import { Icon } from "./font-scale";
 import { ScrollShadow } from "./scroll-shadow";
 import { segmentStyles } from "./segment.styles";
-import { Tabs, type TabsListProps } from "./tabs";
+import { Tabs } from "./tabs";
 
 const fade = 40;
 const timeline = "--content-tabs";
@@ -85,39 +85,6 @@ export interface ContentTabsProps<Value extends string | number> {
   style?: CSSProperties;
 }
 
-const skipWaiting: TabsListProps["onKeyDown"] = (event) => {
-  const { key, currentTarget, target } = event;
-  if (
-    event.defaultPrevented ||
-    event.shiftKey ||
-    event.ctrlKey ||
-    event.altKey ||
-    event.metaKey ||
-    !(target instanceof HTMLButtonElement) ||
-    !["ArrowLeft", "ArrowRight", "Home", "End"].includes(key)
-  ) {
-    return;
-  }
-  const tabs = Array.from(
-    currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
-  );
-  const rtl = getComputedStyle(currentTarget).direction === "rtl";
-  const step =
-    key === "End" || key === (rtl ? "ArrowRight" : "ArrowLeft") ? -1 : 1;
-  let index =
-    key === "Home" ? -1 : key === "End" ? tabs.length : tabs.indexOf(target);
-  for (let i = 0; i < tabs.length; i++) {
-    index = (index + step + tabs.length) % tabs.length;
-    const tab = tabs[index]!;
-    if (tab.matches(':disabled,[aria-disabled="true"]')) continue;
-    if (i === 0) return;
-    event.preventDefault();
-    event.preventBaseUIHandler();
-    tab.focus();
-    return;
-  }
-};
-
 /** Views of one content, of which one shows at a time. */
 export function ContentTabs<Value extends string | number>({
   label,
@@ -164,13 +131,7 @@ export function ContentTabs<Value extends string | number>({
           size={fade}
           {...stylex.props(styles.scroller)}
         >
-          <Tabs.List
-            aria-label={label}
-            onKeyDown={
-              items.some((item) => item.disabled) ? skipWaiting : undefined
-            }
-            {...stylex.props(styles.list)}
-          >
+          <Tabs.List aria-label={label} {...stylex.props(styles.list)}>
             {items.map((item) => (
               <Tabs.Tab
                 key={item.value}

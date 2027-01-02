@@ -2,16 +2,18 @@ import { Drawer as BaseDrawer } from "@base-ui/react/drawer";
 import * as stylex from "@stylexjs/stylex";
 import { useRef, type ReactElement, type ReactNode } from "react";
 import { ContentVisibility } from "../content-visibility";
+import { ownsFocus } from "../focus";
 import { isImeKey } from "../keyboard";
+import { overlayMark } from "../overlays";
 import { OVERLAY_SURFACE } from "../control-surface";
 import { OverlayContent } from "../surface-context";
-import { radius } from "../tokens.stylex";
+import { layer, radius } from "../tokens.stylex";
 
 const styles = stylex.create({
   layer: {
     "@layer components": {
       position: "relative",
-      zIndex: "var(--layer-drawer)",
+      zIndex: layer.drawer,
     },
   },
   screen: { "@layer components": { position: "fixed", inset: 0 } },
@@ -92,17 +94,13 @@ export function Drawer({
         <BaseDrawer.Viewport {...stylex.props(styles.screen, styles.viewport)}>
           <BaseDrawer.Popup
             ref={popup}
+            {...overlayMark("dialog")}
             {...stylex.props(OVERLAY_SURFACE.face, styles.panel)}
             aria-label={label}
             initialFocus={close}
             finalFocus={() => {
-              const control = opener.current;
-              if (!control) return false;
-              const doc = control.ownerDocument;
-              const active = doc.activeElement;
-              return active === doc.body || popup.current?.contains(active)
-                ? control
-                : false;
+              const isOwn = popup.current && ownsFocus(popup.current);
+              return (isOwn && opener.current) ?? false;
             }}
           >
             <BaseDrawer.Close ref={close} render={closeButton} />

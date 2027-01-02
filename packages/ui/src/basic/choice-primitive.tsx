@@ -3,7 +3,7 @@ import { CheckboxGroup } from "@base-ui/react/checkbox-group";
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import type { BaseUIEvent } from "@base-ui/react/types";
-import type { KeyboardEvent, Ref } from "react";
+import type { ComponentPropsWithRef, KeyboardEvent } from "react";
 import { ButtonPrimitive } from "./button-primitive";
 import { FieldOption } from "./field";
 import { isSubmitKey } from "./form-attempt";
@@ -13,13 +13,17 @@ function ownName(props: { "aria-label"?: string }) {
   return props["aria-label"] ? { "aria-labelledby": undefined } : undefined;
 }
 
-export type RadioGroupPrimitiveProps<Value> = Omit<
-  RadioGroup.Props<Value | null>,
-  "defaultValue" | "onValueChange" | "value"
-> & {
+interface GroupProps extends Omit<
+  ComponentPropsWithRef<"div">,
+  "defaultValue"
+> {
+  disabled?: boolean;
+}
+
+export interface RadioGroupPrimitiveProps<Value> extends GroupProps {
   value: Value | null;
   onValueChange?(value: Value): void;
-};
+}
 
 /** Choices of which one is taken. */
 export function RadioGroupPrimitive<Value>({
@@ -37,20 +41,31 @@ export function RadioGroupPrimitive<Value>({
   );
 }
 
-/** Choices of which any number is taken. */
-export function CheckboxGroupPrimitive(props: CheckboxGroup.Props) {
-  return <CheckboxGroup {...ownName(props)} {...props} />;
+export interface CheckboxGroupPrimitiveProps extends GroupProps {
+  value: string[];
+  onValueChange?(value: string[]): void;
 }
 
-type OptionProps<Props> = Omit<
-  Props,
-  "nativeButton" | "onKeyDown" | "ref" | "render"
-> & {
-  ref?: Ref<HTMLButtonElement>;
-  autoFocus?: boolean;
-};
+/** Choices of which any number is taken. */
+export function CheckboxGroupPrimitive({
+  onValueChange,
+  ...props
+}: CheckboxGroupPrimitiveProps) {
+  return (
+    <CheckboxGroup
+      {...ownName(props)}
+      {...props}
+      onValueChange={(next) => onValueChange?.(next)}
+    />
+  );
+}
 
-export type RadioPrimitiveProps<Value> = OptionProps<Radio.Root.Props<Value>>;
+interface ChoiceProps<Value> extends Omit<
+  ComponentPropsWithRef<"button">,
+  "onKeyDown" | "value"
+> {
+  value: Value;
+}
 
 // Base UI keeps Enter to itself, which would also hold back the key that submits a form.
 function leaveSubmitKey(event: BaseUIEvent<KeyboardEvent>) {
@@ -61,17 +76,18 @@ function leaveSubmitKey(event: BaseUIEvent<KeyboardEvent>) {
 
 /** One choice of a `RadioGroupPrimitive`: a button in the caller's look. */
 export function RadioPrimitive<Value>({
-  ref,
-  autoFocus,
-  ...props
-}: RadioPrimitiveProps<Value>) {
+  value,
+  disabled,
+  ...button
+}: ChoiceProps<Value>) {
   return (
     <FieldOption>
       <Radio.Root
-        {...props}
+        value={value}
+        disabled={disabled}
         onKeyDown={leaveSubmitKey}
         nativeButton
-        render={<ButtonPrimitive ref={ref} autoFocus={autoFocus} />}
+        render={<ButtonPrimitive {...button} />}
       />
     </FieldOption>
   );
@@ -79,16 +95,17 @@ export function RadioPrimitive<Value>({
 
 /** One choice of a `CheckboxGroupPrimitive`: a button in the caller's look. */
 export function CheckboxPrimitive({
-  ref,
-  autoFocus,
-  ...props
-}: OptionProps<Checkbox.Root.Props>) {
+  value,
+  disabled,
+  ...button
+}: ChoiceProps<string>) {
   return (
     <FieldOption>
       <Checkbox.Root
-        {...props}
+        value={value}
+        disabled={disabled}
         nativeButton
-        render={<ButtonPrimitive ref={ref} autoFocus={autoFocus} />}
+        render={<ButtonPrimitive {...button} />}
       />
     </FieldOption>
   );

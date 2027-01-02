@@ -9,7 +9,7 @@ import {
 import type { ToolCall } from "@/features/agent/public/sessionView";
 import { useLocale } from "@/lib/i18n/index";
 import type { LiveText } from "@/lib/liveText";
-import { useContentVisible } from "@/ui/index";
+import { useContentVisible } from "@flame/ui";
 
 function useLinesSoFar(output: LiveText | undefined): readonly TerminalLine[] | undefined {
   const visible = useContentVisible();

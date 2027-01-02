@@ -20,7 +20,7 @@ import { useScheme } from "@/lib/appearance";
 import { copyDiffSelection, selectedDiffRange } from "./diffSelection";
 import { CODE_RENDERING, DIFF_APPEARANCE } from "./pierreAppearance";
 import { diffColumns, indexedLine, indexedLines, rowIndexPair } from "./pierreMarkup";
-import { radius, room } from "@flame/ui/tokens.stylex";
+import { edge, radius, room } from "@flame/ui/tokens.stylex";
 
 const styles = stylex.create({
   frame: {
@@ -38,8 +38,8 @@ const styles = stylex.create({
         inset: 0,
         zIndex: 5,
         borderRadius: radius.xs,
-        outline: "var(--focus-ring)",
-        outlineOffset: "var(--focus-inset-offset)",
+        outline: edge.focusRing,
+        outlineOffset: edge.focusRingInside,
         pointerEvents: "none",
       },
     },
@@ -228,7 +228,7 @@ export function PierreDiff({
     <div {...stylex.props(styles.frame)}>
       <ScrollRegion
         label={label}
-        styles={styles.reader}
+        {...stylex.props(styles.reader)}
         onKeyDown={(event) => {
           if (!visible) return;
           const presented = root.current;
