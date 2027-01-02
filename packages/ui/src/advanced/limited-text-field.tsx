@@ -38,7 +38,9 @@ export type LimitedTextFieldProps = {
   | { rows: number; ref?: Ref<HTMLTextAreaElement> }
 );
 
-/** Shows the count while editing and announces when no more text fits. */
+const CROWDED = 0.8;
+
+/** Shows the count while room runs out and announces when no more text fits. */
 export function LimitedTextField({
   label,
   hint,
@@ -56,6 +58,7 @@ export function LimitedTextField({
   const length =
     rows === undefined ? value.length : value.replace(/\r\n/g, "\n").length;
   const full = length >= maxLength;
+  const crowded = length >= maxLength * CROWDED;
   const props = {
     value,
     maxLength,
@@ -71,13 +74,15 @@ export function LimitedTextField({
       error={error}
       detail={
         <>
-          <span
-            aria-hidden
-            dir="ltr"
-            {...stylex.props(styles.count, type.uiXs, !full && styles.quiet)}
-          >
-            {length} / {maxLength}
-          </span>
+          {crowded && (
+            <span
+              aria-hidden
+              dir="ltr"
+              {...stylex.props(styles.count, type.uiXs, !full && styles.quiet)}
+            >
+              {length} / {maxLength}
+            </span>
+          )}
           <Field.Description>
             <span role="status" className="sr-only">
               {full && limitLabel}

@@ -288,8 +288,8 @@ const components: readonly Omit<ComponentStory, "kind">[] = [
     id: "limited-text-field",
     title: { en: "LimitedTextField", "zh-CN": "限长输入" },
     summary: {
-      en: "Text with a limit, and how much of it is used.",
-      "zh-CN": "有长度上限的文字，旁边写明已用多少。",
+      en: "Text with a limit, which shows the count once room runs out.",
+      "zh-CN": "有长度上限的文字，快写满时在旁边写明已用多少。",
     },
     group: groups.controls,
     source: "packages/ui/src/advanced/limited-text-field.tsx",

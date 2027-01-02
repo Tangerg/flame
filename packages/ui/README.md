@@ -141,11 +141,11 @@ the shortest suffix that tells it apart from the rest. Typing and choosing
 keep the original spelling. The caller decides whether a path is valid.
 
 Use `LimitedTextField` when the input already has a native `maxLength`.
-Supply `rows` for a textarea. While editing, the count sits opposite the
-label. It remains visible at the limit and `limitLabel` announces that
-boundary. The count follows the browser's UTF-16 length, including normalized
-textarea line breaks. Keep byte, word and grapheme limits in their own
-validation. The field never truncates a supplied value.
+Supply `rows` for a textarea. Once most of the limit is used, the count sits
+opposite the label while editing. It remains visible at the limit and
+`limitLabel` announces that boundary. The count follows the browser's UTF-16
+length, including normalized textarea line breaks. Keep byte, word and grapheme
+limits in their own validation. The field never truncates a supplied value.
 
 Use `LiteralField` for a single technical value. Set `inputMode="url"` to
 request the URL keyboard. The field passes the text through as entered,
