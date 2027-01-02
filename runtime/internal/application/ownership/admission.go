@@ -12,7 +12,7 @@ import (
 type Gate struct {
 	mu                sync.Mutex
 	claims            map[identity.SessionID]*sessionClaim
-	treeMutations     map[string]treeMutationKind
+	treeMutations     map[string]*treeMutation
 	workspaceBindings map[*workspaceBinding]struct{}
 	changed           chan struct{}
 	// recoveryDeferred holds Sessions recovery skipped because another owner
@@ -52,7 +52,7 @@ func NewGate(cfg GateConfig) (*Gate, error) {
 		settleRetirement:  cfg.SettleRetirement,
 		rollbackPending:   cfg.WorkspaceRollbackPending,
 		claims:            make(map[identity.SessionID]*sessionClaim),
-		treeMutations:     make(map[string]treeMutationKind),
+		treeMutations:     make(map[string]*treeMutation),
 		workspaceBindings: make(map[*workspaceBinding]struct{}),
 		changed:           make(chan struct{}),
 		recoveryDeferred:  make(map[identity.SessionID]struct{}),
@@ -118,6 +118,11 @@ const (
 	treeEdit treeMutationKind = iota
 	treeRemoval
 )
+
+type treeMutation struct {
+	kind         treeMutationKind
+	wakeRecovery bool
+}
 
 type workspaceBinding struct {
 	cwd string
@@ -252,6 +257,16 @@ func (g *Gate) acquireSessionLocked(sessionID identity.SessionID, kind sessionCl
 }
 
 func (g *Gate) AcquireRun(ctx context.Context, sessionID identity.SessionID, cwd string) (RunAdmission, bool, error) {
+	return g.acquireRun(ctx, sessionID, cwd, false)
+}
+
+// AcquireRecoveryRun arranges another pass on release if the Session or
+// working tree is busy. The reservation and the wakeup share the same lock.
+func (g *Gate) AcquireRecoveryRun(ctx context.Context, sessionID identity.SessionID, cwd string) (RunAdmission, bool, error) {
+	return g.acquireRun(ctx, sessionID, cwd, true)
+}
+
+func (g *Gate) acquireRun(ctx context.Context, sessionID identity.SessionID, cwd string, retryOnRelease bool) (RunAdmission, bool, error) {
 	if sessionID.IsZero() {
 		return RunAdmission{}, false, errors.New("ownership: session identity is required")
 	}
@@ -265,12 +280,18 @@ func (g *Gate) AcquireRun(ctx context.Context, sessionID identity.SessionID, cwd
 			return RunAdmission{}, false, err
 		}
 	}
-	if err := g.lockForegroundSession(ctx, sessionID); err != nil {
+	if retryOnRelease {
+		g.mu.Lock()
+	} else if err := g.lockForegroundSession(ctx, sessionID); err != nil {
 		return RunAdmission{}, false, err
 	}
-	admission, ok, err := g.acquireRunLocked(sessionID, cwd)
+	ready, err := g.runStartableLocked(sessionID, cwd, retryOnRelease)
+	var admission RunAdmission
+	if ready {
+		admission.claim = g.claimLocked(sessionID, runOpening, cwd)
+	}
 	g.mu.Unlock()
-	if err != nil || !ok {
+	if !ready {
 		return RunAdmission{}, false, err
 	}
 	if err := errors.Join(g.settleRetirement(ctx, sessionID), frame.ContextError(ctx)); err != nil {
@@ -280,13 +301,6 @@ func (g *Gate) AcquireRun(ctx context.Context, sessionID identity.SessionID, cwd
 	return admission, true, nil
 }
 
-func (g *Gate) acquireRunLocked(sessionID identity.SessionID, cwd string) (RunAdmission, bool, error) {
-	if ready, err := g.runStartableLocked(sessionID, cwd); err != nil || !ready {
-		return RunAdmission{}, false, err
-	}
-	return RunAdmission{claim: g.claimLocked(sessionID, runOpening, cwd)}, true, nil
-}
-
 func (g *Gate) AcquireWorkspaceBinding(cwd string) (release func(), ok bool, err error) {
 	cwd, err = g.resolveTree(cwd)
 	if err != nil {
@@ -294,8 +308,8 @@ func (g *Gate) AcquireWorkspaceBinding(cwd string) (release func(), ok bool, err
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	for tree, kind := range g.treeMutations {
-		if kind != treeRemoval {
+	for tree, mutation := range g.treeMutations {
+		if mutation.kind != treeRemoval {
 			continue
 		}
 		if overlaps, err := g.treesOverlap(tree, cwd); err != nil || overlaps {
@@ -329,7 +343,7 @@ func (g *Gate) acquireTreeMutation(cwd string, kind treeMutationKind) (release f
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if busy, err := g.treeMutationLocked(cwd); err != nil || busy {
+	if mutation, err := g.treeMutationLocked(cwd); err != nil || mutation != nil {
 		return nil, false, err
 	}
 	if busy, err := g.treeReservedLocked(cwd); err != nil || busy {
@@ -342,11 +356,15 @@ func (g *Gate) acquireTreeMutation(cwd string, kind treeMutationKind) (release f
 			}
 		}
 	}
-	g.treeMutations[cwd] = kind
+	mutation := &treeMutation{kind: kind}
+	g.treeMutations[cwd] = mutation
 	return sync.OnceFunc(func() {
 		g.mu.Lock()
 		defer g.mu.Unlock()
 		delete(g.treeMutations, cwd)
+		if mutation.wakeRecovery {
+			g.ReportUnsettled()
+		}
 		g.notifyLocked()
 	}), true, nil
 }
@@ -368,15 +386,24 @@ func (g *Gate) RunStartable(sessionID identity.SessionID, cwd string) (bool, err
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	return g.runStartableLocked(sessionID, cwd)
+	return g.runStartableLocked(sessionID, cwd, false)
 }
 
-func (g *Gate) runStartableLocked(sessionID identity.SessionID, cwd string) (bool, error) {
+func (g *Gate) runStartableLocked(sessionID identity.SessionID, cwd string, retryOnRelease bool) (bool, error) {
 	if g.claims[sessionID] != nil {
+		if retryOnRelease {
+			g.recoveryDeferred[sessionID] = struct{}{}
+		}
 		return false, nil
 	}
-	busy, err := g.treeMutationLocked(cwd)
-	return !busy && err == nil, err
+	mutation, err := g.treeMutationLocked(cwd)
+	if err != nil {
+		return false, err
+	}
+	if mutation != nil && retryOnRelease {
+		mutation.wakeRecovery = true
+	}
+	return mutation == nil, nil
 }
 
 // Successful return transfers the locked Gate to the foreground admission. The
@@ -402,16 +429,15 @@ func (g *Gate) lockForegroundSession(ctx context.Context, sessionID identity.Ses
 	}
 }
 
-func (g *Gate) treeMutationLocked(cwd string) (bool, error) {
-	if cwd == "" {
-		return false, nil
-	}
-	for tree := range g.treeMutations {
-		if overlaps, err := g.treesOverlap(tree, cwd); err != nil || overlaps {
-			return overlaps, err
+func (g *Gate) treeMutationLocked(cwd string) (*treeMutation, error) {
+	if cwd != "" {
+		for tree, mutation := range g.treeMutations {
+			if overlaps, err := g.treesOverlap(tree, cwd); err != nil || overlaps {
+				return mutation, err
+			}
 		}
 	}
-	return false, nil
+	return nil, nil
 }
 
 func (g *Gate) treeReservedLocked(cwd string) (bool, error) {

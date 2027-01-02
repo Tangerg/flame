@@ -37,7 +37,7 @@ func (c *Cancellations) reviveAcceptedSubtreeCancellation(ctx context.Context, r
 	if err != nil {
 		return err
 	}
-	admission, acquired, err := c.admission.AcquireRun(ctx, sess.ID(), sess.Workspace().Path())
+	admission, acquired, err := c.admission.AcquireRecoveryRun(ctx, sess.ID(), sess.Workspace().Path())
 	if err != nil {
 		return err
 	}

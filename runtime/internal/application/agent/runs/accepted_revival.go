@@ -40,7 +40,7 @@ func (c *Coordinator) reviveAcceptedContinuation(ctx context.Context, candidate 
 	if err != nil {
 		return err
 	}
-	admission, acquired, err := c.admission.AcquireRun(ctx, candidate.SessionID, sess.Workspace().Path())
+	admission, acquired, err := c.admission.AcquireRecoveryRun(ctx, candidate.SessionID, sess.Workspace().Path())
 	if err != nil {
 		return err
 	}

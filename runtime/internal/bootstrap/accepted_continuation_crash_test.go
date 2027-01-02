@@ -215,6 +215,52 @@ func TestAcceptedContinuationSurvivesAbruptRestart(t *testing.T) {
 	}
 }
 
+func TestAcceptedRunContinuesWhenTheWorkspaceBecomesFree(t *testing.T) {
+	home, stores := acceptedCrashStores(t, crashAtAcceptance)
+	accepted := onlyAcceptedContinuation(t, stores)
+	cfg := protocolRuntimeConfig(t, stores, acceptedCrashModel(t, home))
+	cfg.approvalMode = approval.ModeSafe
+	host := assembleTestRuntime(t, cfg)
+	t.Cleanup(func() {
+		if err := host.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	release, acquired, err := host.application.admissions.AcquireWorkingTreeMutation(home)
+	if err != nil || !acquired {
+		t.Fatalf("reserve working tree: %t, %v", acquired, err)
+	}
+	defer release()
+	startTestRuntime(t, host)
+	host.startWorkers()
+
+	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
+	defer cancel()
+	id := accepted.RootRunID().String()
+	client := connectRuntimeHTTP(t, host, 0)
+	target := protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: accepted.SessionID.String()}, Previews: new(false)}
+	current, changes, err := client.WatchSession(ctx, target)
+	if err != nil || current.Info.ActiveRootID != id || current.Info.Activity != protocol.SessionStatusRecovering {
+		t.Fatalf("while the tree is in use: %+v, %v", current, err)
+	}
+	if _, err := os.Stat(filepath.Join(home, "effect.txt")); !os.IsNotExist(err) {
+		t.Fatalf("effect reached a reserved tree: %v", err)
+	}
+	release()
+	for event, err := range changes {
+		if err != nil || event.Reset != nil {
+			t.Fatalf("observe release: %+v, %v", event, err)
+		}
+		if event.Change != nil && event.Change.Info.LastRootID() == id {
+			if root := event.Change.Info.LastRoot; root.Outcome.Kind != runoutcome.Completed {
+				t.Fatalf("after release: %+v", root)
+			}
+			return
+		}
+	}
+	t.Fatalf("the released tree did not resume: %v", context.Cause(ctx))
+}
+
 func TestAcceptedContinuationDoesNotRepeatAnUnacknowledgedTool(t *testing.T) {
 	home, stores := acceptedCrashStores(t, crashAtToolSettlement)
 	correctClockDuringInvocation(t, home)

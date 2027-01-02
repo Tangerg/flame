@@ -234,7 +234,10 @@ one claim on a Session through opening, execution and settlement. A root
 completion or pause can become visible while the Segment still holds its
 workspace. Foreground commands arriving during settlement wait for that
 claim to be released or their context to end. A competing active Run still
-reports a conflict. Clients observe committed state through `sessions.watch`.
+reports a conflict. When another owner prevents the recovery of an
+accepted answer or child cancellation, the gate schedules a new pass
+on release of that Session or overlapping working tree.
+Clients observe committed state through `sessions.watch`.
 The public boundary exposes the Session history and Run. Segment identities
 stay within the execution lifecycle.
 
