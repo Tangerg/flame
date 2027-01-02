@@ -19,9 +19,15 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 )
 
+// Begin owns the encoded input until the committed Segment starts its executor.
+type StagedRoot struct {
+	Ref   ExecutorRef
+	Begin func(context.Context) error
+}
+
 type RootExecutionStarter interface {
-	StageRoot(ctx context.Context, start RootExecutionStart) (ExecutorRef, error)
-	BeginRoot(ctx context.Context, ref ExecutorRef) error
+	// StageRoot keeps the Run's settings and borrows the conversation during staging.
+	StageRoot(ctx context.Context, start RootExecutionStart, messages []chat.Message) (StagedRoot, error)
 }
 
 type ExecutionObserver interface {
@@ -40,10 +46,11 @@ type ConversationReader interface {
 	View(ctx context.Context, sessionID identity.SessionID) (conversation.View, error)
 }
 
-// Implementations return a self-contained snapshot; the executor never calls back
-// into this port while running or restoring.
 type WorkingContextComposer interface {
+	// ComposeWorkingContext takes ownership of the newly materialized user message.
+	// Execution and recovery use the composed snapshot without invoking this port again.
 	ComposeWorkingContext(ctx context.Context, input WorkingContextInput) (WorkingContext, error)
+	AuthorizeCompaction(ctx context.Context, sessionID identity.SessionID, workspace session.Workspace) error
 }
 
 type modelAdmitter interface {
@@ -194,7 +201,6 @@ type RootExecutionStart struct {
 	ModelSelection           flamemodel.Selection
 	Options                  *chat.Options
 	Instructions             string
-	Conversation             []chat.Message
 	InterruptTypes           []run.InterruptType
 	ChildRunAdmissionEnabled bool
 }

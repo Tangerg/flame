@@ -2,6 +2,7 @@ package compaction
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 
 	scoperun "github.com/Tangerg/scope/agent/run"
@@ -20,6 +21,11 @@ func ephemeralStart(offered, stored []chat.Message) (int, error) {
 		var current, saved chat.Message
 		current, offered = nextMessage(offered)
 		saved, stored = nextMessage(stored)
+		if reflect.DeepEqual(current, saved) {
+			continue
+		}
+		// Scope escapes HTML in raw provider JSON. Storage can spell the
+		// same value differently even when the messages agree.
 		a, err := scoperun.EncodePayload(current)
 		if err != nil {
 			return 0, fmt.Errorf("compaction: offered message %d: %w", index, err)

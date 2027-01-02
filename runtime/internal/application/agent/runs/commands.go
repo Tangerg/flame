@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -285,19 +284,19 @@ type StartResult struct {
 	Wait func(context.Context) (*run.Run, error)
 }
 
-func (r RootExecutionStart) Validate() error {
+func (r RootExecutionStart) Validate(messages []chat.Message) error {
 	if r.Instructions == "" {
 		return errors.New("runs: a run requires its instructions")
 	}
-	if len(r.Conversation) == 0 {
+	if len(messages) == 0 {
 		return ErrInputRequired
 	}
-	for index, message := range r.Conversation {
+	for index, message := range messages {
 		if err := message.Validate(); err != nil {
 			return fmt.Errorf("runs: conversation message[%d]: %w", index, err)
 		}
 	}
-	if r.Conversation[len(r.Conversation)-1].Role != chat.RoleUser {
+	if messages[len(messages)-1].Role != chat.RoleUser {
 		return errors.New("runs: a new run's conversation must end with its user message")
 	}
 	return r.validateTerms()
@@ -316,20 +315,6 @@ func (r RootExecutionStart) validateTerms() error {
 		return fmt.Errorf("runs: capabilities: %w", err)
 	}
 	return validateOptions(r.Options)
-}
-
-func (r RootExecutionStart) Clone() RootExecutionStart {
-	if r.Options != nil {
-		options := r.Options.Clone()
-		r.Options = &options
-	}
-	messages := r.Conversation
-	r.Conversation = make([]chat.Message, len(messages))
-	for index, message := range messages {
-		r.Conversation[index] = message.Clone()
-	}
-	r.InterruptTypes = slices.Clone(r.InterruptTypes)
-	return r
 }
 
 // SystemMessage precedes the conversation in every model call of the Run.

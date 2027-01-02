@@ -41,11 +41,11 @@ func TestRecoveryKeepsEachConversationWithItsRunTree(t *testing.T) {
 		if err := cfg.stores.Sessions.Insert(ctx, owner); err != nil {
 			t.Fatal(err)
 		}
-		if err := cfg.stores.Runs.Admit(ctx, run.Draft{
+		if err := cfg.stores.Runs.Admit(ctx, testsupport.Must(run.Admit(run.Draft{
 			RunID: tree.rootID, SessionID: tree.sessionID,
 			SegmentID:      testsupport.MustSegmentID("seg_" + tree.callID),
 			ModelSelection: owner.Defaults().Selection, CreatedAt: tree.opened,
-		}); err != nil {
+		}))); err != nil {
 			t.Fatal(err)
 		}
 		call := chat.ToolCall{ID: tree.callID, Name: "read", Arguments: `{"path":"notes.txt"}`}

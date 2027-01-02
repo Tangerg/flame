@@ -45,7 +45,7 @@ func (s *segmentPump) commitBoundary(events []EventCommit, write func(context.Co
 			continue
 		}
 		if delay == 0 {
-			slog.ErrorContext(ctx, "runs: boundary commit failed, retrying", telemetry.SessionID(s.spec.SessionID), telemetry.RunID(s.spec.RunID), telemetry.Error(err))
+			slog.ErrorContext(ctx, "runs: boundary commit failed, retrying", telemetry.SessionID(s.SessionID), telemetry.RunID(s.RunID), telemetry.Error(err))
 		}
 		delay = min(terminalCommitRetryMaximum, max(terminalCommitRetryBase, 2*delay))
 		select {

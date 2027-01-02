@@ -1,15 +1,12 @@
 package runs
 
 import (
-	"context"
-	"errors"
 	"fmt"
 	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	scoperun "github.com/Tangerg/scope/agent/run"
-	"github.com/Tangerg/scope/core/chat"
 )
 
 type executorRoute struct {
@@ -18,7 +15,6 @@ type executorRoute struct {
 	segmentID identity.SegmentID
 	lineage   run.Lineage
 	reducer   *reducer
-	resumed   *run.Replacement
 	boundary  *run.Run
 	settled   chan struct{}
 }
@@ -41,36 +37,7 @@ type executorRoutes struct {
 	byRunID  map[identity.RunID]*executorRoute
 }
 
-func (s *Segments) openingRoutes(ctx context.Context, spec segmentSpec) (*executorRoutes, error) {
-	switch opening := spec.Opening.(type) {
-	case rootOpening:
-		return spec.rootExecutorRoutes(opening)
-	case treeResumption:
-		return s.resumedExecutorRoutes(ctx, spec, opening.Continuation)
-	default:
-		return nil, fmt.Errorf("runs: unknown segment opening %T", spec.Opening)
-	}
-}
-
-func (spec segmentSpec) rootExecutorRoutes(opening rootOpening) (*executorRoutes, error) {
-	if opening.ModelOnlyInput && opening.GoalIncarnationID.IsZero() {
-		return nil, errors.New("runs: model-only opening input requires a goal root")
-	}
-	if (len(opening.Input) > 0 || opening.ConversationInput != nil) && (opening.ConversationInput == nil ||
-		opening.ConversationInput.Role != chat.RoleUser || opening.ConversationInput.Validate() != nil) {
-		return nil, errors.New("runs: fresh root requires its exact composed conversation input")
-	}
-	opened, err := run.Admit(opening.draft(spec))
-	if err != nil {
-		return nil, fmt.Errorf("runs: admit root: %w", err)
-	}
-	owner := ExecutionRoot{SessionID: spec.SessionID, RunID: spec.RunID}
-	routes := newExecutorRoutes(1)
-	routes.add(spec.newRoute(owner.MemberID(), opened))
-	return routes, nil
-}
-
-func (spec segmentSpec) newRoute(memberID scoperun.ProcessID, opened run.Run) *executorRoute {
+func (spec segmentScope) newRoute(memberID scoperun.ProcessID, opened run.Run) *executorRoute {
 	return &executorRoute{
 		memberID:  memberID,
 		runID:     opened.ID(),

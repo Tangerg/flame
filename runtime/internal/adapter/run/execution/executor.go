@@ -197,7 +197,7 @@ func (i *InteractionExecutor) Observe(
 
 // The accepted Run uses the staged session lifecycle rather than the request
 // context so a client disconnect cannot cancel durable execution.
-func (i *InteractionExecutor) BeginRoot(_ context.Context, ref runs.ExecutorRef) error {
+func (i *InteractionExecutor) beginRoot(ref runs.ExecutorRef, input scoperun.Payload) error {
 	session, err := i.session(ref)
 	if err != nil {
 		return err
@@ -208,7 +208,7 @@ func (i *InteractionExecutor) BeginRoot(_ context.Context, ref runs.ExecutorRef)
 	process, err := session.engine.Start(
 		runExecutionContext(session.lifetime.execution, session.start),
 		session.state.deployments.root,
-		scoperun.StartRequest[scoperun.Payload]{ID: session.start.Root().StartID(), Input: session.input},
+		scoperun.StartRequest[scoperun.Payload]{ID: session.start.Root().StartID(), Input: input},
 	)
 	if err != nil {
 		session.finish()

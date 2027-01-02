@@ -62,14 +62,10 @@ func (p waitingCancellationPlan) matchSubtree(prepared PreparedWaitingSubtreeCan
 }
 
 func (p waitingCancellationPlan) treeContinuation() (*treeContinuation, error) {
-	continuation := &treeContinuation{
+	return newTreeContinuation(treeContinuation{
 		rootRunID:     p.root.ID(),
 		continuations: p.survivingContinuations,
 		runs:          p.survivingRuns,
 		items:         p.items,
-	}
-	if err := continuation.validate(); err != nil {
-		return nil, fmt.Errorf("runs: waiting cancellation continuation: %w", err)
-	}
-	return continuation, nil
+	})
 }

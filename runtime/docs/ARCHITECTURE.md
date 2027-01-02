@@ -160,6 +160,21 @@ interval. After a clock correction the next transition follows the committed
 times in its own tree, including the start of any Tool being recovered.
 A restart begins measuring active work again only when execution resumes.
 
+Only the root can receive user input. Its [opening](../internal/application/agent/runs/opening_commit.go)
+commits the user's Item and the composed model message with the Run.
+A Goal may supply a message just for the model. A resume commits the user's
+Item with the answers and adds its message to the conversation at dispatch.
+Canceling a waiting child admits no user input.
+
+A [Run admission](../internal/domain/run/admission.go) supplies the same
+opened Run to its executor route and the store. The Goal revision guards
+that write only. A [tree resume](../internal/domain/run/resume.go) opens
+the waiting members together in continuation order. Its replacements
+supply the routes, the accepted segment identities and the database
+update. The store checks workspace availability once for that Session
+and compares every parked Run inside the transaction. After a restart,
+the committed segments supply the routes directly.
+
 The Segment pump routes each delta to an admitted, active member. Deltas
 alone append to the live streams. Only assistant text and Tool output can
 reach preview readers. Each execution fact stages at most one durable write.
@@ -254,9 +269,11 @@ the same open request and Item.
   the provider, model, options and source that will execute each operation.
 - **On request** the same compactor writes the summary between two messages.
   [Compact](../internal/application/agent/runs/compaction.go) opens a root Run
-  whose only work is that summary, under the admission of a start. The Item and
-  the end of the Run are one commit, so a stop or a failure leaves the
-  conversation as it was.
+  whose only work is that summary, under the admission of a start. The same
+  conversation view establishes eligibility, the transcript and the covered
+  prefix. Only the committed Run may send the transcript to the utility model.
+  The Item and the end of the Run are one commit, so a stop or a failure
+  leaves the conversation as it was.
   The [shares of a request](../internal/adapter/run/execution/session_context.go)
   are read from the last recorded request and the current model view. They inform
   people and never decide when to compact.

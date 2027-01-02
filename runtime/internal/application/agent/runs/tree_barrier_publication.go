@@ -22,7 +22,7 @@ type TreeBarrierCommit struct {
 }
 
 func (s *segmentPump) publishTreeBarrier(barrier TreeInterrupted) error {
-	routes := s.routes
+	routes := s.owner.routes
 	pub := &s.segments.publications
 	routes.mu.Lock()
 	defer routes.mu.Unlock()
@@ -33,21 +33,21 @@ func (s *segmentPump) publishTreeBarrier(barrier TreeInterrupted) error {
 	if err != nil {
 		return err
 	}
-	s.spec.admission.BeginSettlement()
+	s.admission.BeginSettlement()
 	if err := pub.barriers.CommitTreeBarrier(s.ownerCtx, commit); err != nil {
 		return fmt.Errorf("runs: commit tree interrupt barrier: %w", err)
 	}
 	for _, parked := range commit.Events {
 		routes.byRunID[parked.RunID].settle(parked.Run)
-		pub.previews.discard(s.spec.SessionID, parked.RunID)
-		pub.publishWaitingMoved(s.spec.SessionID, parked.RunID)
+		pub.previews.discard(s.SessionID, parked.RunID)
+		pub.publishWaitingMoved(s.SessionID, parked.RunID)
 	}
 	return nil
 }
 
 func (s *segmentPump) reduceTreeBarrier(barrier TreeInterrupted) (TreeBarrierCommit, error) {
-	routes := s.routes
-	if err := barrier.checkpoint.ValidateOwnership(routes.root.memberID, s.spec.SessionID); err != nil {
+	routes := s.owner.routes
+	if err := barrier.checkpoint.ValidateOwnership(routes.root.memberID, s.SessionID); err != nil {
 		return TreeBarrierCommit{}, fmt.Errorf("executor tree interrupt checkpoint ownership: %w", err)
 	}
 	interruptionsByMemberID, err := activeInterruptionsByMemberID(routes, barrier.interruptions)
@@ -62,7 +62,7 @@ func (s *segmentPump) reduceTreeBarrier(barrier TreeInterrupted) (TreeBarrierCom
 	commit := TreeBarrierCommit{
 		Checkpoint: barrier.checkpoint,
 		Pending: Pending{
-			ExecutorID:    s.spec.ExecutorID,
+			ExecutorID:    s.ExecutorID,
 			Continuations: make([]Continuation, 0, len(activeRoutes)),
 		},
 		Events: make(TreeBoundary, 0, len(activeRoutes)),
@@ -75,7 +75,7 @@ func (s *segmentPump) reduceTreeBarrier(barrier TreeInterrupted) (TreeBarrierCom
 		if err != nil {
 			return TreeBarrierCommit{}, fmt.Errorf("park run %q: %w", route.runID, err)
 		}
-		if err := parked.validateRoute(route, s.spec.SessionID); err != nil {
+		if err := parked.validateRoute(route, s.SessionID); err != nil {
 			return TreeBarrierCommit{}, err
 		}
 		if route == routes.root {

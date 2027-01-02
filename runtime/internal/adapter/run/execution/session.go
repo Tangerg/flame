@@ -24,7 +24,7 @@ type interactionSession struct {
 	toolResults    originalToolResults
 	ref            runs.ExecutorRef
 	rootID         scoperun.ProcessID
-	input          scoperun.Payload
+	openingIndex   int
 	engine         *scoperun.Runtime
 	latestChange   atomic.Pointer[treeChange]
 

@@ -222,12 +222,13 @@ func (o *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 	if err != nil {
 		return StartResult{}, fmt.Errorf("runs: compose working context: %w", err)
 	}
-	draft.Instructions, draft.Conversation = composed.Instructions, append(history.Messages(), composed.Message)
-	request := &chat.Request{Messages: append([]chat.Message{draft.SystemMessage()}, draft.Conversation...)}
+	draft.Instructions = composed.Instructions
+	messages := append(history.Messages(), composed.Message)
+	request := &chat.Request{Messages: append([]chat.Message{draft.SystemMessage()}, messages...)}
 	if draft.Options != nil {
-		request.Options = draft.Options.Clone()
+		request.Options = *draft.Options
 	}
-	selected, err := o.modelSelector.SelectModel(ctx, models.SelectionInput{Use: flamemodel.Interaction, Proposed: draft.ModelSelection, Request: request.Clone()})
+	selected, err := o.modelSelector.SelectModel(ctx, models.SelectionInput{Use: flamemodel.Interaction, Proposed: draft.ModelSelection, Request: request})
 	if err != nil {
 		return StartResult{}, fmt.Errorf("runs: select opening model: %w", err)
 	}
@@ -240,11 +241,11 @@ func (o *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 		}
 		draft.ModelSelection = selected
 	}
-	ref, err := o.rootStarts.StageRoot(ctx, draft)
+	root, err := o.rootStarts.StageRoot(ctx, draft, messages)
 	if err != nil {
 		return StartResult{}, err
 	}
-	staged := ownStagedExecution(o.releases, ref)
+	staged := ownStagedExecution(o.releases, root.Ref)
 	defer func() {
 		err = staged.abandon(ctx, err, "staged root execution")
 		if err != nil {
@@ -259,12 +260,15 @@ func (o *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 		initial = &sess
 	}
 	owner, err := o.segments.openSegment(ctx, segmentSpec{
-		RunID:      runID,
-		SegmentID:  segmentID,
-		SessionID:  sess.ID(),
-		Workspace:  sess.Workspace(),
-		Isolated:   sess.Isolated(),
-		ExecutorID: ref.ExecutorID,
+		segmentScope: segmentScope{
+			RunID:      runID,
+			SegmentID:  segmentID,
+			SessionID:  sess.ID(),
+			Workspace:  sess.Workspace(),
+			Isolated:   sess.Isolated(),
+			ExecutorID: root.Ref.ExecutorID,
+			admission:  runAdmission,
+		},
 		Opening: rootOpening{
 			ModelSelection:    draft.ModelSelection,
 			GoalIncarnationID: cmd.GoalIncarnationID, GoalRevision: cmd.GoalRevision,
@@ -274,18 +278,15 @@ func (o *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 			CreatedAt:         createdAt,
 			OpeningUserText:   preparation.openingUserText,
 			Input:             cmd.Input,
-			ConversationInput: new(composed.Message.Clone()),
+			ConversationInput: &composed.Message,
 			ModelOnlyInput:    modelOnlyInput,
 			Capabilities:      cmd.Capabilities,
 			MaxModelCalls:     cmd.MaxModelCalls, Generation: run.GenerationFrom(draft.Options),
 		},
 		CommandAcceptance: cmd.Acceptance,
-		admission:         runAdmission,
 		staged:            staged,
 		DetachActivation:  true,
-		BeginExecution: func(beginCtx context.Context) error {
-			return o.rootStarts.BeginRoot(beginCtx, ref)
-		},
+		BeginExecution:    root.Begin,
 	})
 	if err != nil {
 		return StartResult{}, o.resolveOpeningError(ctx, sess.ID(), err)

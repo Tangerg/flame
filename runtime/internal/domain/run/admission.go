@@ -30,7 +30,33 @@ type Draft struct {
 	CreatedAt     time.Time
 }
 
-func (d Draft) Validate() error {
+// Admission binds a newly opened Run to the Goal revision that authorized it.
+// Only admission checks the revision. Later Goal edits cannot change the Run.
+type Admission struct {
+	state        Run
+	goalRevision uint64
+}
+
+func Admit(draft Draft) (Admission, error) {
+	if err := draft.validate(); err != nil {
+		return Admission{}, err
+	}
+	opened := Run{
+		sessionID: draft.SessionID, id: draft.RunID, lineage: draft.Lineage,
+		modelSelection: draft.ModelSelection, goalIncarnationID: draft.GoalIncarnationID,
+		lifecycle: ActiveSegment{ID: draft.SegmentID}, capabilities: draft.Capabilities.Clone(),
+		maxModelCalls: draft.MaxModelCalls, generation: draft.Generation.Clone(),
+		compaction: cloneCompaction(draft.Compaction),
+		createdAt:  draft.CreatedAt.UTC(), updatedAt: draft.CreatedAt.UTC(),
+	}
+	return Admission{state: opened, goalRevision: draft.GoalRevision}, nil
+}
+
+func (a Admission) State() Run { return a.state }
+
+func (a Admission) GoalRevision() uint64 { return a.goalRevision }
+
+func (d Draft) validate() error {
 	if err := d.SessionID.Validate(); err != nil {
 		return fmt.Errorf("run: %w", err)
 	}

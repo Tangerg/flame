@@ -178,7 +178,7 @@ func (i *interactionModel) review(
 	if err != nil {
 		return nil, err
 	}
-	protected := protectedTail(invocation, history, len(s.start.Conversation))
+	protected := protectedTail(invocation, history, s.openingIndex)
 	if protected < len(history) && budget.NeedsCompaction(count) {
 		measure := func(recent []chat.Message) (int64, error) {
 			candidate := *request
@@ -198,7 +198,7 @@ func (i *interactionModel) review(
 		proposal := compaction.Request{
 			History: history, Protected: protected,
 			NativeDiscovery: request.Discovery != nil,
-			Authorize:       func() error { return i.composer.authorizeCompaction(ctx, s.start.SessionID, s.start.Workspace) },
+			Authorize:       func() error { return i.composer.AuthorizeCompaction(ctx, s.start.SessionID, s.start.Workspace) },
 			Measure:         measure, Tokens: count, Budget: budget.InputBudget,
 		}
 		if process.IsRoot() {
@@ -215,7 +215,7 @@ func (i *interactionModel) review(
 	return nil, budget.Admit(count)
 }
 
-func protectedTail(invocation modelCallSource, history []chat.Message, initialLength int) int {
+func protectedTail(invocation modelCallSource, history []chat.Message, openingIndex int) int {
 	if !invocation.effect.Process.IsRoot() {
 		if invocation.sequence == 1 {
 			return len(history)
@@ -223,8 +223,8 @@ func protectedTail(invocation modelCallSource, history []chat.Message, initialLe
 		return 0
 	}
 	if invocation.sequence == 1 {
-		// The opening is the last message of the initial conversation.
-		return len(history) - initialLength + 1
+		// Keep the opening and any inputs that reached this preparation.
+		return len(history) - openingIndex
 	}
 	// Later rounds follow a tool result. Only inputs present in this
 	// preparation belong to its protected suffix.

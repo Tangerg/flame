@@ -50,6 +50,14 @@ func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, r
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A detached title write could invalidate the observed version before deletion.
+	if retired {
+		if _, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{
+			SessionID: session.ID, Version: session.Version, Title: new("Steer retirement"),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	diagnostics := &steerDiagnostics{

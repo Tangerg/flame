@@ -21,19 +21,13 @@ type AcceptedSegment struct {
 	SegmentID identity.SegmentID `json:"segmentId"`
 }
 
-func NewAcceptedContinuation(sessionID identity.SessionID, pending Pending, resume run.TreeResumeDraft, inputItemID identity.ItemID) (AcceptedContinuation, error) {
-	if err := resume.ValidateForTree(sessionID, pending.Root().RunID); err != nil {
-		return AcceptedContinuation{}, err
-	}
-	accepted := AcceptedContinuation{SessionID: sessionID, Pending: pending.Clone(), InputItemID: inputItemID}
-	for _, replacement := range resume.Runs {
+func acceptedSegments(resume run.TreeResume) []AcceptedSegment {
+	segments := make([]AcceptedSegment, resume.Len())
+	for index, replacement := range resume.Replacements() {
 		value := replacement.State()
-		accepted.Segments = append(accepted.Segments, AcceptedSegment{RunID: value.ID(), SegmentID: value.ActiveSegmentID()})
+		segments[index] = AcceptedSegment{RunID: value.ID(), SegmentID: value.ActiveSegmentID()}
 	}
-	if err := accepted.Validate(); err != nil {
-		return AcceptedContinuation{}, err
-	}
-	return accepted, nil
+	return segments
 }
 
 func (a AcceptedContinuation) Validate() error {

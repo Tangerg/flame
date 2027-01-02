@@ -9,7 +9,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"go.opentelemetry.io/otel/trace"
 )
 
@@ -35,6 +34,7 @@ type segmentStartup struct {
 	observationReady chan iter.Seq[ExecutorEvent]
 	treeOwner        *runTreeOwner
 	routes           *executorRoutes
+	commit           func(context.Context) error
 }
 
 func (s *Segments) prepareSegmentStartup(
@@ -66,17 +66,17 @@ func (s *Segments) prepareSegmentStartup(
 			return nil, startup.abort(err)
 		}
 	} else {
-		startup.observationReady = make(chan iter.Seq[ExecutorEvent], 1)
+		ready := make(chan iter.Seq[ExecutorEvent], 1)
+		startup.observationReady = ready
 		startup.executorEvents = func(yield func(ExecutorEvent) bool) {
 			select {
-			case events := <-startup.observationReady:
+			case events := <-ready:
 				events(yield)
 			case <-runContext.Done():
 			}
 		}
 	}
-	startup.routes, err = s.openingRoutes(requestContext, spec)
-	if err != nil {
+	if err := startup.prepareOpening(requestContext); err != nil {
 		return nil, startup.abort(err)
 	}
 	return startup, nil
@@ -95,11 +95,14 @@ func (s *segmentStartup) activate(requestContext context.Context) error {
 	if err != nil {
 		return s.abort(err)
 	}
-	if err := s.segments.commitOpening(requestContext, spec, s.routes); err != nil {
-		s.segments.registry.remove(owner)
-		owner.activation.resolve(nil, err)
-		close(owner.done)
-		return s.abort(err)
+	// A recovered running tree has already committed its segments.
+	if s.commit != nil {
+		if err := s.commit(requestContext); err != nil {
+			s.segments.registry.remove(owner)
+			owner.activation.resolve(nil, err)
+			close(owner.done)
+			return s.abort(err)
+		}
 	}
 	s.treeOwner = owner
 	spec.admission.Admit(spec.SessionID)
@@ -115,12 +118,17 @@ func (s *segmentStartup) activate(requestContext context.Context) error {
 			SessionID: spec.SessionID, RunID: spec.RunID, Workspace: spec.Workspace, UserText: root.OpeningUserText,
 		})
 	}
+	pump := &segmentPump{
+		segmentScope: spec.segmentScope,
+		segments:     s.segments,
+		ctx:          s.runContext,
+		ownerCtx:     s.taskContext,
+		events:       s.executorEvents,
+		owner:        owner,
+	}
 	// Activation can wait for a fact receipt from the pump.
 	go s.beginExecution()
-	go func() {
-		defer s.releaseTask()
-		s.segments.pump(s.runContext, s.taskContext, spec, s.executorEvents, s.treeOwner)
-	}()
+	go pump.run(s.releaseTask)
 	if spec.DetachActivation {
 		return nil
 	}
@@ -170,78 +178,34 @@ func (s *segmentStartup) activateExecutor(ctx context.Context) error {
 	return s.spec.BeginExecution(ctx)
 }
 
-func (s *Segments) commitOpening(ctx context.Context, spec segmentSpec, routes *executorRoutes) error {
-	if spec.restoresSegments() {
-		return nil
-	}
-	ordered, err := routes.unfinishedInPostorder()
-	if err != nil {
-		return fmt.Errorf("runs: order opening tree: %w", err)
-	}
-	events, err := reduceOpenings(spec, ordered)
-	if err != nil {
-		return err
-	}
-	opening, commit, err := s.openingCommit(spec, ordered, events)
-	if err != nil {
-		return err
-	}
-	if spec.CommandAcceptance != nil {
-		acceptance, err := acceptCommand(spec.CommandAcceptance.Key, spec.CommandAcceptance.Fingerprint, spec.CommandAcceptance.RequestID, opening)
-		if err != nil {
-			return err
-		}
-		opening, err = opening.WithCommandAcceptance(acceptance)
-		if err != nil {
-			return err
-		}
-	}
-	return commit(ctx, opening)
-}
-
-func reduceOpenings(spec segmentSpec, ordered []*executorRoute) ([]EventCommit, error) {
-	events := make([]EventCommit, 0, len(ordered))
-	for _, route := range ordered {
-		projected, err := route.reducer.open(spec.Opening)
-		if err != nil {
-			return nil, fmt.Errorf("runs: reduce opening for run %q: %w", route.runID, err)
-		}
-		if err := projected.validateRoute(route, spec.SessionID); err != nil {
-			return nil, err
-		}
-		if projected.commit != nil {
-			events = append(events, *projected.commit)
-		}
-	}
-	return events, nil
-}
-
-func (s *Segments) openingCommit(spec segmentSpec, ordered []*executorRoute, events []EventCommit) (OpeningCommit, func(context.Context, OpeningCommit) error, error) {
-	commitID := newRunCommitID()
-	switch value := spec.Opening.(type) {
+func (s *segmentStartup) prepareOpening(ctx context.Context) error {
+	switch value := s.spec.Opening.(type) {
 	case rootOpening:
-		opening, err := newAdmissionOpeningCommit(
-			commitID, value.draft(spec), value.InitialSession, value.Basis, value.Actor, events,
-		)
-		return opening, s.publications.openings.CommitOpening, err
+		opening, err := newAdmissionOpeningCommit(s.spec, value)
+		if err != nil {
+			return err
+		}
+		root := opening.Root()
+		owner := ExecutionRoot{SessionID: root.SessionID(), RunID: root.ID()}
+		s.routes = newExecutorRoutes(1)
+		s.routes.add(s.spec.newRoute(owner.MemberID(), root))
+		return s.stageOpening(opening)
 	case treeResumption:
-		resume := run.TreeResumeDraft{Runs: make([]run.Replacement, 0, len(ordered))}
-		for _, route := range ordered {
-			if route.resumed == nil {
-				return OpeningCommit{}, nil, fmt.Errorf("runs: resumed tree route for run %q has no resume", route.runID)
-			}
-			resume.Runs = append(resume.Runs, *route.resumed)
-		}
-		opening, err := newResumeOpeningCommit(commitID, resume, events)
-		if err == nil && value.ResumeAcceptance != nil {
-			opening, err = opening.WithResumeAcceptance(*value.ResumeAcceptance)
-		}
-		commit := s.publications.openings.CommitOpening
-		if value.CommitOpening != nil {
-			commit = value.CommitOpening
-		}
-		return opening, commit, err
+		return s.prepareResumption(ctx, value)
 	default:
-		return OpeningCommit{}, nil, fmt.Errorf("runs: unknown segment opening %T", spec.Opening)
+		return fmt.Errorf("runs: unknown segment opening %T", s.spec.Opening)
 	}
+}
+
+func (s *segmentStartup) stageOpening(opening OpeningCommit) error {
+	if command := s.spec.CommandAcceptance; command != nil {
+		acceptance, err := acceptCommand(*command, opening)
+		if err != nil {
+			return err
+		}
+		opening.commandAcceptance = &acceptance
+	}
+	committer := s.segments.publications.openings
+	s.commit = func(ctx context.Context) error { return committer.CommitOpening(ctx, opening) }
+	return nil
 }

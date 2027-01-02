@@ -10,18 +10,16 @@ import (
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
-	"github.com/Tangerg/scope/core/chat"
 )
 
 const summaryOutputTokens int64 = 4096
 
-func (c *Compactor) summarize(ctx context.Context, msgs []chat.Message, guidance string) (string, error) {
+func (c *Compactor) summarize(ctx context.Context, transcript, guidance string) (string, error) {
 	instructions, err := c.instructions(ctx)
 	if err != nil {
 		return "", err
 	}
 	instructions += guidance
-	transcript := modeladapter.RenderCompactionTranscript(msgs)
 	if transcript == "" {
 		return "", errors.New("cannot summarize an empty transcript")
 	}

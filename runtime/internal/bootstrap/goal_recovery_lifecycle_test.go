@@ -125,10 +125,10 @@ func TestGoalOwnedRunLostOnRestartIsChargedOnceAndHandedBackToTheUser(t *testing
 	createdAt := time.Date(2026, 9, 2, 9, 0, 0, 0, time.UTC)
 	producer, selection := openRuntimeWithActiveGoal(t, cfg, sessionID, incarnationID, createdAt)
 
-	if admitErr := cfg.stores.Runs.Admit(ctx, run.Draft{
+	if admitErr := cfg.stores.Runs.Admit(ctx, testsupport.Must(run.Admit(run.Draft{
 		RunID: testsupport.MustRunID(runID), SessionID: testsupport.MustSessionID(sessionID), SegmentID: testsupport.MustSegmentID("seg_goal_lost"),
 		ModelSelection: selection, GoalRevision: 1, GoalIncarnationID: testsupport.MustIncarnation(incarnationID), CreatedAt: createdAt,
-	}); admitErr != nil {
+	}))); admitErr != nil {
 		t.Fatalf("admit Goal-owned Run: %v", admitErr)
 	}
 
@@ -188,10 +188,10 @@ func TestGoalOwnedRunLostOnRestartIsChargedOnceAndHandedBackToTheUser(t *testing
 			rebooted.Status(), rebooted.Reason().Code())
 	}
 
-	if admitErr := cfg.stores.Runs.Admit(ctx, run.Draft{
+	if admitErr := cfg.stores.Runs.Admit(ctx, testsupport.Must(run.Admit(run.Draft{
 		RunID: testsupport.MustRunID("run_after_recovery"), SessionID: testsupport.MustSessionID(sessionID), SegmentID: testsupport.MustSegmentID("seg_after_recovery"),
 		ModelSelection: selection, CreatedAt: createdAt.Add(time.Hour),
-	}); admitErr != nil {
+	}))); admitErr != nil {
 		t.Fatalf("admit after recovery = %v, want the Session slot freed", admitErr)
 	}
 }

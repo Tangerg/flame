@@ -12,39 +12,20 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-func (s *Segments) pump(
-	ctx context.Context,
-	ownerCtx context.Context,
-	spec segmentSpec,
-	executorEvents iter.Seq[ExecutorEvent],
-	owner *runTreeOwner,
-) {
-	pump := &segmentPump{
-		segments: s,
-		ctx:      ctx,
-		ownerCtx: ownerCtx,
-		spec:     spec,
-		events:   executorEvents,
-		owner:    owner,
-		routes:   owner.routes,
-	}
-	defer pump.recoverAbandonedRun()
-	pump.run()
-}
-
 type segmentPump struct {
+	segmentScope
 	segments *Segments
 	ctx      context.Context
 	ownerCtx context.Context
-	spec     segmentSpec
 	events   iter.Seq[ExecutorEvent]
 	owner    *runTreeOwner
-	routes   *executorRoutes
 
 	failure *ExecutorFailed
 }
 
-func (s *segmentPump) run() {
+func (s *segmentPump) run(releaseTask func()) {
+	defer releaseTask()
+	defer s.recoverAbandonedRun()
 	defer close(s.owner.done)
 	defer s.finish()
 	defer s.recoverProjectionDefect()
@@ -62,7 +43,7 @@ func refuseEvent(payload executorPayload, cause error) {
 }
 
 func (s *segmentPump) processEvent(event ExecutorEvent) bool {
-	if s.routes.root.boundary != nil {
+	if s.owner.routes.root.boundary != nil {
 		refuseEvent(event.Payload, ErrFinished)
 		return true
 	}
@@ -83,7 +64,7 @@ func (s *segmentPump) processEvent(event ExecutorEvent) bool {
 	case TreeInterrupted:
 		return s.handleTreeBarrier(event, payload)
 	case ExecutorFailed:
-		if event.MemberID != s.routes.root.memberID {
+		if event.MemberID != s.owner.routes.root.memberID {
 			s.fail(errors.New("runs: only the root can report an executor failure"))
 		} else {
 			s.failure = &payload
@@ -100,18 +81,18 @@ func (s *segmentPump) processEvent(event ExecutorEvent) bool {
 
 func (s *segmentPump) handleAuthoritativeFact(memberID scoperun.ProcessID, fact ExecutionFact) (CallAdmission, error) {
 	var admission CallAdmission
-	route, err := s.routes.resolve(memberID)
+	route, err := s.owner.routes.resolve(memberID)
 	if err != nil {
 		return admission, err
 	}
 	switch f := fact.(type) {
 	case ExecutionTreeSettled:
-		if route != s.routes.root {
+		if route != s.owner.routes.root {
 			return admission, errors.New("runs: only the root can settle the execution tree")
 		}
 		return admission, s.commitExecutionTree(f)
 	case ToolCallPrepared:
-		if err := f.Context.ValidateOwnership(s.routes.root.memberID, s.spec.SessionID); err != nil {
+		if err := f.Context.ValidateOwnership(s.owner.routes.root.memberID, s.SessionID); err != nil {
 			return admission, err
 		}
 	}
@@ -139,17 +120,17 @@ func (s *segmentPump) handleAuthoritativeFact(memberID scoperun.ProcessID, fact 
 		admission.toolItem = item
 	}
 	// A stop is registered before its asynchronous delivery to Scope.
-	admission.stop = s.segments.registry.cancellation(route.runID, s.spec.RunID)
+	admission.stop = s.owner.registry.cancellation(route.runID, s.RunID)
 	return admission, nil
 }
 
 func (s *segmentPump) handleTreeBarrier(event ExecutorEvent, barrier TreeInterrupted) bool {
-	root, err := s.routes.resolve(event.MemberID)
+	root, err := s.owner.routes.resolve(event.MemberID)
 	if err != nil {
 		s.fail(err)
 		return false
 	}
-	if root != s.routes.root {
+	if root != s.owner.routes.root {
 		s.fail(errors.New("runs: tree interrupt must be emitted by the root executor member"))
 		return false
 	}
@@ -161,7 +142,7 @@ func (s *segmentPump) handleTreeBarrier(event ExecutorEvent, barrier TreeInterru
 }
 
 func (s *segmentPump) handleNotification(event ExecutorEvent) error {
-	route, err := s.routes.resolve(event.MemberID)
+	route, err := s.owner.routes.resolve(event.MemberID)
 	if err != nil {
 		return err
 	}
@@ -174,7 +155,7 @@ func (s *segmentPump) handleNotification(event ExecutorEvent) error {
 		return err
 	}
 	if preview.text != "" {
-		s.segments.publications.previews.publish(s.spec.SessionID, s.spec.RunID, route.runID, preview)
+		s.segments.publications.previews.publish(s.SessionID, s.RunID, route.runID, preview)
 	}
 	return nil
 }
@@ -187,9 +168,9 @@ func (s *segmentPump) recoverProjectionDefect() {
 		return
 	}
 	slog.ErrorContext(s.ownerCtx, "runs: run projection panicked",
-		telemetry.SessionID(s.spec.SessionID), telemetry.RunID(s.spec.RunID),
+		telemetry.SessionID(s.SessionID), telemetry.RunID(s.RunID),
 		telemetry.Panic(recovered))
-	defect := fmt.Errorf("runs: run %q projection panicked: %v", s.spec.RunID, recovered)
+	defect := fmt.Errorf("runs: run %q projection panicked: %v", s.RunID, recovered)
 	trace.SpanFromContext(s.ownerCtx).RecordError(defect)
 	s.fail(defect)
 }
@@ -200,9 +181,9 @@ func (s *segmentPump) recoverAbandonedRun() {
 		return
 	}
 	slog.ErrorContext(s.ownerCtx, "runs: run projection abandoned its run",
-		telemetry.SessionID(s.spec.SessionID), telemetry.RunID(s.spec.RunID),
+		telemetry.SessionID(s.SessionID), telemetry.RunID(s.RunID),
 		telemetry.Panic(recovered))
 	trace.SpanFromContext(s.ownerCtx).RecordError(
-		fmt.Errorf("runs: run %q projection abandoned its run: %v", s.spec.RunID, recovered),
+		fmt.Errorf("runs: run %q projection abandoned its run: %v", s.RunID, recovered),
 	)
 }

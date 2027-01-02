@@ -11,7 +11,7 @@ import (
 )
 
 func (s *segmentPump) commitExecutionTree(tree ExecutionTreeSettled) error {
-	root := ExecutionRoot{SessionID: s.spec.SessionID, RunID: s.spec.RunID}
+	root := ExecutionRoot{SessionID: s.SessionID, RunID: s.RunID}
 	if err := tree.validateFor(root); err != nil {
 		return err
 	}
@@ -28,11 +28,11 @@ func (s *segmentPump) commitExecutionTree(tree ExecutionTreeSettled) error {
 		return err
 	}
 	if n := len(commit.Events); n > 0 && commit.Events[n-1].endsRoot() {
-		s.spec.admission.BeginSettlement()
+		s.admission.BeginSettlement()
 	}
 	if len(startedRoutes) > 0 {
-		s.routes.mu.Lock()
-		defer s.routes.mu.Unlock()
+		s.owner.routes.mu.Lock()
+		defer s.owner.routes.mu.Unlock()
 	}
 	if err := s.commitBoundary(commit.Events, func(ctx context.Context) error {
 		return s.segments.publications.events.CommitExecutionTree(ctx, commit)
@@ -40,8 +40,8 @@ func (s *segmentPump) commitExecutionTree(tree ExecutionTreeSettled) error {
 		return err
 	}
 	for _, child := range tree.Children {
-		s.routes.add(startedRoutes[child.MemberID])
-		s.segments.publications.publishRunsMoved(s.spec.SessionID, child.RunID)
+		s.owner.routes.add(startedRoutes[child.MemberID])
+		s.segments.publications.publishRunsMoved(s.SessionID, child.RunID)
 	}
 	for _, projected := range projections {
 		s.publishCommitted(projected)
@@ -58,28 +58,28 @@ func (s *segmentPump) stageChildPublications(children []MemberBinding, commit *E
 		if !child.MemberID.Valid() {
 			return nil, errors.New("runs: child member has no process ID")
 		}
-		if s.routes.byMember[child.MemberID] != nil || started[child.MemberID] != nil {
+		if s.owner.routes.byMember[child.MemberID] != nil || started[child.MemberID] != nil {
 			return nil, fmt.Errorf("runs: child member %q already admitted", child.MemberID)
 		}
-		parent := s.routes.byRunID[child.ParentRunID]
+		parent := s.owner.routes.byRunID[child.ParentRunID]
 		if parent == nil || parent.boundary != nil {
 			return nil, fmt.Errorf("runs: child member %q has no active parent", child.MemberID)
 		}
-		lineage, err := run.NewLineage(child.RunID, s.spec.RunID, parent.runID, child.SpawnedByItemID)
+		lineage, err := run.NewLineage(child.RunID, s.RunID, parent.runID, child.SpawnedByItemID)
 		if err != nil {
 			return nil, fmt.Errorf("runs: child member %q: %w", child.MemberID, err)
 		}
 		draft := run.Draft{
-			RunID: child.RunID, SessionID: s.spec.SessionID, SegmentID: newSegmentID(),
+			RunID: child.RunID, SessionID: s.SessionID, SegmentID: newSegmentID(),
 			Lineage:        lineage,
 			ModelSelection: parent.reducer.cfg.Opened.ModelSelection(), CreatedAt: parent.reducer.now(),
 		}
-		opened, err := run.Admit(draft)
+		admission, err := run.Admit(draft)
 		if err != nil {
 			return nil, fmt.Errorf("runs: admit child member %q: %w", child.MemberID, err)
 		}
-		commit.Children = append(commit.Children, draft)
-		route := s.spec.newRoute(child.MemberID, opened)
+		commit.Children = append(commit.Children, admission)
+		route := s.newRoute(child.MemberID, admission.State())
 		route.reducer.start(time.Now())
 		started[child.MemberID] = route
 	}
@@ -89,7 +89,7 @@ func (s *segmentPump) stageChildPublications(children []MemberBinding, commit *E
 func (s *segmentPump) stageTreeFacts(facts []ExecutorEvent, startedRoutes map[scoperun.ProcessID]*executorRoute, commit *ExecutionTreeCommit) ([]routedProjection, error) {
 	var projections []routedProjection
 	staged := make(map[*executorRoute]*reducer)
-	unfinishedChildren := s.routes.unfinishedCount() - 1 + len(startedRoutes)
+	unfinishedChildren := s.owner.routes.unfinishedCount() - 1 + len(startedRoutes)
 	for _, event := range facts {
 		route, err := s.treeFactRoute(event, startedRoutes)
 		if err != nil {
@@ -111,7 +111,7 @@ func (s *segmentPump) stageTreeFacts(facts []ExecutorEvent, startedRoutes map[sc
 			return nil, fmt.Errorf("runs: tree settlement %T has no durable projection", fact)
 		}
 		if projected.commit.EndsRun() {
-			if route == s.routes.root {
+			if route == s.owner.routes.root {
 				if unfinishedChildren != 0 {
 					return nil, errors.New("runs: root terminal precedes child terminals")
 				}
@@ -130,7 +130,7 @@ func (s *segmentPump) treeFactRoute(event ExecutorEvent, startedRoutes map[scope
 	route := startedRoutes[event.MemberID]
 	if route == nil {
 		var err error
-		route, err = s.routes.resolve(event.MemberID)
+		route, err = s.owner.routes.resolve(event.MemberID)
 		if err != nil {
 			return nil, err
 		}

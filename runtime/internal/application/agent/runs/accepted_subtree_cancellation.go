@@ -64,11 +64,8 @@ func (w WaitingSubtreeCancellationCommit) AcceptedCancellation() AcceptedSubtree
 	accepted := AcceptedSubtreeCancellation{
 		SessionID: w.SessionID(), Pending: w.ExpectedPending(), TargetRunID: w.TargetRunID(),
 	}
-	if w.state.Resume != nil {
-		for _, replacement := range w.state.Resume.Runs {
-			value := replacement.State()
-			accepted.Segments = append(accepted.Segments, AcceptedSegment{RunID: value.ID(), SegmentID: value.ActiveSegmentID()})
-		}
+	if resume, ok := w.Resume(); ok {
+		accepted.Segments = acceptedSegments(resume)
 	}
 	return accepted
 }

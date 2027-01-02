@@ -89,7 +89,7 @@ func (w *WorkingContextComposer) ComposeWorkingContext(
 	if err != nil {
 		return runs.WorkingContext{}, err
 	}
-	message := input.Message.Clone()
+	message := input.Message
 	if injected != "" {
 		message.Parts = slices.Insert(message.Parts, 0, chat.NewTextPart(frameHookContext(injected)))
 	}
@@ -198,7 +198,7 @@ func (w *WorkingContextComposer) afterToolUse(
 	return err
 }
 
-func (w *WorkingContextComposer) authorizeCompaction(
+func (w *WorkingContextComposer) AuthorizeCompaction(
 	ctx context.Context,
 	sessionID identity.SessionID, workspace session.Workspace,
 ) error {

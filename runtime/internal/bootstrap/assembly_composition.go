@@ -146,7 +146,7 @@ type executionComposition struct {
 	workingContexts   *execution.WorkingContextComposer
 	transientSessions *execution.TransientSessionState
 	executor          *execution.InteractionExecutor
-	compactor         *execution.SessionCompactor
+	compactor         *compaction.Compactor
 	contexts          *execution.ContextEstimator
 	runMaintenance    *pluginservices.RunMaintenance
 }
@@ -235,10 +235,6 @@ func buildExecutionComposition(
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: build compactor: %w", err)
 	}
-	sessionCompactor, err := execution.NewSessionCompactor(compactor, workingContexts)
-	if err != nil {
-		return executionComposition{}, fmt.Errorf("runtime: build session compactor: %w", err)
-	}
 	sessionContexts, err := execution.NewContextEstimator(modelServices.chatModels)
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: build context estimator: %w", err)
@@ -273,7 +269,7 @@ func buildExecutionComposition(
 		workingContexts:   workingContexts,
 		transientSessions: transientSessions,
 		executor:          interactionExecutor,
-		compactor:         sessionCompactor,
+		compactor:         compactor,
 		contexts:          sessionContexts,
 		runMaintenance:    runMaintenance,
 	}, nil

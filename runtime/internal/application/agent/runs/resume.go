@@ -160,12 +160,15 @@ func (c *Coordinator) openResumedSegment(
 		}
 	}
 	_, err = c.segments.openSegment(ctx, segmentSpec{
-		RunID:      cmd.RunID,
-		SegmentID:  prepared.segmentID,
-		SessionID:  sessionID,
-		Workspace:  sess.Workspace(),
-		Isolated:   sess.Isolated(),
-		ExecutorID: ref.ExecutorID,
+		segmentScope: segmentScope{
+			RunID:      cmd.RunID,
+			SegmentID:  prepared.segmentID,
+			SessionID:  sessionID,
+			Workspace:  sess.Workspace(),
+			Isolated:   sess.Isolated(),
+			ExecutorID: ref.ExecutorID,
+			admission:  runAdmission,
+		},
 		Opening: treeResumption{
 			Continuation:          prepared.continuation,
 			Input:                 prepared.input,
@@ -173,7 +176,6 @@ func (c *Coordinator) openResumedSegment(
 			StageLiveContinuation: stageLive,
 		},
 		CommandAcceptance: cmd.Acceptance,
-		admission:         runAdmission,
 		staged:            staged,
 		DetachActivation:  true,
 		BeginExecution: func(beginCtx context.Context) error {

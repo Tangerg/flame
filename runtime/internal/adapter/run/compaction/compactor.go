@@ -6,8 +6,11 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/scope/core/chat"
@@ -111,7 +114,7 @@ func (c *Compactor) Propose(ctx context.Context, r Request) (*Replacement, error
 	if err := r.Authorize(); err != nil {
 		return nil, fmt.Errorf("compaction: %w", err)
 	}
-	summary, err := c.summarize(ctx, older, "")
+	summary, err := c.summarize(ctx, modeladapter.RenderCompactionTranscript(older), "")
 	if err != nil {
 		return nil, fmt.Errorf("compaction: summarize model context: %w", err)
 	}
@@ -126,25 +129,25 @@ The user asked for this summary, and their next message follows it directly. Kee
 questions, options and lists of the last answer exact, so that a short reply still
 makes sense. Keep the result_id of an omitted tool result that may be read again.`
 
-// Summarize replaces everything the next Run of a Session would read. That Run
-// starts from the summary alone, so nothing has to go back to a provider.
-func (c *Compactor) Summarize(ctx context.Context, session identity.SessionID, direction string) (conversation.Compaction, error) {
-	view, err := c.store.View(ctx, session)
-	if err != nil {
-		return conversation.Compaction{}, fmt.Errorf("compaction: read conversation: %w", err)
-	}
+// Render once so a pending summary keeps only the transcript, never the
+// attachments that the utility model will not see.
+func (c *Compactor) PrepareCompaction(input runs.ContextCompaction, view conversation.View) (runs.CompactionWork, error) {
 	history := view.Messages()
 	covered, err := view.CoveredThrough(len(history))
 	if err != nil {
-		return conversation.Compaction{}, err
+		return nil, err
 	}
+	transcript := modeladapter.RenderCompactionTranscript(history)
 	guidance := requestedCompaction
-	if direction != "" {
-		guidance += "\n\nThe user's direction for what to keep, shorten or leave out:\n" + direction
+	if input.Direction != "" {
+		guidance += "\n\nThe user's direction for what to keep, shorten or leave out:\n" + input.Direction
 	}
-	summary, err := c.summarize(ctx, history, guidance)
-	if err != nil {
-		return conversation.Compaction{}, fmt.Errorf("compaction: summarize model context: %w", err)
-	}
-	return conversation.Compaction{Summary: summary, CoveredMessages: covered}, nil
+	return func(ctx context.Context) (conversation.Compaction, error) {
+		ctx = executionctx.WithRun(executionctx.WithRunScope(ctx, input.ExecutionScope, run.Capabilities{}), input.RunID)
+		summary, err := c.summarize(ctx, transcript, guidance)
+		if err != nil {
+			return conversation.Compaction{}, fmt.Errorf("compaction: summarize model context: %w", err)
+		}
+		return conversation.Compaction{Summary: summary, CoveredMessages: covered}, nil
+	}, nil
 }

@@ -21,8 +21,7 @@ type waitingSubtreeCancellationState struct {
 	Checkpoint    ExecutorCheckpoint
 	TerminalRuns  []run.Replacement
 	TerminalItems []transcript.Replacement
-	Resume        *run.TreeResumeDraft
-	OpeningEvents []EventCommit
+	Resume        *run.TreeResume
 }
 
 func newWaitingSubtreeCancellationCommit(
@@ -31,11 +30,6 @@ func newWaitingSubtreeCancellationCommit(
 	state.Checkpoint = state.Checkpoint.Clone()
 	state.TerminalRuns = slices.Clone(state.TerminalRuns)
 	state.TerminalItems = slices.Clone(state.TerminalItems)
-	if state.Resume != nil {
-		resume := cloneOpeningResume(*state.Resume)
-		state.Resume = &resume
-	}
-	state.OpeningEvents = cloneEventCommits(state.OpeningEvents)
 	commit := WaitingSubtreeCancellationCommit{state: state}
 	if err := commit.Validate(); err != nil {
 		return WaitingSubtreeCancellationCommit{}, err
@@ -90,20 +84,16 @@ func (w WaitingSubtreeCancellationCommit) TerminalItems() []transcript.Replaceme
 	return slices.Clone(w.state.TerminalItems)
 }
 
-func (w WaitingSubtreeCancellationCommit) ResumedRuns() []run.Replacement {
+func (w WaitingSubtreeCancellationCommit) Resume() (run.TreeResume, bool) {
 	if w.state.Resume == nil {
-		return nil
+		return run.TreeResume{}, false
 	}
-	return slices.Clone(w.state.Resume.Runs)
-}
-
-func (w WaitingSubtreeCancellationCommit) OpeningEvents() []EventCommit {
-	return cloneEventCommits(w.state.OpeningEvents)
+	return *w.state.Resume, true
 }
 
 func (w WaitingSubtreeCancellationCommit) ResultRoot() run.Run {
 	if resume := w.state.Resume; resume != nil {
-		return resume.Runs[len(resume.Runs)-1].State()
+		return resume.Root()
 	}
 	return w.state.partition.root
 }
@@ -129,7 +119,7 @@ func (w WaitingSubtreeCancellationCommit) Validate() error {
 		return err
 	}
 	if c.partition.staysWaiting() {
-		if c.Resume != nil || len(c.OpeningEvents) != 0 {
+		if c.Resume != nil {
 			return errors.New("runs: cancellation with surviving input requests cannot open segments")
 		}
 		return nil
@@ -137,18 +127,19 @@ func (w WaitingSubtreeCancellationCommit) Validate() error {
 	if c.Resume == nil {
 		return errors.New("runs: cancellation of the last input request requires a resumed tree")
 	}
-	if err := c.Resume.ValidateForTree(c.partition.root.SessionID(), c.partition.root.ID()); err != nil {
+	if err := c.Resume.CheckRoot(c.partition.root.SessionID(), c.partition.root.ID()); err != nil {
 		return fmt.Errorf("runs: waiting cancellation resume: %w", err)
 	}
-	if len(c.Resume.Runs) != len(c.partition.survivingContinuations) {
+	if c.Resume.Len() != len(c.partition.survivingContinuations) {
 		return errors.New("runs: resumed cancellation must cover all surviving runs")
 	}
-	for index, member := range c.partition.survivingContinuations {
-		if c.Resume.Runs[index].State().ID() != member.RunID {
-			return fmt.Errorf("runs: cancellation resume[%d] must open surviving run %q", index, member.RunID)
+	for index, replacement := range c.Resume.Replacements() {
+		expected := c.partition.survivingContinuations[index].RunID
+		if replacement.State().ID() != expected {
+			return fmt.Errorf("runs: cancellation resume[%d] must open surviving run %q", index, expected)
 		}
 	}
-	return validation.validateOpeningEvents()
+	return nil
 }
 
 func (w *waitingCancellationValidation) validateTerminalRuns() error {
@@ -262,28 +253,6 @@ func validateAbandonedToolReplacement(replacement transcript.Replacement, finish
 	}
 	if !call.FinishedAt.Equal(finishedAt) {
 		return errors.New("tool replacement finishes at another time than its run")
-	}
-	return nil
-}
-
-func (w *waitingCancellationValidation) validateOpeningEvents() error {
-	c := w.commit
-	for index, event := range c.OpeningEvents {
-		if !event.CommitID.IsZero() {
-			return fmt.Errorf("runs: waiting cancellation opening event[%d] carries a top-level event commit identity", index)
-		}
-		if err := event.Validate(); err != nil {
-			return fmt.Errorf("runs: waiting cancellation opening event[%d]: %w", index, err)
-		}
-		if err := validateOpeningProjection(event); err != nil {
-			return fmt.Errorf("runs: waiting cancellation opening event[%d]: %w", index, err)
-		}
-		if event.SessionID != c.partition.root.SessionID() || len(event.Items) == 0 || len(event.ConversationMessages) != 0 {
-			return fmt.Errorf("runs: waiting cancellation opening event[%d] is not item-only", index)
-		}
-		if _, exists := c.partition.survivingRuns[event.RunID]; !exists {
-			return fmt.Errorf("runs: waiting cancellation opening event[%d] names removed run %q", index, event.RunID)
-		}
 	}
 	return nil
 }

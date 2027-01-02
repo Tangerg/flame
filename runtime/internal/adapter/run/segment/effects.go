@@ -61,15 +61,15 @@ type toolInvocationJournal interface {
 }
 
 type RunStore interface {
-	Admit(ctx context.Context, draft run.Draft) error
-	Resume(ctx context.Context, replacement run.Replacement) error
+	Admit(ctx context.Context, admission run.Admission) error
+	ResumeTree(ctx context.Context, resume run.TreeResume) error
 	RequireActiveSegment(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, segmentID identity.SegmentID) error
 	Suspend(ctx context.Context, r run.Run, segmentID identity.SegmentID, commitID runs.CommitID) error
 	Terminalize(ctx context.Context, replacement run.Replacement) error
 	RecordRunCommit(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, segmentID identity.SegmentID, commitID runs.CommitID) error
 	RecordWaitingRunCommit(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, commitID runs.CommitID) error
 	TerminalizeEvent(ctx context.Context, r run.Run, segmentID identity.SegmentID, commitID runs.CommitID) error
-	RecordProjectBackground(context.Context, run.Draft, project.BackgroundSource) error
+	RecordProjectBackground(context.Context, run.Run, project.BackgroundSource) error
 	ResultPublicationCommitted(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, segmentID identity.SegmentID, receipt runs.ResultReceipt) (bool, error)
 	RunCommitCommitted(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, segmentID identity.SegmentID, commitID runs.CommitID) (bool, error)
 }

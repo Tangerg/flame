@@ -5,46 +5,73 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
-func (s *Segments) resumedExecutorRoutes(ctx context.Context, spec segmentSpec, continuation *treeContinuation) (*executorRoutes, error) {
-	if err := validateResumedRouteRequest(spec, continuation); err != nil {
-		return nil, err
+func (s *segmentStartup) prepareResumption(ctx context.Context, value treeResumption) error {
+	continuation := value.Continuation
+	if err := validateResumedRouteRequest(s.spec, continuation); err != nil {
+		return err
 	}
-	routes := newExecutorRoutes(len(continuation.continuations))
-	resumedAt := treeTime(maps.Values(continuation.runs))
-	for _, member := range continuation.continuations {
-		route, err := spec.resumedRoute(continuation.runs[member.RunID], member.MemberID, resumedAt)
-		if err != nil {
-			return nil, err
+	s.routes = newExecutorRoutes(len(continuation.continuations))
+	restoring := continuation.runs[s.spec.RunID].State() == run.Running
+	if restoring {
+		for _, member := range continuation.continuations {
+			opened := continuation.runs[member.RunID]
+			if opened.State() != run.Running {
+				return errors.New("runs: accepted member is not running")
+			}
+			s.routes.add(s.spec.newRoute(member.MemberID, opened))
 		}
-		routes.add(route)
+	} else if err := s.resumeWaitingTree(value); err != nil {
+		return err
 	}
-	if err := routes.bindResumedTools(continuation); err != nil {
-		return nil, fmt.Errorf("runs: bind resumed tools: %w", err)
+	if err := s.routes.bindResumedTools(continuation); err != nil {
+		return fmt.Errorf("runs: bind resumed tools: %w", err)
 	}
-	if spec.restoresSegments() {
-		attempts, err := s.toolAttempts.ListOpenToolInvocations(ctx, spec.SessionID)
-		if err != nil {
-			return nil, err
+	if !restoring {
+		return nil
+	}
+	attempts, err := s.segments.toolAttempts.ListOpenToolInvocations(ctx, s.spec.SessionID)
+	if err != nil {
+		return err
+	}
+	return s.routes.restoreAttempts(attempts, continuation.recoveredTools)
+}
+
+func (s *segmentStartup) resumeWaitingTree(value treeResumption) error {
+	continuation := value.Continuation
+	members := make([]run.ResumeMember, len(continuation.continuations))
+	for index, member := range continuation.continuations {
+		parked := continuation.runs[member.RunID]
+		segmentID := s.spec.SegmentID
+		if parked.Lineage().IsChild() {
+			segmentID = newSegmentID()
 		}
-		if err := routes.restoreAttempts(attempts, continuation.recoveredTools); err != nil {
-			return nil, err
-		}
+		members[index] = run.ResumeMember{Parked: parked, SegmentID: segmentID}
 	}
-	return routes, nil
+	resume, err := run.ResumeTree(members, treeTime(maps.Values(continuation.runs)))
+	if err != nil {
+		return err
+	}
+	for index, change := range resume.Replacements() {
+		s.routes.add(s.spec.newRoute(continuation.continuations[index].MemberID, change.State()))
+	}
+	if commit := value.CommitResume; commit != nil {
+		s.commit = func(ctx context.Context) error { return commit(ctx, resume) }
+		return nil
+	}
+	opening, err := newResumeOpeningCommit(resume, value)
+	if err != nil {
+		return err
+	}
+	return s.stageOpening(opening)
 }
 
 func validateResumedRouteRequest(spec segmentSpec, continuation *treeContinuation) error {
 	if continuation == nil {
 		return errors.New("runs: resumed routes require a tree continuation")
-	}
-	if err := continuation.validate(); err != nil {
-		return fmt.Errorf("runs: build resumed routes: %w", err)
 	}
 	if continuation.rootRunID != spec.RunID || continuation.sessionID() != spec.SessionID {
 		return fmt.Errorf(
@@ -59,28 +86,6 @@ func validateResumedRouteRequest(spec segmentSpec, continuation *treeContinuatio
 		return errors.New("runs: resumed root segment id is required")
 	}
 	return nil
-}
-
-func (spec segmentSpec) resumedRoute(opened run.Run, memberID scoperun.ProcessID, at time.Time) (*executorRoute, error) {
-	var resumed *run.Replacement
-	if spec.restoresSegments() {
-		if opened.State() != run.Running {
-			return nil, errors.New("runs: accepted member is not running")
-		}
-	} else {
-		segmentID := spec.SegmentID
-		if opened.Lineage().IsChild() {
-			segmentID = newSegmentID()
-		}
-		replacement, err := opened.Replace().Resume(segmentID, at)
-		if err != nil {
-			return nil, fmt.Errorf("runs: resume run %q: %w", opened.ID(), err)
-		}
-		resumed, opened = &replacement, replacement.State()
-	}
-	route := spec.newRoute(memberID, opened)
-	route.resumed = resumed
-	return route, nil
 }
 
 func (e *executorRoutes) restoreAttempts(attempts []OwnedToolAttempt, recovered []RecoveredTool) error {

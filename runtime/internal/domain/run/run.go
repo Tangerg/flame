@@ -68,20 +68,6 @@ type Snapshot struct {
 	UpdatedAt         time.Time
 }
 
-func Admit(draft Draft) (Run, error) {
-	if err := draft.Validate(); err != nil {
-		return Run{}, err
-	}
-	return Run{
-		sessionID: draft.SessionID, id: draft.RunID, lineage: draft.Lineage,
-		modelSelection: draft.ModelSelection, goalIncarnationID: draft.GoalIncarnationID,
-		lifecycle: ActiveSegment{ID: draft.SegmentID}, capabilities: draft.Capabilities.Clone(),
-		maxModelCalls: draft.MaxModelCalls, generation: draft.Generation.Clone(),
-		compaction: cloneCompaction(draft.Compaction),
-		createdAt:  draft.CreatedAt.UTC(), updatedAt: draft.CreatedAt.UTC(),
-	}, nil
-}
-
 func Restore(snapshot Snapshot) (Run, error) {
 	run := Run{
 		sessionID: snapshot.SessionID, id: snapshot.ID, lineage: snapshot.Lineage,
@@ -230,7 +216,7 @@ func (r Run) Suspend(updatedAt time.Time) (Run, error) {
 	return r, nil
 }
 
-func (r Run) Resume(segmentID identity.SegmentID, resumedAt time.Time) (Run, error) {
+func (r Run) resume(segmentID identity.SegmentID, resumedAt time.Time) (Run, error) {
 	if r.State() != Waiting {
 		return Run{}, fmt.Errorf("run: cannot resume %s run", r.State())
 	}

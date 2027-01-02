@@ -3,68 +3,64 @@ package run
 import (
 	"errors"
 	"fmt"
+	"iter"
+	"slices"
+	"time"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-type TreeResumeDraft struct {
-	Runs []Replacement
+// TreeResume holds the replacements in the validated continuation's postorder.
+type TreeResume struct {
+	members []Replacement
 }
 
-func (t TreeResumeDraft) RootRunID() identity.RunID {
-	if len(t.Runs) == 0 {
-		return identity.RunID{}
-	}
-	return t.Runs[len(t.Runs)-1].State().ID()
+type ResumeMember struct {
+	Parked    Run
+	SegmentID identity.SegmentID
 }
 
-func (t TreeResumeDraft) SessionID() identity.SessionID {
-	if len(t.Runs) == 0 {
-		return identity.SessionID{}
+func ResumeTree(members []ResumeMember, at time.Time) (TreeResume, error) {
+	if len(members) == 0 {
+		return TreeResume{}, errors.New("run: tree resume has no runs")
 	}
-	return t.Runs[len(t.Runs)-1].State().SessionID()
-}
-
-func (t TreeResumeDraft) ValidateForTree(expectedSessionID identity.SessionID, expectedRootRunID identity.RunID) error {
-	if err := t.Validate(); err != nil {
-		return err
-	}
-	if t.SessionID() != expectedSessionID {
-		return fmt.Errorf("run: tree resume session %q does not match requested identity %q", t.SessionID(), expectedSessionID)
-	}
-	if t.RootRunID() != expectedRootRunID {
-		return fmt.Errorf("run: tree resume root %q does not match requested identity %q", t.RootRunID(), expectedRootRunID)
-	}
-	return nil
-}
-
-func (t TreeResumeDraft) Validate() error {
-	if len(t.Runs) == 0 {
-		return errors.New("run: tree resume has no runs")
-	}
-	root := t.Runs[len(t.Runs)-1].State()
+	root := members[len(members)-1].Parked
 	if !root.Lineage().IsRoot() {
-		return fmt.Errorf("run: tree resume final run %q is not a root", root.ID())
+		return TreeResume{}, fmt.Errorf("run: tree resume final run %q is not a root", root.ID())
 	}
-	seen := make(map[identity.RunID]struct{}, len(t.Runs))
-	for index, replacement := range t.Runs {
-		if err := replacement.Validate(); err != nil {
-			return fmt.Errorf("run: tree resume run[%d]: %w", index, err)
+	seen := make(map[identity.RunID]struct{}, len(members))
+	changes := make([]Replacement, len(members))
+	for index, member := range members {
+		parked := member.Parked
+		if parked.SessionID() != root.SessionID() || parked.RootID() != root.ID() {
+			return TreeResume{}, fmt.Errorf("run: tree resume run %q is outside root %q", parked.ID(), root.ID())
 		}
-		resumed := replacement.State()
-		if replacement.Expected().State() != Waiting || resumed.State() != Running {
-			return fmt.Errorf("run: tree resume run %q does not move from waiting to running", resumed.ID())
+		if _, duplicate := seen[parked.ID()]; duplicate {
+			return TreeResume{}, fmt.Errorf("run: tree resume repeats run %q", parked.ID())
 		}
-		if resumed.SessionID() != root.SessionID() || resumed.RootID() != root.ID() {
-			return fmt.Errorf("run: tree resume run %q is outside root %q", resumed.ID(), root.ID())
+		seen[parked.ID()] = struct{}{}
+		opened, err := parked.resume(member.SegmentID, at)
+		if err != nil {
+			return TreeResume{}, fmt.Errorf("resume run %q: %w", parked.ID(), err)
 		}
-		if !resumed.UpdatedAt().Equal(root.UpdatedAt()) {
-			return fmt.Errorf("run: tree resume run %q reopens at another time than its root", resumed.ID())
-		}
-		if _, duplicate := seen[resumed.ID()]; duplicate {
-			return fmt.Errorf("run: tree resume repeats run %q", resumed.ID())
-		}
-		seen[resumed.ID()] = struct{}{}
+		changes[index] = Replacement{expected: parked, state: opened}
+	}
+	return TreeResume{members: changes}, nil
+}
+
+func (t TreeResume) Replacements() iter.Seq2[int, Replacement] { return slices.All(t.members) }
+
+func (t TreeResume) Len() int { return len(t.members) }
+
+func (t TreeResume) Root() Run { return t.members[len(t.members)-1].State() }
+
+func (t TreeResume) CheckRoot(sessionID identity.SessionID, runID identity.RunID) error {
+	root := t.Root()
+	if root.SessionID() != sessionID {
+		return fmt.Errorf("run: tree resume session %q does not match requested identity %q", root.SessionID(), sessionID)
+	}
+	if root.ID() != runID {
+		return fmt.Errorf("run: tree resume root %q does not match requested identity %q", root.ID(), runID)
 	}
 	return nil
 }

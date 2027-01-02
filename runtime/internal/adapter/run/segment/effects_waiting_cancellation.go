@@ -126,19 +126,12 @@ func (e *Effects) persistWaitingCancellationDisposition(
 		}
 		return nil
 	}
-	for _, replacement := range commit.ResumedRuns() {
-		resumed := replacement.State()
-		if err := e.runState.Resume(ctx, replacement); err != nil {
-			return fmt.Errorf("segment: resume surviving run %q: %w", resumed.ID(), err)
-		}
-	}
-	for _, event := range commit.OpeningEvents() {
-		if err := e.applyCommit(ctx, event); err != nil {
-			return fmt.Errorf("segment: persist opening projection for surviving run %q: %w", event.RunID, err)
-		}
+	resume, _ := commit.Resume()
+	if err := e.runState.ResumeTree(ctx, resume); err != nil {
+		return err
 	}
 	if err := e.runState.RecordRunCommit(
-		ctx, commit.SessionID(), commit.RootRunID(), commit.ResultRoot().ActiveSegmentID(), commit.CommitID(),
+		ctx, commit.SessionID(), commit.RootRunID(), resume.Root().ActiveSegmentID(), commit.CommitID(),
 	); err != nil {
 		return fmt.Errorf("segment: record resumed waiting cancellation commit receipt: %w", err)
 	}

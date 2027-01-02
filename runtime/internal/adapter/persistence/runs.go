@@ -29,18 +29,15 @@ func newRunStore(db *database) *RunStore {
 	return &RunStore{db: db}
 }
 
-func (r *RunStore) Admit(ctx context.Context, draft run.Draft) error {
-	admitted, err := run.Admit(draft)
-	if err != nil {
-		return fmt.Errorf("persistence: admit run %q: %w", draft.RunID, err)
-	}
+func (r *RunStore) Admit(ctx context.Context, admission run.Admission) error {
+	admitted := admission.State()
 	lineage := admitted.Lineage()
 	now := admitted.CreatedAt().UnixNano()
 	return r.db.write(ctx, func(ctx context.Context) error {
 		// New root work follows the committed project binding. Continuations
 		// and children can still finish work admitted before archival.
 		if !lineage.IsChild() {
-			current, err := r.db.sessionProject(ctx, draft.SessionID)
+			current, err := r.db.sessionProject(ctx, admitted.SessionID())
 			if err != nil {
 				return err
 			}
@@ -50,17 +47,17 @@ func (r *RunStore) Admit(ctx context.Context, draft run.Draft) error {
 		}
 		// Admission shares the write transaction with the ownership check. An
 		// author decision or handoff may have committed while the drive prepared.
-		if !draft.GoalIncarnationID.IsZero() {
+		if !admitted.GoalIncarnationID().IsZero() {
 			var owned bool
 			if err := r.db.connection(ctx).QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM goals WHERE session_id=? AND incarnation_id=? AND revision=? AND status=?)`,
-				draft.SessionID, draft.GoalIncarnationID.String(), draft.GoalRevision, goal.StatusActive).Scan(&owned); err != nil {
+				admitted.SessionID(), admitted.GoalIncarnationID().String(), admission.GoalRevision(), goal.StatusActive).Scan(&owned); err != nil {
 				return err
 			}
 			if !owned {
 				return goal.ErrStale
 			}
 		}
-		if err := r.requireWorkspaceAdmission(ctx, draft.SessionID); err != nil {
+		if err := r.requireWorkspaceAdmission(ctx, admitted.SessionID()); err != nil {
 			return err
 		}
 		if lineage.IsChild() {
@@ -83,12 +80,12 @@ func (r *RunStore) Admit(ctx context.Context, draft run.Draft) error {
 		case isUniqueViolation(err):
 			return run.ErrSessionBusy
 		case err != nil:
-			return fmt.Errorf("persistence: admit run %q: %w", draft.RunID, err)
+			return fmt.Errorf("persistence: admit run %q: %w", admitted.ID(), err)
 		}
 		if inserted, err := result.RowsAffected(); err != nil {
 			return err
 		} else if inserted == 0 {
-			return fmt.Errorf("%w: run %q already exists", run.ErrIdentityConflict, draft.RunID)
+			return fmt.Errorf("%w: run %q already exists", run.ErrIdentityConflict, admitted.ID())
 		}
 		return nil
 	})
@@ -231,32 +228,28 @@ func (r *RunStore) Suspend(ctx context.Context, value run.Run, segmentID identit
 	})
 }
 
-func (r *RunStore) Resume(ctx context.Context, replacement run.Replacement) error {
-	if err := replacement.Validate(); err != nil {
-		return fmt.Errorf("persistence: resume run: %w", err)
-	}
-	expected, next := replacement.Expected(), replacement.State()
-	if expected.State() != run.Waiting || next.State() != run.Running {
-		return fmt.Errorf("persistence: resume run %q: transition from %s to %s", expected.ID(), expected.State(), next.State())
-	}
+func (r *RunStore) ResumeTree(ctx context.Context, resume run.TreeResume) error {
 	return r.db.write(ctx, func(ctx context.Context) error {
-		if err := r.requireWorkspaceAdmission(ctx, expected.SessionID()); err != nil {
+		if err := r.requireWorkspaceAdmission(ctx, resume.Root().SessionID()); err != nil {
 			return err
 		}
-		if err := r.requireExpected(ctx, "resume", expected); err != nil {
-			return err
-		}
-		res, err := r.db.connection(ctx).ExecContext(ctx, `UPDATE runs SET active_segment_id = ?, commit_segment_id = '', commit_id = '', updated_at = ?
+		for _, change := range resume.Replacements() {
+			expected, next := change.Expected(), change.State()
+			if err := r.requireExpected(ctx, "resume", expected); err != nil {
+				return err
+			}
+			res, err := r.db.connection(ctx).ExecContext(ctx, `UPDATE runs SET active_segment_id = ?, commit_segment_id = '', commit_id = '', updated_at = ?
 		 WHERE session_id = ? AND run_id = ? AND state = ? AND updated_at = ?`, next.ActiveSegmentID(), next.UpdatedAt().UTC().UnixNano(), expected.SessionID(), expected.ID(), string(expected.State()), expected.UpdatedAt().UTC().UnixNano())
-		if err != nil {
-			return fmt.Errorf("persistence: resume run %q: %w", next.ID(), err)
-		}
-		n, err := res.RowsAffected()
-		if err != nil {
-			return fmt.Errorf("persistence: resume run %q: read affected rows: %w", next.ID(), err)
-		}
-		if n == 0 {
-			return fmt.Errorf("persistence: resume run: run %q is not the parked run the continuation resumes", next.ID())
+			if err != nil {
+				return fmt.Errorf("persistence: resume run %q: %w", next.ID(), err)
+			}
+			n, err := res.RowsAffected()
+			if err != nil {
+				return fmt.Errorf("persistence: resume run %q: read affected rows: %w", next.ID(), err)
+			}
+			if n == 0 {
+				return fmt.Errorf("persistence: resume run: run %q is not the parked run the continuation resumes", next.ID())
+			}
 		}
 		return nil
 	})
