@@ -138,7 +138,7 @@ func (c *Cancellations) resumeAfterWaitingChildCancellation(
 			ExecutorID: plan.pending.ExecutorID,
 			admission:  runAdmission,
 		},
-		Opening: treeResumption{Continuation: continuation, CommitResume: func(commitCtx context.Context, resume run.TreeResumeDraft) error {
+		Opening: treeResumption{Continuation: continuation, CommitResume: func(commitCtx context.Context, resume run.TreeResume) error {
 			state.Resume = &resume
 			err := c.commitWaitingChildCancellation(commitCtx, state)
 			committed = err == nil

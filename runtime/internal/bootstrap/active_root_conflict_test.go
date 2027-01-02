@@ -27,10 +27,10 @@ func TestRunOpeningConflictReportsTheActiveRoot(t *testing.T) {
 	childID := testsupport.MustRunID("run_a_child")
 	itemID := testsupport.MustItemID("item_spawned_delegate")
 	openedAt := time.Now().UTC()
-	if err := cfg.stores.Runs.Admit(ctx, run.Draft{
+	if err := cfg.stores.Runs.Admit(ctx, testsupport.Must(run.Admit(run.Draft{
 		RunID: rootID, SessionID: sessionID,
 		SegmentID: testsupport.MustSegmentID("seg_root"), CreatedAt: openedAt, ModelSelection: cfg.defaultSelection,
-	}); err != nil {
+	}))); err != nil {
 		t.Fatal(err)
 	}
 	source, err := tool.BuiltIn(builtin.DelegateTask)
@@ -44,10 +44,10 @@ func TestRunOpeningConflictReportsTheActiveRoot(t *testing.T) {
 	if err := cfg.stores.Transcript.AppendItem(ctx, spawnItem); err != nil {
 		t.Fatal(err)
 	}
-	if err := cfg.stores.Runs.Admit(ctx, run.Draft{
+	if err := cfg.stores.Runs.Admit(ctx, testsupport.Must(run.Admit(run.Draft{
 		RunID: childID, SessionID: sessionID, Lineage: testsupport.Must(run.NewLineage(childID, rootID, rootID, itemID)),
 		SegmentID: testsupport.MustSegmentID("seg_child"), CreatedAt: openedAt, ModelSelection: cfg.defaultSelection,
-	}); err != nil {
+	}))); err != nil {
 		t.Fatal(err)
 	}
 

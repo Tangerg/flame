@@ -163,22 +163,19 @@ type commandAcceptanceReader interface {
 }
 
 func acceptCommand(command CommandIdentity, opening OpeningCommit) (CommandAcceptance, error) {
+	root := opening.Root()
 	acceptance := CommandAcceptance{
 		Key: command.Key, Fingerprint: command.Fingerprint, RequestID: command.RequestID,
+		SessionID: root.SessionID(), RunID: root.ID(), SegmentID: root.ActiveSegmentID(),
 		UserItemID: opening.input.ID(),
 	}
-	switch action := opening.action.(type) {
-	case admissionOpening:
-		acceptance.Operation = startOperation(command.Key, action.draft.GoalIncarnationID)
-		if action.draft.Compaction != nil {
-			acceptance.Operation = CommandCompactionOpening
-		}
-	case resumeOpening:
+	if _, resuming := opening.action.(resumeOpening); resuming {
 		acceptance.Operation = CommandResumeOpening
-	default:
-		return CommandAcceptance{}, errors.New("runs: command acceptance has no opening")
+	} else if root.Compaction() != nil {
+		acceptance.Operation = CommandCompactionOpening
+	} else {
+		acceptance.Operation = startOperation(command.Key, root.GoalIncarnationID())
 	}
-	acceptance.SessionID, acceptance.RunID, acceptance.SegmentID = opening.action.owner()
 	if err := acceptance.Validate(); err != nil {
 		return CommandAcceptance{}, err
 	}

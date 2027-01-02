@@ -74,12 +74,12 @@ func (s *segmentPump) stageChildPublications(children []MemberBinding, commit *E
 			Lineage:        lineage,
 			ModelSelection: parent.reducer.cfg.Opened.ModelSelection(), CreatedAt: parent.reducer.now(),
 		}
-		opened, err := run.Admit(draft)
+		admission, err := run.Admit(draft)
 		if err != nil {
 			return nil, fmt.Errorf("runs: admit child member %q: %w", child.MemberID, err)
 		}
-		commit.Children = append(commit.Children, draft)
-		route := s.newRoute(child.MemberID, opened)
+		commit.Children = append(commit.Children, admission)
+		route := s.newRoute(child.MemberID, admission.State())
 		route.reducer.start(time.Now())
 		started[child.MemberID] = route
 	}

@@ -384,10 +384,10 @@ func TestCommittedResourceCleanupFailureFencesReplacement(t *testing.T) {
 					admission.Discard()
 					t.Fatalf("Run admission did not retain the cleanup failure: %t, %v", ok, err)
 				}
-				if err := f.db.Runs.Admit(t.Context(), run.Draft{
+				if err := f.db.Runs.Admit(t.Context(), testsupport.Must(run.Admit(run.Draft{
 					SessionID: testsupport.MustSessionID("ses_retirement"), RunID: testsupport.MustRunID("run_new"), SegmentID: testsupport.MustSegmentID("seg_new"),
 					ModelSelection: f.coordinator.DefaultModelSelection(), CreatedAt: time.Now().UTC(),
-				}); !errors.Is(err, run.ErrSessionBusy) {
+				}))); !errors.Is(err, run.ErrSessionBusy) {
 					t.Fatalf("durable admission crossed pending cleanup: %v", err)
 				}
 				if _, err := f.restoreSession(t.Context(), portable); !errors.Is(err, run.ErrSessionBusy) {

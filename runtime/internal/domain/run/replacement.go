@@ -3,8 +3,6 @@ package run
 import (
 	"errors"
 	"time"
-
-	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 type Replacement struct {
@@ -21,10 +19,6 @@ func (r Replacement) advance(state Run, err error) (Replacement, error) {
 		return Replacement{}, err
 	}
 	return Replacement{expected: r.expected, state: state}, nil
-}
-
-func (r Replacement) Resume(segmentID identity.SegmentID, resumedAt time.Time) (Replacement, error) {
-	return r.advance(r.state.Resume(segmentID, resumedAt))
 }
 
 func (r Replacement) Terminate(termination Termination, at time.Time) (Replacement, error) {

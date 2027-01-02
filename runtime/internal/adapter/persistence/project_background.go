@@ -14,18 +14,18 @@ import (
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
-func (r *RunStore) RecordProjectBackground(ctx context.Context, draft run.Draft, source project.BackgroundSource) error {
+func (r *RunStore) RecordProjectBackground(ctx context.Context, opened run.Run, source project.BackgroundSource) error {
 	return r.db.write(ctx, func(ctx context.Context) error {
 		db := r.db.connection(ctx)
 		var attached string
-		err := db.QueryRowContext(ctx, `SELECT COALESCE(project_id,'') FROM sessions WHERE id=?`, draft.SessionID).Scan(&attached)
+		err := db.QueryRowContext(ctx, `SELECT COALESCE(project_id,'') FROM sessions WHERE id=?`, opened.SessionID()).Scan(&attached)
 		if err != nil {
 			return err
 		}
 		if attached != source.ProjectID.String() {
 			return fmt.Errorf("%w: the captured project does not own the run's session", project.ErrInvalid)
 		}
-		policy, active, admitted, err := backgroundAvailability(ctx, db, source.ProjectID, draft.CreatedAt)
+		policy, active, admitted, err := backgroundAvailability(ctx, db, source.ProjectID, opened.CreatedAt())
 		if err != nil {
 			return err
 		}
@@ -34,8 +34,8 @@ func (r *RunStore) RecordProjectBackground(ctx context.Context, draft run.Draft,
 		}
 		_, err = db.ExecContext(ctx, `INSERT INTO project_background_runs
 			(run_id, project_id, session_id, installation_id, release_digest, contribution, contract, contract_digest, source_name, source_id, source_version, title, admitted_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, draft.RunID, source.ProjectID, draft.SessionID, source.InstallationID,
-			source.Release, source.Contribution, source.Contract, source.ContractDigest, source.Name, source.ID, source.Version, source.Title, draft.CreatedAt.UnixNano())
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, opened.ID(), source.ProjectID, opened.SessionID(), source.InstallationID,
+			source.Release, source.Contribution, source.Contract, source.ContractDigest, source.Name, source.ID, source.Version, source.Title, opened.CreatedAt().UnixNano())
 		if isUniqueViolation(err) {
 			return project.ErrOccurrenceAdmitted
 		}

@@ -166,6 +166,15 @@ A Goal may supply a message just for the model. A resume commits the user's
 Item with the answers and adds its message to the conversation at dispatch.
 Canceling a waiting child admits no user input.
 
+A [Run admission](../internal/domain/run/admission.go) supplies the same
+opened Run to its executor route and the store. The Goal revision guards
+that write only. A [tree resume](../internal/domain/run/resume.go) opens
+the waiting members together in continuation order. Its replacements
+supply the routes, the accepted segment identities and the database
+update. The store checks workspace availability once for that Session
+and compares every parked Run inside the transaction. After a restart,
+the committed segments supply the routes directly.
+
 The Segment pump routes each delta to an admitted, active member. Deltas
 alone append to the live streams. Only assistant text and Tool output can
 reach preview readers. Each execution fact stages at most one durable write.

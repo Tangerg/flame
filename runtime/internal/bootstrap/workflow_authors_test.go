@@ -129,11 +129,11 @@ func TestExistingWorkflowsRetainTheirOriginalAuthors(t *testing.T) {
 			ModelSelection: testsupport.MustModelSelection("anthropic", "claude-test"),
 			GoalRevision:   1, GoalIncarnationID: original.IncarnationID(), CreatedAt: now,
 		}
-		started, err := run.Admit(draft)
+		admission, err := run.Admit(draft)
 		if err != nil {
 			t.Fatal(err)
 		}
-		finished, err := started.Replace().Terminate(run.Termination{
+		finished, err := admission.State().Replace().Terminate(run.Termination{
 			Ending:      run.Failed{Failure: run.Failure{Kind: run.FailureInternal}},
 			MessageMark: run.MessageMarkAt(0),
 		}, now.Add(time.Second))
@@ -141,7 +141,7 @@ func TestExistingWorkflowsRetainTheirOriginalAuthors(t *testing.T) {
 			t.Fatal(err)
 		}
 		if err := cfg.stores.Transactor(ctx, func(ctx context.Context) error {
-			if err := cfg.stores.Runs.Admit(ctx, draft); err != nil {
+			if err := cfg.stores.Runs.Admit(ctx, admission); err != nil {
 				return err
 			}
 			return cfg.stores.Runs.Terminalize(ctx, finished)

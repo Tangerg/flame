@@ -21,7 +21,7 @@ type waitingSubtreeCancellationState struct {
 	Checkpoint    ExecutorCheckpoint
 	TerminalRuns  []run.Replacement
 	TerminalItems []transcript.Replacement
-	Resume        *run.TreeResumeDraft
+	Resume        *run.TreeResume
 }
 
 func newWaitingSubtreeCancellationCommit(
@@ -30,10 +30,6 @@ func newWaitingSubtreeCancellationCommit(
 	state.Checkpoint = state.Checkpoint.Clone()
 	state.TerminalRuns = slices.Clone(state.TerminalRuns)
 	state.TerminalItems = slices.Clone(state.TerminalItems)
-	if state.Resume != nil {
-		resume := cloneOpeningResume(*state.Resume)
-		state.Resume = &resume
-	}
 	commit := WaitingSubtreeCancellationCommit{state: state}
 	if err := commit.Validate(); err != nil {
 		return WaitingSubtreeCancellationCommit{}, err
@@ -88,11 +84,11 @@ func (w WaitingSubtreeCancellationCommit) TerminalItems() []transcript.Replaceme
 	return slices.Clone(w.state.TerminalItems)
 }
 
-func (w WaitingSubtreeCancellationCommit) ResumedRuns() []run.Replacement {
+func (w WaitingSubtreeCancellationCommit) Resume() (run.TreeResume, bool) {
 	if w.state.Resume == nil {
-		return nil
+		return run.TreeResume{}, false
 	}
-	return slices.Clone(w.state.Resume.Runs)
+	return *w.state.Resume, true
 }
 
 func (w WaitingSubtreeCancellationCommit) ResultRoot() run.Run {
@@ -131,15 +127,16 @@ func (w WaitingSubtreeCancellationCommit) Validate() error {
 	if c.Resume == nil {
 		return errors.New("runs: cancellation of the last input request requires a resumed tree")
 	}
-	if err := c.Resume.ValidateForTree(c.partition.root.SessionID(), c.partition.root.ID()); err != nil {
+	if err := c.Resume.CheckRoot(c.partition.root.SessionID(), c.partition.root.ID()); err != nil {
 		return fmt.Errorf("runs: waiting cancellation resume: %w", err)
 	}
-	if len(c.Resume.Runs) != len(c.partition.survivingContinuations) {
+	if c.Resume.Len() != len(c.partition.survivingContinuations) {
 		return errors.New("runs: resumed cancellation must cover all surviving runs")
 	}
-	for index, member := range c.partition.survivingContinuations {
-		if c.Resume.Runs[index].State().ID() != member.RunID {
-			return fmt.Errorf("runs: cancellation resume[%d] must open surviving run %q", index, member.RunID)
+	for index, replacement := range c.Resume.Replacements() {
+		expected := c.partition.survivingContinuations[index].RunID
+		if replacement.State().ID() != expected {
+			return fmt.Errorf("runs: cancellation resume[%d] must open surviving run %q", index, expected)
 		}
 	}
 	return nil

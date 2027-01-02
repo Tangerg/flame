@@ -148,9 +148,12 @@ func (c *Coordinator) openRevivedSegment(ctx context.Context, active ActiveExecu
 			ItemID: call.Invocation.ItemID, CallID: call.Invocation.CallID, SourceCallID: call.Start.SourceCallID,
 		})
 	}
-	handoff := &treeContinuation{
+	handoff, err := newTreeContinuation(treeContinuation{
 		rootRunID: root.ID(), runs: map[identity.RunID]run.Run{root.ID(): root}, items: active.Items,
 		continuations: []Continuation{member}, recoveredTools: recovered.Tools,
+	})
+	if err != nil {
+		return err
 	}
 	_, err = c.segments.openSegment(ctx, segmentSpec{
 		segmentScope: segmentScope{

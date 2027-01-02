@@ -65,7 +65,7 @@ type treeResumption struct {
 	Input                 *ResumeInput
 	ResumeAcceptance      *ResumeAcceptance
 	StageLiveContinuation func(context.Context) error
-	CommitResume          func(context.Context, run.TreeResumeDraft) error
+	CommitResume          func(context.Context, run.TreeResume) error
 }
 
 func (o rootOpening) draft(spec segmentSpec) run.Draft {
@@ -83,16 +83,6 @@ func (o rootOpening) draft(spec segmentSpec) run.Draft {
 
 func (rootOpening) segmentOpening()    {}
 func (treeResumption) segmentOpening() {}
-
-func (r treeResumption) restoresSegments(rootRunID identity.RunID) bool {
-	root, found := r.Continuation.run(rootRunID)
-	return found && root.State() == run.Running
-}
-
-func (s segmentSpec) restoresSegments() bool {
-	resumption, ok := s.Opening.(treeResumption)
-	return ok && resumption.restoresSegments(s.RunID)
-}
 
 func (s segmentSpec) liveContinuationStage() (func(context.Context) error, bool) {
 	resumption, ok := s.Opening.(treeResumption)

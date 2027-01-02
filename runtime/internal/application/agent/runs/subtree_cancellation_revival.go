@@ -172,13 +172,17 @@ func (c *Cancellations) reviveRunningSubtreeCancellation(
 	if err != nil {
 		return err
 	}
-	handoff := &treeContinuation{rootRunID: root.ID(), runs: parkedRunsByID(revival.tree), items: items}
+	members := parkedRunsByID(revival.tree)
+	var running []Continuation
 	for _, member := range accepted.Pending.Continuations {
-		if value, found := handoff.run(member.RunID); found && value.State() == run.Running {
-			handoff.continuations = append(handoff.continuations, member)
+		if current, found := members[member.RunID]; found && current.State() == run.Running {
+			running = append(running, member)
 		}
 	}
-	if err := handoff.validate(); err != nil {
+	handoff, err := newTreeContinuation(treeContinuation{
+		rootRunID: root.ID(), runs: members, items: items, continuations: running,
+	})
+	if err != nil {
 		return err
 	}
 	_, err = c.segments.openSegment(ctx, segmentSpec{

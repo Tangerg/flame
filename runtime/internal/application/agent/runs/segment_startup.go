@@ -9,7 +9,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"go.opentelemetry.io/otel/trace"
 )
 
@@ -35,6 +34,7 @@ type segmentStartup struct {
 	observationReady chan iter.Seq[ExecutorEvent]
 	treeOwner        *runTreeOwner
 	routes           *executorRoutes
+	commit           func(context.Context) error
 }
 
 func (s *Segments) prepareSegmentStartup(
@@ -76,8 +76,7 @@ func (s *Segments) prepareSegmentStartup(
 			}
 		}
 	}
-	startup.routes, err = s.openingRoutes(requestContext, spec)
-	if err != nil {
+	if err := startup.prepareOpening(requestContext); err != nil {
 		return nil, startup.abort(err)
 	}
 	return startup, nil
@@ -96,11 +95,14 @@ func (s *segmentStartup) activate(requestContext context.Context) error {
 	if err != nil {
 		return s.abort(err)
 	}
-	if err := s.segments.commitOpening(requestContext, spec, s.routes); err != nil {
-		s.segments.registry.remove(owner)
-		owner.activation.resolve(nil, err)
-		close(owner.done)
-		return s.abort(err)
+	// A recovered running tree has already committed its segments.
+	if s.commit != nil {
+		if err := s.commit(requestContext); err != nil {
+			s.segments.registry.remove(owner)
+			owner.activation.resolve(nil, err)
+			close(owner.done)
+			return s.abort(err)
+		}
 	}
 	s.treeOwner = owner
 	spec.admission.Admit(spec.SessionID)
@@ -176,38 +178,34 @@ func (s *segmentStartup) activateExecutor(ctx context.Context) error {
 	return s.spec.BeginExecution(ctx)
 }
 
-func (s *Segments) commitOpening(ctx context.Context, spec segmentSpec, routes *executorRoutes) error {
-	if spec.restoresSegments() {
-		return nil
-	}
-	var opening OpeningCommit
-	var err error
-	switch value := spec.Opening.(type) {
+func (s *segmentStartup) prepareOpening(ctx context.Context) error {
+	switch value := s.spec.Opening.(type) {
 	case rootOpening:
-		opening, err = newAdmissionOpeningCommit(spec, value)
+		opening, err := newAdmissionOpeningCommit(s.spec, value)
+		if err != nil {
+			return err
+		}
+		root := opening.Root()
+		owner := ExecutionRoot{SessionID: root.SessionID(), RunID: root.ID()}
+		s.routes = newExecutorRoutes(1)
+		s.routes.add(s.spec.newRoute(owner.MemberID(), root))
+		return s.stageOpening(opening)
 	case treeResumption:
-		// The continuation already carries the validated postorder.
-		resume := run.TreeResumeDraft{Runs: make([]run.Replacement, 0, len(value.Continuation.continuations))}
-		for _, member := range value.Continuation.continuations {
-			route := routes.byMember[member.MemberID]
-			resume.Runs = append(resume.Runs, *route.resumed)
-		}
-		if value.CommitResume != nil {
-			return value.CommitResume(ctx, resume)
-		}
-		opening, err = newResumeOpeningCommit(resume, value)
+		return s.prepareResumption(ctx, value)
 	default:
-		return fmt.Errorf("runs: unknown segment opening %T", spec.Opening)
+		return fmt.Errorf("runs: unknown segment opening %T", s.spec.Opening)
 	}
-	if err != nil {
-		return err
-	}
-	if spec.CommandAcceptance != nil {
-		acceptance, err := acceptCommand(*spec.CommandAcceptance, opening)
+}
+
+func (s *segmentStartup) stageOpening(opening OpeningCommit) error {
+	if command := s.spec.CommandAcceptance; command != nil {
+		acceptance, err := acceptCommand(*command, opening)
 		if err != nil {
 			return err
 		}
 		opening.commandAcceptance = &acceptance
 	}
-	return s.publications.openings.CommitOpening(ctx, opening)
+	committer := s.segments.publications.openings
+	s.commit = func(ctx context.Context) error { return committer.CommitOpening(ctx, opening) }
+	return nil
 }

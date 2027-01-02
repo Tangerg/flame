@@ -142,7 +142,7 @@ func (e ExecutionTreeSettled) AdvancesHeadOnly() bool {
 type ExecutionTreeCommit struct {
 	Steers   []PreparedSteer
 	Update   ExecutionTreeUpdate
-	Children []run.Draft
+	Children []run.Admission
 	Events   []EventCommit
 }
 
