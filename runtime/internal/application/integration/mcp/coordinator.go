@@ -17,12 +17,13 @@ import (
 // server synchronously. Network work starts after the mutation is published
 // and follows the pool's lifetime. Only an accepted sign-in reports an outcome.
 type Connections interface {
-	Statuses() []mcpserver.ConnectionStatus
+	Statuses() map[mcpserver.Name]mcpserver.ConnectionStatus
 	BeginReconnect(ctx context.Context, target mcpserver.Server, published <-chan struct{}) error
 	// Keep an existing connection or attempt for the same configuration.
 	EnsureConnection(ctx context.Context, target mcpserver.Server, published <-chan struct{}) error
 	Refuse(ctx context.Context, name mcpserver.Name, failure mcpserver.ConnectionFailure) error
 	Detach(name mcpserver.Name) error
+	DetachAll() error
 	ReserveDeletion(mcpserver.Name) (func(), error)
 	Programs(context.Context) ([]Program, error)
 	CheckLaunch(context.Context, mcpserver.Server) error

@@ -95,6 +95,7 @@ func TestMCPConnectorSelectionAndAcknowledgementCommitTogether(t *testing.T) {
 
 func TestMCPConnectorKeepsItsConnectionsUntilAChoiceCommits(t *testing.T) {
 	remote := poMCPRemote(t, "record")
+	next := poMCPRemote(t, "replacement")
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	original := installExternalConnector(r)
@@ -134,6 +135,28 @@ func TestMCPConnectorKeepsItsConnectionsUntilAChoiceCommits(t *testing.T) {
 	request = r.choose(mcpconnector.Reference, original.ID, mcpconnector.Export)
 	r.must(delivery.BindingsChoose, request, "confirm-original-connector-selection")
 	requireVisible()
+
+	other := r.createUserServer(protocol.MCPServerDraft{
+		Name: "other", Enabled: true, HandshakeMS: 5000,
+		Connection: protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: remote},
+	}, fixtureCommandKey("other"))
+	r.awaitTools(other, ready)
+	request = r.choose(mcpconnector.Reference, replacement.ID, mcpconnector.Export)
+	r.must(delivery.BindingsChoose, request, fixtureCommandKey("switch"))
+	for _, source := range []string{server, other} {
+		if tools := r.toolsFrom(source); len(tools) != 0 {
+			t.Fatalf("withdrawn server %q still offers %+v", source, tools)
+		}
+	}
+	r.createUserServer(protocol.MCPServerDraft{
+		Name: server, Enabled: true, HandshakeMS: 5000,
+		Connection: protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: next},
+	}, fixtureCommandKey("replacement"))
+	r.awaitTools(server, onlyTool("replacement"))
+	request = r.choose(mcpconnector.Reference, original.ID, mcpconnector.Export)
+	r.must(delivery.BindingsChoose, request, fixtureCommandKey("restore"))
+	r.awaitTools(server, ready)
+	r.awaitTools(other, ready)
 }
 
 func enableReplacementConnector(r *poMCPRuntime) *installedFixture {

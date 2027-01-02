@@ -15,38 +15,65 @@ import (
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
-func (c *connections) statuses() []mcpserver.ConnectionStatus {
+func (p *Pool) Statuses() map[mcpserver.Name]mcpserver.ConnectionStatus {
+	c := p.inner
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	out := make([]mcpserver.ConnectionStatus, 0, len(c.servers))
-	for _, configuredServer := range c.servers {
-		out = append(out, configuredServer.status())
+	out := make(map[mcpserver.Name]mcpserver.ConnectionStatus, len(c.servers))
+	for _, configured := range c.servers {
+		out[configured.name] = configured.status()
 	}
 	return out
 }
 
-func (c *connections) detach(name mcpserver.Name) error {
+func (p *Pool) Detach(name mcpserver.Name) error {
+	c := p.inner
 	c.mu.Lock()
+	defer c.mu.Unlock()
 	if c.closed {
-		c.mu.Unlock()
 		return errConnectionsClosed
 	}
-	if index := slices.IndexFunc(c.servers, func(s *server) bool { return s.name == name }); index >= 0 {
-		c.removeLocked(c.servers[index])
+	if target := c.findLocked(name); target != nil {
+		c.removeLocked(target)
 	}
-	c.mu.Unlock()
+	return nil
+}
+
+// Selection changes withdraw one catalog. A reader must never see a
+// partially retired connector.
+func (p *Pool) DetachAll() error {
+	c := p.inner
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed {
+		return errConnectionsClosed
+	}
+	if len(c.servers) == 0 {
+		return nil
+	}
+	names := make([]mcpserver.Name, len(c.servers))
+	for i, target := range c.servers {
+		names[i] = target.name
+		c.retireServerLocked(target)
+	}
+	c.servers = nil
+	c.publishToolsLocked(names...)
 	return nil
 }
 
 func (c *connections) removeLocked(target *server) {
+	c.retireServerLocked(target)
+	index := slices.Index(c.servers, target)
+	c.servers = slices.Delete(c.servers, index, index+1)
+	c.publishToolsLocked(target.name)
+}
+
+func (c *connections) retireServerLocked(target *server) {
 	if target.attempt != nil {
 		target.attempt.cancel()
 		target.attempt = nil
 	}
 	c.retireSessionLocked(target.session)
-	index := slices.Index(c.servers, target)
-	c.servers = slices.Delete(c.servers, index, index+1)
-	c.publishToolsLocked(target.name)
 }
 
 func (c *connections) retireSessionLocked(session *sdk.ClientSession) *teardown {

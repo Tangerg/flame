@@ -52,10 +52,6 @@ func Open(
 	return pool, nil
 }
 
-func (p *Pool) Statuses() []mcpserver.ConnectionStatus {
-	return p.inner.statuses()
-}
-
 func (p *Pool) EnsureConnection(ctx context.Context, target mcpserver.Server, published <-chan struct{}) error {
 	return p.inner.beginConnect(ctx, target, p.connectionLaunch, keepMatchingConnection, published)
 }
@@ -94,10 +90,6 @@ func (p *Pool) connectionLaunch(ctx context.Context, name mcpserver.Name) (*laun
 
 func (p *Pool) Refuse(ctx context.Context, name mcpserver.Name, failure mcpserver.ConnectionFailure) error {
 	return p.inner.refuse(ctx, name, failure)
-}
-
-func (p *Pool) Detach(name mcpserver.Name) error {
-	return p.inner.detach(name)
 }
 
 func (p *Pool) SetToolSink(sink func([]Tool) bool) error {

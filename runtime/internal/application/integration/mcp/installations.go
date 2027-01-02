@@ -16,6 +16,10 @@ import (
 // WithdrawInstallation disconnects the servers when their Connector is the
 // changed installation.
 func (c *Coordinator) WithdrawInstallation(ctx context.Context, changed identity.InstallationID) error {
+	// Keep the selection check and withdrawal together. A switch installs
+	// the next connector's connections under this same lock.
+	c.mutationMu.Lock()
+	defer c.mutationMu.Unlock()
 	affected, err := c.connector.Selected(ctx, changed)
 	if err == nil && !affected {
 		return nil
@@ -81,11 +85,7 @@ func (c *Coordinator) ApplyConnectorSelection(ctx context.Context, commit func(c
 
 func (c *Coordinator) withdraw() error {
 	c.connector.Invalidate()
-	var err error
-	for _, status := range c.connections.Statuses() {
-		err = errors.Join(err, c.connections.Detach(status.Server))
-	}
-	return err
+	return c.connections.DetachAll()
 }
 
 // A directory can name a server whose launch grant is unavailable. That

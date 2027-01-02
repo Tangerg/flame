@@ -17,10 +17,7 @@ func (c *Coordinator) Servers(ctx context.Context, only *mcpserver.Name) ([]Serv
 	if err != nil {
 		return nil, err
 	}
-	statuses := make(map[mcpserver.Name]mcpserver.ConnectionStatus)
-	for _, status := range c.connections.Statuses() {
-		statuses[status.Server] = status
-	}
+	statuses := c.connections.Statuses()
 	out := make([]Server, 0, len(servers))
 	for _, listed := range servers {
 		server := listed.Server
